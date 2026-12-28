@@ -1,6 +1,7 @@
 import { commandEntrySchema } from '@dltech/atlas-commands'
 import { z } from 'zod'
 
+import { sessionMcpTaskSchema } from './session-mcp-tasks'
 import { sessionSubscriptionSchema } from './session-subscriptions'
 import { sessionStatusOutputSchema } from './session-status'
 import { prChecksSchema } from './session-summary'
@@ -125,6 +126,7 @@ export const sessionViewOutputSchema = z.strictObject({
   checkouts: sessionCheckoutsSchema,
   pullRequests: z.array(sessionLinkedPullRequestSchema),
   subscriptions: z.array(sessionSubscriptionSchema),
+  mcpTasks: z.array(sessionMcpTaskSchema),
   pluginViews: z.record(z.string(), z.unknown()),
 })
 

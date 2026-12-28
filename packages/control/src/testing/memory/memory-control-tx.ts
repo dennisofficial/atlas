@@ -28,6 +28,7 @@ import {
   updateRoutineIn,
 } from './memory-routines'
 import { sessionTxOf } from './memory-session-tx'
+import { mcpTaskTxOf } from './memory-mcp-task-tx'
 import { threadTxOf } from './memory-thread-tx'
 import { pullRequestTxOf, subscriptionTxOf } from './memory-tracking-tx'
 import type { MemoryTxScope } from './memory-tx-scope'
@@ -145,6 +146,7 @@ export const controlTxOf = (scope: MemoryTxScope): ControlTx => ({
   ...checkpointTxOf(scope),
   ...pullRequestTxOf(scope),
   ...subscriptionTxOf(scope),
+  ...mcpTaskTxOf(scope),
   ...leaseTxOf(scope),
   ...inboxTxOf(scope),
   ...routineTxOf(scope),

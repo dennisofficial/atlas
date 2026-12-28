@@ -61,6 +61,7 @@ export const REWIND_DISPOSITION = {
   'pr-event': ERewindDisposition.Keep,
   'run-event': ERewindDisposition.Keep,
   'mcp-sign-in-granted': ERewindDisposition.Keep,
+  'mcp-task-ended': ERewindDisposition.Keep,
   'model-waiting': ERewindDisposition.Keep,
   'model-wait-cleared': ERewindDisposition.Keep,
   'agent-ended': ERewindDisposition.KeepUnlessCreatorCut,

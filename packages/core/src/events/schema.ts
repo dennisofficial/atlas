@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { attachmentSchema } from '../attachments/attachment-schema'
 import { diagramRepairedSchema } from '../diagrams/diagram-body'
+import { EMcpTaskOutcome } from '../mcp/task'
 import { EFinishReason } from '../stream/chunk'
 import { ETldrStatus } from '../tldr/status'
 import { ELane } from '../context/envelope'
@@ -104,6 +105,16 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
     contextTokens: z.number().int().nonnegative().optional(),
   }),
   z.object({ type: z.literal('mcp-sign-in-granted'), server: z.string() }),
+  z.object({
+    type: z.literal('mcp-task-ended'),
+    server: z.string().min(1),
+    tool: z.string().min(1),
+    taskId: z.string().min(1),
+    toolCallId: z.string().min(1),
+    startedAt: z.string().min(1),
+    outcome: z.enum(EMcpTaskOutcome),
+    text: z.string(),
+  }),
   ...podEventSchemas,
   z.object({
     type: z.literal('session-archived'),

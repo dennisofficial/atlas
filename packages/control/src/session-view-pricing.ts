@@ -47,6 +47,7 @@ export const pricedView = (args: {
       state: link.state,
     })),
     subscriptions: value.subscriptions.map((subscription) => ({ ...subscription })),
+    mcpTasks: value.mcpTasks.map((task) => ({ ...task })),
     pluginViews: value.pluginViews,
   }
 }

@@ -25,6 +25,7 @@ export type FrameFacts = {
   spendTally: SpendTally
   pullRequests: SessionViewOutput['pullRequests']
   subscriptions: SessionViewOutput['subscriptions']
+  mcpTasks: SessionViewOutput['mcpTasks']
   pod: SessionStatusOutput['pod']
   sandbox: SessionStatusOutput['sandbox']
   credentialSource: SessionStatusOutput['credentialSource']
@@ -45,6 +46,7 @@ export const EMPTY_FRAME_FACTS: FrameFacts = {
   spendTally: EMPTY_SPEND_TALLY,
   pullRequests: [],
   subscriptions: [],
+  mcpTasks: [],
   pod: undefined,
   sandbox: undefined,
   credentialSource: undefined,
@@ -56,6 +58,7 @@ export const frameFactsOf = (view: SessionViewOutput): FrameFacts => ({
   spendTally: view.spend.tally,
   pullRequests: view.pullRequests,
   subscriptions: view.subscriptions,
+  mcpTasks: view.mcpTasks,
   pod: view.status.pod,
   sandbox: view.status.sandbox,
   credentialSource: view.status.credentialSource,
@@ -143,6 +146,7 @@ export const deriveViewOf = (args: {
   checkouts: checkoutsOutOf(args.window),
   pullRequests: args.frame.pullRequests,
   subscriptions: args.frame.subscriptions,
+  mcpTasks: args.frame.mcpTasks,
   pluginViews: args.window.view.pluginViews,
 })
 

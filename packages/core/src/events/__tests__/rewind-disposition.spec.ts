@@ -14,6 +14,7 @@ describe('rewindDisposition', () => {
       'checkout-observed',
       'location-changed',
       'mcp-sign-in-granted',
+      'mcp-task-ended',
       'model-wait-cleared',
       'model-waiting',
       'pod-ran-out-of-memory',

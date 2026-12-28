@@ -14,6 +14,7 @@ import {
 } from './background-shell-block'
 import { contextLoadedBlock } from './context-loaded-block'
 import { mcpSignInGrantedBlock } from './mcp-sign-in-granted-block'
+import { mcpTaskEndedBlock } from './mcp-task-ended-block'
 import { nudgeBlock } from './nudge-block'
 import { podOomBlock } from './pod-oom-block'
 import { podResizedBlock } from './pod-resized-block'
@@ -81,6 +82,8 @@ export function noticeRowText({
       return scope.nudging.has(event.id) ? nudgeBlock(event) : undefined
     case 'mcp-sign-in-granted':
       return mcpSignInGrantedBlock(event)
+    case 'mcp-task-ended':
+      return mcpTaskEndedBlock(event)
     case 'resume-marked':
       return event.point === EResumePoint.ToolInterrupted ? resumeInterruptedBlock() : undefined
     case 'sandbox-setup-reported':

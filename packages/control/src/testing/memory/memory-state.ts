@@ -1,6 +1,7 @@
 import type { InboxEntry, JsonValue, Lease } from '@dltech/atlas-core'
 
 import { subscriptionSubjectKey } from '../../port'
+import type { McpTaskRow } from '../../mcp-task-port'
 import type { ChangeBlobState } from './memory-changes'
 import type { ContextFileRow } from '../../context-files'
 import type {
@@ -64,6 +65,7 @@ export type State = {
   prStates: Map<string, PrStateRow>
   subscriptionLeases: Map<string, SubscriptionLease & { expiresAt: string }>
   subscriptions: Map<string, SubscriptionRow>
+  mcpTasks: Map<string, McpTaskRow>
   trackingTargets: Map<string, TrackingTarget>
   routines: Map<string, RoutineRow>
   routineRuns: InsertRoutineRunParams[]
@@ -102,6 +104,7 @@ export const emptyState = (): State => ({
   prStates: new Map(),
   subscriptionLeases: new Map(),
   subscriptions: new Map(),
+  mcpTasks: new Map(),
   trackingTargets: new Map(),
   routines: new Map(),
   routineRuns: [],
@@ -143,6 +146,7 @@ export const cloneState = (state: State): State => ({
   subscriptions: new Map(
     [...state.subscriptions].map(([key, value]) => [key, { ...value, events: [...value.events] }]),
   ),
+  mcpTasks: new Map([...state.mcpTasks].map(([key, value]) => [key, { ...value }])),
   trackingTargets: new Map([...state.trackingTargets].map(([key, value]) => [key, { ...value }])),
   routines: new Map([...state.routines].map(([key, value]) => [key, { ...value }])),
   routineRuns: state.routineRuns.map((run) => ({ ...run })),

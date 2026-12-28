@@ -23,9 +23,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'589d999b6d328539340e406724aec059d4f3f1b95206d335e673ddd7fa7f8a7a'>;
+  StorageHashBase<'05c815c7110c718d0ebef02e3053f78beb1089de98c883d75dbef9c033334de1'>;
 export type ExecutionHash =
-  ExecutionHashBase<'c28bcff148c7a477c8d9410d70eb0379948e3d87efeca932761866399bd5f74c'>;
+  ExecutionHashBase<'1124237bcf45298eece68dafe258a92a511a43333fd13b5b31c1bbd762b8ee25'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -845,6 +845,29 @@ export namespace Models {
     user: public_User | null;
     readonly [RelationKeys]?: 'group' | 'pendingSignIns' | 'project' | 'user';
   };
+  export type public_McpTask = {
+    cancelPending: FieldOutputTypes['public']['McpTask']['cancelPending'];
+    discover: FieldOutputTypes['public']['McpTask']['discover'];
+    endedAt: FieldOutputTypes['public']['McpTask']['endedAt'];
+    failingSince: FieldOutputTypes['public']['McpTask']['failingSince'];
+    id: FieldOutputTypes['public']['McpTask']['id'];
+    leaseOwner: FieldOutputTypes['public']['McpTask']['leaseOwner'];
+    leaseUntil: FieldOutputTypes['public']['McpTask']['leaseUntil'];
+    nextPollAt: FieldOutputTypes['public']['McpTask']['nextPollAt'];
+    outcome: FieldOutputTypes['public']['McpTask']['outcome'];
+    pollIntervalMs: FieldOutputTypes['public']['McpTask']['pollIntervalMs'];
+    server: FieldOutputTypes['public']['McpTask']['server'];
+    serverUrl: FieldOutputTypes['public']['McpTask']['serverUrl'];
+    sessionId: FieldOutputTypes['public']['McpTask']['sessionId'];
+    startedAt: FieldOutputTypes['public']['McpTask']['startedAt'];
+    status: FieldOutputTypes['public']['McpTask']['status'];
+    statusMessage: FieldOutputTypes['public']['McpTask']['statusMessage'];
+    taskId: FieldOutputTypes['public']['McpTask']['taskId'];
+    threadId: FieldOutputTypes['public']['McpTask']['threadId'];
+    tool: FieldOutputTypes['public']['McpTask']['tool'];
+    toolCallId: FieldOutputTypes['public']['McpTask']['toolCallId'];
+    readonly [RelationKeys]?: never;
+  };
   export type public_Media = {
     createdAt: FieldOutputTypes['public']['Media']['createdAt'];
     hash: FieldOutputTypes['public']['Media']['hash'];
@@ -1531,6 +1554,7 @@ export declare const models: {
     McpIcon: Models.public_McpIcon;
     McpOauthPending: Models.public_McpOauthPending;
     McpServer: Models.public_McpServer;
+    McpTask: Models.public_McpTask;
     Media: Models.public_Media;
     MediaSigningWindow: Models.public_MediaSigningWindow;
     Memory: Models.public_Memory;
@@ -5367,6 +5391,169 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly McpTask: {
+              columns: {
+                readonly cancelPending: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
+                readonly discover: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly endedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly failingSince: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly leaseOwner: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly leaseUntil: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly nextPollAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly outcome: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly pollIntervalMs: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 2000>;
+                  };
+                  readonly many: false;
+                };
+                readonly server: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly serverUrl: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly sessionId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly startedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'working'>;
+                  };
+                  readonly many: false;
+                };
+                readonly statusMessage: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly taskId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly threadId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly tool: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly toolCallId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'McpTask_nextPollAt_idx';
+                  readonly columns: readonly ['nextPollAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'McpTask_sessionId_endedAt_idx';
+                  readonly columns: readonly ['sessionId', 'endedAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'McpTask_sessionId_taskId_idx';
+                  readonly columns: readonly ['sessionId', 'taskId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [];
+            };
             readonly Media: {
               columns: {
                 readonly createdAt: {
@@ -8970,6 +9157,7 @@ type ContractBase = Omit<
       readonly model: 'McpOauthPending';
     };
     readonly McpServer: { readonly namespace: 'public' & NamespaceId; readonly model: 'McpServer' };
+    readonly McpTask: { readonly namespace: 'public' & NamespaceId; readonly model: 'McpTask' };
     readonly Media: { readonly namespace: 'public' & NamespaceId; readonly model: 'Media' };
     readonly MediaSigningWindow: {
       readonly namespace: 'public' & NamespaceId;
@@ -12322,6 +12510,137 @@ type ContractBase = Omit<
                 readonly sealedSpec: { readonly column: 'sealedSpec' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
+          readonly McpTask: {
+            readonly fields: {
+              readonly cancelPending: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly discover: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
+              readonly endedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly failingSince: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly leaseOwner: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly leaseUntil: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly nextPollAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly outcome: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly pollIntervalMs: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly server: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly serverUrl: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly sessionId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly startedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly statusMessage: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly taskId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly threadId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly tool: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly toolCallId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'McpTask';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly cancelPending: { readonly column: 'cancelPending' };
+                readonly discover: { readonly column: 'discover' };
+                readonly endedAt: { readonly column: 'endedAt' };
+                readonly failingSince: { readonly column: 'failingSince' };
+                readonly id: { readonly column: 'id' };
+                readonly leaseOwner: { readonly column: 'leaseOwner' };
+                readonly leaseUntil: { readonly column: 'leaseUntil' };
+                readonly nextPollAt: { readonly column: 'nextPollAt' };
+                readonly outcome: { readonly column: 'outcome' };
+                readonly pollIntervalMs: { readonly column: 'pollIntervalMs' };
+                readonly server: { readonly column: 'server' };
+                readonly serverUrl: { readonly column: 'serverUrl' };
+                readonly sessionId: { readonly column: 'sessionId' };
+                readonly startedAt: { readonly column: 'startedAt' };
+                readonly status: { readonly column: 'status' };
+                readonly statusMessage: { readonly column: 'statusMessage' };
+                readonly taskId: { readonly column: 'taskId' };
+                readonly threadId: { readonly column: 'threadId' };
+                readonly tool: { readonly column: 'tool' };
+                readonly toolCallId: { readonly column: 'toolCallId' };
               };
             };
           };
@@ -16341,6 +16660,14 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'McpServer';
             readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'cuid2'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'McpTask';
+            readonly field: 'id';
             readonly namespace: 'public';
           };
         },

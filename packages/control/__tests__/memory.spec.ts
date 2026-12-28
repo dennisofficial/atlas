@@ -16,6 +16,7 @@ import {
   describeControlPlanePresence,
   describeControlPlaneBoundedReads,
   describeControlPlaneReads,
+  describeControlPlaneMcpTasks,
   describeControlPlaneRoutines,
   describeControlPlaneSessionBuckets,
   describeControlPlaneSessionArchive,
@@ -54,6 +55,7 @@ describeControlPlaneSessions(conformanceParams)
 describeControlPlaneSessionBuckets(conformanceParams)
 describeControlPlaneSessionArchive(conformanceParams)
 describeControlPlaneSessionArchiveStop(conformanceParams)
+describeControlPlaneMcpTasks(conformanceParams)
 describeControlPlaneSpawnedArchive(conformanceParams)
 describeControlPlanePeers(conformanceParams)
 describeControlPlanePeerMessages(conformanceParams)

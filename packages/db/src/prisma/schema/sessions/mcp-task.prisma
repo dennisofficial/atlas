@@ -1,0 +1,27 @@
+// use prisma-8
+model McpTask {
+  id             String              @id @onCreate(cuid(2))
+  sessionId      String
+  threadId       String
+  toolCallId     String
+  server         String
+  serverUrl      String
+  tool           String
+  taskId         String
+  discover       Jsonb?
+  status         String              @default("working")
+  statusMessage  String?
+  startedAt      TimestamptzJsDate(3) @default(now())
+  pollIntervalMs Int                 @default(2000)
+  nextPollAt     TimestamptzJsDate(3) @default(now())
+  leaseOwner     String?
+  leaseUntil     TimestamptzJsDate(3)?
+  failingSince   TimestamptzJsDate(3)?
+  cancelPending  Boolean             @default(false)
+  endedAt        TimestamptzJsDate(3)?
+  outcome        String?
+
+  @@index([nextPollAt], map: "McpTask_nextPollAt_idx")
+  @@index([sessionId, taskId], map: "McpTask_sessionId_taskId_idx")
+  @@index([sessionId, endedAt], map: "McpTask_sessionId_endedAt_idx")
+}

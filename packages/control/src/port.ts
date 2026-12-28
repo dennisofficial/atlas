@@ -3,6 +3,7 @@ import type { SessionChange } from '@dltech/atlas-protocol'
 
 import type { CheckpointRead, CheckpointTx, ReadCheckpointsParams } from './checkpoint-port'
 import type { ContentTx } from './content-port'
+import type { McpTaskTx } from './mcp-task-port'
 import type { PullRequestTx } from './pull-request-port'
 import type {
   AdvanceRoutineParams,
@@ -78,7 +79,8 @@ export interface ControlTx
     ContentTx,
     CheckpointTx,
     PullRequestTx,
-    SubscriptionTx {
+    SubscriptionTx,
+    McpTaskTx {
   readLease(sessionId: string): Promise<Lease | undefined>
   readLeases(sessionIds: readonly string[]): Promise<Lease[]>
   leasesHeldBy(params: { hostId: number; limit: number }): Promise<Lease[]>

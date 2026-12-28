@@ -17,6 +17,7 @@ export const isTurnTaking = (event: EventDraft): boolean => {
     case 'tool-denied':
     case 'nudge':
     case 'mcp-sign-in-granted':
+    case 'mcp-task-ended':
     case 'background-shell-awaiting-input':
     case 'background-shell-matched':
     case 'background-shell-still-running':
@@ -55,6 +56,7 @@ export const isTurnTakingType = (type: string): boolean =>
   type === 'tool-denied' ||
   type === 'nudge' ||
   type === 'mcp-sign-in-granted' ||
+  type === 'mcp-task-ended' ||
   type === 'background-shell-awaiting-input' ||
   type === 'background-shell-matched' ||
   type === 'background-shell-still-running' ||

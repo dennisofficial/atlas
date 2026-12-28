@@ -1,0 +1,175 @@
+[
+  {
+    "id": "table.McpTask",
+    "label": "Create table \"McpTask\"",
+    "summary": "Creates table \"McpTask\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "McpTask"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"McpTask\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"McpTask\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"McpTask\"",
+        "sql": "CREATE TABLE \"public\".\"McpTask\" (\n  \"cancelPending\" bool DEFAULT false NOT NULL,\n  \"discover\" jsonb,\n  \"endedAt\" timestamptz(3),\n  \"failingSince\" timestamptz(3),\n  \"id\" text NOT NULL,\n  \"leaseOwner\" text,\n  \"leaseUntil\" timestamptz(3),\n  \"nextPollAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"outcome\" text,\n  \"pollIntervalMs\" int4 DEFAULT 2000 NOT NULL,\n  \"server\" text NOT NULL,\n  \"serverUrl\" text NOT NULL,\n  \"sessionId\" text NOT NULL,\n  \"startedAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"status\" text DEFAULT 'working' NOT NULL,\n  \"statusMessage\" text,\n  \"taskId\" text NOT NULL,\n  \"threadId\" text NOT NULL,\n  \"tool\" text NOT NULL,\n  \"toolCallId\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"McpTask\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"McpTask\"",
+          "r",
+          "p"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.McpTask.McpTask_nextPollAt_idx",
+    "label": "Create index \"McpTask_nextPollAt_idx\" on \"McpTask\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "McpTask_nextPollAt_idx",
+        "table": "McpTask"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"McpTask_nextPollAt_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"McpTask_nextPollAt_idx\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"McpTask_nextPollAt_idx\"",
+        "sql": "CREATE INDEX \"McpTask_nextPollAt_idx\" ON \"public\".\"McpTask\" (\"nextPollAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"McpTask_nextPollAt_idx\" exists on \"McpTask\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"McpTask_nextPollAt_idx\"",
+          "i",
+          "I",
+          "\"public\".\"McpTask\"",
+          "btree",
+          "[\"nextPollAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.McpTask.McpTask_sessionId_endedAt_idx",
+    "label": "Create index \"McpTask_sessionId_endedAt_idx\" on \"McpTask\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "McpTask_sessionId_endedAt_idx",
+        "table": "McpTask"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"McpTask_sessionId_endedAt_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"McpTask_sessionId_endedAt_idx\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"McpTask_sessionId_endedAt_idx\"",
+        "sql": "CREATE INDEX \"McpTask_sessionId_endedAt_idx\" ON \"public\".\"McpTask\" (\"sessionId\", \"endedAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"McpTask_sessionId_endedAt_idx\" exists on \"McpTask\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"McpTask_sessionId_endedAt_idx\"",
+          "i",
+          "I",
+          "\"public\".\"McpTask\"",
+          "btree",
+          "[\"sessionId\",\"endedAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.McpTask.McpTask_sessionId_taskId_idx",
+    "label": "Create index \"McpTask_sessionId_taskId_idx\" on \"McpTask\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "McpTask_sessionId_taskId_idx",
+        "table": "McpTask"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"McpTask_sessionId_taskId_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"McpTask_sessionId_taskId_idx\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"McpTask_sessionId_taskId_idx\"",
+        "sql": "CREATE INDEX \"McpTask_sessionId_taskId_idx\" ON \"public\".\"McpTask\" (\"sessionId\", \"taskId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"McpTask_sessionId_taskId_idx\" exists on \"McpTask\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"McpTask_sessionId_taskId_idx\"",
+          "i",
+          "I",
+          "\"public\".\"McpTask\"",
+          "btree",
+          "[\"sessionId\",\"taskId\"]"
+        ]
+      }
+    ]
+  }
+]

@@ -67,6 +67,7 @@ export const sessionViewFixture = {
   checkouts: { repos: [], primary: null },
   pullRequests: [],
   subscriptions: [],
+  mcpTasks: [],
   pluginViews: {},
   compute: { costUsd: null, running: false, tick: null },
 } satisfies SessionViewOutput

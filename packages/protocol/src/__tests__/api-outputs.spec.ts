@@ -129,6 +129,7 @@ const view: SessionViewOutput = {
     },
   ],
   subscriptions: [],
+  mcpTasks: [],
   pluginViews: { crew: { open: 1 } },
 }
 

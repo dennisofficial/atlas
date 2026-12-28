@@ -74,6 +74,7 @@ const sessionView = (params: {
       },
     ],
     subscriptions: [],
+    mcpTasks: [],
     pluginViews: params.pluginViews ?? {},
   },
 })

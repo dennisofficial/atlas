@@ -3,6 +3,7 @@ import type { ELane } from '../context/envelope'
 import type { Attachment } from '../attachments/attachment'
 import type { SaidFile, SaidImage, SaidMedia, SaidUpload } from '../attachments/legacy-said'
 import type { DiagramRepairedBody } from '../diagrams/diagram-body'
+import type { EMcpTaskOutcome } from '../mcp/task'
 import type { ReasoningPart, TextPart } from '../message/parts'
 import type { EModelWaitCause, WaitEpisodeRef, WaitingForModel } from '../model-recovery/waiting'
 import type { EFinishReason, ModelUsage } from '../stream/chunk'
@@ -148,6 +149,16 @@ export type EventBody =
     }
   | { type: 'nudge'; text: string; lifetimeSteps: number; contextTokens?: number | undefined }
   | { type: 'mcp-sign-in-granted'; server: string }
+  | {
+      type: 'mcp-task-ended'
+      server: string
+      tool: string
+      taskId: string
+      toolCallId: string
+      startedAt: string
+      outcome: EMcpTaskOutcome
+      text: string
+    }
   | PodEventBody
   | { type: 'session-archived'; bySessionId: string; byTitle?: string | undefined }
   | {
