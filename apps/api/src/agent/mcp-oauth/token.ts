@@ -1,5 +1,6 @@
 import { EOAuthFailure, OAuthError, parseOAuthErrorBody } from './errors'
 import type { Pkce } from './pkce'
+import { repeatedWhileReplyIsLost } from './refresh-retry'
 import type { ClientInformation, OAuthFetch, OAuthTokens } from './types'
 
 export const buildAuthorizationUrl = (args: {
@@ -191,11 +192,13 @@ export const refreshAuthorization = async (args: {
     client: args.client,
     authMethods: args.authMethods,
   })
-  const raw = await postTokenRequest({
-    tokenEndpoint: args.tokenEndpoint,
-    params,
-    ...(authorizationHeader === undefined ? {} : { authorizationHeader }),
-    fetch: args.fetch,
+  return await repeatedWhileReplyIsLost(async () => {
+    const raw = await postTokenRequest({
+      tokenEndpoint: args.tokenEndpoint,
+      params,
+      ...(authorizationHeader === undefined ? {} : { authorizationHeader }),
+      fetch: args.fetch,
+    })
+    return parseTokens({ raw, nowMs: args.nowMs, fallbackRefreshToken: args.refreshToken })
   })
-  return parseTokens({ raw, nowMs: args.nowMs, fallbackRefreshToken: args.refreshToken })
 }
