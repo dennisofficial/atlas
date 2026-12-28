@@ -108,7 +108,6 @@ export class AutoSummary {
   }
 
   async settle(reading: Reading): Promise<void> {
-    if (!this.due(reading)) return
     this.start(reading)
   }
 
