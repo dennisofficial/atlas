@@ -70,4 +70,20 @@ describe('the compaction divider', () => {
       await teardown(setup)
     }
   }, 30_000)
+
+  it('says the summary was written automatically', async () => {
+    const setup = await testRender(
+      <CompactedBlock text={SUMMARY} width={110} compactedEntries={154} automatic />,
+      WIDE,
+    )
+
+    try {
+      await setup.flush()
+      expect(setup.captureCharFrame()).toContain(
+        'context compacted automatically   154 earlier entries summarised',
+      )
+    } finally {
+      await teardown(setup)
+    }
+  }, 30_000)
 })

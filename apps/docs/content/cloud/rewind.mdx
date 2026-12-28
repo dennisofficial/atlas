@@ -56,7 +56,7 @@ When you only want a different answer to the same message, edit the queued row b
 
 The model reads a limited window. Atlas shows how full it is with the context ring beside the message box; hover it to see the used and limit, a breakdown and what the thread has spent.
 
-Two actions change what the agent reads next:
+Automatic summaries keep the context small for you; two actions change what the agent reads next when you want to decide yourself:
 
 ### Summarise
 
@@ -74,15 +74,23 @@ Send `/rotate`, or `/rotate <instructions>` to say what the handoff must keep. A
 
 The old transcript stays readable above the divider. You need new work in the thread before you can rotate again.
 
+### Automatic summaries
+
+On by default. When a thread passes the size in **Settings → Agent** (400k tokens by default, capped at 70% of the model's window), Atlas summarizes the older part in the background while the agent keeps working. The newest part stays word for word, together with the agent's last reply and your latest message and the reply it answers. Atlas picks where to cut so that a new piece of work starts there; the classifier reads an outline of the thread and answers two questions per candidate point. Everything from the cut on stays exactly as it was.
+
+The summary lands between two steps or at a turn end, so it does not pause the agent, except when the context is nearly full: then the next step waits for it. Its row in the transcript says it was written automatically. Earlier summaries stay, and the next covers the next chapter. If it fails, the history stays as it is and it is tried again once the context has grown by 50k tokens.
+
 ### Automatic rotation
+
+Off by default. Turn on **Rotate the context automatically** in **Settings → Agent** and the older behaviour applies to a main thread:
 
 When the context gets large, a nudge asks Atlas to deliver the whole current request, and then to rotate before it starts a different one. A completed task-list item, a wait or a follow-up from you does not end the request. Atlas does not rotate if no work remains. Halfway to the hard token limit, Atlas gets a reminder that names the limit and asks it to rotate after the current task. Three quarters of the way there, a last reminder asks it to rotate after the current step.
 
-A sub-agent has one brief, so its nudge asks it to finish the piece it is on and rotate before the next piece. It gets the halfway reminder, but not the last one.
+A sub-agent has one brief, so its nudge asks it to finish the piece it is on and rotate before the next piece. It gets the halfway reminder, but not the last one, and it rotates by itself whatever the toggle says.
 
-At a hard token limit or the configured percentage of the window, Atlas can still rotate mid-task. If that happens, Atlas keeps your messages from the active turn alongside the brief. They do not start a new turn.
+At a hard token limit or the configured percentage of the window, Atlas can still rotate mid-task. If that happens, Atlas keeps your messages from the active turn alongside the brief. They do not start a new turn. A rotation now also keeps your last message from any turn and the reply it answers word for word, and the next brief is written from the previous brief as well as the transcript.
 
-You can change the thresholds in **Settings → Agent**. Setting the percentage to zero does not disable the token limits or `/rotate`.
+With the toggle off, a main thread gets no nudges and no automatic rotation. `/rotate`, the `rotate_context` tool and the automatic summary still work. You can change the thresholds in **Settings → Agent**; the main-thread ones only apply while the toggle is on.
 
 ## Where to go next
 

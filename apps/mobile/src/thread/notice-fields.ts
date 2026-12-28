@@ -85,9 +85,16 @@ export function noticeFieldsOf(args: {
         body: entry.content,
         tone: ENoticeTone.Quiet,
       }
+    case EEntryKind.HistoryCompacted:
+      return entry.automatic === true
+        ? {
+            title: 'Older context summarized automatically',
+            body: entry.text,
+            tone: ENoticeTone.Quiet,
+          }
+        : quiet
     case EEntryKind.SystemContext:
     case EEntryKind.OperatorInput:
-    case EEntryKind.HistoryCompacted:
     case EEntryKind.TldrWritten:
     case EEntryKind.RotationPending:
       return quiet

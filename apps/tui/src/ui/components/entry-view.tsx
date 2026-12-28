@@ -109,6 +109,7 @@ function DerivedEntryView(props: {
           text={entry.text}
           width={props.width}
           compactedEntries={entry.compactedEntries}
+          automatic={entry.automatic === true}
           expanded={props.expanded ?? false}
           {...(onToggle ? { onToggle: () => onToggle(entry.key) } : {})}
         />

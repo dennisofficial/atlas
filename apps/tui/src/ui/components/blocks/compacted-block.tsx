@@ -21,6 +21,7 @@ export function CompactedBlock(props: {
   text: string
   width: number
   compactedEntries: number
+  automatic?: boolean
   expanded?: boolean
   onToggle?: () => void
 }): React.ReactNode {
@@ -32,6 +33,7 @@ export function CompactedBlock(props: {
       <DividerRow
         inner={inner}
         compactedEntries={props.compactedEntries}
+        automatic={props.automatic === true}
         expanded={props.expanded ?? false}
         hovered={hovered}
       />
@@ -43,10 +45,12 @@ export function CompactedBlock(props: {
 function DividerRow(props: {
   inner: number
   compactedEntries: number
+  automatic: boolean
   expanded: boolean
   hovered: boolean
 }): React.ReactNode {
-  const label = `${HEADING}   ${summarised(props.compactedEntries)}`
+  const heading = props.automatic ? `${HEADING} automatically` : HEADING
+  const label = `${heading}   ${summarised(props.compactedEntries)}`
   const trailing = props.expanded ? '' : ` ${OPEN_HINT}`
   const rule = RULE_CHARACTER.repeat(Math.max(0, props.inner - label.length - trailing.length - 1))
 

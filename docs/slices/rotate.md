@@ -748,3 +748,40 @@ request plus the brief characters, times the thread's observed tokens per charac
 `context.nudge` carries `threadKind`, `contextTokens`, `thresholdTokens` (the soft threshold on a
 nudge, the halfway point on a reminder, the three-quarter point on the last reminder), `rotateAtTokens` and `windowTokens`. No span holds instruction or brief text. `.agents/skills/atlas-traces/SKILL.md` has
 a query.
+
+## 13. Rotation is a toggle, and a summary comes first (2026-12-28)
+
+Approved by Dennis 2026-12-28: "Let's not gut auto rotation yet. Just make it a toggle, turn it off,
+and have this turned on. Remove any character cutoff."
+- **`context.rotateAutomatically`** is a Toggle, off by default. Off means no context nudge, no
+  forced token rotation and no percent rotation for a main thread: top-level, spawned, routine and
+  teammate. `/rotate`, the `rotate_context` tool and a summary still work. On means exactly the
+  behaviour §12 describes. Sub-agents rotate as before whatever the toggle says.
+- The threshold rows of §12 stay. The main and teammate pairs apply only while the toggle is on
+  (they are hidden otherwise); the sub-agent pair always applies.
+- **A summary comes first.** `context.autoSummary` (a Toggle, on by default) and `context.summaryAt`
+  (a Range, 400k by default, capped at 70% of the model window) summarize the older history in the
+  background before a rotation is due. Both on: the summary keeps the context under the rotation
+  threshold, and rotation stays the later backstop. `docs/slices/summarise-at-message.md` has the
+  split rule and the writer.
+- **A main thread is never told to wait for a notice that cannot come.** The `Atlas features`
+  fragment and the `rotate_context` description say Atlas summarizes or rotates on its own, so the
+  agent never waits for a context notice.
+
+### The writer sees the previous brief, and the exchange survives
+
+- A rotation brief is written from the latest boundary itself, so the writer reads the previous
+  handoff brief (`rotateNow` uses `boundary.seq`, and `transcriptOfRange` renders a `rotated` event
+  as `Handoff brief from the previous rotation: …`).
+- The last operator message, from any turn, and the last visible agent reply before the boundary stay
+  word for word after the rotation. The turn fold keeps `lastOperatorPrompt` (one prompt field,
+  checkpointed), and `rotationProjection` appends the resolved prompt and the reply it precedes after
+  the brief. They are not new inputs; the selection is fixed until the next rotation, so the cached
+  prefix is stable.
+- Operator messages, agent replies, sub-agent reports and summaries are never cut in a summary or a
+  brief. Tool inputs and results are clipped at 20,000 characters each, lowered only when the whole
+  transcript would not fit the window. The summary and rotation timeouts are 10 minutes, to match.
+
+Measured on Dennis's real sessions: the 600-character clip cut messages, replies and results; a
+boundary that started after the previous one hid the earlier brief; a rotation between turns kept no
+operator message at all.

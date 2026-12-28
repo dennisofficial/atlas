@@ -226,6 +226,7 @@ export type EventBody =
       summary: string
       replaced: number
       usage?: StepReading | undefined
+      auto?: boolean | undefined
     }
   | { type: 'permission-revoked'; grantId: string }
   | LegacyCodeQualityReviewedBody
