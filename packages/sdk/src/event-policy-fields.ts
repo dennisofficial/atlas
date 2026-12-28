@@ -245,7 +245,7 @@ export type RecordOnlyType = Exclude<RecordBody['type'], EventType>
 
 export const RECORD = {
   'history-rewound': ['toSeq', 'inboxId', 'cause', 'code'],
-  'history-summarised': ['fromSeq', 'throughSeq', 'anchor', 'inboxId'],
+  'history-summarised': ['fromSeq', 'throughSeq', 'anchor', 'inboxId', 'auto'],
   'input-consumed': ['inboxId', 'consumed'],
   'input-posted': ['inboxId', 'kind', 'postedAt', 'callId'],
   'input-withdrawn': ['inboxId', 'requestInboxId'],

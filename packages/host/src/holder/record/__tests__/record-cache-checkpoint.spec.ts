@@ -91,7 +91,7 @@ describe('RecordCache claimed from a checkpoint', () => {
     })
     expect(
       projection.events.map((event) => (event.type === 'user-said' ? event.text : event.type)),
-    ).toEqual(['and subscriptions?', 'rotated', 'new question'])
+    ).toEqual(['rotated', 'new question', 'and subscriptions?'])
   })
 
   it('ignores rows of another fold version', async () => {

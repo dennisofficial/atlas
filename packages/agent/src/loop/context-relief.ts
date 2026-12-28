@@ -7,6 +7,7 @@ export enum EReliefOutcome {
 }
 
 export type ContextRelief = {
+  beforeStep?(args: { events: readonly Event[]; signal: AbortSignal }): Promise<void>
   decide(args: { events: readonly Event[]; projected: number | null; window: number }): ReliefChoice
   relieve(args: {
     threadId: ThreadId

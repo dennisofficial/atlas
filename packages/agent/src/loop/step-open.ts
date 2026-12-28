@@ -70,6 +70,18 @@ const reliefOutcomeOf = async (args: {
   }
 }
 
+const settleRelief = async (args: {
+  deps: TrackedTurnDeps
+  events: readonly Event[]
+  signal: AbortSignal
+}): Promise<void> => {
+  try {
+    await args.deps.contextRelief?.beforeStep?.({ events: args.events, signal: args.signal })
+  } catch {
+    return
+  }
+}
+
 export async function openStep(args: {
   deps: TrackedTurnDeps
   preparedAssembly: StepPrepareDeps
@@ -81,6 +93,7 @@ export async function openStep(args: {
   pause: PauseSignal | undefined
   onSpend: ((usage: ModelUsage | undefined, billedUsd?: number | undefined) => void) | undefined
 }): Promise<OpenedStep> {
+  await settleRelief({ deps: args.deps, events: args.events, signal: args.signal })
   const prepared = await prepareStepAssembly(args.preparedAssembly, {
     threadId: args.threadId,
     step: args.position.modelSteps,

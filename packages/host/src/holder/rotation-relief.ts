@@ -18,9 +18,10 @@ import {
 import { rotateNow } from '@dltech/atlas-native-commands'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
+import { AutoSummary } from './auto-summary'
 import type { SessionRuntime } from './ports'
 import type { SessionRecord } from './record/record-adapter'
-import { percentOf, rotationInstructionsOf, windowOrNull } from './rotation-inputs'
+import { meterReadingOf, percentOf, rotationInstructionsOf, windowOrNull } from './rotation-inputs'
 import {
   appendRotationRefusal,
   NOT_ROTATED,
@@ -58,7 +59,10 @@ export class RotationRelief {
   private readonly failures: ReliefFailures = {}
   private lastFixedChars: number | undefined
 
-  constructor(private readonly args: HeldRotationArgs) {}
+  constructor(
+    private readonly args: HeldRotationArgs,
+    private readonly autoSummary: AutoSummary,
+  ) {}
 
   decide(args: {
     events: readonly Event[]
@@ -86,6 +90,12 @@ export class RotationRelief {
 
   contextRelief(): ContextRelief {
     return {
+      beforeStep: async ({ signal }) => {
+        await this.autoSummary.beforeStep({
+          reading: meterReadingOf(this.args.record()),
+          signal,
+        })
+      },
       decide: ({ events, projected, window }) =>
         this.decide({ events, used: projected, window, allowNudge: true }),
       relieve: async ({ choice, projected, window, sizes, signal }): Promise<EReliefOutcome> => {

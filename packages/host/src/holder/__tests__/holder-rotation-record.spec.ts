@@ -80,7 +80,7 @@ describe('SessionRecord rotation projection', () => {
     })
 
     const projected = await record.read({ threadId: THREAD_ID })
-    expect(projected.events.length).toBe(1)
+    expect(projected.events.map((event) => event.type)).toEqual(['rotated', 'user-said'])
     expect(projected.events[0]?.type).toBe('rotated')
 
     const composed = await record.composedEvents({ threadId: THREAD_ID })

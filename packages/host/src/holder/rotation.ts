@@ -2,12 +2,15 @@ import type { ContextRelief } from '@dltech/atlas-agent'
 import type { EventOfType, RotationPendingAgent } from '@dltech/atlas-core'
 import {
   contextPressure,
+  EContextThreadKind,
   EReliefDecision,
   EReliefTrigger,
   heldByRotationOf,
+  mainThreadKindOf,
   pendingRotationOf,
 } from '@dltech/atlas-core'
 
+import { AutoSummary } from './auto-summary'
 import { meterReadingOf, type MeterReading } from './rotation-inputs'
 import { RotationRelief, type HeldRotationArgs } from './rotation-relief'
 import { ERotationReason, ERotationStatus } from './rotation-telemetry'
@@ -20,9 +23,22 @@ export class HeldRotation {
   private queue: Promise<unknown> = Promise.resolve()
   private failedPendingSeq: number | undefined
   private readonly relief: RotationRelief
+  private readonly autoSummary: AutoSummary
 
   constructor(private readonly args: HeldRotationArgs) {
-    this.relief = new RotationRelief(args)
+    this.autoSummary = new AutoSummary({
+      record: args.record,
+      runtime: args.runtime,
+      ids: args.ids,
+      threadKind: () => {
+        const runtime = args.runtime()
+        return runtime === undefined
+          ? EContextThreadKind.TopLevel
+          : (args.threadKind ?? mainThreadKindOf(runtime.rotation))
+      },
+      ...(args.log === undefined ? {} : { log: args.log }),
+    })
+    this.relief = new RotationRelief(args, this.autoSummary)
   }
 
   async maybeAutoRotate(): Promise<void> {
@@ -89,6 +105,7 @@ export class HeldRotation {
     const record = this.args.record()
     if (record === undefined) return
     await record.eventCache().loopsReady()
+    await this.autoSummary.settle(meterReadingOf(record))
     const reading = meterReadingOf(record)
     const choice = this.relief.decide({
       events: record.eventCache().visibleLoopEvents(),
