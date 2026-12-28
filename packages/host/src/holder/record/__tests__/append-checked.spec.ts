@@ -30,7 +30,7 @@ const openRecord = async (): Promise<{
   return { record, rig }
 }
 
-describe('SessionRecord.appendChecked', () => {
+describe('SessionRecord.append with a check', () => {
   it('runs the check inside the queued write, so a queued rewind wins', async () => {
     const { record, rig } = await openRecord()
     const threadId = toThreadId(THREAD)
@@ -40,7 +40,7 @@ describe('SessionRecord.appendChecked', () => {
       drafts: [{ type: 'history-rewound', toSeq: 0 }],
     })
     let checks = 0
-    const checked = record.appendChecked({
+    const checked = record.append({
       threadId,
       runId: rig.ids.nextRunId(),
       drafts: [
@@ -72,7 +72,7 @@ describe('SessionRecord.appendChecked', () => {
   it('writes when the check still passes', async () => {
     const { record, rig } = await openRecord()
     const threadId = toThreadId(THREAD)
-    const appended = await record.appendChecked({
+    const appended = await record.append({
       threadId,
       runId: rig.ids.nextRunId(),
       drafts: [

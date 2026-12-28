@@ -18,10 +18,9 @@ import {
 import { rotateNow } from '@dltech/atlas-native-commands'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
-import { AutoSummary } from './auto-summary'
 import type { SessionRuntime } from './ports'
 import type { SessionRecord } from './record/record-adapter'
-import { meterReadingOf, percentOf, rotationInstructionsOf, windowOrNull } from './rotation-inputs'
+import { percentOf, rotationInstructionsOf, windowOrNull } from './rotation-inputs'
 import {
   appendRotationRefusal,
   NOT_ROTATED,
@@ -30,10 +29,7 @@ import {
 } from './rotation-refusal'
 import { ERotationReason, ERotationStatus, nudgeSpan, rotationSpan } from './rotation-telemetry'
 
-export type HeldRotationRecord = Pick<
-  SessionRecord,
-  'threadId' | 'eventCache' | 'append' | 'appendChecked'
->
+export type HeldRotationRecord = Pick<SessionRecord, 'threadId' | 'eventCache' | 'append'>
 export type HeldRotationRuntime = Pick<SessionRuntime, 'model' | 'rotation' | 'trace'>
 
 export type HeldRotationArgs = {
@@ -64,10 +60,7 @@ export class RotationRelief {
   private readonly failures: ReliefFailures = {}
   private lastFixedChars: number | undefined
 
-  constructor(
-    private readonly args: HeldRotationArgs,
-    private readonly autoSummary: AutoSummary,
-  ) {}
+  constructor(private readonly args: HeldRotationArgs) {}
 
   decide(args: {
     events: readonly Event[]
@@ -95,14 +88,6 @@ export class RotationRelief {
 
   contextRelief(): ContextRelief {
     return {
-      beforeStep: async ({ projected, window, wait, signal }) => {
-        const reading = meterReadingOf(this.args.record())
-        return await this.autoSummary.beforeStep({
-          reading: { used: projected ?? reading.used, window: windowOrNull(window) },
-          wait,
-          signal,
-        })
-      },
       decide: ({ events, projected, window }) =>
         this.decide({ events, used: projected, window, allowNudge: true }),
       relieve: async ({ choice, projected, window, sizes, signal }): Promise<EReliefOutcome> => {

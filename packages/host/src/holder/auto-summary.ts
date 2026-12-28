@@ -36,7 +36,6 @@ export type AutoSummaryRecord = {
   threadId: SessionRecord['threadId']
   eventCache(): AutoSummaryCache
   append: SessionRecord['append']
-  appendChecked: SessionRecord['appendChecked']
 }
 export type AutoSummaryRuntime = {
   model: ModelPort
@@ -231,7 +230,7 @@ export class AutoSummary {
           signal: this.stopSignal,
         })
         if (this.stopSignal.aborted) return
-        const appended = await record.appendChecked({
+        const appended = await record.append({
           threadId: record.threadId,
           runId: this.args.ids.nextRunId(),
           drafts: [

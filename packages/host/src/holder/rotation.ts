@@ -12,7 +12,7 @@ import {
 } from '@dltech/atlas-core'
 
 import { AutoSummary } from './auto-summary'
-import { meterReadingOf, type MeterReading } from './rotation-inputs'
+import { meterReadingOf, windowOrNull, type MeterReading } from './rotation-inputs'
 import { RotationRelief, type HeldRotationArgs } from './rotation-relief'
 import { ERotationReason, ERotationStatus } from './rotation-telemetry'
 
@@ -41,7 +41,7 @@ export class HeldRotation {
       ...(args.lifetime === undefined ? {} : { signal: args.lifetime }),
       ...(args.onSummarySettled === undefined ? {} : { settled: args.onSummarySettled }),
     })
-    this.relief = new RotationRelief(args, this.autoSummary)
+    this.relief = new RotationRelief(args)
   }
 
   async maybeAutoRotate(): Promise<void> {
@@ -86,7 +86,17 @@ export class HeldRotation {
   }
 
   contextRelief(): ContextRelief {
-    return this.relief.contextRelief()
+    return {
+      ...this.relief.contextRelief(),
+      beforeStep: async ({ projected, window, wait, signal }) => {
+        const reading = meterReadingOf(this.args.record())
+        return await this.autoSummary.beforeStep({
+          reading: { used: projected ?? reading.used, window: windowOrNull(window) },
+          wait,
+          signal,
+        })
+      },
+    }
   }
 
   summaryRunning(): boolean {

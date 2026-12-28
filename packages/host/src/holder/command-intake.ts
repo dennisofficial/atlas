@@ -74,6 +74,8 @@ export type SkillDrafts =
   | { kind: ESkillDrafts.Refused; reason: string }
   | { kind: ESkillDrafts.Unavailable }
 
+const missingHandlerReason = (command: Command) => `/${command.spec.name} cannot run on this host`
+
 const payloadOf = (payload: string): unknown => {
   try {
     return JSON.parse(payload)
@@ -140,7 +142,7 @@ export class CommandIntake {
       { type: 'input-consumed', inboxId, consumed: EInputConsumed.Command },
     ])
     if (params.handler === undefined) {
-      await this.refuse({ inboxId, reason: this.missingHandlerReason(params.command) })
+      await this.refuse({ inboxId, reason: missingHandlerReason(params.command) })
       return
     }
     const parsed = params.command.spec.args.safeParse(payloadOf(params.entry.payload))
@@ -213,7 +215,7 @@ export class CommandIntake {
     if (resolved.handler === undefined) {
       await this.refuse({
         inboxId: entry.inboxId,
-        reason: this.missingHandlerReason(resolved.command),
+        reason: missingHandlerReason(resolved.command),
       })
       return
     }
@@ -223,10 +225,6 @@ export class CommandIntake {
       return
     }
     await this.invoke({ entry, ...resolved, handler: resolved.handler, args: parsed.data })
-  }
-
-  private missingHandlerReason(command: Command): string {
-    return `/${command.spec.name} cannot run on this host`
   }
 
   private isLogged(inboxId: number): boolean {

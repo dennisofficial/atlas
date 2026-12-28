@@ -133,12 +133,8 @@ const harnessOf = (args: {
         windowEvents: () => events,
         ready: async () => undefined,
       }),
-      append: async ({ drafts }) => {
-        for (const draft of drafts) appended.push(draft as RecordEventBody)
-        return []
-      },
-      appendChecked: async ({ drafts, stillValid }) => {
-        if (!(await stillValid())) return []
+      append: async ({ drafts, stillValid }) => {
+        if (stillValid !== undefined && !(await stillValid())) return []
         for (const draft of drafts) appended.push(draft as RecordEventBody)
         return drafts as unknown as Event[]
       },

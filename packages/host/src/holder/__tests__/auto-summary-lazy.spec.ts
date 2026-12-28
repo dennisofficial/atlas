@@ -27,9 +27,8 @@ const summaryOf = (args: {
     record: (): AutoSummaryRecord => ({
       threadId: THREAD,
       eventCache: () => args.cache,
-      append: async () => [],
-      appendChecked: async ({ drafts, stillValid }) => {
-        if (!(await stillValid())) return []
+      append: async ({ drafts, stillValid }) => {
+        if (stillValid !== undefined && !(await stillValid())) return []
         for (const draft of drafts) args.appended.push(draft as RecordEventBody)
         return []
       },
