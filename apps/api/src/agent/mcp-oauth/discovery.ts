@@ -119,6 +119,7 @@ export const discoverOauthEndpoints = async (args: {
   const scope = selectScope({
     ...(challenge.scope === undefined ? {} : { challengeScope: challenge.scope }),
     ...(prm === undefined ? {} : { protectedResourceMetadata: prm }),
+    authorizationServerMetadata: metadata,
   })
   return {
     supported: true,
