@@ -1,4 +1,4 @@
-import { EMcpTaskOutcome } from '@dltech/atlas-core'
+import { EMcpTaskOutcome, mcpServerTitleOf } from '@dltech/atlas-core'
 
 export enum EMcpTaskEndingTone {
   Ok = 'ok',
@@ -14,17 +14,18 @@ export type McpTaskEnding = {
 }
 
 export const mcpTaskEndedLine = (ending: McpTaskEnding): string => {
+  const server = mcpServerTitleOf(ending.server)
   switch (ending.outcome) {
     case EMcpTaskOutcome.Completed:
-      return `${ending.server} finished ${ending.tool}`
+      return `${server} finished ${ending.tool}`
     case EMcpTaskOutcome.Failed:
-      return `${ending.server}: ${ending.tool} failed`
+      return `${server}: ${ending.tool} failed`
     case EMcpTaskOutcome.Cancelled:
-      return `${ending.server} cancelled ${ending.tool}`
+      return `${server} canceled ${ending.tool}`
     case EMcpTaskOutcome.Stopped:
-      return `You stopped tracking ${ending.tool} on ${ending.server}`
+      return `You stopped tracking ${ending.tool} on ${server}`
     default:
-      return `Atlas lost track of ${ending.tool} on ${ending.server}`
+      return `Atlas lost track of ${ending.tool} on ${server}`
   }
 }
 

@@ -78,35 +78,35 @@ describe('a task ending reaches the transcript once', () => {
 describe('the line for each outcome', () => {
   it('says the server finished the tool', () => {
     expect(onlyText({ outcome: EMcpTaskOutcome.Completed })).toBe(
-      'cubix-hosts finished check_request',
+      'Cubix Hosts finished check_request',
     )
   })
 
   it('says the tool failed', () => {
-    expect(onlyText({ outcome: EMcpTaskOutcome.Failed })).toBe('cubix-hosts: check_request failed')
+    expect(onlyText({ outcome: EMcpTaskOutcome.Failed })).toBe('Cubix Hosts: check_request failed')
   })
 
   it('says the server cancelled the tool', () => {
     expect(onlyText({ outcome: EMcpTaskOutcome.Cancelled })).toBe(
-      'cubix-hosts cancelled check_request',
+      'Cubix Hosts canceled check_request',
     )
   })
 
   it('says the operator stopped tracking it', () => {
     expect(onlyText({ outcome: EMcpTaskOutcome.Stopped })).toBe(
-      'You stopped tracking check_request on cubix-hosts',
+      'You stopped tracking check_request on Cubix Hosts',
     )
   })
 
   it('says Atlas lost track of it', () => {
     expect(onlyText({ outcome: EMcpTaskOutcome.Unknown })).toBe(
-      'Atlas lost track of check_request on cubix-hosts',
+      'Atlas lost track of check_request on Cubix Hosts',
     )
   })
 
   it('falls back to the lost-track line for an outcome this client does not know', () => {
     expect(onlyText({ outcome: 'restarted' })).toBe(
-      'Atlas lost track of check_request on cubix-hosts',
+      'Atlas lost track of check_request on Cubix Hosts',
     )
   })
 })
