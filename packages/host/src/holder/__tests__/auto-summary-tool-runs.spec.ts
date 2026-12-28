@@ -129,18 +129,20 @@ class LaggingModel extends ScriptedModel {
     super(script)
     const answer = this.step
     this.step = async (args) => {
-      await this.turn()
+      await this.turn(args.signal)
       return answer(args)
     }
   }
 
-  private async turn(): Promise<void> {
+  private async turn(signal: AbortSignal): Promise<void> {
     if (this.permits > 0) {
       this.permits -= 1
       return
     }
+    if (signal.aborted) return
     await new Promise<void>((resolve) => {
       this.waiting = resolve
+      signal.addEventListener('abort', () => resolve(), { once: true })
     })
   }
 
