@@ -100,7 +100,12 @@ export type ComposeAgentHostArgs = {
 
 export const composeAgentHost = (args: ComposeAgentHostArgs): SessionHolder => {
   const timers = args.timers ?? { now: () => Date.now(), ...systemTimers }
-  const mcpControl = mcpControlPort({ env: args.env, macLink: args.macLink, icons: args.icons })
+  const mcpControl = mcpControlPort({
+    env: args.env,
+    macLink: args.macLink,
+    icons: args.icons,
+    plane: args.plane,
+  })
   const cipher = new SecretCipher(args.env.secretsEncryptionKey)
   const terminalDemand = new TerminalDemand()
   const panelDemand = new PanelDemand()
