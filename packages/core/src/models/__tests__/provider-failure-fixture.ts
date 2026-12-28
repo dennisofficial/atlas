@@ -18,3 +18,9 @@ export const anthropicMonthly = (overrides: Partial<ProviderFailureEvidence> = {
     authorizationDelivered: true,
     ...overrides,
   })
+
+export const GATEWAY_CONTEXT_OVERFLOW = [
+  'AI_APICallError: litellm.ContextWindowExceededError: litellm.BadRequestError: litellm._pre_call_checks: Context Window exceeded for given call. No models have context window large enough for this call.',
+  'Model=azure/gpt-4o-mini, Max Input Tokens=128000, Got=179356',
+  "LiteLLM: model group 'gpt-4o-mini' failed with the error above and no fallback was found.",
+].join('\n')

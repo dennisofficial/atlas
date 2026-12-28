@@ -9,6 +9,11 @@ export const CARRIED_REQUEST_HEADING = 'The latest messages from this range, kep
 export const CARRIED_REQUEST_PREFACE =
   'The latest messages from this range, shown word for word because the summary must not lose them. Do not repeat them in the summary; they stay in the context after it:'
 
+export const summaryRequestCharsOf = (args: {
+  transcript: string
+  carried: readonly string[]
+}): number => SUMMARY_INSTRUCTION.length + contentOf(args).length
+
 const contentOf = (args: { transcript: string; carried: readonly string[] }): string =>
   args.carried.length === 0
     ? args.transcript

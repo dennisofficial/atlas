@@ -14,6 +14,7 @@ import {
   isUpstreamFailureMessage,
   namesIdentifier,
   normalizedIdentifier,
+  saysContextOverflow,
   saysMissingAuthHeader,
 } from './provider-failure-profiles'
 
@@ -194,7 +195,9 @@ function verdictOf(args: {
   if (named(MODEL_DENIED_IDENTIFIERS) || statusCode === FORBIDDEN || statusCode === NOT_FOUND) {
     return MODEL_DENIED
   }
-  if (named(CONTEXT_OVERFLOW_IDENTIFIERS)) return CONTEXT_OVERFLOW
+  if (named(CONTEXT_OVERFLOW_IDENTIFIERS) || saysContextOverflow(evidence.providerMessage)) {
+    return CONTEXT_OVERFLOW
+  }
   if (statusCode === PAYLOAD_TOO_LARGE) return REQUEST_TOO_LARGE
   if (statusCode === UNAUTHENTICATED || statusCode === PAYMENT_REQUIRED) {
     return bareCredentialStatusVerdict({

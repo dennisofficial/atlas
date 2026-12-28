@@ -7,7 +7,11 @@ import {
   type ProviderFailureEvidence,
 } from '../provider-failure'
 
-import { classify, MEDIA_DOWNLOAD_TIMEOUT } from './provider-failure-fixture'
+import {
+  classify,
+  GATEWAY_CONTEXT_OVERFLOW,
+  MEDIA_DOWNLOAD_TIMEOUT,
+} from './provider-failure-fixture'
 
 const { Credential, Route, Request } = EProviderFailureScope
 const { Never, Transient } = EProviderRetry
@@ -118,6 +122,63 @@ describe('classifying provider failures: the table', () => {
     [
       'context_length_exceeded',
       { statusCode: 400, providerCode: 'context_length_exceeded' },
+      Kind.ContextOverflow,
+      Request,
+      Never,
+    ],
+    [
+      'the gateway context window error',
+      {
+        statusCode: 400,
+        providerCode: '400',
+        providerMessage: GATEWAY_CONTEXT_OVERFLOW,
+        message: GATEWAY_CONTEXT_OVERFLOW,
+      },
+      Kind.ContextOverflow,
+      Request,
+      Never,
+    ],
+    [
+      'an openai maximum context length',
+      {
+        statusCode: 400,
+        providerType: 'invalid_request_error',
+        providerMessage:
+          "This model's maximum context length is 128000 tokens. However, your messages resulted in 179356 tokens.",
+      },
+      Kind.ContextOverflow,
+      Request,
+      Never,
+    ],
+    [
+      'an anthropic prompt that is too long',
+      {
+        statusCode: 400,
+        providerType: 'invalid_request_error',
+        providerMessage: 'prompt is too long: 208310 tokens > 200000 maximum',
+      },
+      Kind.ContextOverflow,
+      Request,
+      Never,
+    ],
+    [
+      'an anthropic input plus output over the limit',
+      {
+        statusCode: 400,
+        providerType: 'invalid_request_error',
+        providerMessage:
+          'input length and `max_tokens` exceed context limit: 198157 + 21333 > 200000, decrease input length or `max_tokens` and try again',
+      },
+      Kind.ContextOverflow,
+      Request,
+      Never,
+    ],
+    [
+      'an openai responses input over the window',
+      {
+        providerMessage:
+          'Your input exceeds the context window of this model. Please adjust your input and try again.',
+      },
       Kind.ContextOverflow,
       Request,
       Never,

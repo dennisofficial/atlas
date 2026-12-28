@@ -239,7 +239,10 @@ only what it can rebuild or drop.
   `decideSplit` (the classifier answers `SummarySplit`, the fallback is the point nearest the middle
   with the reason it fell back), writes the range with `writeSummary` in `summary-write.ts`,
   re-checks that the range still ends at the same event, and appends one `history-summarised` with
-  `auto: true` through `append`'s `stillValid` check. One at a time. A failure, an empty answer
+  `auto: true` through `append`'s `stillValid` check. The write goes through
+  `writeWithFittingTranscript`, so a range the provider refuses as too long is written again with a
+  smaller transcript (3 attempts, one deadline); a range that never fits fails as any other
+  failure does. One at a time. A failure, an empty answer
   included, is logged and retried once the context grows 5% of the window past it, at most 50k
   tokens; a reading back below the threshold clears both gates, so the next summary runs at the
   threshold again. Sorting out the classifier's answer lives in `summary-split.ts`. It

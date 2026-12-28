@@ -25,6 +25,18 @@ export const CONTEXT_OVERFLOW_IDENTIFIERS: ReadonlySet<string> = new Set([
   'context_length_exceeded',
 ])
 
+// LiteLLM behind the AI gateway reports a request longer than the window as
+// litellm.ContextWindowExceededError on a 400, with no machine-readable code (observed 2026-12-28).
+// Anthropic sends a plain invalid_request_error whose only sign is the message:
+// "prompt is too long: N tokens > M maximum" or "input length and `max_tokens` exceed context limit".
+const CONTEXT_OVERFLOW_MESSAGES = [
+  /\bContextWindowExceededError\b/i,
+  /\bcontext\s+window\s+exceeded\b/i,
+  /\bmaximum\s+context\s+length\s+is\b/i,
+  /\bprompt\s+is\s+too\s+long\b/i,
+  /\bexceeds?\s+(?:the\s+)?context\s+(?:window|limit)\b/i,
+]
+
 export const OVERLOADED_IDENTIFIERS: ReadonlySet<string> = new Set([
   'overloaded_error',
   'overloaded',
@@ -66,6 +78,10 @@ export const namesIdentifier = (args: {
   identifiers: readonly (string | undefined)[]
 }): boolean =>
   args.identifiers.some((identifier) => identifier !== undefined && args.set.has(identifier))
+
+export const saysContextOverflow = (providerMessage: string | undefined): boolean =>
+  providerMessage !== undefined &&
+  CONTEXT_OVERFLOW_MESSAGES.some((pattern) => pattern.test(providerMessage))
 
 export const saysMissingAuthHeader = (providerMessage: string | undefined): boolean =>
   providerMessage !== undefined && MISSING_AUTH_HEADER.test(providerMessage)

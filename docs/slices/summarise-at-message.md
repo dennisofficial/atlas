@@ -243,8 +243,13 @@ summary — the agent's reply or a tool call — because the usage meter is stal
 stale reading cannot start a second summary at a turn end or after a takeover by a new host. When
 no point is worth splitting (no point at all, no usable split, or no range), the run logs one line
 with the reason and sets the growth gate instead of trying again at every step. The transcript
-budget counts 3 characters per token and leaves room
-for the carried request in front of it, so JSON-heavy ranges do not fail the summary on size. A summary started at a turn end holds the idle release until it lands; a drain, a fence
+budget counts 3 characters per token and leaves room for the carried request in front of it. That
+guess is optimistic for dense text — JSON and code tokenize near 1.9 characters per token — so the
+writer retries a request the provider refuses as too long, through `writeWithFittingTranscript`
+(see `rotate.md`, "A brief or a summary is written again when the text does not fit"): it uses the
+`Got=` count in the error to learn the real ratio, keeps a margin, and tries 3 times at most. A range
+that still does not fit is a failed summary, which stays as it is. A summary started at a turn end
+holds the idle release until it lands; a drain, a fence
 or a lost lease abandons it without appending anything. Earlier summaries stay; the next covers the
 next chapter. The `history-summarised` event gains `auto: true`, and the row says it was automatic
 on web, mobile, Mac (the web UI) and the TUI.

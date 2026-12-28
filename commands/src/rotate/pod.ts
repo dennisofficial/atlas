@@ -1,10 +1,9 @@
 import type { CommandHandler, CommandResult } from '@dltech/atlas-commands'
 import {
+  EFinishReason,
   EModelPurpose,
   contextCarriedAcrossRotation,
   latestRotationOf,
-  transcriptForWindow,
-  type EFinishReason,
   type Event,
   type EventDraft,
   type EventRef,
@@ -14,7 +13,8 @@ import {
   type ThreadId,
 } from '@dltech/atlas-core'
 
-import { fallbackBriefOf, needsFallbackBrief } from './fallback-brief'
+import { TranscriptOverflowError, writeWithFittingTranscript } from '../compaction/transcript-retry'
+import { FALLBACK_OVERFLOW_CAUSE, fallbackBriefOf, needsFallbackBrief } from './fallback-brief'
 import { ROTATE_INSTRUCTION } from './prompt'
 import { rotateArgs } from './spec'
 
@@ -34,6 +34,19 @@ const NOT_WORK: ReadonlySet<Event['type']> = new Set<Event['type']>([
 const hasWorkSince = (args: { events: readonly Event[]; seq: number }): boolean =>
   args.events.some((event) => event.seq > args.seq && !NOT_WORK.has(event.type))
 
+const rotationContentOf = (args: {
+  transcript: string
+  instructions?: string | undefined
+}): string =>
+  args.instructions === undefined
+    ? args.transcript
+    : `Rotation instructions: ${args.instructions}\n\n${args.transcript}`
+
+const rotationRequestCharsOf = (args: {
+  transcript: string
+  instructions?: string | undefined
+}): number => ROTATE_INSTRUCTION.length + rotationContentOf(args).length
+
 const handoffFrom = async ({
   model,
   origin,
@@ -49,10 +62,7 @@ const handoffFrom = async ({
   instructions?: string | undefined
   signal: AbortSignal
 }): Promise<{ text: string; finishReason: EFinishReason }> => {
-  const content =
-    instructions === undefined
-      ? transcript
-      : `Rotation instructions: ${instructions}\n\n${transcript}`
+  const content = rotationContentOf({ transcript, instructions })
   const result = await model.step({
     assembled: {
       system: [{ text: ROTATE_INSTRUCTION }],
@@ -95,27 +105,44 @@ export async function rotateNow(args: {
     return { kind: 'refused', reason: REFUSAL_ROTATE_UNCHANGED }
   }
   const fromSeq = boundary === undefined ? 0 : boundary.seq
-  const transcript = transcriptForWindow({
-    events,
-    fromSeq,
-    throughSeq: head.seq,
-    windowTokens: args.windowTokens ?? null,
-  })
-  const timeout = AbortSignal.timeout(ROTATE_TIMEOUT_MS)
-  const signal = args.signal === undefined ? timeout : AbortSignal.any([args.signal, timeout])
-  let written: Awaited<ReturnType<typeof handoffFrom>>
+  const carried = contextCarriedAcrossRotation(events)
+  const carriedChars = carried.reduce(
+    (total, draft) => (draft.type === 'context-loaded' ? total + draft.content.length : total),
+    0,
+  )
+  const model = args.model
+  let written: { text: string; finishReason: EFinishReason }
+  let overflowed: TranscriptOverflowError | undefined
   try {
-    written = await handoffFrom({
-      model: args.model,
-      origin: { eventId: head.id, seq: head.seq },
-      threadId: head.threadId,
-      transcript,
-      instructions: args.instructions,
-      signal,
-    })
+    written = (
+      await writeWithFittingTranscript({
+        events,
+        fromSeq,
+        throughSeq: head.seq,
+        windowTokens: args.windowTokens ?? null,
+        carriedChars,
+        requestCharsOf: (transcript) =>
+          rotationRequestCharsOf({ transcript, instructions: args.instructions }),
+        timeoutMs: ROTATE_TIMEOUT_MS,
+        signal: args.signal,
+        write: ({ transcript, signal }) =>
+          handoffFrom({
+            model,
+            origin: { eventId: head.id, seq: head.seq },
+            threadId: head.threadId,
+            transcript,
+            instructions: args.instructions,
+            signal,
+          }),
+      })
+    ).result
   } catch (failure) {
-    const detail = failure instanceof Error ? failure.message : String(failure)
-    return { kind: 'refused', reason: `${REFUSAL_ROTATE_FAILED}: ${detail}` }
+    if (!(failure instanceof TranscriptOverflowError)) {
+      const detail = failure instanceof Error ? failure.message : String(failure)
+      return { kind: 'refused', reason: `${REFUSAL_ROTATE_FAILED}: ${detail}` }
+    }
+    overflowed = failure
+    written = { text: '', finishReason: EFinishReason.Stop }
   }
   const fallback = needsFallbackBrief(written)
   const handoff = fallback
@@ -125,6 +152,11 @@ export async function rotateNow(args: {
         throughSeq: head.seq,
         finishReason: written.finishReason,
         instructions: args.instructions,
+        windowTokens: args.windowTokens ?? null,
+        carriedChars,
+        ...(overflowed === undefined
+          ? {}
+          : { cause: FALLBACK_OVERFLOW_CAUSE, charsPerToken: overflowed.charsPerToken }),
       })
     : written.text
   await args.append([
@@ -135,10 +167,10 @@ export async function rotateNow(args: {
       ...(args.auto === undefined ? {} : { auto: args.auto }),
       ...(args.inboxId === undefined ? {} : { inboxId: args.inboxId }),
     },
-    ...contextCarriedAcrossRotation(events),
+    ...carried,
   ])
   args.log?.(
-    `rotated from seq ${fromSeq} through ${head.seq}${fallback ? ` with a brief written without a model (${written.finishReason})` : ''}`,
+    `rotated from seq ${fromSeq} through ${head.seq}${fallback ? ` with a brief written without a model (${overflowed === undefined ? written.finishReason : 'the context overflowed'})` : ''}`,
   )
   return { kind: 'done' }
 }

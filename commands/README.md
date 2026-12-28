@@ -75,6 +75,14 @@ The native session commands. The API adds them to the command registry of every 
   summary of a transcript with the session's model, optionally after the operator message and reply
   that stay word for word. `/summarise` and the automatic summary both use it, and
   `SUMMARY_TIMEOUT_MS` (10 minutes) is its default deadline.
+- `writeWithFittingTranscript({events, fromSeq, throughSeq, windowTokens, carriedChars,
+  requestCharsOf, timeoutMs, signal, write})`: write from a transcript, and write again with a
+  smaller one when the provider refuses the request as too long. It learns the real characters per
+  token from the count in the error (or halves the budget), tries `TRANSCRIPT_OVERFLOW_ATTEMPTS`
+  times at most, and throws `TranscriptOverflowError` once they are spent. One deadline covers all
+  attempts; any other error, an abort and a timeout stop at once. `/summarise`, the automatic
+  summary and `rotateNow` use it.
+- `summaryRequestCharsOf({transcript, carried})`: the request size a summary attempt sends.
 - `rotateNow({model, visibleEvents, append, instructions, auto, inboxId, signal, log})`: ask the
   model for a handoff brief, then append one `rotated` event. A visible operator message or a
   visible `history-compacted` counts as content, so a thread whose request a summary covered still
@@ -82,9 +90,10 @@ The native session commands. The API adds them to the command registry of every 
   boundary itself, so the brief is written with the previous brief in view. The automatic rotation after a turn
   calls it too, and so does the pre-step relief of a running turn, which passes its abort `signal`.
   The brief prioritizes the operator's unanswered question. The optional instructions guide the brief, not the next task.
-  When the model returns an empty brief or its content filter blocks it, Atlas builds the brief
-  without a model: the instructions, the messages since the last rotation and the end of the
-  transcript. The rotation still happens.
+  When the model returns an empty brief, its content filter blocks it, or every attempt overflows
+  the context, Atlas builds the brief without a model: the instructions, the messages since the last
+  rotation and the end of the transcript, sized to the window so the new context fits. The rotation
+  still happens.
   A manual `/rotate` passes its `inboxId`, which lands on the event so it closes that command.
   After the `rotated` event it appends one `context-loaded` event for each current context block, so
   the blocks stay after the rotation. A `context-loaded` event alone does not count as work for a
@@ -94,7 +103,7 @@ The native session commands. The API adds them to the command registry of every 
 - A run while a sub-agent works appends one `rotation-pending` with the running agents, the
   caller's instructions and the manual command's `inboxId`, and the holder rotates once the last
   one ends.
-- `ROTATE_TIMEOUT_MS`: the 120-second limit on the model call.
+- `ROTATE_TIMEOUT_MS`: the 10-minute limit on the model call, covering every attempt.
 
 ### Resume a stopped turn
 

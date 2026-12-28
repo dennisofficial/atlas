@@ -4,12 +4,17 @@ import {
   SUMMARY_REFUSAL_NOTHING,
   summaryTargetOf,
   survivingRequestLines,
-  transcriptForWindow,
   type Event,
 } from '@dltech/atlas-core'
 
+import { writeWithFittingTranscript } from '../compaction/transcript-retry'
 import { summariseArgs } from './spec'
-import { SUMMARY_TIMEOUT_MS, withCarriedRequest, writeSummary } from './write'
+import {
+  SUMMARY_TIMEOUT_MS,
+  summaryRequestCharsOf,
+  withCarriedRequest,
+  writeSummary,
+} from './write'
 
 export { SUMMARY_TIMEOUT_MS }
 
@@ -51,19 +56,20 @@ export const summariseHandler: CommandHandler<unknown> = async ({
     visibility: visibility(),
     throughSeq,
   })
-  const transcript = transcriptForWindow({
-    events,
-    fromSeq,
-    throughSeq,
-    windowTokens: windowTokens?.() ?? null,
-    carriedChars: carried.join('\n').length,
-  })
   let summary: string
   try {
-    summary = withCarriedRequest({
-      summary: await writeSummary({ model, origin, threadId: last.threadId, transcript, carried }),
-      carried,
+    const written = await writeWithFittingTranscript({
+      events,
+      fromSeq,
+      throughSeq,
+      windowTokens: windowTokens?.() ?? null,
+      carriedChars: carried.join('\n').length,
+      requestCharsOf: (transcript) => summaryRequestCharsOf({ transcript, carried }),
+      timeoutMs: SUMMARY_TIMEOUT_MS,
+      write: ({ transcript, signal }) =>
+        writeSummary({ model, origin, threadId: last.threadId, transcript, carried, signal }),
     })
+    summary = withCarriedRequest({ summary: written.result, carried })
   } catch (failure) {
     const detail = failure instanceof Error ? failure.message : String(failure)
     return { kind: 'refused', reason: `${REFUSAL_SUMMARY_FAILED}: ${detail}` }
