@@ -50,6 +50,28 @@ const fakeCacheOf = (args: {
 })
 
 describe('AutoSummary on a record claimed from a checkpoint', () => {
+  it('does not load the record at a turn end when no summary is due', async () => {
+    const { plane } = await seeded(700, [100])
+    const cache = await RecordCache.load({ plane, threadId: THREAD })
+    let loads = 0
+    const summary = summaryOf({
+      cache: fakeCacheOf({
+        events: [],
+        ready: async () => {
+          loads += 1
+        },
+      }),
+      model: new ScriptedModel([{ text: 'the summary' }]),
+      appended: [],
+    })
+
+    await summary.settle({ used: 100_000, window: 1_000_000 })
+
+    expect(loads).toBe(0)
+    expect(summary.running()).toBe(false)
+    expect(() => cache.visibleRecords()).toThrow(WindowNotLoadedError)
+  }, 20_000)
+
   it('loads the lazy base before it reads the record', async () => {
     const { plane } = await seeded(700, [100])
     const cache = await RecordCache.load({ plane, threadId: THREAD })
