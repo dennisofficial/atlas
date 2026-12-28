@@ -8,6 +8,7 @@ keywords:
   - restore files
   - checkpoint
   - summarise
+  - summarize
   - summary
   - rotate
   - handoff
@@ -17,7 +18,7 @@ keywords:
   - go back
 ---
 
-Rewind takes the conversation back to one of your messages so you can send it again with a different wording. You choose whether the files come with it. To shrink the context, summarise part of the conversation or rotate to a fresh context. Only rotation leaves the full conversation visible.
+Rewind takes the conversation back to one of your messages so you can send it again with a different wording. You choose whether the files come with it. To shrink the context, summarize part of the conversation or rotate to a fresh context. A summary changes what the agent reads next, not what you see: the transcript keeps every message, and only a rewind removes messages from it.
 
 ## Rewind to a message
 
@@ -58,11 +59,12 @@ The model reads a limited window. Atlas shows how full it is with the context ri
 
 Automatic summaries keep the context small for you; two actions change what the agent reads next when you want to decide yourself:
 
-### Summarise
+### Summarize
 
-Choose **Summarise up to here** on one of your messages, or send `/summarise` to summarise everything before your last message. Everything before that point becomes one written summary.
+Choose **Summarize up to here** on one of your messages, or send `/summarise` to summarize everything before your last message. Everything before that point becomes one written summary.
 
-- The replaced rows leave the transcript and can no longer be rewound to.
+- The rows stay in the transcript, with the summary marker where the agent's own view begins. The agent reads the summary instead of them.
+- They can no longer be rewound to.
 - Files are left as they are.
 - The summary is written by the session's model, so it takes a model call.
 
@@ -78,7 +80,7 @@ The old transcript stays readable above the divider. You need new work in the th
 
 On by default. When a thread passes the size in **Settings → Agent** (400k tokens by default, capped at 70% of the model's window), Atlas summarizes the older part in the background while the agent keeps working. The newest part stays word for word, together with the agent's last reply and your latest message and the reply it answers. Atlas picks where to cut so that a new piece of work starts there; the classifier reads an outline of the thread and answers two questions per candidate point. Everything from the cut on stays exactly as it was.
 
-The summary lands between two steps or at a turn end, so it does not pause the agent, except when the next request would use 90% of the window: then that step waits for the summary and sends the request with it. Its row in the transcript says it was written automatically. Earlier summaries stay, and the next covers the next chapter, including the summary before it, which keeps speaking for what it already covers. A summary written at the end of a turn also holds the session open until it lands. If it fails, the history stays as it is and it is tried again once the context has grown by 5% of the window, at most 50k tokens.
+The summary lands between two steps or at a turn end, so it does not pause the agent, except when the next request would use 90% of the window: then that step waits for the summary and sends the request with it. Its row in the transcript says it was written automatically, and the messages it covers stay above that row. Each summary keeps its own place in the transcript. Earlier summaries stay, and the next covers the next chapter, including the summary before it, which keeps speaking for what it already covers. A summary written at the end of a turn also holds the session open until it lands. If it fails, the history stays as it is and it is tried again once the context has grown by 5% of the window, at most 50k tokens.
 
 ### Automatic rotation
 

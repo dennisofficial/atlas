@@ -184,7 +184,7 @@ describe('messageActionLabelOf', () => {
         EMessageAction.Summarise,
         EMessageAction.Remove,
       ].map(messageActionLabelOf),
-    ).toEqual(['Edit', 'Copy', 'Rewind to here', 'Summarise up to here', 'Remove'])
+    ).toEqual(['Edit', 'Copy', 'Rewind to here', 'Summarize up to here', 'Remove'])
   })
 })
 

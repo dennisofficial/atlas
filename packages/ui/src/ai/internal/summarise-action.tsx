@@ -5,7 +5,7 @@ import { ListCollapseIcon } from 'lucide-react'
 import { Button } from '#components/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip'
 
-export const SUMMARISE_LABEL = 'Summarise up to here'
+export const SUMMARISE_LABEL = 'Summarize up to here'
 
 export interface SummariseActions {
   onSummariseUpTo?: (() => void) | undefined

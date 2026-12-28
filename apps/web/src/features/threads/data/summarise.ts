@@ -12,7 +12,7 @@ export type SummariseCopy = { title: string; description: string }
 
 export function summariseCopyOf(pick: SummariseReach): SummariseCopy {
   return {
-    title: 'Summarise everything before this message?',
-    description: `The ${plural({ count: pick.messages, noun: 'earlier message' })} and every reply become one summary. Their rows leave the transcript and can no longer be rewound to. Files are left as they are.`,
+    title: 'Summarize everything before this message?',
+    description: `The ${plural({ count: pick.messages, noun: 'earlier message' })} and every reply become one summary. They stay in the transcript, but the agent reads only the summary and you cannot rewind to them. Files are left as they are.`,
   }
 }

@@ -4,7 +4,7 @@ type CommandWords = Readonly<{ running: string; afterTurn?: string }>
 
 const COMMAND_WORDS: Readonly<Record<string, CommandWords>> = {
   rewind: { running: 'Rewinding…', afterTurn: 'Rewind after this turn' },
-  summarise: { running: 'Summarising…', afterTurn: 'Summarise after this turn' },
+  summarise: { running: 'Summarizing…', afterTurn: 'Summarize after this turn' },
   rename: { running: 'Renaming…' },
 }
 

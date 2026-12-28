@@ -208,7 +208,7 @@ export function pointConsequence(args: { state: RewindState; index: number }): s
 export const VERB_LABEL: Readonly<Record<ERewindVerb, string>> = {
   [ERewindVerb.CodeAndChat]: REWIND_SCOPE_LABELS[ERewindScope.CodeAndChat].toLowerCase(),
   [ERewindVerb.ChatOnly]: REWIND_SCOPE_LABELS[ERewindScope.ChatOnly].toLowerCase(),
-  [ERewindVerb.SummariseUpTo]: 'summarise up to here',
+  [ERewindVerb.SummariseUpTo]: 'summarize up to here',
 }
 
 export function verbTally(args: { state: RewindState; verb: ERewindVerb }): string {

@@ -35,7 +35,7 @@ describe('the compaction divider', () => {
 
     try {
       const frame = setup.captureCharFrame()
-      expect(frame).toContain('context compacted   154 earlier entries summarised')
+      expect(frame).toContain('context compacted   154 earlier entries summarized')
       expect(frame).toContain('summary hidden')
       expect(frame).not.toContain('Notes to self')
     } finally {
@@ -65,7 +65,7 @@ describe('the compaction divider', () => {
 
     try {
       await setup.flush()
-      expect(setup.captureCharFrame()).toContain('1 earlier entry summarised')
+      expect(setup.captureCharFrame()).toContain('1 earlier entry summarized')
     } finally {
       await teardown(setup)
     }
@@ -80,7 +80,7 @@ describe('the compaction divider', () => {
     try {
       await setup.flush()
       expect(setup.captureCharFrame()).toContain(
-        'context compacted automatically   154 earlier entries summarised',
+        'context compacted automatically   154 earlier entries summarized',
       )
     } finally {
       await teardown(setup)

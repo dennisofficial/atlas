@@ -15,7 +15,7 @@ const RULE_CHARACTER = '─'
 const OPEN_HINT = 'summary hidden'
 
 const summarised = (count: number): string =>
-  count === 1 ? '1 earlier entry summarised' : `${count} earlier entries summarised`
+  count === 1 ? '1 earlier entry summarized' : `${count} earlier entries summarized`
 
 export function CompactedBlock(props: {
   text: string

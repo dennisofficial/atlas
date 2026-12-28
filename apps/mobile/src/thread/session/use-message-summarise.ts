@@ -46,7 +46,7 @@ export const useMessageSummarise = (args: {
           track({
             name: 'summarise',
             request: () => requestSummarise({ api, sessionId, throughSeq: pick.throughSeq }),
-          }).catch(() => onNotice('Summarise failed. Try again.'))
+          }).catch(() => onNotice('Summarize failed. Try again.'))
         },
       },
     ])
