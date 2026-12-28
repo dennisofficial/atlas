@@ -83,7 +83,7 @@ when the app is not signed and notarized. Rejected.
 (<https://www.electronjs.org/docs/latest/tutorial/notifications>). A service worker can run, but there
 is no `PushManager`, so no subscription and no push service. Confirmed: not an option.
 
-**APNs is in Electron itself.** Electron 45.2.3 (pinned at `apps/mac/package.json:27`) ships the
+**APNs is in Electron itself.** Electron 45.3.2 (pinned at `apps/mac/package.json:30`) ships the
 `pushNotifications` main-process module: `pushNotifications.registerForAPNSNotifications()` resolves
 with the device token, and `received-apns-notification` carries `userInfo` while the app runs
 (<https://www.electronjs.org/docs/latest/api/push-notifications>). An alert push is drawn by macOS
