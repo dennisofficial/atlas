@@ -3,6 +3,8 @@ import { describe, expect, it } from 'bun:test'
 import { ESplitKind, type SplitPoint } from '../split-window'
 import {
   excerptOf,
+  factsLineOf,
+  SPLIT_FACTS_MIN_LIMIT,
   SPLIT_STATE_BUDGET_CHARS,
   splitBatchesOf,
   splitQuestionsOf,
@@ -41,6 +43,57 @@ describe('splitStateOf', () => {
     }))
 
     expect(splitStateOf(points).length).toBeLessThanOrEqual(SPLIT_STATE_BUDGET_CHARS + 1_000)
+  })
+})
+
+describe('excerptOf at a zero limit', () => {
+  it('keeps none of a long text, instead of all of it', () => {
+    expect(excerptOf('a'.repeat(100), 0)).toBe(' … ')
+    expect(excerptOf('a'.repeat(100), 1)).toBe(' … ')
+  })
+})
+
+describe('the work since the last point', () => {
+  const facts = {
+    edits: 3,
+    commands: 12,
+    reads: 4,
+    agents: 1,
+    gapMinutes: 42,
+    tasks: '2 of 5 done, now: ship the split',
+  }
+
+  it('says what happened, how long it took and where the task list stood', () => {
+    expect(factsLineOf(facts)).toBe(
+      'Work since the last point: 3 edits, 12 commands, 4 reads, 1 agents started; 42 minutes passed; task list: 2 of 5 done, now: ship the split',
+    )
+  })
+
+  it('leaves out a short gap and an absent task list', () => {
+    expect(factsLineOf({ ...facts, gapMinutes: 5, tasks: undefined })).toBe(
+      'Work since the last point: 3 edits, 12 commands, 4 reads, 1 agents started',
+    )
+  })
+
+  it('appears in the outline when the point has room', () => {
+    const state = splitStateOf([{ ...point({ seq: 4, label: 1, kind: ESplitKind.Turn }), facts }])
+
+    expect(state).toContain('Work since the last point: 3 edits')
+  })
+
+  it('stays out of the outline when the budget leaves no room for it', () => {
+    const points = Array.from({ length: 400 }, (_, index) => ({
+      ...point({ seq: index + 1, label: index + 1, kind: ESplitKind.Turn }),
+      percent: 50,
+      before: 'b'.repeat(5_000),
+      facts: { ...facts, tasks: undefined },
+    }))
+
+    const state = splitStateOf(points)
+
+    expect(state.length).toBeLessThanOrEqual(SPLIT_STATE_BUDGET_CHARS)
+    expect(state).not.toContain('Work since the last point')
+    expect(SPLIT_FACTS_MIN_LIMIT).toBeGreaterThan(0)
   })
 })
 

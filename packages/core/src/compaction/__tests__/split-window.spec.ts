@@ -202,6 +202,55 @@ describe('splitWindowOf', () => {
     ).toEqual([1, 2])
   })
 
+  it('says what work the events between two points did', () => {
+    const events = eventsOf([
+      reply(200),
+      { type: 'tool-called', name: 'edit', callId: toCallId('call-1'), ordinal: 0 },
+      { type: 'tool-result', name: 'edit', callId: toCallId('call-1'), output: 'ok' },
+      { type: 'tool-called', name: 'read', callId: toCallId('call-2'), ordinal: 0 },
+      { type: 'tool-result', name: 'read', callId: toCallId('call-2'), output: 'ok' },
+      { type: 'tool-called', name: 'bash', callId: toCallId('call-3'), ordinal: 0 },
+      { type: 'tool-result', name: 'bash', callId: toCallId('call-3'), output: 'ok' },
+      said('next please'),
+    ])
+    const spaced = events.map((event, index) => ({
+      ...event,
+      at: new Date(Date.parse('2026-01-01T00:00:00.000Z') + index * 120_000).toISOString(),
+    }))
+    const facts = splitWindowOf(spaced).points.findLast(
+      (point) => point.kind === ESplitKind.Message,
+    )?.facts
+
+    expect(facts).toMatchObject({ edits: 1, commands: 1, reads: 1, agents: 0 })
+    expect(facts?.gapMinutes).toBeGreaterThan(0)
+  })
+
+  it('carries the task list the agent last wrote into the points after it', () => {
+    const events = eventsOf([
+      said('go'),
+      {
+        type: 'tool-called',
+        name: 'task_write',
+        callId: toCallId('call-1'),
+        ordinal: 0,
+        input: {
+          tasks: [
+            { text: 'read the parser', status: 'completed' },
+            { text: 'ship the split', status: 'in_progress' },
+          ],
+        },
+      },
+      { type: 'tool-result', name: 'task_write', callId: toCallId('call-1'), output: 'ok' },
+      reply(200),
+      said('carry on'),
+    ])
+    const facts = splitWindowOf(events).points.findLast(
+      (point) => point.kind === ESplitKind.Message,
+    )?.facts
+
+    expect(facts?.tasks).toBe('1 of 2 done, now: ship the split')
+  })
+
   it('numbers the points oldest first so a question can name one', () => {
     const window = splitWindowOf(eventsOf([reply(400), said('one'), reply(400), said('two')]))
 

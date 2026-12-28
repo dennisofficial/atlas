@@ -1,4 +1,15 @@
 import { ELane } from '../context/envelope'
+import {
+  factsOf,
+  gapMinutesOf,
+  NO_WORK,
+  plusWork,
+  taskListOf,
+  workOf,
+  type SplitFacts,
+  type SplitWork,
+  type TaskList,
+} from './split-facts'
 import { EMessageOrigin, saidBy } from '../events/body'
 import type { RecordEvent } from '../record/event'
 
@@ -21,6 +32,8 @@ export const NOTICE_TYPES: ReadonlySet<RecordEvent['type']> = new Set<RecordEven
   'run-event',
 ])
 
+export type { SplitFacts }
+
 export type SplitPoint = {
   label: number
   seq: number
@@ -30,6 +43,7 @@ export type SplitPoint = {
   before: string
   arrived: string
   next: string
+  facts?: SplitFacts | undefined
   toolOnly?: boolean | undefined
 }
 
@@ -167,6 +181,7 @@ type Staged = {
   lastRequest: string
   before: string
   percent: number
+  facts: SplitFacts
 }
 
 export function splitWindowOf(events: readonly RecordEvent[]): SplitWindow {
@@ -181,13 +196,34 @@ export function splitWindowOf(events: readonly RecordEvent[]): SplitWindow {
   let running = 0
   let lastRequest = ''
   let before = ''
+  let lastReplyAt: string | undefined
   let replies = 0
+  let work: SplitWork = NO_WORK
+  let tasks: TaskList | undefined
   const staged: Staged[] = []
+  const reset = (): void => {
+    work = NO_WORK
+  }
 
   for (const event of window) {
     const percent = weight === 0 ? 0 : Math.round((100 * running) / weight)
-    const push = (kind: ESplitKind, arrived: string): void =>
-      void staged.push({ event, kind, arrived, lastRequest, before, percent })
+    const push = (kind: ESplitKind, arrived: string): void => {
+      const toolOnly = kind === ESplitKind.Step && event.type === 'tool-called'
+      staged.push({
+        event,
+        kind,
+        arrived,
+        lastRequest,
+        before,
+        percent,
+        facts: factsOf({
+          work,
+          gapMinutes: gapMinutesOf({ at: event.at, lastReplyAt }),
+          tasks,
+        }),
+      })
+      if (!toolOnly) reset()
+    }
     if (isOperatorMessage(event) && event.type === 'user-said') {
       push(ESplitKind.Message, event.text)
       lastRequest = event.text
@@ -200,11 +236,14 @@ export function splitWindowOf(events: readonly RecordEvent[]): SplitWindow {
     } else if (event.type === 'tool-called') {
       push(ESplitKind.Step, '')
     }
+    work = plusWork(work, workOf(event))
+    tasks = taskListOf(event) ?? tasks
     const reply = event.type === 'assistant-said' ? assistantReplyOf(event) : ''
     if (reply !== '') {
       if (replies > 0) push(ESplitKind.Step, '')
       replies += 1
       before = reply
+      lastReplyAt = event.at
     }
     running += eventWeightOf(event)
   }
@@ -218,6 +257,7 @@ export function splitWindowOf(events: readonly RecordEvent[]): SplitWindow {
     before: point.before,
     arrived: point.arrived,
     next: nextReplyOf({ window, seq: point.event.seq }),
+    facts: point.facts,
     ...(point.kind === ESplitKind.Step && point.event.type === 'tool-called'
       ? { toolOnly: true }
       : {}),

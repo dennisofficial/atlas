@@ -1,4 +1,4 @@
-import { bandPointsOf, ESplitKind, type SplitPoint } from './split-window'
+import { bandPointsOf, ESplitKind, type SplitFacts, type SplitPoint } from './split-window'
 import { distanceFromMiddle } from './split-choice'
 
 export const SPLIT_TIMEOUT_MS = 2_000
@@ -27,17 +27,33 @@ export function excerptOf(text: string, limit: number): string {
   if (flatText.length <= limit) return flatText
   const head = Math.floor(limit * 0.55)
   const tail = Math.floor(limit * 0.4)
-  return `${flatText.slice(0, head)} … ${flatText.slice(-tail)}`
+  return `${head === 0 ? '' : flatText.slice(0, head)} … ${tail === 0 ? '' : flatText.slice(-tail)}`
 }
+
+export const SPLIT_FACTS_CHARS = 140
+
+export function factsLineOf(facts: SplitFacts): string {
+  const parts = [
+    `${facts.edits} edits, ${facts.commands} commands, ${facts.reads} reads, ${facts.agents} agents started`,
+    facts.gapMinutes >= 20 ? `${facts.gapMinutes} minutes passed` : '',
+    facts.tasks === undefined ? '' : `task list: ${excerptOf(facts.tasks, SPLIT_FACTS_CHARS)}`,
+  ].filter((part) => part !== '')
+  return `Work since the last point: ${parts.join('; ')}`
+}
+
+export const SPLIT_FACTS_MIN_LIMIT = 60
 
 const pointLine = (point: SplitPoint, label: number, limit: number): string =>
   [
     `[${label}]`,
+    ...(point.facts === undefined || limit < SPLIT_FACTS_MIN_LIMIT
+      ? []
+      : [factsLineOf(point.facts)]),
     `Agent, just before: ${point.before === '' ? '(nothing)' : excerptOf(point.before, limit)}`,
     `${WHAT_ARRIVED[point.kind]}${point.arrived === '' ? '.' : `: ${excerptOf(point.arrived, limit)}`}`,
   ].join('\n')
 
-const POINT_OVERHEAD_CHARS = 80
+const POINT_OVERHEAD_CHARS = 240
 
 const pointLimitOf = (count: number): number =>
   Math.max(
