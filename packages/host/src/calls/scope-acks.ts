@@ -1,5 +1,6 @@
-import type { LogPort } from '@dltech/atlas-observability'
+import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
+import { scopeKey } from './call-scope'
 import { ProtocolViolationError, ReadyTimeoutError } from './errors'
 import type { DaemonLink } from './link'
 import type { CallTimers } from './remote-calls'
@@ -34,6 +35,21 @@ export class ScopeAcks {
     } finally {
       this.args.timers.clearTimeout(timer)
     }
+  }
+
+  ackWhenSettled(args: {
+    key: string
+    callerAcks?: boolean | undefined
+    handedOff: boolean
+  }): void {
+    if (args.callerAcks === true || args.handedOff || scopeKey() !== undefined) return
+    void this.ack({ key: args.key }).catch((error: unknown) => {
+      this.args.log?.warn({
+        source: 'calls.ack',
+        message: `the ack of ${args.key} failed`,
+        ...logFieldsOf({ error }),
+      })
+    })
   }
 
   async scope(args: { scopeKey: string; count?: number | undefined }): Promise<void> {

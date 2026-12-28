@@ -32,3 +32,4 @@ export {
   type RegisteredOp,
 } from './group'
 export { deadlineMessage, invokeOp } from './results'
+export { CALL_RETENTION, type CallRetention } from './call-retention'

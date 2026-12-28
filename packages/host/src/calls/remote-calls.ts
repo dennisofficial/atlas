@@ -196,6 +196,7 @@ export class RemoteCalls {
     attachOnly?: boolean | undefined
     detachOnHandoff?: boolean | undefined
     replayed?: boolean | undefined
+    callerAcks?: boolean | undefined
   }): Promise<CallResult> {
     const called = this.state.invoke(args)
     called.catch(() => undefined)

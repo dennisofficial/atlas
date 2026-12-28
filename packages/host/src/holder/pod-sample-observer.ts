@@ -201,7 +201,7 @@ export class PodSampleObserver {
   private async invoke(op: 'metrics.subscribe' | 'metrics.unsubscribe'): Promise<boolean> {
     const key = newKey()
     try {
-      const result = await this.args.remoteCalls.invoke({ key, op: { op } })
+      const result = await this.args.remoteCalls.invoke({ key, op: { op }, callerAcks: true })
       await this.args.remoteCalls.ack({ key })
       if (result.status !== 'ok' || result.op !== op) {
         this.warnOnce(`the pod did not ${op} for the resource samples`)

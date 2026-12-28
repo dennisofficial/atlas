@@ -13,12 +13,17 @@ import { join } from 'node:path'
 
 import { markDiskFull } from './disk-full-mark'
 
-import { type CallJournal, type CallStore, parseCallJournal } from '@dltech/atlas-protocol/engine'
+import {
+  CALL_RETENTION,
+  type CallJournal,
+  type CallStore,
+  parseCallJournal,
+} from '@dltech/atlas-protocol/engine'
 
-const DEFAULT_MAX_AGE_MS = 60 * 60 * 1000
-const DEFAULT_MAX_BYTES = 256 * 1024 * 1024
+const PRUNE_STAT_LIMIT = 32
+const PRUNE_REMOVE_LIMIT = 8
 
-type CallEntry = { dir: string; name: string; mtimeMs: number; bytes: number }
+export type CallEntry = { dir: string; name: string; mtimeMs: number; bytes: number }
 
 const isMissing = (error: unknown): boolean =>
   error instanceof Error && 'code' in error && error.code === 'ENOENT'
@@ -102,6 +107,48 @@ export const writeWithReserve = async (args: {
 
 const removeDir = (dir: string): Promise<void> => rm(dir, { recursive: true, force: true })
 
+const eachWithin = async <T>(args: {
+  items: readonly T[]
+  limit: number
+  work(item: T): Promise<void>
+}): Promise<void> => {
+  let next = 0
+  const workers = Array.from({ length: Math.min(args.limit, args.items.length) }, async () => {
+    for (;;) {
+      const index = next
+      next += 1
+      if (index >= args.items.length) return
+      const item = args.items[index]
+      if (item === undefined) return
+      await args.work(item)
+    }
+  })
+  await Promise.all(workers)
+}
+
+export const doomedOf = (args: {
+  entries: readonly CallEntry[]
+  cutoff: number
+  maxBytes: number
+}): readonly CallEntry[] => {
+  const doomed: CallEntry[] = []
+  let total = 0
+  let overBudget = false
+  for (const [index, entry] of args.entries.entries()) {
+    const keep =
+      entry.mtimeMs >= args.cutoff &&
+      !overBudget &&
+      (index === 0 || total + entry.bytes <= args.maxBytes)
+    if (keep) {
+      total += entry.bytes
+      continue
+    }
+    if (entry.mtimeMs >= args.cutoff) overBudget = true
+    doomed.push(entry)
+  }
+  return doomed
+}
+
 export class DiskCallStore implements CallStore {
   constructor(
     private readonly home: string,
@@ -112,30 +159,42 @@ export class DiskCallStore implements CallStore {
     return join(this.home, 'calls', key)
   }
 
-  async prune(): Promise<void> {
+  async prune(args: { isLive?: ((key: string) => boolean) | undefined } = {}): Promise<void> {
     const root = join(this.home, 'calls')
     await mkdir(root, { recursive: true })
-    const cutoff = Date.now() - (this.limits.maxAgeMs ?? DEFAULT_MAX_AGE_MS)
-    const maxBytes = this.limits.maxBytes ?? DEFAULT_MAX_BYTES
+    const cutoff = Date.now() - (this.limits.maxAgeMs ?? CALL_RETENTION.maxAgeMs)
+    const maxBytes = this.limits.maxBytes ?? CALL_RETENTION.maxBytes
     const names = (await readdir(root, { withFileTypes: true }))
       .filter((dirent) => dirent.isDirectory())
       .map((dirent) => dirent.name)
-    const found = await Promise.all(names.map((name) => entryOf({ dir: join(root, name), name })))
-    const entries = found
-      .filter((entry) => entry !== undefined)
-      .sort((a, b) => b.mtimeMs - a.mtimeMs || (a.name < b.name ? -1 : 1))
-    let total = 0
-    let overBudget = false
-    for (const [index, entry] of entries.entries()) {
-      const keep =
-        entry.mtimeMs >= cutoff && !overBudget && (index === 0 || total + entry.bytes <= maxBytes)
-      if (keep) {
-        total += entry.bytes
-        continue
-      }
-      if (entry.mtimeMs >= cutoff) overBudget = true
-      await removeDir(entry.dir)
-    }
+    const entries: CallEntry[] = []
+    await eachWithin({
+      items: names,
+      limit: PRUNE_STAT_LIMIT,
+      work: async (name) => {
+        const entry = await entryOf({ dir: join(root, name), name })
+        if (entry !== undefined) entries.push(entry)
+      },
+    })
+    entries.sort((a, b) => b.mtimeMs - a.mtimeMs || (a.name < b.name ? -1 : 1))
+    const doomed = doomedOf({ entries, cutoff, maxBytes })
+    await eachWithin({
+      items: doomed,
+      limit: PRUNE_REMOVE_LIMIT,
+      work: (entry) => this.removeIfIdle({ entry, isLive: args.isLive }),
+    })
+  }
+
+  private async removeIfIdle(args: {
+    entry: CallEntry
+    isLive?: ((key: string) => boolean) | undefined
+  }): Promise<void> {
+    if (args.isLive?.(args.entry.name) === true) return
+    const again = await entryOf({ dir: args.entry.dir, name: args.entry.name })
+    if (again === undefined) return
+    if (again.mtimeMs !== args.entry.mtimeMs || again.bytes !== args.entry.bytes) return
+    if (args.isLive?.(args.entry.name) === true) return
+    await removeDir(args.entry.dir)
   }
 
   async readState(args: { key: string }): Promise<CallJournal | undefined> {

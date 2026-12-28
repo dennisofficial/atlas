@@ -66,7 +66,7 @@ export const parseCallJournal = (value: unknown): CallJournal | undefined => {
 }
 
 export type CallStore = {
-  prune(): Promise<void>
+  prune(args?: { isLive?: ((key: string) => boolean) | undefined }): Promise<void>
   readState(args: { key: string }): Promise<CallJournal | undefined>
   writeState(args: { key: string; journal: CallJournal }): Promise<void>
   appendOutput(args: { key: string; bytes: Uint8Array }): Promise<void>

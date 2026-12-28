@@ -10,6 +10,7 @@ const call = async (args: { calls: RemoteCalls; op: CallOp }): Promise<OkCallRes
   const result = await args.calls.invoke({
     key,
     op: args.op,
+    callerAcks: true,
     signal: AbortSignal.timeout(CALL_DEADLINE_MS),
   })
   await args.calls.ack({ key }).catch(() => undefined)

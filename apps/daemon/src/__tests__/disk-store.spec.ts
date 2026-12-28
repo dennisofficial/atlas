@@ -131,6 +131,40 @@ describe('DiskCallStore', () => {
     })
   })
 
+  it('skips a stale record the ledger still holds', async () => {
+    await withHome(async (home) => {
+      const store = new DiskCallStore(home, { maxAgeMs: 60_000 })
+      await store.prune()
+      await seed({ store, home, key: 'adopted', outputSize: 4, ageMs: 120_000 })
+      await seed({ store, home, key: 'gone', outputSize: 4, ageMs: 120_000 })
+
+      await store.prune({ isLive: (key) => key === 'adopted' })
+
+      expect(keysOf(home)).toEqual(['adopted'])
+    })
+  })
+
+  it('skips a record a new call rewrites while the sweep walks the directory', async () => {
+    await withHome(async (home) => {
+      const store = new DiskCallStore(home, { maxAgeMs: 60_000 })
+      await store.prune()
+      await seed({ store, home, key: 'rewritten', outputSize: 4, ageMs: 120_000 })
+
+      await store.prune({
+        isLive: (key) => {
+          if (key === 'rewritten') {
+            const now = new Date()
+            writeFileSync(join(home, 'calls', key, 'state.json'), JSON.stringify(doneJournal(4)))
+            utimesSync(join(home, 'calls', key, 'state.json'), now, now)
+          }
+          return false
+        },
+      })
+
+      expect(keysOf(home)).toEqual(['rewritten'])
+    })
+  })
+
   it('keeps the newest entry even when it alone exceeds the budget', async () => {
     await withHome(async (home) => {
       const store = new DiskCallStore(home, { maxBytes: 10 })

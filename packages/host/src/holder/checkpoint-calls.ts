@@ -12,6 +12,7 @@ export const checkpointCallOf = async (args: {
     return await args.remoteCalls.invoke({
       key,
       op: args.op,
+      callerAcks: true,
       ...(args.signal === undefined ? {} : { signal: args.signal }),
     })
   } catch {

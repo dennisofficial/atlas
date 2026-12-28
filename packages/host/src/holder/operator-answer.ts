@@ -98,7 +98,7 @@ export const operatorAnswersOf = (args: OperatorAnswersArgs): OperatorAnswerInta
   }): Promise<CallResult> => {
     const key = `operator:${args.sessionId}:${fileNameOf(params.call.callId)}:${params.op.op}`
     params.keys.push(key)
-    return args.calls.invoke({ key, op: params.op })
+    return args.calls.invoke({ key, op: params.op, callerAcks: true })
   }
 
   const ackAll = async (keys: readonly string[]): Promise<void> => {
