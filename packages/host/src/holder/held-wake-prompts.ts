@@ -4,27 +4,34 @@ import type { TurnWake } from './held-turn-wake'
 
 export type PromptWaiter = (queuedAt: string) => void
 
+const AWAITS_PROMPT: readonly ETurnStatus[] = [ETurnStatus.Completed, ETurnStatus.Idle]
+
 export class WakePrompts {
   private waiter: PromptWaiter | undefined
-  private takenAt: string | undefined
+  private taken: string | undefined
   onWanted: (() => void) | undefined
 
   get waiting(): PromptWaiter | undefined {
     return this.waiter
   }
 
-  offer(args: { queuedAt: string | undefined; waitingAtRead: PromptWaiter | undefined }): void {
+  offer(args: {
+    promptIds: readonly number[]
+    queuedAt: string | undefined
+    waitingAtRead: PromptWaiter | undefined
+  }): void {
     const { waiter } = this
-    if (waiter === undefined || args.queuedAt === undefined) return
+    if (waiter === undefined || args.queuedAt === undefined || args.promptIds.length === 0) return
     if (args.waitingAtRead !== waiter) return
-    if (args.queuedAt === this.takenAt) return
-    this.takenAt = args.queuedAt
+    const offered = args.promptIds.join(',')
+    if (offered === this.taken) return
+    this.taken = offered
     waiter(args.queuedAt)
   }
 
   reset(): void {
     this.waiter = undefined
-    this.takenAt = undefined
+    this.taken = undefined
   }
 
   async nextBefore(settled: Promise<unknown>): Promise<string | undefined> {
@@ -50,7 +57,7 @@ export const enterWhileWaking = async (args: {
 }): Promise<TurnOutcome> => {
   const { entry, wake, prompts } = args
   let outcome = await enterThread(entry)
-  while (wake.inFlight && outcome.status === ETurnStatus.Completed) {
+  while (wake.inFlight && AWAITS_PROMPT.includes(outcome.status)) {
     const queuedAt = await prompts.nextBefore(wake.settled)
     if (queuedAt === undefined || entry.signal.aborted) return outcome
     outcome = await enterThread({ ...entry, resume: false, queuedAt })

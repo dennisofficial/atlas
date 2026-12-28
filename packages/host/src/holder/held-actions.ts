@@ -172,7 +172,8 @@ export class HeldActions {
         return
       }
       case EHeldAction.Wait: {
-        if (turnRunning && snapshot.promptWaiting) wakePrompts.offer({ queuedAt, waitingAtRead })
+        const { waitingPromptIds: promptIds } = snapshot
+        if (turnRunning) wakePrompts.offer({ promptIds, queuedAt, waitingAtRead })
         if (rotationPending) {
           this.args.takeOverFirstStep({ action: EFirstAction.Wait, ...waiting })
         }

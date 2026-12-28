@@ -1,91 +1,12 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 
-import { EAgentStatus, inboxEventPayloadOf, toThreadId, type ModelPort } from '@dltech/atlas-core'
-import { ScriptedModel, type ScriptedModelStep } from '@dltech/atlas-agent/testing'
-import { createInMemoryDaemon } from '@dltech/atlas-protocol/testing'
+import { EAgentStatus, inboxEventPayloadOf, toThreadId } from '@dltech/atlas-core'
+import type { ScriptedModelStep } from '@dltech/atlas-agent/testing'
 
-import { ELastWake, type PrepareResult } from '../ports'
-import {
-  flushUntil,
-  makeRig,
-  postAndRun,
-  SANDBOX,
-  SECRET,
-  seedSession,
-  SESSION,
-  type HolderRig,
-} from './holder-rig'
-
-const WATCH = {
-  provider: 'agent37',
-  instanceId: async () => 'inst-1',
-  sleptForMs: async () => undefined,
-  lastWake: () => ELastWake.Ok,
-  wakeStartedAtMs: () => undefined,
-}
+import { flushUntil, postAndRun, SESSION, type HolderRig } from './holder-rig'
+import { countOf, PING_KEY, wakingRig } from './waking-rig'
 
 const REFUSED = 'agent37 never answered'
-
-class CountedModel implements ModelPort {
-  calls = 0
-  gate: Promise<void> | undefined
-
-  constructor(private readonly inner: ModelPort) {}
-
-  get identity(): ModelPort['identity'] {
-    return this.inner.identity
-  }
-
-  step: ModelPort['step'] = async (step) => {
-    this.calls += 1
-    await this.gate
-    return await this.inner.step(step)
-  }
-}
-
-const countOf = async (rig: HolderRig, type: string): Promise<number> =>
-  (await rig.events()).filter((event) => event.type === type).length
-
-const preparedRig = async (): Promise<HolderRig> => {
-  const rig = await makeRig({ script: [{ text: 'prepared' }] })
-  await seedSession(rig)
-  await rig.holder.start()
-  await postAndRun(rig, 'prepare it')
-  if (!(await flushUntil({ check: async () => (await countOf(rig, 'turn-ended')) === 1 })))
-    throw new Error('the first turn never ended')
-  await rig.holder.drain()
-  return rig
-}
-
-const wakingRig = async (script: readonly ScriptedModelStep[]) => {
-  const first = await preparedRig()
-  const wake = Promise.withResolvers<PrepareResult>()
-  const linked = Promise.withResolvers<void>()
-  const model = new CountedModel(new ScriptedModel(script))
-  const rig = await makeRig({
-    plane: first.plane,
-    store: first.store,
-    bus: first.bus,
-    clock: first.clock,
-    daemon: await createInMemoryDaemon({ version: 'test', sandboxName: SANDBOX, secret: SECRET }),
-    model: () => model,
-    sandboxWake: WATCH,
-    connectGate: linked.promise,
-    prepare: async () => {
-      const result = await wake.promise
-      linked.resolve()
-      return result
-    },
-  })
-  await rig.holder.start()
-  const settle = async (result: PrepareResult): Promise<void> => {
-    wake.resolve(result)
-    await rig.flush()
-  }
-  const answers = (count: number): Promise<boolean> =>
-    flushUntil({ check: async () => (await countOf(rig, 'assistant-said')) === count })
-  return { rig, model, settle, answers }
-}
 
 const holdNextInboxRead = (rig: HolderRig) => {
   const { plane } = rig
@@ -178,6 +99,45 @@ describe('a prompt posted after the answer while the sandbox still wakes', () =>
     await settle({ ok: true })
     expect(await countOf(rig, 'user-said')).toBe(4)
     expect(model.calls).toBe(3)
+  }, 15_000)
+
+  it('takes two prompts posted in the same millisecond, one after the other', async () => {
+    const { rig, model, settle, answers } = await answeredWhileWaking([
+      { text: 'one' },
+      { text: 'two' },
+      { text: 'three' },
+    ])
+
+    await postAndRun(rig, 'second')
+    expect(await answers(3)).toBe(true)
+    await postAndRun(rig, 'third')
+    expect(await answers(4)).toBe(true)
+    expect(await countOf(rig, 'turn-ended')).toBe(1)
+
+    await settle({ ok: true })
+    expect(await countOf(rig, 'user-said')).toBe(4)
+    expect(model.calls).toBe(3)
+  }, 15_000)
+
+  it('takes a prompt posted after a text command of the same wake', async () => {
+    const { rig, model, settle, answers } = await answeredWhileWaking([
+      { text: 'one' },
+      { text: 'two' },
+    ])
+    const pinged = async (): Promise<boolean> =>
+      (await rig.events()).some((event) => event.key === PING_KEY)
+
+    await postAndRun(rig, '/ping hi')
+    expect(await flushUntil({ check: pinged })).toBe(true)
+    expect(model.calls).toBe(1)
+    rig.clock.advance(100)
+    await postAndRun(rig, 'second')
+    expect(await answers(3)).toBe(true)
+    expect(await countOf(rig, 'turn-ended')).toBe(1)
+
+    await settle({ ok: true })
+    expect(await countOf(rig, 'user-said')).toBe(3)
+    expect(model.calls).toBe(2)
   }, 15_000)
 
   it('runs no further model call when nothing was posted', async () => {
