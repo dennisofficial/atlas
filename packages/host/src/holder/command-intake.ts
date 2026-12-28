@@ -215,10 +215,7 @@ export class CommandIntake {
       return
     }
     if (resolved.handler === undefined) {
-      await this.refuse({
-        inboxId: entry.inboxId,
-        reason: missingHandlerReason(resolved.command),
-      })
+      await this.refuse({ inboxId: entry.inboxId, reason: missingHandlerReason(resolved.command) })
       return
     }
     const parsed = resolved.command.spec.args.safeParse(payloadOf(entry.payload))
