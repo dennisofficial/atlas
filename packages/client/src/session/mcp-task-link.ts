@@ -42,6 +42,9 @@ export const MCP_TASK_LINK_UNOPENED = 'The page opens in your browser. The agent
 
 export const MCP_TASK_LINK_OPENED = 'Answer on the page. The agent continues by itself.'
 
+export const MCP_TASK_LINK_LOOKALIKE =
+  'Check this address with care. It uses special characters that can imitate another site.'
+
 export const MCP_TASK_LINK_DECLINING = 'Declining…'
 
 export const MCP_TASK_LINK_DECLINE_FAILED = "Couldn't decline. Try again."
@@ -56,6 +59,14 @@ const ERROR_OF_STEP: Partial<Record<EMcpTaskLinkStep, string>> = {
   [EMcpTaskLinkStep.DeclineFailed]: MCP_TASK_LINK_DECLINE_FAILED,
   [EMcpTaskLinkStep.OpenFailed]: MCP_TASK_LINK_OPEN_FAILED,
   [EMcpTaskLinkStep.BrowserFailed]: MCP_TASK_LINK_BROWSER_FAILED,
+}
+
+const canImitate = (host: string): boolean =>
+  host.split('.').some((label) => label.startsWith('xn--'))
+
+const noteOf = (card: McpTaskLinkCard): string => {
+  if (card.opened) return MCP_TASK_LINK_OPENED
+  return canImitate(card.host) ? MCP_TASK_LINK_LOOKALIKE : MCP_TASK_LINK_UNOPENED
 }
 
 export const mcpTaskLinkCardsOf = (
@@ -87,7 +98,7 @@ export const mcpTaskLinkViewOf = (args: {
     title: `${args.card.server} needs you to open a page`,
     openLabel: args.card.opened ? 'Open again' : 'Open page',
     declineLabel: busy ? MCP_TASK_LINK_DECLINING : 'Decline',
-    note: args.card.opened ? MCP_TASK_LINK_OPENED : MCP_TASK_LINK_UNOPENED,
+    note: noteOf(args.card),
     error: ERROR_OF_STEP[args.step],
     busy,
   }

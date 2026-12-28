@@ -58,7 +58,7 @@ Connects a session to the MCP servers that the operator configures in Atlas Clou
 ### Follow a server-side task
 
 - `modernServerOf({ server, url, headers, token, timeoutMs? })`: the modern probe — the discover result, the tools, the instructions and the server info.
-- `modernCallOf(args)`: a call through `tasks.callTool`; answers `{ kind: 'result' }` or `{ kind: 'task' }` with the server task id and its cadence. `modernPlainCallOf(args)` calls without the tasks extension.
+- `modernCallOf(args)`: a call through `tasks.callTool`; answers `{ kind: 'result' }` or `{ kind: 'task' }` with the server task id and its cadence. It declares `elicitation.url`, and calls again without it when the server asks inside the call. `modernPlainCallOf(args)` calls without the tasks extension.
 - `modernTaskOf(args)`, `modernAnswerOf(args)`, `modernCancelOf(args)` and `isUnknownTask(error)`: one `tasks/get`, one `tasks/update` with the operator's answer to a link, one `tasks/cancel`, and the `-32602` unknown-task test. All three requests declare `elicitation.url`.
 - `taskResultTextOf(result)` and `callResultOf(raw)`: a task result as the model reads it, with a picture replaced by a line that says so, and the `McpCallResult` shape from a raw result.
 - `MCP_TASK_PROTOCOL`: the pinned revision, `2026-07-28`.

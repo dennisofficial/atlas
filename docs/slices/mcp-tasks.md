@@ -92,9 +92,12 @@ A server may answer `tasks/get` with `input_required` and a URL elicitation: the
   `waiting-for-you` notification.
 - **An installed client older than `STREAM_MCP_TASK_LINKS_VERSION`** gets the message and the URL as
   the status message of the task in its details panel.
-- **What Atlas declares.** Each `tasks/*` request declares `elicitation.url`. `tools/call` does not
-  declare it yet. An API instance from before this change cancels a task on `input_required`, which
-  denies the request, so the declaration ships only after every instance can follow a link.
+- **What Atlas declares.** `tools/call` from a main thread and each `tasks/*` request declare
+  `elicitation.url`, never `elicitation.form`. A server may then ask inside the call instead of in a
+  task (`input_required` on `tools/call`). Atlas cannot follow that, so it calls again without the
+  declaration and gets the answer such a server gives today. An API instance from before
+  `tasks/update` cancels a task on `input_required`, which denies the request, so this declaration
+  shipped one deploy after the handling.
 
 ## Where the code is
 
