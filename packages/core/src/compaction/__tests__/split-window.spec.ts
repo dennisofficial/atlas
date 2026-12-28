@@ -202,6 +202,60 @@ describe('splitWindowOf', () => {
     ).toEqual([1, 2])
   })
 
+  it('keeps two operator messages apart when agent work came between them', () => {
+    const bodies: RecordEventBody[] = [
+      said('first request'),
+      { type: 'tool-called', name: 'read', callId: toCallId('call-1'), ordinal: 0 },
+      { type: 'tool-result', name: 'read', callId: toCallId('call-1'), output: 'one' },
+      { type: 'tool-called', name: 'read', callId: toCallId('call-2'), ordinal: 0 },
+      { type: 'tool-result', name: 'read', callId: toCallId('call-2'), output: 'two' },
+      said('second request'),
+      reply(400),
+    ]
+    const window = splitWindowOf(eventsOf(bodies))
+    const messages = window.points.filter((point) => point.kind === ESplitKind.Message)
+
+    expect(messages.map((point) => point.arrived)).toEqual(['first request', 'second request'])
+  })
+
+  it('merges operator messages sent together with no work between them', () => {
+    const window = splitWindowOf(
+      eventsOf([reply(400), said('first request'), said('the rest of it')]),
+    )
+    const messages = window.points.filter((point) => point.kind === ESplitKind.Message)
+
+    expect(messages.map((point) => point.arrived)).toEqual(['first request\nthe rest of it'])
+  })
+
+  it('gives a notice its own point once the agent worked after the turn start', () => {
+    const window = splitWindowOf(
+      eventsOf([
+        reply(400),
+        { type: 'turn-started', turnId: 'one', cause: 'input' as never },
+        { type: 'assistant-said', parts: [{ type: 'reasoning', text: 'thinking' }] },
+        noticed(),
+        reply(400),
+      ]),
+    )
+
+    expect(window.points.map((point) => point.kind)).toEqual([ESplitKind.Turn, ESplitKind.Notice])
+  })
+
+  it('absorbs a notice into the turn it woke, before any work after the start', () => {
+    const window = splitWindowOf(
+      eventsOf([
+        reply(400),
+        noticed(),
+        { type: 'turn-started', turnId: 'one', cause: 'input' as never },
+        { type: 'assistant-said', parts: [{ type: 'reasoning', text: 'thinking' }] },
+        reply(400),
+      ]),
+    )
+
+    expect(window.points.map((point) => point.kind)).toEqual([ESplitKind.Turn])
+    expect(window.points[0]?.arrived).toBe('a sub-agent finished: found it')
+  })
+
   it('says what work the events between two points did', () => {
     const events = eventsOf([
       reply(200),
