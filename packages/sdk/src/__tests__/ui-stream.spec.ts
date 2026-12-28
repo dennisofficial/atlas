@@ -103,7 +103,7 @@ describe('streaming a stored thread into UI chunks', () => {
           { status: { status: EAgentStatus.Completed, pendingInputs: 0 }, messages: streamed },
           'c1',
         )?.input,
-      ).toBeUndefined()
+      ).toBeNull()
     })
   })
 

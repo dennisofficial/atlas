@@ -90,7 +90,7 @@ describe('includeToolInputs as a function', () => {
           source: rows,
           options: { includeToolInputs: () => undefined, includeToolResults: true },
         }),
-      ).toBeUndefined()
+      ).toBeNull()
     })
   })
 

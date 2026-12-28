@@ -233,7 +233,9 @@ withhold one result.
 
 A tool input stays hidden unless a page needs it. `includeToolInputs: true` shows every input, or a
 function that returns the value to show. It receives a `RestoredToolInput`: `callId`, `toolName`
-and `input`. Return `undefined` to withhold one input. The call a pending approval waits on always
+and `input`. Return `undefined` to withhold one input. A UI stream sends a hidden input as
+`input: null`, because the AI SDK rejects a tool call without the field; `restoreChat` leaves it
+`undefined`. The call a pending approval waits on always
 shows its whole input, whatever the function returns.
 
 ```ts

@@ -90,7 +90,7 @@ const inputFits = (schema: z.ZodType | undefined, input: unknown): boolean => {
 }
 
 const partialInputFits = (schema: z.ZodType | undefined, input: unknown): boolean => {
-  if (input === undefined) return true
+  if (input == null) return true
   if (!isRecord(input)) return false
   if (schema === undefined) return true
   if (!(schema instanceof z.ZodObject)) return schema.safeParse(input).success
@@ -161,7 +161,7 @@ export function isToolPart(
   if (state === 'input-streaming') return partialInputFits(inputSchema, part['input'])
   if (state === 'output-error') {
     if (typeof part['errorText'] !== 'string') return false
-    return part['input'] === undefined || inputFits(inputSchema, part['input'])
+    return part['input'] == null || inputFits(inputSchema, part['input'])
   }
   if (APPROVAL_STATES.has(state) && !approvalFits(part)) return false
   if (part['input'] === undefined || !inputFits(inputSchema, part['input'])) return false
