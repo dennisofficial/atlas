@@ -111,7 +111,7 @@ export const toolCallOf = (value: unknown): ToolCallInput | undefined => {
     callId: (callId ?? toolCallId ?? 'call-unknown') as ToolCallInput['callId'],
     threadId: typeof row['threadId'] === 'string' ? row['threadId'] : undefined,
     name,
-    input: withheld ? undefined : row['input'],
+    input: withheld ? undefined : (row['input'] ?? undefined),
     output: withheld ? undefined : row['output'],
     modelText:
       typeof row['modelText'] === 'string' ? row['modelText'] : carriedTextOf(row['output']),

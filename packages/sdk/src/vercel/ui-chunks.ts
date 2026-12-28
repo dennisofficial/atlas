@@ -132,7 +132,7 @@ export const toolChunks = (args: {
       type: 'tool-input-available',
       toolCallId: args.callId,
       toolName,
-      input,
+      input: input ?? null,
       dynamic: true,
     },
   ]

@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 
+import { toolCallOf } from '../adapter'
 import { isToolPart } from '../guards'
+import { toolItemOf } from '../item'
 import type { ToolPartOf } from '../types'
 
 const partOf = (input: unknown): unknown => ({
@@ -26,6 +28,15 @@ describe('an output-error tool part promises the input its type names', () => {
     expect(isToolPart(value, 'read')).toBe(true)
     if (!isToolPart(value, 'read')) throw new Error('not a read part')
     expect(pathLengthOf(value)).toBe(4)
+  })
+
+  test('a hidden input, which a stream sends as null, reads as no input', () => {
+    const value = partOf(null)
+    expect(isToolPart(value, 'read')).toBe(true)
+    if (!isToolPart(value, 'read')) throw new Error('not a read part')
+    expect(pathLengthOf(value)).toBeUndefined()
+    expect(toolCallOf(value)?.input).toBeUndefined()
+    expect(toolItemOf(value)).not.toHaveProperty('input')
   })
 
   test('an input with a wrongly typed field is rejected', () => {

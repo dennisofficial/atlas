@@ -37,7 +37,7 @@ export const toolItemOf = (value: unknown): ToolItem | undefined => {
   const name = nameOfRow(row)
   if (name === undefined) return undefined
   const mark = eventPolicyMarkOf(value) ?? eventPolicyMarkOf(row)
-  const input = mark?.input === 'withheld' ? undefined : row['input']
+  const input = mark?.input === 'withheld' ? undefined : (row['input'] ?? undefined)
   return {
     name,
     ...(typeof row['callId'] === 'string' ? { callId: row['callId'] } : {}),
