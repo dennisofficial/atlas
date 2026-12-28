@@ -40,7 +40,8 @@ export {
   type McpServerTools,
   type McpToolsSnapshot,
 } from './snapshot'
-export { McpClients, mcpTokenOf, serverIdOf } from './clients'
+export { McpClients, firstThen, mcpTokenOf, serverIdOf } from './clients'
+export type { McpTokenSource } from './modern'
 export { cappedOf, taskResultTextOf } from './render'
 export {
   MCP_TASK_CHECK_TIMEOUT_MS,

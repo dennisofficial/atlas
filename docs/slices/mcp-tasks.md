@@ -54,8 +54,8 @@ operator can see and stop an open task.
 7. **Stop and the view.** `sessions.stopMcpTask` ends the row at once with outcome `stopped` behind
    the same owner check as the other session procedures and leaves a best-effort `tasks/cancel` for
    the poller, rung at once through `ringMcpTasks()`. Archiving a session ends its open tasks without
-   a wake. The session view carries `mcpTasks` (open rows only, optional on the wire so an installed
-   client that predates the field still parses a view) and is announced when a row opens, its status
+   a wake. The session view carries `mcpTasks` (open rows only, sent from stream version `STREAM_MCP_TASKS_VERSION`, because an installed client
+   that predates the field refuses a view that carries it) and is announced when a row opens, its status
    or its message changes.
    clients read it: an own "MCP tasks" section in the details panel, "Running on the server" on the
    call row, and one transcript line at the end. The rows, the stop state and the line are shared
@@ -110,6 +110,9 @@ The single writer and the replica are in the `docs/architecture.md` §6 table.
   text and that text inside the `mcp:docs` envelope.
 
 ## Out of scope
+
+A host that predates this slice refuses the `mcp-task-ended` inbox event and consumes it. That can
+lose a result only when a task starts and ends while the first deploy replaces the old instances.
 
 `packages/sdk` (it does not declare the extension), `subscriptions/listen`, an
 agent-facing stop tool, and answering `input_required`.

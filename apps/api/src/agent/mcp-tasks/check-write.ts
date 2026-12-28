@@ -7,8 +7,12 @@ import {
   messageOf,
   type McpTaskAnswer,
 } from '@dltech/atlas-core'
-import { callResultOf, taskResultTextOf, type McpConfigPort } from '@dltech/atlas-plugin-mcp/pod'
-import type { McpToken } from '@dltech/atlas-plugin-sdk'
+import {
+  callResultOf,
+  taskResultTextOf,
+  type McpConfigPort,
+  type McpTokenSource,
+} from '@dltech/atlas-plugin-mcp/pod'
 import type { LogPort } from '@dltech/atlas-observability'
 
 import type { McpControlPort } from '../config/mcp-control'
@@ -30,7 +34,7 @@ export type Check = {
   deps: McpTaskCheckDeps
   task: McpTaskRow
   owner: string
-  token: McpToken
+  token: McpTokenSource
   headers: Readonly<Record<string, string>> | undefined
 }
 

@@ -64,28 +64,28 @@ export const mcpTokenOf = async (args: {
   }
 }
 
+export const firstThen = (args: {
+  first: McpToken | undefined
+  again: McpTokenSource
+}): McpTokenSource => {
+  let next = args.first
+  return async () => {
+    const token = next ?? (await args.again())
+    next = undefined
+    return token
+  }
+}
+
 export const entryTokenSourceOf = (args: {
   ctx: PluginPodContext
   entry: LoadedMcpEntry
   url: string
 }): McpTokenSource => {
   const accessToken = args.entry.accessToken
-  if (accessToken !== undefined) return async () => ({ kind: EMcpToken.Granted, accessToken })
-  return async () => await mcpTokenOf(args)
-}
-
-const tokenSourceOf = (args: {
-  ctx: PluginPodContext
-  entry: LoadedMcpEntry
-  url: string
-  connectToken: McpToken
-}): McpTokenSource => {
-  let next: McpToken | undefined = args.connectToken
-  return async () => {
-    const token = next ?? (await mcpTokenOf({ ctx: args.ctx, entry: args.entry, url: args.url }))
-    next = undefined
-    return token
-  }
+  return firstThen({
+    first: accessToken === undefined ? undefined : { kind: EMcpToken.Granted, accessToken },
+    again: async () => await mcpTokenOf(args),
+  })
 }
 
 export type McpOpened = { client: McpTransportClient | null } | { blocked: string }
@@ -119,7 +119,10 @@ export const openClient = async (args: {
       client: new HttpClient({
         serverId: entry.name,
         transport,
-        token: tokenSourceOf({ ctx, entry, url, connectToken }),
+        token: firstThen({
+          first: connectToken,
+          again: async () => await mcpTokenOf({ ctx, entry, url }),
+        }),
       }),
     }
   }

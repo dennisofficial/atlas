@@ -226,7 +226,8 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   `tailViewVersion` still parses and never opens a tail.
 - `STREAM_PROTOCOL_VERSION`, `STREAM_PROMPTS_VERSION` (4), `STREAM_MAX_CLIENT_FRAME_BYTES`,
   `STREAM_TAIL_EVENTS`: the limits. A server sends the `prompts` view only to a client that declares
-  `STREAM_PROMPTS_VERSION` or a higher version.
+  `STREAM_PROMPTS_VERSION` or a higher version, and `mcpTasks` on the `session` view only from
+  `STREAM_MCP_TASKS_VERSION` (5), because an older client refuses a view with an unknown field.
 - `EStreamClose`, `EStreamErrorCode`, `EStreamSurface`: the close reason, error and surface. An
   `events` frame carries `cursor`, the stored `{seq, hash}` of its last event, and `head`, the stored
   position at the head of the thread. A client resumes from `cursor` or `head`, not from a hash of

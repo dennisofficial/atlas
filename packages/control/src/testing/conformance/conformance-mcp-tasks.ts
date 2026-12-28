@@ -164,6 +164,19 @@ export function describeControlPlaneMcpTasks(params: ConformanceParams): void {
       ])
     })
 
+    it('does not follow a task that is recorded after the archive, and still cancels it', async () => {
+      await plane.setSessionArchived({ sessionId: SESSION, archivedAt: after(1_000) })
+      const { task } = await start()
+
+      expect(await plane.listMcpTasks({ sessionId: SESSION })).toEqual([])
+      expect(await endedEvents()).toBe(0)
+      const claimed = await plane.claimMcpTasks({ owner: 'a', leaseMs: 60_000, limit: 10 })
+      expect(claimed.map((row) => ({ id: row.id, cancelPending: row.cancelPending }))).toEqual([
+        { id: task.id, cancelPending: true },
+      ])
+      expect(claimed[0]?.endedAt).not.toBeNull()
+    })
+
     it('keeps a cancel that is not due yet, and gives it up ten minutes after the task ended', async () => {
       const { task } = await start()
       await plane.stopMcpTask({ sessionId: SESSION, taskId: task.id })

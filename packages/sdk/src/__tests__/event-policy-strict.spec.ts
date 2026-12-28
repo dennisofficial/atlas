@@ -33,7 +33,12 @@ const STRICT: EventPolicy = {
 
 const NOTICE = { id: 'n1', stage: 'wake' }
 
-const ENUM_REASON = new Set(['retry-scheduled', 'model-fell-back', 'subscription-ended'])
+const ENUM_REASON = new Set([
+  'retry-scheduled',
+  'model-fell-back',
+  'subscription-ended',
+  'mcp-task-ended',
+])
 const LINK_URL = new Set(['pr-event', 'run-event', 'pull-request-linked'])
 
 const CONTENT = new Set([
@@ -171,6 +176,7 @@ const PAYLOADS: Readonly<Record<string, Record<string, unknown>>> = {
   'background-shell-still-running': { command: SENTINEL, tail: SENTINEL },
   'service-started': { command: SENTINEL, description: SENTINEL },
   'service-ended': { command: SENTINEL, tail: SENTINEL },
+  'mcp-task-ended': { text: SENTINEL },
   'pr-event': { body: SENTINEL, diffHunk: SENTINEL, reason: SENTINEL },
   'context-loaded': { content: SENTINEL },
   nudge: { text: SENTINEL },

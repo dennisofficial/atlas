@@ -47,7 +47,7 @@ class SilentLog extends LogPort {
   record(): void {}
 }
 
-const rigOf = (args: { batches: McpTaskRow[][]; url: string }) => {
+const rigOf = (args: { batches: McpTaskRow[][]; url: string; whileAsked?: () => void }) => {
   const seen = {
     claimed: [] as string[][],
     updates: [] as McpTaskUpdate[],
@@ -68,8 +68,10 @@ const rigOf = (args: { batches: McpTaskRow[][]; url: string }) => {
       return true
     },
     announceSession: async (): Promise<void> => {},
-    nextMcpTaskPollAt: async (): Promise<string | undefined> =>
-      new Date(Date.now() + 20_000).toISOString(),
+    nextMcpTaskPollAt: async (): Promise<string | undefined> => {
+      args.whileAsked?.()
+      return new Date(Date.now() + 20_000).toISOString()
+    },
     releaseMcpTasks: async (): Promise<void> => {},
   } as unknown as ControlPlane
   const poller = new McpTaskPoller({
@@ -148,6 +150,28 @@ describe('the MCP task poller', () => {
       held.open()
       await poller.beforeApplicationShutdown()
       await server.stop()
+    }
+  })
+
+  it('keeps a ring that arrives while it asks for the next check time', async () => {
+    let rings = 0
+    const { poller, seen } = rigOf({
+      batches: [],
+      url: 'http://127.0.0.1:1/mcp',
+      whileAsked: () => {
+        rings += 1
+        if (rings === 1) mcpTaskRing.ring()
+      },
+    })
+    try {
+      poller.onApplicationBootstrap()
+      await waitFor({
+        what: 'a second claim after the ring',
+        timeoutMs: 3_000,
+        check: () => seen.claimed.length >= 2,
+      })
+    } finally {
+      await poller.beforeApplicationShutdown()
     }
   })
 

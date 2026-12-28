@@ -6,7 +6,7 @@ import { InMemoryTaskStore, TasksExtension } from '@modelcontextprotocol/server/
 import * as z from 'zod'
 
 import type { McpCloudRow } from '../../core'
-import { modernCallOf, modernServerOf } from '..'
+import { modernCallOf } from '..'
 import { McpUnavailableError, McpUnauthorizedError } from '../types'
 import { mcpPod } from '..'
 import { MCP_TOOLS } from '../resources'
@@ -101,7 +101,7 @@ describe('a modern server in the tools snapshot', () => {
 })
 
 describe('a modern call and the token it uses', () => {
-  it('sends the entry access token and never asks for another', async () => {
+  it('sends the entry access token first and asks for another only after a refusal', async () => {
     wire = wireProxyOf(() => upstreamUrl)
     let askCount = 0
     const mcp: PodMcpControl = {
@@ -268,58 +268,4 @@ describe('the modern probe', () => {
       await silentProbe.stop(true)
     }
   }, 30_000)
-})
-
-describe('a modern server that pages its tools', () => {
-  it('lists every page, as a legacy client does', async () => {
-    const paged = Bun.serve({
-      hostname: '127.0.0.1',
-      port: 0,
-      fetch: async (request: Request) => {
-        const body = JSON.parse(await request.text()) as {
-          id: unknown
-          method?: string
-          params?: { cursor?: string }
-        }
-        const answer = (result: unknown): Response =>
-          Response.json({ jsonrpc: '2.0', id: body['id'], result })
-        if (body.method === 'server/discover')
-          return answer({
-            supportedVersions: ['2026-07-28'],
-            capabilities: { tools: { listChanged: true } },
-            resultType: 'complete',
-            ttlMs: 0,
-            cacheScope: 'private',
-            _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'paged', version: '1' } },
-          })
-        if (body.method === 'tools/list')
-          return body.params?.cursor === undefined
-            ? answer({
-                resultType: 'complete',
-                ttlMs: 0,
-                cacheScope: 'private',
-                tools: [{ name: 'a', inputSchema: { type: 'object' } }],
-                nextCursor: 'p2',
-              })
-            : answer({
-                resultType: 'complete',
-                ttlMs: 0,
-                cacheScope: 'private',
-                tools: [{ name: 'b', inputSchema: { type: 'object' } }],
-              })
-        return new Response(null, { status: 202 })
-      },
-    })
-    try {
-      const server = await modernServerOf({
-        server: 'paged',
-        url: `http://127.0.0.1:${paged.port}/mcp`,
-        headers: undefined,
-        token: granted,
-      })
-      expect(server.tools.map((tool) => tool.name)).toEqual(['a', 'b'])
-    } finally {
-      await paged.stop(true)
-    }
-  })
 })

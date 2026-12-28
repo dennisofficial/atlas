@@ -12,6 +12,7 @@ import {
   MCP_TASK_CHECK_TIMEOUT_MS,
   McpUnauthorizedError,
   cappedOf,
+  firstThen,
   loadMcpConfig,
   modernTaskOf,
 } from '@dltech/atlas-plugin-mcp/pod'
@@ -82,22 +83,26 @@ export const checkMcpTask = async (args: {
   const transport = merged.servers.find((entry) => entry.name === task.server)?.transport
   if (transport?.kind !== 'http' || !sameServerUrl(transport.url, task.serverUrl)) {
     await serverGoneOf({
-      check: { ...args, token: { kind: EMcpToken.SignIn }, headers: undefined },
+      check: { ...args, token: async () => ({ kind: EMcpToken.SignIn }), headers: undefined },
       nowMs,
     })
     return
   }
-  const token = await args.deps.mcp
-    .of(task.sessionId)
-    .token({ name: task.server, url: task.serverUrl })
-  const check: Check = { ...args, token, headers: transport.headers }
+  const again = async () =>
+    await args.deps.mcp.of(task.sessionId).token({ name: task.server, url: task.serverUrl })
+  const token = await again()
+  const check: Check = {
+    ...args,
+    token: firstThen({ first: token, again }),
+    headers: transport.headers,
+  }
   if (task.endedAt !== null) {
     if (task.cancelPending) await cancelledStoppedOf({ check, nowMs })
     return
   }
   if (token.kind === EMcpToken.Unavailable || token.kind === EMcpToken.Refused) {
     if (await expiredOf({ check, nowMs })) return
-    await deferOf({ check, nowMs, statusMessage: token.reason })
+    await deferOf({ check, nowMs, statusMessage: token.reason, unknownSince: null })
     return
   }
 
@@ -107,7 +112,7 @@ export const checkMcpTask = async (args: {
       server: task.server,
       url: task.serverUrl,
       headers: transport.headers,
-      token: async () => token,
+      token: check.token,
       discover: task.discover ?? undefined,
       taskId: task.serverTaskId,
       timeoutMs: MCP_TASK_CHECK_TIMEOUT_MS,
@@ -120,6 +125,7 @@ export const checkMcpTask = async (args: {
       nowMs,
       statusMessage:
         error instanceof McpUnauthorizedError ? MCP_TASK_NEEDS_SIGN_IN : MCP_TASK_UNREACHABLE,
+      unknownSince: null,
     })
     return
   }

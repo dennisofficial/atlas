@@ -31,7 +31,7 @@ describe('a check that meets a token problem', () => {
         statusMessage: 'the grant expired',
         nextPollAt: new Date(NOW + 30_000).toISOString(),
       })
-      expect(harness.updates[0]?.unknownSince).toBeUndefined()
+      expect(harness.updates[0]?.unknownSince).toBeNull()
 
       await checkMcpTask({
         task: rowOf({ unknownSince: new Date(NOW).toISOString() }),
@@ -62,6 +62,34 @@ describe('a check that meets a token problem', () => {
       expect(harness.finished).toEqual([])
     } finally {
       fetched.restore()
+    }
+  })
+
+  it('asks for the token again once when the server refuses the first one', async () => {
+    const seen: (string | null)[] = []
+    const rotating = Bun.serve({
+      hostname: '127.0.0.1',
+      port: 0,
+      fetch: (request) => {
+        seen.push(request.headers.get('authorization'))
+        return new Response('expired', { status: 401 })
+      },
+    })
+    const url = `http://127.0.0.1:${rotating.port}/mcp`
+    let asked = 0
+    try {
+      const harness = harnessOf({
+        url,
+        token: async () => {
+          asked += 1
+          return { kind: EMcpToken.Granted, accessToken: `token-${asked}` }
+        },
+      })
+      await checkMcpTask({ task: rowOf({ serverUrl: url }), owner: 'owner-1', deps: harness.deps })
+
+      expect(seen).toEqual(['Bearer token-1', 'Bearer token-2'])
+    } finally {
+      await rotating.stop(true)
     }
   })
 

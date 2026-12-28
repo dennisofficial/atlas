@@ -171,6 +171,17 @@ const modernOpenOf = (server: McpModernServer): McpOpen => ({
   transient: false,
 })
 
+const signInOpenOf = (reason: string): McpOpen => ({
+  client: null,
+  status: EMcpServerStatus.NeedsAuth,
+  tools: [],
+  instructions: undefined,
+  serverInfo: undefined,
+  reason,
+  retry: false,
+  transient: false,
+})
+
 const rowOf = async (args: {
   ctx: PluginPodContext
   entry: LoadedMcpEntry
@@ -245,15 +256,14 @@ export const mcpToolsResource = (args: {
         const iconTimeoutMs = args.iconTimeoutMs ?? ICON_TIMEOUT_MS
         const modern = await modernAttemptOf({ ctx, entry, timeoutMs: args.connectTimeoutMs })
         if (modern.kind === 'sign-in') {
-          return {
-            name: entry.name,
-            origin: entry.origin,
-            transportKind: 'http',
+          return await rowOf({
+            ctx,
+            entry,
             configHash,
-            status: EMcpServerStatus.NeedsAuth,
-            reason: modern.reason,
-            tools: [],
-          }
+            previous,
+            opened: signInOpenOf(modern.reason),
+            iconTimeoutMs,
+          })
         }
         if (modern.kind === 'modern' && modern.server.discover !== undefined) {
           const row = await rowOf({

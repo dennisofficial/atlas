@@ -59,6 +59,8 @@ export const startMcpTaskIn = async (
     pollIntervalMs: args.pollIntervalMs,
     nextPollAt: args.at,
   })
+  if (session.archivedAt !== null)
+    await endOpenMcpTasksIn({ tx: args.tx, sessionId: args.sessionId, at: args.at })
   await args.tx.announce({ sessionId: args.sessionId })
   return { task, existed: false }
 }

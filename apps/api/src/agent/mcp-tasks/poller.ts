@@ -74,7 +74,10 @@ export class McpTaskPoller implements OnApplicationBootstrap, BeforeApplicationS
       await this.tick()
       if (this.stopped) return
       if (this.ringed) continue
-      await this.sleep(await this.delayOf())
+      const delayMs = await this.delayOf()
+      if (this.stopped) return
+      if (this.ringed) continue
+      await this.sleep(delayMs)
     }
   }
 

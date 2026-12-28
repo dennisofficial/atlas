@@ -185,6 +185,19 @@ describe('session view', () => {
     expect(old?.name).toBe('status')
   })
 
+  it('sends the open MCP tasks only to a client that can read them', async () => {
+    await rig.seed({ events: 1 })
+    await rig.subscribe({ session: rig.open('user-a', 5), id: 'new' })
+    await rig.subscribe({ session: rig.open('user-a', 4), id: 'installed' })
+    await rig.settled()
+    const keysOf = (id: string) =>
+      Object.keys(views().find((frame) => frame.id === id)?.value ?? {})
+
+    expect(keysOf('new')).toContain('mcpTasks')
+    expect(keysOf('installed')).toContain('subscriptions')
+    expect(keysOf('installed')).not.toContain('mcpTasks')
+  })
+
   const prompts = () =>
     rig.frames('view').flatMap((frame) => (frame.name === 'prompts' ? [frame] : []))
 

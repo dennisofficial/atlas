@@ -158,7 +158,7 @@ describe('one check of a claimed MCP task', () => {
     }
   })
 
-  it('keeps an outage out of the unknown-task grace', async () => {
+  it('starts the unknown-task grace again after an outage', async () => {
     const original = globalThis.fetch
     const dropped = async (): Promise<never> => {
       throw new Error('the connection dropped')
@@ -166,10 +166,14 @@ describe('one check of a claimed MCP task', () => {
     globalThis.fetch = dropped as unknown as typeof globalThis.fetch
     try {
       const harness = harnessOf()
-      await checkMcpTask({ task: rowOf(), owner: 'owner-1', deps: harness.deps })
+      await checkMcpTask({
+        task: rowOf({ unknownSince: new Date(NOW - 4 * 60_000).toISOString() }),
+        owner: 'owner-1',
+        deps: harness.deps,
+      })
 
       expect(harness.updates[0]?.statusMessage).toBe("Can't reach the server")
-      expect(harness.updates[0]?.unknownSince).toBeUndefined()
+      expect(harness.updates[0]?.unknownSince).toBeNull()
     } finally {
       globalThis.fetch = original
     }

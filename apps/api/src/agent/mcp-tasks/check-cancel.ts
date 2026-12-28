@@ -14,7 +14,7 @@ export const cancelOf = async (check: Check): Promise<boolean> => {
       server: check.task.server,
       url: check.task.serverUrl,
       headers: check.headers,
-      token: async () => check.token,
+      token: check.token,
       discover: check.task.discover ?? undefined,
       taskId: check.task.serverTaskId,
       timeoutMs: MCP_TASK_CHECK_TIMEOUT_MS,
