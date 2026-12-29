@@ -68,6 +68,9 @@ export const openCall = (args: {
     existing.waiters.push(waiter)
     return outcome
   }
+  const detachOnHandoff = request.detachOnHandoff ?? scopeDetachOnHandoff()
+  const nextHostReplaysIt = lane.detached() && detachOnHandoff
+  if (nextHostReplaysIt) return outcome
   const call: Pending = {
     key: request.key,
     op: request.op,
@@ -80,7 +83,7 @@ export const openCall = (args: {
     done: false,
     awaitingAnswer: false,
     waiting: false,
-    detachOnHandoff: request.detachOnHandoff ?? scopeDetachOnHandoff(),
+    detachOnHandoff,
     ...(request.attachOnly === true ? { attachOnly: true } : {}),
     ...(request.replayed === true ? { replayed: true } : {}),
   }

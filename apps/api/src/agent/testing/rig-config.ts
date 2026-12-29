@@ -41,7 +41,7 @@ export const testSource = (): ConfigSource => ({
         credentials: { apiKey: 'test-key' },
       },
       workspace: {
-        remoteUrl: null,
+        remoteUrl: process.env.REMOTE_URL ?? null,
         baseBranch: null,
         additionalRepos: [],
         setupScript: process.env.SETUP_SCRIPT ?? '',
