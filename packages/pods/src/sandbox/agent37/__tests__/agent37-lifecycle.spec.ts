@@ -112,6 +112,16 @@ describe('sleepAgent37Instance', () => {
     expect(updates).toEqual([])
   })
 
+  it.each(['failed', 'deleted'] as const)('does nothing for a %s instance', async (status) => {
+    const { get } = statusesOf([status])
+    const { client, slept, updates } = clientOf({ get })
+
+    await sleepAgent37Instance({ client, id: 'inst-1' })
+
+    expect(slept).toEqual([])
+    expect(updates).toEqual([])
+  })
+
   it('treats an instance that vanished as already asleep', async () => {
     const get: Agent37Client['get'] = async () => {
       throw new Agent37Error({ status: 404, code: 'not_found', retryable: false })
@@ -124,16 +134,22 @@ describe('sleepAgent37Instance', () => {
 })
 
 describe('agent37SleptForMsOf', () => {
-  it('measures the sleep from slept_at of an instance that is asleep', () => {
-    const instance = { id: 'inst-1', status: 'sleeping' as const, url: '', slept_at: 1_796_107_687 }
-    expect(agent37SleptForMsOf({ instance, atMs: 1_796_107_687_000 + 900_000 })).toBe(900_000)
+  it.each(['sleeping', 'stopped'] as const)(
+    'measures the sleep from slept_at of a %s instance',
+    (status) => {
+      const instance = { id: 'inst-1', status, url: '', slept_at: 1_796_107_687 }
+      expect(agent37SleptForMsOf({ instance, atMs: 1_796_107_687_000 + 900_000 })).toBe(900_000)
+    },
+  )
+
+  it.each(['running', 'deleted'] as const)('answers undefined for a %s instance', (status) => {
+    const instance = { id: 'inst-1', status, url: '', slept_at: 1_796_107_687 }
+    expect(agent37SleptForMsOf({ instance, atMs: 1_796_200_000_000 })).toBeUndefined()
   })
 
-  it('answers undefined for a running instance and for one with no slept_at', () => {
-    const running = { id: 'inst-1', status: 'running' as const, url: '', slept_at: 1_796_107_687 }
-    const unknown = { id: 'inst-1', status: 'sleeping' as const, url: '' }
-    expect(agent37SleptForMsOf({ instance: running, atMs: 1_796_200_000_000 })).toBeUndefined()
-    expect(agent37SleptForMsOf({ instance: unknown, atMs: 1_796_200_000_000 })).toBeUndefined()
+  it('answers undefined for an instance with no slept_at', () => {
+    const instance = { id: 'inst-1', status: 'sleeping' as const, url: '' }
+    expect(agent37SleptForMsOf({ instance, atMs: 1_796_200_000_000 })).toBeUndefined()
   })
 })
 

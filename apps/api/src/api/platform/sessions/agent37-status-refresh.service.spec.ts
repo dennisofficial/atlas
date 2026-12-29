@@ -206,17 +206,21 @@ describe('Agent37StatusRefreshService', () => {
     expect((await rig.sessionOf()).sandboxStatusReason).toBe('boot timed out')
   })
 
-  it('closes the open run when agent37 reports the pod asleep', async () => {
+  it.each([
+    [ESandboxStatus.Sleeping, true],
+    [ESandboxStatus.Stopped, true],
+    [ESandboxStatus.Deleted, false],
+  ])('on a %s report, closes the open run: %s', async (status, closed) => {
     const rig = await setup({ status: ESandboxStatus.Waking, statusAgeMs: 25_000 })
     await seedOpenRun()
-    rig.instances.answer = { status: ESandboxStatus.Sleeping }
+    rig.instances.answer = { status }
 
     rig.service.refreshIfStale({ session: await rig.sessionOf() })
     await rig.background.settled()
 
     const runs = await db.orm.public.SandboxRun.where({ sessionId: SESSION }).all()
     expect(runs).toHaveLength(1)
-    expect(runs[0]?.endedAt).not.toBeNull()
+    expect(runs[0]?.endedAt !== null).toBe(closed)
   })
 
   it('reads a sleeping pod once the lease carries a wake intent', async () => {

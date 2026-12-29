@@ -262,6 +262,8 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
   read is due when none is recorded, or when `SANDBOX_STATUS_READ_WINDOW_MS` (10 s) has passed.
 - `sandboxStatusIsTransitional(status)`: whether the provider is still moving the pod, which is
   true for `waking`, `starting` and `stopping`.
+- `sandboxStatusIsAsleep(status)`: whether the pod is at rest and a start can bring it back, which
+  is true for `sleeping` and `stopped`. A `deleted` pod is not asleep.
 
 ### Report the power phase of a pod
 

@@ -1,3 +1,5 @@
+import { sandboxStatusIsAsleep } from '@dltech/atlas-core'
+
 import { EPodStart } from '../sandbox-provider'
 import type { DeadlineHold } from '../wake-deadline'
 import { EWakeFailure, EWakeStage, WakeFailedError } from '../wake-failure'
@@ -15,7 +17,6 @@ import { agent37WakeFailureOf } from './agent37-provider-failure'
 import type { Agent37Health, Agent37Instance } from './agent37-types'
 
 export { TRANSIENT_STATUSES }
-export const ASLEEP_STATUSES: ReadonlySet<string> = new Set(['sleeping', 'stopped'])
 
 export const AGENT37_WEDGED_RESTARTS = 3
 export const AGENT37_REPAIR_HEALTH_BUDGET_MS = 10 * 60_000
@@ -55,7 +56,7 @@ export const agent37SleptForMsOf = (args: {
   instance: Agent37Instance
   atMs: number
 }): number | undefined => {
-  if (!ASLEEP_STATUSES.has(args.instance.status)) return undefined
+  if (!sandboxStatusIsAsleep(args.instance.status)) return undefined
   const sleptAt = args.instance.slept_at
   if (sleptAt === undefined || sleptAt === null) return undefined
   return Math.max(0, args.atMs - sleptAt * 1000)
@@ -184,7 +185,6 @@ export const sleepAgent37Instance = async (args: {
     if (isAgent37Missing(failure)) return
     throw failure
   }
-  if (ASLEEP_STATUSES.has(instance.status)) return
   if (instance.status !== 'running') return
   await repairAgent37IfWedged(args)
   await args.client.sleep({ id: args.id })

@@ -25,16 +25,61 @@ describe('instanceObservationOf', () => {
     ).toEqual({ status: ESandboxStatus.Waking })
   })
 
-  it('carries the reason a sleeping instance went to sleep with', () => {
+  it.each([ESandboxStatus.Sleeping, ESandboxStatus.Stopped])(
+    'carries the reason a %s instance went to sleep with',
+    (status) => {
+      expect(
+        instanceObservationOf({
+          id: INSTANCE,
+          status,
+          url: 'https://example.test',
+          slept_at: 1_796_236_934,
+          status_reason: { code: 'timeout', message: 'boot timed out', at: 1_796_236_934 },
+        }),
+      ).toEqual({ status, reason: 'boot timed out' })
+    },
+  )
+
+  it.each([undefined, null])(
+    'leaves the reason off an instance whose slept_at is %s',
+    (slept_at) => {
+      expect(
+        instanceObservationOf({
+          id: INSTANCE,
+          status: 'sleeping',
+          url: 'https://example.test',
+          ...(slept_at === undefined ? {} : { slept_at }),
+          status_reason: { code: 'timeout', message: 'boot timed out', at: 1_796_236_934 },
+        }),
+      ).toEqual({ status: ESandboxStatus.Sleeping })
+    },
+  )
+
+  it.each([ESandboxStatus.Running, ESandboxStatus.Stopping, ESandboxStatus.Deleted])(
+    'leaves the reason off a %s instance, even one stamped after it slept',
+    (status) => {
+      expect(
+        instanceObservationOf({
+          id: INSTANCE,
+          status,
+          url: 'https://example.test',
+          slept_at: 1_796_236_934,
+          status_reason: { code: 'timeout', message: 'boot timed out', at: 1_796_236_934 },
+        }),
+      ).toEqual({ status })
+    },
+  )
+
+  it('carries the reason of a failed instance even when it was stamped before the instance slept', () => {
     expect(
       instanceObservationOf({
         id: INSTANCE,
-        status: 'sleeping',
+        status: 'failed',
         url: 'https://example.test',
-        slept_at: 1_796_236_934,
+        slept_at: 1_796_237_000,
         status_reason: { code: 'timeout', message: 'boot timed out', at: 1_796_236_934 },
       }),
-    ).toEqual({ status: ESandboxStatus.Sleeping, reason: 'boot timed out' })
+    ).toEqual({ status: ESandboxStatus.Failed, reason: 'boot timed out' })
   })
 
   it('leaves a reason stamped before the instance slept off the row', () => {

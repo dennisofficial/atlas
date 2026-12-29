@@ -24,10 +24,13 @@ const transitionStaleOf = (facts: SandboxStatusFacts): boolean => {
   return age === undefined || age > SANDBOX_STATUS_STALE_AFTER_MS
 }
 
+export const sandboxStatusIsAsleep = (status: string | null | undefined): boolean =>
+  status != null && ASLEEP_STATUSES.has(status)
+
 export const sandboxStatusIsStale = (facts: SandboxStatusFacts): boolean => {
   if (facts.sandboxStatus === null) return false
   if (TRANSITIONAL_STATUSES.has(facts.sandboxStatus)) return transitionStaleOf(facts)
-  if (!ASLEEP_STATUSES.has(facts.sandboxStatus)) return false
+  if (!sandboxStatusIsAsleep(facts.sandboxStatus)) return false
   return facts.wakeRequested
 }
 

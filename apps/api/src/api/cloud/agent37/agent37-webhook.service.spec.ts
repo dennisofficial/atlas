@@ -59,16 +59,31 @@ const openRowsOf = async () => (await rowsOf()).filter((row) => row.endedAt === 
 describe('Agent37WebhookService sandbox runs', () => {
   useTestDatabase()
 
-  it('closes the open run at the time the pod reported sleeping', async () => {
-    await seedSession()
-    await seedOpenRun()
+  it.each([ESandboxStatus.Sleeping, ESandboxStatus.Stopped])(
+    'closes the open run at the time the pod reported %s',
+    async (status) => {
+      await seedSession()
+      await seedOpenRun()
 
-    expect(await statusAt(ESandboxStatus.Sleeping, AT_SLEEP)).toBe(true)
+      expect(await statusAt(status, AT_SLEEP)).toBe(true)
 
-    const rows = await rowsOf()
-    expect(rows).toHaveLength(1)
-    expect(rows[0]?.endedAt?.getTime()).toBe(Date.parse(AT_SLEEP))
-  })
+      const rows = await rowsOf()
+      expect(rows).toHaveLength(1)
+      expect(rows[0]?.endedAt?.getTime()).toBe(Date.parse(AT_SLEEP))
+    },
+  )
+
+  it.each([ESandboxStatus.Stopping, ESandboxStatus.Deleted])(
+    'leaves the open run open when the pod reports %s',
+    async (status) => {
+      await seedSession()
+      await seedOpenRun()
+
+      expect(await statusAt(status, AT_SLEEP)).toBe(true)
+
+      expect(await openRowsOf()).toHaveLength(1)
+    },
+  )
 
   it('opens a run shaped like the last one when the pod reports running again', async () => {
     await seedSession()

@@ -277,29 +277,21 @@ describe('runPodResize', () => {
 })
 
 describe('runPodResize of a sleeping pod', () => {
-  it('resizes it and parks it again instead of waking it', async () => {
-    const { deps, resizes, wakes, parks } = depsOf({
-      session: async () => sessionOf({ sandboxStatus: 'sleeping' }),
-    })
+  it.each(['sleeping', 'stopped'])(
+    'resizes a %s pod and parks it again instead of waking it',
+    async (sandboxStatus) => {
+      const { deps, resizes, wakes, parks } = depsOf({
+        session: async () => sessionOf({ sandboxStatus }),
+      })
 
-    expect(await runPodResize({ payload, deps })).toEqual({
-      outcome: EPodResizeOutcome.Applied,
-    })
-    expect(resizes).toHaveLength(1)
-    expect(wakes).toEqual([])
-    expect(parks).toEqual([{ sandboxSessionId: 'session-a' }])
-  })
-
-  it('parks a stopped pod the provider has not named asleep yet', async () => {
-    const { deps, wakes, parks } = depsOf({
-      session: async () => sessionOf({ sandboxStatus: 'stopped' }),
-    })
-
-    await runPodResize({ payload, deps })
-
-    expect(wakes).toEqual([])
-    expect(parks).toEqual([{ sandboxSessionId: 'session-a' }])
-  })
+      expect(await runPodResize({ payload, deps })).toEqual({
+        outcome: EPodResizeOutcome.Applied,
+      })
+      expect(resizes).toHaveLength(1)
+      expect(wakes).toEqual([])
+      expect(parks).toEqual([{ sandboxSessionId: 'session-a' }])
+    },
+  )
 
   it('parks a pod the operator stopped before the provider reported it asleep', async () => {
     const { deps, wakes, parks } = depsOf({
@@ -313,9 +305,9 @@ describe('runPodResize of a sleeping pod', () => {
     expect(parks).toEqual([{ sandboxSessionId: 'session-a' }])
   })
 
-  it('wakes a pod that was running when the resize arrived', async () => {
+  it.each(['running', 'deleted', null])('wakes a pod last seen as %s', async (sandboxStatus) => {
     const { deps, wakes, parks } = depsOf({
-      session: async () => sessionOf({ sandboxStatus: 'running' }),
+      session: async () => sessionOf({ sandboxStatus }),
     })
 
     await runPodResize({ payload, deps })
