@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import { ELane, toCallId, type RecordEventBody } from '@dltech/atlas-core'
 
-import { FollowRig, said } from './follow-rig'
+import { FollowRig, said, THREAD } from './follow-rig'
 
 const PAGE_TEXT = 'the whole page the agent fetched'
 const PDF_BYTES = 'JVBERi0xLjcN'
@@ -39,7 +39,8 @@ describe('the model-only copies of a tool result', () => {
       await rig.subscribe({ session: rig.open() })
       await rig.untilSeq(bodies.length)
       await rig.settled()
-      const stored = await rig.plane.readEventCursor({ threadId: 'thread-1', seq: bodies.length })
+      const stored = await rig.plane.readEventCursor({ threadId: THREAD, seq: bodies.length })
+      if (stored === undefined) throw new Error('missing cursor')
       return { events: rig.frames('events').flatMap((frame) => frame.events), rig, stored }
     } finally {
       rig.dispose()
@@ -73,6 +74,6 @@ describe('the model-only copies of a tool result', () => {
   it('still hands the client the cursor of the stored event', async () => {
     const { rig, stored } = await catchUp([said('fetch it'), FETCHED])
 
-    expect(rig.frames('events').at(-1)?.cursor).toEqual({ seq: 2, hash: stored?.hash })
+    expect(rig.frames('events').at(-1)?.cursor).toEqual({ seq: 2, hash: stored.hash })
   })
 })
