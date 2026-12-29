@@ -90,6 +90,9 @@ export const entryTokenSourceOf = (args: {
 
 export type McpOpened = { client: McpTransportClient | null } | { blocked: string }
 
+export const runsInSandbox = (entry: LoadedMcpEntry): boolean =>
+  entry.transport?.kind === 'stdio' && entry.proxy !== true
+
 export const openClient = async (args: {
   ctx: PluginPodContext
   entry: LoadedMcpEntry

@@ -14,6 +14,16 @@ export const AWAITED_BACKGROUND_BOUND_MS = 5_000
 
 type Versions = Readonly<Record<ECloudSetting, string>>
 
+export type ResourceReload = {
+  resource: PodResource<unknown>
+  directory: string
+  reason: ELoadReason
+  aheadOfSandbox?: boolean | undefined
+}
+
+const loadsAheadOfSandbox = (resource: PodResource<unknown>): boolean =>
+  resource.awaitsCloudChange === true && resource.watch === undefined
+
 const recordedOf = (args: {
   state: ResourcesViewState
   resource: PodResource<unknown>
@@ -39,11 +49,7 @@ export type ResourceTurnArgs = {
   refreshLoadOf(name: string): Promise<void> | undefined
   backgroundLoadOf(name: string): Promise<void> | undefined
   adopt: Adopt
-  reload(args: {
-    resource: PodResource<unknown>
-    directory: string
-    reason: ELoadReason
-  }): Promise<void>
+  reload(args: ResourceReload): Promise<void>
 }
 
 export class ResourceTurn {
@@ -173,7 +179,7 @@ export class ResourceTurn {
     resource: PodResource<unknown>
     versions: Versions
   }): Promise<void> {
-    const planned = this.args.plannedOf()
+    const planned = loadsAheadOfSandbox(args.resource) ? undefined : this.args.plannedOf()
     if (planned !== undefined) await planned.catch(() => undefined)
     if (args.resource.background === true) {
       const background = this.args.backgroundLoadOf(args.resource.name)
@@ -191,6 +197,7 @@ export class ResourceTurn {
       resource,
       directory: this.args.directory(),
       reason: ELoadReason.Cloud,
+      aheadOfSandbox: loadsAheadOfSandbox(resource),
     })
   }
 
