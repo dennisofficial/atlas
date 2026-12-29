@@ -84,11 +84,6 @@ const groupRowOf = ({
   }
 }
 
-const groupOfRow = (row: ThreadRow): string | undefined => {
-  if (row.kind === ERowKind.Spawn) return row.group
-  return row.kind === ERowKind.Shell ? row.id : undefined
-}
-
 export function groupedSpawnRowsOf({
   rows,
   overrideOf,
@@ -96,11 +91,7 @@ export function groupedSpawnRowsOf({
   rows: readonly ThreadRow[]
   overrideOf: (key: string) => boolean | undefined
 }): ThreadRow[] {
-  const runs = spawnRunsOf({
-    rows,
-    isSpawn: isCardRow,
-    groupOf: groupOfRow,
-  })
+  const runs = spawnRunsOf({ rows, isSpawn: isCardRow })
   return runs.flatMap((run) => {
     if (run.kind === ESpawnRunKind.Row) return [openedGroupRowOf({ row: run.row, overrideOf })]
     const members = run.rows.filter(isCardRow)

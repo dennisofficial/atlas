@@ -282,25 +282,55 @@ describe('feedRowsOf', () => {
     expect(rows[3]).toMatchObject({ members: [m(sibling)] })
   })
 
-  it('keeps one-by-one reports of separate spawn steps apart', () => {
-    const second = spawnOf({
-      agentId: 'c',
-      status: EAgentStatus.Finished,
-      at: '2026-12-11T10:00:01.000Z',
-      endedAt: '2026-12-11T10:06:00.000Z',
+  it('merges sub-agents of separate spawn steps that were stopped together', () => {
+    const first = spawnOf({
+      agentId: 'a',
+      status: EAgentStatus.Stopped,
+      at: '2026-12-11T10:15:00.000Z',
+      endedAt: '2026-12-11T11:20:00.000Z',
       group: 'step-2',
     })
+    const second = spawnOf({
+      agentId: 'c',
+      status: EAgentStatus.Stopped,
+      at: '2026-12-11T10:00:00.000Z',
+      endedAt: '2026-12-11T11:20:00.055Z',
+      group: 'step-1',
+    })
+    const rows = feedRowsOf({
+      turns: [turnAt('t1', '2026-12-11T11:19:00.000Z'), turnAt('t2', '2026-12-11T11:21:00.000Z')],
+      feed: feedOf({ spawns: [second, first], docked: [], landed: ['a', 'c'] }),
+    })
+
+    expect(rows.map((row) => row.id)).toEqual(['t1', first.id, 't2'])
+    expect(rows[1]).toEqual({ kind: 'spawns', id: first.id, members: [m(first), m(second)] })
+  })
+
+  it('merges a failed shell that ended right after a sub-agent into its card', () => {
+    const shell = {
+      id: 'sh_build',
+      command: 'bun run build',
+      tone: EShellTone.Failed,
+      at: '2026-12-11T10:00:00.000Z',
+      endedAt: '2026-12-11T10:06:00.000Z',
+    } as const
     const rows = feedRowsOf({
       turns: [
         reportTurnOf({ agentId: 'a', turnId: 'r1', ending: true }),
-        reportTurnOf({ agentId: 'c', turnId: 'r2', ending: true }),
+        noticeTurnOf('evt_shell'),
       ],
-      feed: feedOf({ spawns: [landedSpawn, second], docked: [], landed: ['a', 'c'] }),
+      feed: {
+        ...feedOf({ spawns: [landedSpawn], docked: [], landed: ['a'] }),
+        shells: { docked: [], landed: new Map([['evt_shell', shell]]) },
+      },
     })
 
     expect(rows).toEqual([
-      { kind: 'spawns', id: landedSpawn.id, members: [m(landedSpawn)] },
-      { kind: 'spawns', id: second.id, members: [m(second)] },
+      {
+        kind: 'spawns',
+        id: landedSpawn.id,
+        members: [m(landedSpawn), { kind: ECardMemberKind.Shell, item: shell }],
+      },
     ])
   })
 

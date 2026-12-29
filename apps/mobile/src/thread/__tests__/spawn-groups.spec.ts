@@ -85,7 +85,7 @@ describe('groupedSpawnRowsOf', () => {
     expect(group?.members.map((member) => member.id)).toEqual(['s1', 's2'])
   })
 
-  it('keeps adjacent spawns of different spawn steps as separate rows', () => {
+  it('collects adjacent spawns of different spawn steps into one group', () => {
     const rows = groupedSpawnRowsOf({
       rows: [
         spawnOf({ id: 's1', agentId: 'first', group: 'step-1' }),
@@ -94,7 +94,9 @@ describe('groupedSpawnRowsOf', () => {
       overrideOf: overrideNever,
     })
 
-    expect(rows.map((row) => row.kind)).toEqual([ERowKind.SpawnGroup, ERowKind.SpawnGroup])
+    const [group] = groupsIn({ rows })
+    expect(rows).toHaveLength(1)
+    expect(group?.members.map((member) => member.id)).toEqual(['s1', 's2'])
   })
 
   it('keeps a run apart when another row separates it', () => {

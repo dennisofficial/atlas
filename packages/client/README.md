@@ -498,11 +498,10 @@ The headless client library that web, the TUI and the mobile app share.
   For an item without `spans`, `spawnSpansOf` returns one span from `at` to `endedAt`.
 - `spawnToneOf(status)`, `ESpawnTone`, `spawnModelOf(item)`, `SpawnModel`, `spawnDetailOf(item)`,
   `SpawnDetail`, `ESpawnDetailTone`, `spawnRunsOf(args)`, `SpawnRun`, `ESpawnRunKind`,
-  `sameSpawnGroup(args)`, `spawnGroupSummaryOf(args)`, `SpawnGroupSummary`: the sub-agent rows every
+  `spawnGroupSummaryOf(args)`, `SpawnGroupSummary`: the sub-agent rows every
   surface shares. The model gives the provider ID, model ID and label without the `Claude ` prefix.
   The detail shows the first nonempty report line. A live member without a report uses the brief. A failed member shows the error.
-- A single spawn also forms a group. Without `groupOf`, consecutive spawns share a group.
-  With `groupOf`, adjacent spawns share a group only if both have the same defined group ID.
+- A single spawn also forms a group. Consecutive spawns share a group, also when separate steps spawned them.
   The summary counts each tone and measures the time at least one member worked, to now while one runs. Idle gaps between runs are not counted.
 - `shellCardsOf({ events })`, `ShellCards`, `ShellCardItem`, `EShellTone`, `NO_SHELL_CARDS`: the
   background shells that draw in the card. It walks the depth-0 events' shell lifecycles, so a
