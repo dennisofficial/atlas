@@ -14,6 +14,7 @@ import {
 import { mountProbe, type Mounted } from '../../ui/hooks/__tests__/mention-reader-fixture'
 import { mintEvents } from '@dltech/atlas-client/stream-fixture'
 import { useStagedMessages, type StagedState } from '../staged-messages'
+import { createSessionStagedStore } from '../staged-store'
 
 const eventsOf = (bodies: readonly RecordEventBody[]): RecordEvent[] => mintEvents({ bodies })
 
@@ -45,8 +46,11 @@ type Probe = {
 
 const probe: Probe = { staged: null, restores: [] }
 
+let store = createSessionStagedStore()
+
 function Harness(props: MountProps): React.ReactNode {
   probe.staged = useStagedMessages({
+    store,
     sessionId: 'session-1',
     events: props.events,
     pending: props.pending ?? EMPTY_PENDING,
@@ -77,6 +81,7 @@ const unreadOf = (clientId: string): PendingInputsState => ({
 const mounted = async (): Promise<Mounted<MountProps>> => {
   probe.staged = null
   probe.restores = []
+  store = createSessionStagedStore()
   return await mountProbe<MountProps>({
     render: (props) => <Harness {...props} />,
     props: { events: [], pending: EMPTY_PENDING, working: false },
@@ -105,6 +110,22 @@ const DISCARDED: RecordEventBody = {
 const message = { clientId: 'c1', text: 'hello', attachments: [] }
 
 describe('useStagedMessages', () => {
+  test('picks up a message staged before the session screen opened', async () => {
+    probe.restores = []
+    store = createSessionStagedStore()
+    store.stage({ sessionId: 'session-1', message })
+    const harness = await mountProbe<MountProps>({
+      render: (props) => <Harness {...props} />,
+      props: { events: eventsOf([POSTED, DISCARDED]), pending: EMPTY_PENDING, working: false },
+    })
+    try {
+      expect(probe.restores).toEqual([{ text: 'hello', attachments: [], reason: undefined }])
+      expect(staged().staged).toEqual([])
+    } finally {
+      await harness.done()
+    }
+  })
+
   test('keeps the staged copy while its message still waits in the queue', async () => {
     const harness = await mounted()
     try {

@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'bun:test'
+import { afterEach, describe, expect, it } from 'bun:test'
+
+import { EOutgoingPlacement } from '@dltech/atlas-client/stream'
 
 import { createSessionWithMessage, type SessionsApi } from '../create-session'
+import { sentClientIdsOf, settleMessages, stagedOf } from '../staged-store'
 
 const fakeApi = (params: { createFails?: boolean } = {}) => {
   const calls: unknown[][] = []
@@ -36,7 +39,33 @@ const UPLOAD = {
   mediaType: 'application/x-sh',
 }
 
+const CLIENT_ID: unknown = expect.any(String)
+
+afterEach(() =>
+  settleMessages({ sessionId: 'sess-1', clientIds: new Set(sentClientIdsOf('sess-1')) }),
+)
+
 describe('createSessionWithMessage', () => {
+  it('stages the first message under the client id it sent', async () => {
+    const { api, calls } = fakeApi()
+
+    await createSessionWithMessage({ api, text: 'hello', media: [MEDIA], uploads: [UPLOAD] })
+
+    const [, body] = calls[0] ?? []
+    const sent = (body as { firstMessage: { clientId: string; attachments: [] } }).firstMessage
+    expect(sent.attachments).toHaveLength(2)
+    expect(stagedOf('sess-1')).toEqual([
+      {
+        clientId: sent.clientId,
+        text: 'hello',
+        attachments: sent.attachments,
+        placement: EOutgoingPlacement.Queue,
+        at: expect.any(String),
+      },
+    ])
+    expect(sentClientIdsOf('sess-1')).toContain(sent.clientId)
+  })
+
   it('creates the session with its first message in one call', async () => {
     const { api, calls } = fakeApi()
 
@@ -49,7 +78,9 @@ describe('createSessionWithMessage', () => {
     })
 
     expect(sessionId).toBe('sess-1')
-    expect(calls).toEqual([['create', { projectId: 'proj-1', firstMessage: { text: 'hello' } }]])
+    expect(calls).toEqual([
+      ['create', { projectId: 'proj-1', firstMessage: { text: 'hello', clientId: CLIENT_ID } }],
+    ])
   })
 
   it('creates the session with no project when none is picked', async () => {
@@ -62,10 +93,10 @@ describe('createSessionWithMessage', () => {
       media: [],
       uploads: [],
     })
-    expect(calls[0]).toEqual(['create', { firstMessage: { text: 'hello' } }])
+    expect(calls[0]).toEqual(['create', { firstMessage: { text: 'hello', clientId: CLIENT_ID } }])
 
     await createSessionWithMessage({ api, text: 'hello', media: [], uploads: [] })
-    expect(calls[1]).toEqual(['create', { firstMessage: { text: 'hello' } }])
+    expect(calls[1]).toEqual(['create', { firstMessage: { text: 'hello', clientId: CLIENT_ID } }])
   })
 
   it('posts the images with the first message, text or not', async () => {
@@ -81,7 +112,10 @@ describe('createSessionWithMessage', () => {
 
     expect(calls[0]).toEqual([
       'create',
-      { projectId: 'proj-1', firstMessage: { text: '', attachments: [MEDIA] } },
+      {
+        projectId: 'proj-1',
+        firstMessage: { text: '', clientId: CLIENT_ID, attachments: [MEDIA] },
+      },
     ])
   })
 
@@ -129,7 +163,7 @@ describe('createSessionWithMessage', () => {
         model: 'openai/gpt-5',
         effort: 'high',
         fast: true,
-        firstMessage: { text: 'hello' },
+        firstMessage: { text: 'hello', clientId: CLIENT_ID },
       },
     ])
   })
@@ -140,5 +174,6 @@ describe('createSessionWithMessage', () => {
     await expect(
       createSessionWithMessage({ api, projectId: 'proj-1', text: 'hello', media: [], uploads: [] }),
     ).rejects.toThrow('create refused')
+    expect(stagedOf('sess-1')).toEqual([])
   })
 })

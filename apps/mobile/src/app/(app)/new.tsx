@@ -2,6 +2,7 @@ import { initialProjectIdOf, NO_PROJECT_PRESELECTION } from '@dltech/atlas-clien
 import type { Attachment } from '@dltech/atlas-core'
 import { EFontWeight, ETextRole, Text, useTheme } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
+import { randomUUID } from 'expo-crypto'
 import { router, useLocalSearchParams, usePathname } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
 import { type LayoutChangeEvent, StyleSheet, View } from 'react-native'
@@ -118,6 +119,7 @@ const NewSession = () => {
       const id = await createSession({
         api,
         projectId,
+        clientId: randomUUID(),
         text: message.text,
         attachments: message.attachments,
         model: selection?.model.id,

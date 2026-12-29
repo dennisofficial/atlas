@@ -8,7 +8,7 @@ export const useStagedSettlement = (args: {
   events: readonly RecordEvent[]
   unread: ReadonlySet<string>
   ownedInboxIds: ReadonlySet<number>
-  onSettled: (kept: readonly StagedSend[]) => void
+  onSettled: (clientIds: ReadonlySet<string>) => void
   onRestore: (restored: StagedRestore) => void
   onNotice: (text: string) => void
 }): void => {
@@ -23,7 +23,10 @@ export const useStagedSettlement = (args: {
     ) {
       return
     }
-    onSettled(settlement.kept)
+    const kept = new Set(settlement.kept.map((entry) => entry.clientId))
+    onSettled(
+      new Set(staged.map((entry) => entry.clientId).filter((clientId) => !kept.has(clientId))),
+    )
     if (settlement.restored.length > 0) {
       onRestore({
         text: settlement.restored.map((entry) => entry.text).join('\n\n'),

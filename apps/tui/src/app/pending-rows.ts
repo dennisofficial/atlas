@@ -14,13 +14,18 @@ const inboxIdByClientId = (pending: PendingInputsState): ReadonlyMap<string, num
     }),
   )
 
-const sendingRows = (messages: readonly StagedMessage[], failed: boolean): readonly PendingRow[] =>
-  messages.map((message) => ({
-    kind: EPendingKind.Sending,
-    id: message.clientId,
-    text: message.text,
-    failed,
-  }))
+const sendingRow = (args: { message: StagedMessage; failed: boolean }): PendingRow => ({
+  kind: EPendingKind.Sending,
+  id: args.message.clientId,
+  text: args.message.text,
+  failed: args.failed,
+})
+
+const queuedRow = (message: StagedMessage): PendingRow => ({
+  kind: EPendingKind.Operator,
+  id: message.clientId,
+  text: message.text,
+})
 
 export const pendingRowsOf = (args: {
   pending: PendingInputsState
@@ -55,14 +60,16 @@ export const pendingRowsOf = (args: {
   })
 
   return [
-    ...sendingRows(
-      args.staged.filter((message) => !takenBack(message)),
-      false,
-    ),
-    ...sendingRows(
-      args.refused.filter((message) => !takenBack(message)),
-      true,
-    ),
+    ...args.staged
+      .filter((message) => !takenBack(message))
+      .map((message) =>
+        inboxIds.has(message.clientId)
+          ? queuedRow(message)
+          : sendingRow({ message, failed: false }),
+      ),
+    ...args.refused
+      .filter((message) => !takenBack(message))
+      .map((message) => sendingRow({ message, failed: true })),
     ...queued,
   ]
 }

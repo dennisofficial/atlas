@@ -1,5 +1,6 @@
 import type { Attachment, SaidUpload } from '@dltech/atlas-core'
-import { sessionCreateInputOf } from '@dltech/atlas-client/session'
+import { messageInputOf, sessionCreateInputOf } from '@dltech/atlas-client/session'
+import { EOutgoingPlacement } from '@dltech/atlas-client/stream'
 import type {
   SessionCreateInput,
   SessionCreateOutput,
@@ -7,7 +8,7 @@ import type {
   SessionPostOutput,
 } from '@dltech/atlas-protocol'
 
-import { messageInputOf } from '@dltech/atlas-client/session'
+import { stageMessage } from './staged-store'
 
 export type SessionsApi = {
   create(input: SessionCreateInput): Promise<SessionCreateOutput>
@@ -24,18 +25,32 @@ export async function createSessionWithMessage(args: {
   effort?: string | undefined
   fast?: boolean | undefined
 }): Promise<string> {
+  const clientId = crypto.randomUUID()
+  const at = new Date().toISOString()
+  const firstMessage = messageInputOf({
+    text: args.text,
+    clientId,
+    media: args.media,
+    uploads: args.uploads,
+  })
   const { sessionId } = await args.api.create(
     sessionCreateInputOf({
       projectId: args.projectId,
       model: args.model,
       effort: args.effort,
       fast: args.fast,
-      firstMessage: messageInputOf({
-        text: args.text,
-        media: args.media,
-        uploads: args.uploads,
-      }),
+      firstMessage,
     }),
   )
+  stageMessage({
+    sessionId,
+    message: {
+      clientId,
+      text: args.text,
+      attachments: firstMessage.attachments ?? [],
+      placement: EOutgoingPlacement.Queue,
+      at,
+    },
+  })
   return sessionId
 }

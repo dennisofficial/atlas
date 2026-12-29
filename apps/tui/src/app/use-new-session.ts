@@ -8,6 +8,7 @@ import type { ProjectAnswer, ProjectRequest } from '../ui/project-prompt-model'
 import type { ProjectPromptControl } from '../ui/hooks/use-project-prompt'
 import { firstMessageOf, resolveProjectOf, type GitRemote } from './new-session'
 import { readOriginUrl, remoteDefaultBranch } from './git-remote'
+import type { SessionStagedStore } from './staged-store'
 import { messageOf } from '../message-of'
 import type { SessionApi } from './session-api'
 
@@ -28,6 +29,7 @@ const GIT_REMOTE: GitRemote = {
 
 export function useNewSession(args: {
   api: SessionApi
+  staged: SessionStagedStore
   cwd: string
   model: SessionModelChoice | null
   ask: (request: ProjectRequest) => Promise<ProjectAnswer>
@@ -51,7 +53,7 @@ export function useNewSession(args: {
       creating.current = true
       setBusy(true)
 
-      const { api, cwd, model, ask, prompt, onCreated, onProblem } = latest.current
+      const { api, staged, cwd, model, ask, prompt, onCreated, onProblem } = latest.current
       const git = latest.current.git ?? GIT_REMOTE
 
       try {
@@ -64,15 +66,25 @@ export function useNewSession(args: {
         })
         if (resolved === 'cancelled') return
 
+        const clientId = crypto.randomUUID()
+        const firstMessage = firstMessageOf({ ...message, clientId })
         const created = await api.createSession(
           sessionCreateInputOf({
             projectId: resolved.projectId,
             ...(model === null
               ? {}
               : { model: model.ref, effort: model.effort, fast: model.fast ? true : undefined }),
-            firstMessage: firstMessageOf(message),
+            firstMessage,
           }),
         )
+        staged.stage({
+          sessionId: created.sessionId,
+          message: {
+            clientId,
+            text: message.text,
+            attachments: firstMessage.attachments ?? [],
+          },
+        })
         onCreated({ sessionId: created.sessionId, model })
       } catch (failure) {
         onProblem(messageOf(failure))

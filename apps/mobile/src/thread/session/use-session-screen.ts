@@ -2,7 +2,7 @@ import { clientOnlyReason } from '@dltech/atlas-commands'
 import { canReconnectOf, startFailureOf, workHintOf } from '@dltech/atlas-client/stream'
 import type { Attachment } from '@dltech/atlas-core'
 import { randomUUID } from 'expo-crypto'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import { useAuth } from '../../auth/auth-provider'
 import { dismissPresentedForSession } from '../../push/notification-handler'
@@ -13,7 +13,8 @@ import { stagedRowsOf } from './rows'
 import { sessionHeaderOf } from './session-header'
 import { ESummaryState, useResolvedSessionSummary } from './use-resolved-session-summary'
 import { sessionStream } from './session-stream'
-import { clientIdOfSend, postStagedSend, type StagedSend } from './staged-send'
+import { clientIdOfSend, postStagedSend } from './staged-send'
+import { stagedStore } from './staged-store'
 import { useSession } from './use-session'
 import { useSessionRail } from './use-session-rail'
 import type { SessionScreen } from './session-screen'
@@ -72,14 +73,22 @@ export function useSessionScreen(args: {
   const rail = useSessionRail({ snapshot, rows: view.rows, loadThrough })
   const requested = useRequestedCommand(snapshot)
   const boot = useSessionBoot(snapshot)
-  const [staged, setStaged] = useState<readonly StagedSend[]>([])
+  const subscribeStaged = useCallback(
+    (listener: () => void) => stagedStore.subscribe({ sessionId, listener }),
+    [sessionId],
+  )
+  const getStaged = useCallback(() => stagedStore.stagedOf(sessionId), [sessionId])
+  const staged = useSyncExternalStore(subscribeStaged, getStaged, getStaged)
+  const settleStaged = useCallback(
+    (clientIds: ReadonlySet<string>) => stagedStore.settle({ sessionId, clientIds }),
+    [sessionId],
+  )
   const agentLinks = useStable({
     value: useMemo(() => agentLinksOf({ events: snapshot.events }), [snapshot.events]),
     same: sameAgentLinks,
   })
   const { restored, restore } = useRestoredDraft()
   const retryClientId = useRef<string | undefined>(undefined)
-  const sent = useRef<ReadonlySet<string>>(new Set())
   const unread = useMemo(
     () =>
       new Set(
@@ -101,7 +110,7 @@ export function useSessionScreen(args: {
     return () => clearInterval(timer)
   }, [view.working, view.waking, requested.blocking])
 
-  useQuickStopRestore({ sessionId, quickStops: snapshot.quickStops, sent, restore })
+  useQuickStopRestore({ sessionId, quickStops: snapshot.quickStops, restore })
 
   const stagedRows = useMemo(
     () => (staged.length === 0 ? [] : stagedRowsOf({ snapshot, staged })),
@@ -134,7 +143,7 @@ export function useSessionScreen(args: {
     events: snapshot.events,
     unread,
     ownedInboxIds: withdraw.ownedInboxIds,
-    onSettled: setStaged,
+    onSettled: settleStaged,
     onRestore: restore,
     onNotice: setNotice,
   })
@@ -162,11 +171,10 @@ export function useSessionScreen(args: {
           sessionId,
           message: { clientId, text, attachments },
           post: (input) => api.sessions.post.mutate(input),
-          onPosted: (entry) => {
+          onPosted: (message) => {
             retryClientId.current = undefined
-            sent.current = new Set([...sent.current, clientId])
             setNotice(undefined)
-            setStaged((current) => [...current, entry])
+            stagedStore.stage({ sessionId, message })
           },
         })
       } catch {

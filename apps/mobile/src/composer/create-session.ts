@@ -2,6 +2,8 @@ import { sessionCreateInputOf } from '@dltech/atlas-client/session'
 import type { Attachment } from '@dltech/atlas-core'
 import type { SessionCreateInput } from '@dltech/atlas-protocol'
 
+import { stagedStore } from '../thread/session/staged-store'
+
 export type CreateSessionApi = {
   sessions: {
     create: {
@@ -13,6 +15,7 @@ export type CreateSessionApi = {
 export const createSession = async (args: {
   api: CreateSessionApi
   projectId: string | null
+  clientId: string
   text: string
   attachments?: readonly Attachment[] | undefined
   model?: string | undefined
@@ -28,9 +31,14 @@ export const createSession = async (args: {
       fast: args.fast,
       firstMessage: {
         text: args.text,
+        clientId: args.clientId,
         ...(attachments.length === 0 ? {} : { attachments: [...attachments] }),
       },
     }),
   )
+  stagedStore.stage({
+    sessionId,
+    message: { clientId: args.clientId, text: args.text, attachments },
+  })
   return sessionId
 }

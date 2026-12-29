@@ -92,6 +92,7 @@ export const resolveProjectOf = async (args: {
 
 export const firstMessageOf = (args: {
   text: string
+  clientId?: string | undefined
   media: readonly Attachment[]
   uploads: readonly SaidUpload[]
 }): SessionMessageDraft => messageInputOf(args)

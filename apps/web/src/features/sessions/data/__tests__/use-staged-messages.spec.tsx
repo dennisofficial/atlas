@@ -15,6 +15,8 @@ import { quickStopsOf } from '@dltech/atlas-client/session'
 import { EOutgoingPlacement } from '@dltech/atlas-client/stream'
 import { mintEvents } from '@dltech/atlas-client/stream-fixture'
 
+import { createSessionWithMessage } from '../create-session'
+import { stagedOf as stagedIn } from '../staged-store'
 import { useQuickStopRestore } from '../use-quick-stop-restore'
 import { useStagedMessages } from '../use-staged-messages'
 
@@ -184,6 +186,36 @@ describe('useStagedMessages', () => {
         bodies: [
           POSTED_ROW('d1', 2),
           { type: 'input-consumed', inboxId: 2, consumed: 'discarded' },
+        ],
+      }),
+    )
+
+    expect(view.handles.draft).toBe('hello')
+    expect(view.handles.restoredAttachments).toEqual([SHOT])
+    expect(view.host.textContent).toBe('')
+    await act(async () => view.root.unmount())
+  })
+
+  it('puts the first message of a new session back when the stop beats the sandbox', async () => {
+    const sessionId = await createSessionWithMessage({
+      api: {
+        create: async () => ({ sessionId: 'created-1', mainThreadId: 'thread-1' }),
+        post: async () => ({ inboxId: 1 }),
+      },
+      text: 'hello',
+      media: [SHOT],
+      uploads: [],
+    })
+    const clientId = stagedIn(sessionId)[0]?.clientId ?? ''
+    const view = await mount({ sessionId })
+    await view.render(mintEvents({ bodies: [POSTED_ROW(clientId, 1)] }))
+    expect(view.handles.draft).toBe('')
+
+    await view.render(
+      mintEvents({
+        bodies: [
+          POSTED_ROW(clientId, 1),
+          { type: 'input-consumed', inboxId: 1, consumed: 'discarded' },
         ],
       }),
     )
