@@ -72,8 +72,8 @@ The native session commands. The API adds them to the command registry of every 
 
 - `rotate`: the spec. It takes optional `instructions`, and its text form trims them.
 - `writeSummary({model, origin, threadId, transcript, carried, timeoutMs, signal})`: write a
-  summary of a transcript with the session's model, optionally after the operator message and reply
-  that stay word for word. `/summarise` and the automatic summary both use it, and
+  summary of a transcript with the session's model, optionally after the latest messages of that
+  range, which stay word for word. `/summarise` and the automatic summary both use it, and
   `SUMMARY_TIMEOUT_MS` (10 minutes) is its default deadline.
 - `writeWithFittingTranscript({events, fromSeq, throughSeq, windowTokens, carriedChars,
   requestCharsOf, timeoutMs, signal, write})`: write from a transcript, and write again with a
@@ -83,9 +83,10 @@ The native session commands. The API adds them to the command registry of every 
   attempts; any other error, an abort and a timeout stop at once. `/summarise`, the automatic
   summary and `rotateNow` use it.
 - `summaryRequestCharsOf({transcript, carried})`: the request size a summary attempt sends.
-- `rotateNow({model, visibleEvents, append, instructions, auto, inboxId, signal, log})`: ask the
-  model for a handoff brief, then append one `rotated` event. A visible operator message or a
-  visible `history-compacted` counts as content, so a thread whose request a summary covered still
+- `rotateNow({model, visibleEvents, append, instructions, auto, inboxId, windowTokens, signal, log})`:
+  ask the model for a handoff brief, then append one `rotated` event. `windowTokens` sizes the
+  transcript and the fallback brief to the model's window. A visible operator message or a visible
+  `history-compacted` counts as content, so a thread whose request a summary covered still
   rotates; an empty thread is refused. The transcript starts at the previous
   boundary itself, so the brief is written with the previous brief in view. The automatic rotation after a turn
   calls it too, and so does the pre-step relief of a running turn, which passes its abort `signal`.
@@ -126,12 +127,14 @@ The native session commands. The API adds them to the command registry of every 
 import { composeCommands, ECommandSource, entryOf } from '@dltech/atlas-commands'
 import { nativeCommandHandlers, nativeCommands } from '@dltech/atlas-native-commands'
 
-const commands = composeCommands([...nativeCommands, ...pluginCommands])
-const handlers = new Map([...nativeCommandHandlers, ...pluginPodCommands])
+const commands = composeCommands(nativeCommands)
+const handlers = new Map(nativeCommandHandlers)
 const builtinEntries = nativeCommands.map((command) =>
   entryOf({ command, source: ECommandSource.Builtin }),
 )
 ```
+
+Add the commands of the plugins to `commands`, and their pod handlers to `handlers`.
 
 ## Rules
 

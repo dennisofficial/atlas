@@ -811,7 +811,7 @@ and the host still names no plugin. `ctx.crew`'s own port refuses spawn/say/stop
 second line of defence.
 
 **The agent lifecycle events stay foundation events** (like `worktree-*`): `core`'s `agentRoster` /
-`agentProgress` and `agent`'s `settle-pending` / `lostAgentEnding` record a crashed child's ending,
+`lostAgentEnding` and `agent`'s `settle-pending` record a crashed child's ending,
 which is harness machinery rather than plugin behaviour. Revisit at v1 retirement (slice 10). The
 crew plugin contributes the tools, the supervisor and the view — see the round's decisions file.
 

@@ -2,13 +2,12 @@
 
 ## Backlog (ranked)
 
-Found by the 2026-12-23 sweep; recheck callers before you start.
-1. Core ports nothing binds: `ExecutionLocationSinkPort`/`NoopExecutionLocationSink`, `DynamicToolSource`. Same shape as `FileCapabilitiesPort`.
-2. Core exports with no caller: `completed-exchange.ts`, `compaction/preview.ts`, `prompt/coverage.ts`, `replied-grant.ts`, `environmentFor`, `decisionsPresetOfUrl`; spec-only `crewStanding`, `childThreadTitle`, `agentProgress`, `isPressured`. (`legacy-send-fields.ts` is on the abstraction police backlog.)
-3. Options no caller passes: core `cacheBreakpoints` options, web pod resize `canWait` (+ dead `useResizeConfirmation`), daemon `scanRepos` `maxDepth`, `mcp-add-dialog.tsx` `defaultOpen`/`initialTransport`, mac `defaultDesktopHome` `platformHome`, mobile `onResponse`.
-4. API: `browser-return/seal.ts` copies `mcp-oauth/seal.ts`; dead `_core/ports/thread-launcher.ts`, `SandboxPrincipal`/`PodPrincipal`, `client-rate-limit.ts`, `PR_STREAM_HEARTBEAT_INTERVAL_MS`.
-5. Dead UI files: mobile `split-panes.tsx`/`use-pane-layout.ts`, web `changes-memory.ts`. Client `DeltaChannel`/`ThreadPublisher` is spec-only; #3888 holds that directory.
-6. Low: TUI `clientVersionHeader`/`versionLabel`, `footerLayoutOf`; `useScheme` (ui-native); `screenOnReturn`; control `podDiskGbOf`.
+Items 2 and later come from the 2026-12-23 sweep; recheck callers before you start.
+1. Core port registry (`packages/core/src/ports/registry.ts`, its type-only spec, observability `src/ports.ts`): no composition fills it, nothing takes `PortBindings` and `registeredPortToken` does not exist. `docs/slices/v1-retirement.md` lists it for deletion. With it go `JudgePort`, `NoticePort`, `SecretsPort`, `ThreadReadCursorPort` and `WorkspaceFactsPort`: no user outside their own file, the registry and the core README. Two READMEs and `docs/slices/{06-commands,classifier}.md` name them.
+2. Options no caller passes: core `cacheBreakpoints` options, web pod resize `canWait` (+ dead `useResizeConfirmation`), daemon `scanRepos` `maxDepth`, `mcp-add-dialog.tsx` `defaultOpen`/`initialTransport`, mac `defaultDesktopHome` `platformHome`, mobile `onResponse`.
+3. API: `browser-return/seal.ts` copies `mcp-oauth/seal.ts`; dead `_core/ports/thread-launcher.ts`, `SandboxPrincipal`/`PodPrincipal`, `client-rate-limit.ts`, `PR_STREAM_HEARTBEAT_INTERVAL_MS`.
+4. Dead UI files: mobile `split-panes.tsx`/`use-pane-layout.ts` (`docs/mobile/devices.md` names them), web `changes-memory.ts`. Client `DeltaChannel`/`ThreadPublisher` is spec-only.
+5. Low: TUI `clientVersionHeader`/`versionLabel`, `footerLayoutOf`; `useScheme` (ui-native); `screenOnReturn`; control `podDiskGbOf`.
 
 ## Ruled out (earn their keep)
 
@@ -22,7 +21,7 @@ Found by the 2026-12-23 sweep; recheck callers before you start.
 - `apps/tui/src/ui/stop-guard-model.ts`, `use-exit-guard.ts`, `use-container-guard.ts` — real state machine / key handling.
 - `apps/web` `use-is-desktop`, `use-has-native-browser`, `useRouteParam`, sidebar context hooks — own sync-store/decoding/provider logic.
 - Single-impl ports with test fakes: `InProcessRefreshLock`, `MediaRegistry`, `SubscriptionSession`, `SandboxWakeBoot`, `sandbox-provider`, `RandomIds`, `ChangeContentStore`.
-- `packages/core/src/ports/*.port.ts`, `PortRegistryEntries`/`registeredPortToken` — DI seams with many bindings.
+- `packages/core/src/ports/*.port.ts` that a package binds — DI seams with many bindings. The registry and the five ports in backlog item 1 are not covered.
 - `packages/host/src/holder/record/record-adapter.ts` `SessionRecord` — deep.
 - `packages/control/src/testing/memory/*` — conformance twin.
 - `PromptFragment`, hook base classes — plugin extension points.
@@ -242,3 +241,12 @@ Found by the 2026-12-23 sweep; recheck callers before you start.
 - Moved the draft-conflict and unknown-state cases to `packages/session-details` `pull-request-row.spec.ts`.
 - Mutation-checked 22 breaks, each fails at least one case. Restored byte for byte.
 - Open PRs #3948/#3944 touched none of these files.
+
+### 2026-12-29
+
+- Deleted seven core files with no caller: `execution-location-sink.port.ts` (+ its registry entry), `dynamic-source.ts`, `compaction/preview.ts`, `prompt/coverage.ts`, `replied-grant.ts`, `completed-exchange.ts`, `decisions-presets.ts` (the prototype app has its own copy).
+- Deleted `environmentFor`, `classifierModeOf` and the spec-only `crewStanding`, `childThreadTitle`, `agentProgress`, `isPressured`; folded `quotedAgentIntent` into `agentLabel`.
+- The `crewStanding` cases now go through `standingsOfCrew`; the `agentProgress` cases moved to host `child-progress.spec.ts`, where the live `progressOf` had no count spec. Both passed before the deletion.
+- Mutation-checked 22 breaks plus the registry key (typecheck fails); every changed case fails at least once. Restored byte for byte.
+- Reopened the port registry ruling: its stated reason (many bindings) is no longer true on main.
+- Open PRs #3976/#3971 touched none of these files.

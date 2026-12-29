@@ -78,18 +78,6 @@ const standingOf = (args: {
   return ECrewStanding.Settled
 }
 
-export function crewStanding(args: {
-  member: CrewMember
-  crew: readonly CrewMember[]
-  viewing: string | null
-}): ECrewStanding {
-  return standingOf({
-    member: args.member,
-    holdingLive: ancestorsOfLive(args.crew),
-    viewing: args.viewing,
-  })
-}
-
 export function standingsOfCrew(args: {
   crew: readonly CrewMember[]
   viewing: string | null

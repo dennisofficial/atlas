@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { DEFAULT_WARN_PERCENT, EMeterBand, isPressured, meterBand, meterThresholds } from '../meter'
+import { DEFAULT_WARN_PERCENT, EMeterBand, meterBand, meterThresholds } from '../meter'
 import { EUsageWindow } from '../window'
 
 const bandAt = (args: { utilization: number | null; warnAt?: number }): EMeterBand =>
@@ -51,17 +51,5 @@ describe('meterBand', () => {
     expect(DEFAULT_WARN_PERCENT[EUsageWindow.SevenDay]).toBeGreaterThan(
       DEFAULT_WARN_PERCENT[EUsageWindow.FiveHour],
     )
-  })
-})
-
-describe('isPressured', () => {
-  it('is true for every band above normal', () => {
-    expect(
-      [EMeterBand.Warn, EMeterBand.Hot, EMeterBand.Red, EMeterBand.Spent].map(isPressured),
-    ).toEqual([true, true, true, true])
-  })
-
-  it('is false where there is nothing to say', () => {
-    expect([EMeterBand.Normal, EMeterBand.Unknown].map(isPressured)).toEqual([false, false])
   })
 })

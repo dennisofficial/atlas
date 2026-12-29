@@ -1,5 +1,5 @@
 import { ERunFailureKind } from '../events/run-failure'
-import type { AssistantPart, EventDraft } from '../events/body'
+import type { EventDraft } from '../events/body'
 import type { Event, EventOfType } from '../events/envelope'
 import type { ThreadId } from '../events/ids'
 import { recordsLifecycle } from '../events/notice-stage'
@@ -120,8 +120,6 @@ export function unendedSpawns(events: readonly Event[]): readonly EventOfType<'a
 export const isLost = (agent: Pick<RosteredAgent, 'endedAt'>): boolean =>
   agent.endedAt === undefined
 
-export type AgentProgress = { turns: number; toolCalls: number; prose: string }
-
 export enum EAgentLostCause {
   RecordUnreadable = 'record-unreadable',
   NeverStarted = 'never-started',
@@ -141,40 +139,13 @@ const LOST_CAUSE_TEXT: Readonly<Record<EAgentLostCause, string>> = {
 export const lostAgentCause = (lost: AgentLost): string =>
   `${LOST_CAUSE_TEXT[lost.cause]}: ${lost.detail}`
 
-const spokenText = (parts: readonly AssistantPart[]): string =>
-  parts
-    .filter((part) => part.type === 'text')
-    .map((part) => part.text)
-    .join('\n')
-    .trim()
-
-export function agentProgress(drafts: readonly EventDraft[]): AgentProgress {
-  let turns = 0
-  let toolCalls = 0
-  let prose = ''
-
-  for (const draft of drafts) {
-    if (draft.type === 'tool-called') {
-      toolCalls += 1
-      continue
-    }
-    if (draft.type !== 'assistant-said') continue
-
-    turns += 1
-    const said = spokenText(draft.parts)
-    if (said !== '') prose = said
-  }
-
-  return { turns, toolCalls, prose }
-}
-
 export function lostAgentEnding({
   agent,
   progress,
   lost,
 }: {
   agent: Pick<RosteredAgent, 'agentId' | 'agentType' | 'intent'>
-  progress: AgentProgress
+  progress: Pick<RosteredAgent, 'turns' | 'toolCalls' | 'prose'>
   lost: AgentLost
 }): EventDraft {
   return {

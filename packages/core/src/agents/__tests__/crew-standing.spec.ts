@@ -1,7 +1,7 @@
 import { EAgentStatus } from '../status'
 import { describe, expect, it } from 'bun:test'
 
-import { ECrewStanding, crewStanding, standingsOfCrew, type CrewMember } from '../crew-standing'
+import { ECrewStanding, standingsOfCrew, type CrewMember } from '../crew-standing'
 
 const ROOT = 'thr_root'
 
@@ -23,14 +23,12 @@ const standingOf = (args: {
   member: CrewMember
   crew?: readonly CrewMember[]
   viewing?: string | null
-}): ECrewStanding =>
-  crewStanding({
-    member: args.member,
-    crew: args.crew ?? [args.member],
-    viewing: args.viewing ?? null,
-  })
+}): ECrewStanding | undefined =>
+  standingsOfCrew({ crew: args.crew ?? [args.member], viewing: args.viewing ?? null }).get(
+    args.member.agentId,
+  )
 
-describe('crewStanding', () => {
+describe('the standing of one member', () => {
   it('reads a running child as live however stale its other marks are', () => {
     const stale = running({
       deliveredAt: '2020-01-01T00:00:00.000Z',
@@ -139,14 +137,6 @@ describe('standingsOfCrew', () => {
     expect(standings.get('thr_stale')).toBe(ECrewStanding.Settled)
     expect(standings.get('thr_viewed')).toBe(ECrewStanding.Held)
     expect(standings.get('thr_running')).toBe(ECrewStanding.Live)
-  })
-
-  it('agrees with the single-member decision', () => {
-    const standings = standingsOfCrew({ crew, viewing: null })
-
-    for (const row of crew) {
-      expect(standings.get(row.agentId)).toBe(standingOf({ member: row, crew, viewing: null }))
-    }
   })
 
   it('survives a crew whose parent chain loops', () => {

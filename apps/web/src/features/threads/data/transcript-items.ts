@@ -1,293 +1,44 @@
 import {
   assembleTranscript,
-  type BrowserGroup,
-  browserSegmentsOf,
-  durableEntries,
   EEntryKind,
   EThinkingVisibility,
   eventIdOfEntryKey,
   type InFlightStep,
-  type OperatorRequestState,
-  type OperatorSaidEntry,
   type PrEventEntry,
   promptMarksOf,
   type PromptMark,
   type RevealGate,
-  type ToolCall,
   type TranscriptEntry,
-  type TranscriptFold,
-  summariesAtTarget,
-  type TranscriptEntryFold,
 } from '@dltech/atlas-client/transcript'
-import {
-  applyDiagramRepairs,
-  diagramRepairsByMessage,
-  isTeammateType,
-  projectDirectoryOf,
-  repairsForMessage,
-  type Attachment,
-  type CallId,
-  type ConsumedCommand,
-  type DiagramRepairsByMessage,
-  type Event,
-  type ResumePoint,
-} from '@dltech/atlas-core'
+import { isTeammateType, type CallId, type ResumePoint } from '@dltech/atlas-core'
 
-import {
-  claimSpawn,
-  reportItemsOf,
-  spawnItemsOf,
-  withInserted,
-  type ReportItem,
-  type SpawnItem,
-} from './transcript-agents'
+import type { DurableTranscript } from './durable-transcript'
+import { withInserted } from './transcript-agents'
+import { textItemOf, type SessionNameOf } from './transcript-entry-item'
+import type { TranscriptRow } from './transcript-item-types'
 import { ENoticeAction, ENoticeTone, ETranscriptKind } from './transcript-kind'
-import {
-  noticeItemOf,
-  prNoticeItemOf,
-  type NoticeContext,
-  type NoticeItem,
-} from './transcript-notices'
-import { toolCallItemsOf, type ToolCallItem } from './transcript-tools'
+import { prNoticeItemOf, type NoticeContext, type NoticeItem } from './transcript-notices'
+import { rowsOfTools } from './transcript-tool-rows'
 
 export { ENoticeAction, ENoticeTone, ETranscriptKind }
 export type { NoticeContext, NoticeItem }
 export { EToolFamily, type ToolCallItem } from './transcript-tools'
 export { EEditBody, type EditBody } from './transcript-edit-body'
 export type { ReportItem, SpawnItem } from './transcript-agents'
-
-type Timed = { at?: string | undefined }
-
-export type TranscriptItem = Timed &
-  (
-    | {
-        kind: ETranscriptKind.User
-        id: string
-        text: string
-        steer?: true
-        attachments?: readonly Attachment[]
-        command?: ConsumedCommand | undefined
-        clientId?: string | undefined
-      }
-    | {
-        kind: ETranscriptKind.Agent
-        id: string
-        text: string
-        streaming: boolean
-        fast?: true
-        stopped?: true
-        resume?: ResumePoint | null
-        sender?: string
-        attachments?: readonly Attachment[]
-      }
-    | {
-        kind: ETranscriptKind.Thought
-        id: string
-        text: string
-        streaming: boolean
-        heldOpen: boolean
-        stopped?: true
-        resume?: ResumePoint | null
-      }
-    | { kind: ETranscriptKind.Tools; id: string; calls: ToolCallItem[] }
-    | { kind: ETranscriptKind.Browser; id: string; group: BrowserGroup }
-    | SignInItem
-    | RequestItem
-    | RotationItem
-    | NoticeItem
-  )
-
-export type SignInItem = {
-  kind: ETranscriptKind.SignIn
-  id: string
-  text: string
-  subject: string
-  title: string
-  sessionId: string
-  url: string
-  result?: 'connected' | 'failed' | undefined
-  reason?: string | undefined
-}
-
-export type RotationItem = {
-  kind: ETranscriptKind.Rotation
-  id: string
-  text: string
-  handoff: string
-  instructions?: string | undefined
-}
-
-export type RequestItem = {
-  kind: ETranscriptKind.Request
-  id: string
-  text: string
-  callId: string
-  prompt: string
-  state: OperatorRequestState
-  shellId?: string | undefined
-  path?: string | undefined
-  bytes?: number | undefined
-  reason?: string | undefined
-}
-
-export type TranscriptRow = TranscriptItem | SpawnItem | ReportItem
+export { durableTranscriptOf, type DurableTranscript } from './durable-transcript'
+export type { SessionNameOf } from './transcript-entry-item'
+export type {
+  RequestItem,
+  RotationItem,
+  SignInItem,
+  TranscriptItem,
+  TranscriptRow,
+} from './transcript-item-types'
 
 export type ThreadTranscriptView = {
   items: TranscriptRow[]
   streaming: boolean
   prompts: PromptMark[]
-}
-
-function userItemOf(entry: OperatorSaidEntry): TranscriptItem | null {
-  if (entry.attachments.length === 0 && entry.text.trim().length === 0) return null
-  return {
-    kind: ETranscriptKind.User,
-    id: entry.key,
-    text: entry.text,
-    ...(entry.steer ? { steer: true as const } : {}),
-    ...(entry.attachments.length === 0 ? {} : { attachments: entry.attachments }),
-    ...(entry.command === undefined ? {} : { command: entry.command }),
-    ...(entry.clientId === undefined ? {} : { clientId: entry.clientId }),
-  }
-}
-
-function textItemOf(args: {
-  entry: TranscriptEntry
-  fastEvents: ReadonlySet<string>
-  repairs: DiagramRepairsByMessage
-  sessionNameOf?: SessionNameOf | undefined
-}): TranscriptItem | null {
-  const { entry, fastEvents } = args
-  switch (entry.kind) {
-    case EEntryKind.OperatorSaid:
-      return userItemOf(entry)
-    case EEntryKind.AgentSaid:
-      return {
-        kind: ETranscriptKind.Agent,
-        id: entry.key,
-        text: entry.text,
-        streaming: false,
-        sender: senderLabelOf({ entry, sessionNameOf: args.sessionNameOf }),
-        ...(entry.attachments.length === 0 ? {} : { attachments: entry.attachments }),
-      }
-    case EEntryKind.ModelSaid: {
-      const attachments = entry.attachments ?? []
-      if (entry.muted || (entry.text.trim().length === 0 && attachments.length === 0)) return null
-      return {
-        kind: ETranscriptKind.Agent,
-        id: entry.key,
-        text: applyDiagramRepairs({
-          text: entry.text,
-          repairs: repairsForMessage({
-            byMessage: args.repairs,
-            messageId: eventIdOfEntryKey(entry.key),
-          }),
-        }),
-        streaming: entry.streaming,
-        ...(fastEvents.has(eventIdOfEntryKey(entry.key)) ? { fast: true as const } : {}),
-        ...(entry.stopped === true ? { stopped: true as const } : {}),
-        ...(attachments.length === 0 ? {} : { attachments }),
-      }
-    }
-    case EEntryKind.SignIn:
-      return {
-        kind: ETranscriptKind.SignIn,
-        id: entry.key,
-        text: entry.text,
-        subject: entry.subject,
-        title: entry.title,
-        sessionId: entry.sessionId,
-        url: entry.url,
-        ...(entry.result === undefined ? {} : { result: entry.result }),
-        ...(entry.reason === undefined ? {} : { reason: entry.reason }),
-      }
-    case EEntryKind.OperatorRequest:
-      return {
-        kind: ETranscriptKind.Request,
-        id: entry.key,
-        text: entry.text,
-        callId: entry.callId,
-        prompt: entry.prompt,
-        state: entry.state,
-        ...(entry.shellId === undefined ? {} : { shellId: entry.shellId }),
-        ...(entry.path === undefined ? {} : { path: entry.path }),
-        ...(entry.bytes === undefined ? {} : { bytes: entry.bytes }),
-        ...(entry.reason === undefined ? {} : { reason: entry.reason }),
-      }
-    case EEntryKind.Rotated:
-      return {
-        kind: ETranscriptKind.Rotation,
-        id: entry.key,
-        text: entry.text,
-        handoff: entry.handoff,
-        ...(entry.instructions === undefined ? {} : { instructions: entry.instructions }),
-      }
-    case EEntryKind.ModelThought:
-      return entry.text.trim().length === 0
-        ? null
-        : {
-            kind: ETranscriptKind.Thought,
-            id: entry.key,
-            text: entry.text,
-            streaming: entry.streaming,
-            heldOpen: entry.heldOpen,
-            ...(entry.stopped === true ? { stopped: true as const } : {}),
-          }
-    default:
-      return noticeItemOf(entry)
-  }
-}
-
-type Segment = { calls: ToolCall[] } | { spawn: SpawnItem }
-
-function segmentsOf(args: { calls: readonly ToolCall[]; pool: Map<string, SpawnItem> }): Segment[] {
-  const segments: Segment[] = []
-  for (const call of args.calls) {
-    const spawn = claimSpawn({ call, pool: args.pool })
-    const last = segments.at(-1)
-    if (spawn !== undefined) segments.push({ spawn })
-    else if (last !== undefined && 'calls' in last) last.calls.push(call)
-    else segments.push({ calls: [call] })
-  }
-  return segments
-}
-
-function rowsOfTools(args: {
-  key: string
-  calls: readonly ToolCall[]
-  pool: Map<string, SpawnItem>
-  active: boolean
-  openTaskCallIds: ReadonlySet<string> | undefined
-}): TranscriptRow[] {
-  const rows: TranscriptRow[] = []
-  let position = 0
-  browserSegmentsOf(args.calls, { active: args.active }).forEach((segment) => {
-    if (segment.kind === 'browser') {
-      const first = args.calls.find((call) => call.callId === segment.group.key)
-      rows.push({
-        kind: ETranscriptKind.Browser,
-        id: segment.group.key,
-        group: segment.group,
-        ...(first?.at === undefined || first.at === null ? {} : { at: first.at }),
-      })
-      position += 1
-      return
-    }
-    segmentsOf({ calls: segment.calls, pool: args.pool }).forEach((found) => {
-      if ('spawn' in found) {
-        rows.push(found.spawn)
-        position += 1
-        return
-      }
-      rows.push({
-        kind: ETranscriptKind.Tools,
-        id: position === 0 ? args.key : `${args.key}#${position}`,
-        calls: toolCallItemsOf({ calls: found.calls, openTaskCallIds: args.openTaskCallIds }),
-      })
-      position += 1
-    })
-  })
-  return rows
 }
 
 function stamped(args: { row: TranscriptRow; at: string | undefined }): TranscriptRow {
@@ -305,41 +56,6 @@ function atOf(args: {
   return args.stamps.get(eventIdOfEntryKey(row.id))
 }
 
-export type DurableTranscript = {
-  entries: readonly TranscriptEntry[]
-  /** The directory the session last stood in, folded from the log, '' when it never says. */
-  directory: string
-  stamps: ReadonlyMap<string, string>
-  spawns: SpawnItem[]
-  reports: ReportItem[]
-  fast: ReadonlySet<string>
-  repairs: DiagramRepairsByMessage
-}
-
-const fastEventsOf = (events: readonly Event[]): ReadonlySet<string> =>
-  new Set(
-    events.flatMap((event) =>
-      event.type === 'assistant-said' && event.fast === true ? [event.id as string] : [],
-    ),
-  )
-
-export const durableTranscriptOf = (args: {
-  events: readonly Event[]
-  lifecycle?: readonly Event[] | undefined
-  pluginEntries?: readonly TranscriptEntryFold[] | undefined
-  fold?: TranscriptFold | undefined
-}): DurableTranscript => ({
-  entries:
-    args.fold?.({ events: args.events, pluginEntries: args.pluginEntries }) ??
-    durableEntries({ events: args.events, pluginEntries: args.pluginEntries }),
-  directory: projectDirectoryOf({ events: args.events, launchDirectory: '' }),
-  stamps: new Map(summariesAtTarget(args.events).map((event) => [event.id as string, event.at])),
-  spawns: spawnItemsOf({ events: args.events, lifecycle: args.lifecycle }),
-  reports: [...reportItemsOf(args.events).values()],
-  fast: fastEventsOf(args.events),
-  repairs: diagramRepairsByMessage(args.events),
-})
-
 function prRunAt(args: { entries: readonly TranscriptEntry[]; index: number }): PrEventEntry[] {
   const first = args.entries[args.index]
   if (first === undefined || first.kind !== EEntryKind.PrEvent) return []
@@ -353,18 +69,6 @@ function prRunAt(args: { entries: readonly TranscriptEntry[]; index: number }): 
     run.push(next)
   }
   return run
-}
-
-export type SessionNameOf = (sessionId: string) => string | undefined
-
-const senderLabelOf = (args: {
-  entry: Extract<TranscriptEntry, { kind: EEntryKind.AgentSaid }>
-  sessionNameOf: SessionNameOf | undefined
-}): string => {
-  const sessionId = args.entry.senderSessionId
-  if (sessionId === null) return `From ${args.entry.sender}`
-  const name = args.sessionNameOf?.(sessionId)?.trim()
-  return name === undefined || name === '' ? 'From another session' : `From ${name}`
 }
 
 const withResumePoint = (args: {
