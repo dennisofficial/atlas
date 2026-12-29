@@ -38,7 +38,3 @@ export function meterBand(args: { utilization: number | null; warnAt: number }):
   if (args.utilization >= warn) return EMeterBand.Warn
   return EMeterBand.Normal
 }
-
-export function isPressured(band: EMeterBand): boolean {
-  return band !== EMeterBand.Normal && band !== EMeterBand.Unknown
-}

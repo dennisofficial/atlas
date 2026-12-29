@@ -7,15 +7,8 @@ import { EAgentStart } from '../start'
 import { EAgentStatus } from '../status'
 import type { Event } from '../../events/envelope'
 import type { EventDraft } from '../../events/body'
-import { toCallId, toEventId, toRunId, toThreadId } from '../../events/ids'
-import {
-  agentProgress,
-  agentRoster,
-  EAgentLostCause,
-  isLost,
-  lostAgentEnding,
-  unendedSpawns,
-} from '../roster'
+import { toEventId, toRunId, toThreadId } from '../../events/ids'
+import { agentRoster, EAgentLostCause, isLost, lostAgentEnding, unendedSpawns } from '../roster'
 
 const PARENT = toThreadId('thread_parent')
 const CHILD = toThreadId('thread_child')
@@ -300,47 +293,12 @@ describe('the spawns with no ending behind them', () => {
 })
 
 describe('the record recovery writes for a child the process lost', () => {
-  const spoke = (text: string): EventDraft => ({
-    type: 'assistant-said',
-    parts: [{ type: 'text', text }],
-  })
-  const called = (name: string): EventDraft => ({
-    type: 'tool-called',
-    callId: toCallId(`call_${name}`),
-    name,
-    ordinal: 0,
-  })
-
   it('reads a spawn with no ending as lost, and an ended child as kept', () => {
     const [lost] = agentRoster({ events: [rowOf(spawned())], threadId: PARENT })
     const [kept] = agentRoster({ events: [rowOf(spawned()), rowOf(ended())], threadId: PARENT })
 
     expect(lost === undefined ? undefined : isLost(lost)).toBe(true)
     expect(kept === undefined ? undefined : isLost(kept)).toBe(false)
-  })
-
-  it('counts the work out of the rows the child left behind', () => {
-    const progress = agentProgress([
-      { type: 'user-said', text: 'the brief' },
-      spoke('looking'),
-      called('read_file'),
-      called('grep'),
-      spoke('four callers, in two files'),
-    ])
-
-    expect(progress).toEqual({ turns: 2, toolCalls: 2, prose: 'four callers, in two files' })
-  })
-
-  it('keeps the last thing the child actually said', () => {
-    expect(agentProgress([spoke('looking'), spoke('')]).prose).toBe('looking')
-  })
-
-  it('counts a child that was lost before it did anything', () => {
-    expect(agentProgress([{ type: 'user-said', text: 'the brief' }])).toEqual({
-      turns: 0,
-      toolCalls: 0,
-      prose: '',
-    })
   })
 
   it('writes a failed ending that says why the host could not continue it', () => {
