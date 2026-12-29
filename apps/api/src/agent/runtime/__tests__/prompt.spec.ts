@@ -162,6 +162,7 @@ describe('agentHostPrompt for a sub-agent', () => {
     const paths = [...textOf(main).matchAll(/`(references\/[\w-]+\.md)`/g)].map((match) => match[1])
     expect(paths).toContain('references/artifacts.md')
     expect(paths).toContain('references/subscriptions.md')
+    expect(paths).toContain('references/routines.md')
     for (const path of paths) expect(pages).toContain(path)
   })
 

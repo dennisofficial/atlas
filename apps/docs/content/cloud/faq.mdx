@@ -41,6 +41,10 @@ No. A [preview](/cloud/previews) routes traffic to a running service in your san
 
 Ask it to [subscribe](/cloud/subscriptions) to the pull request and say what to do if checks fail. A visible pull request alone does not wake the agent. A [routine](/cloud/routines) is for work on a schedule, not for waiting on one check.
 
+## Can I start a session later?
+
+Yes. Ask the agent, for example "tomorrow at 9am, start a session that checks the error rate", or create a [routine](/cloud/routines#run-a-prompt-one-time) with **Run once** on. It starts one session at that time, then turns off.
+
 ## Do I need the Agent SDK?
 
 No. Use [Atlas Cloud](/cloud) to send work to an agent. Use the [Agent SDK](/sdk) when you want to build an agent into your own application.

@@ -1,6 +1,6 @@
 ---
 name: atlas
-description: "Atlas handbook: configure projects, Cloud access, skills, MCP, services and previews. Look up worktrees, delegation, artifacts, subscriptions, memory entries, sandbox setup, logs and sign-in callbacks."
+description: "Atlas handbook: configure projects, Cloud access, skills, MCP, services and previews. Look up worktrees, delegation, scheduled sessions and routines, artifacts, subscriptions, memory entries, sandbox setup, logs and sign-in callbacks."
 ---
 
 # Atlas
@@ -49,6 +49,7 @@ Read the page for the task; do not load them all.
 | `references/artifacts.md` | `artifact_create`, `artifact_push`, `artifact_pull`, `artifact_list`, `artifact_data`, `artifact_delete`, the shared data store, the build and worker blocks, publish and pull |
 | `references/subscriptions.md` | The `subscription` tool, the two GitHub providers, PR and CI notices, one writer per round, one-shot workflow runs |
 | `references/agents.md` | `agent_spawn` and groups, `spawn_teammate`, `spawn_session`, readable context, file transfer, scope, integration, reporting and archiving |
+| `references/routines.md` | The `routine` tool: schedule one session for later or a repeating one, write its prompt, reuse a finished one |
 | `references/memory.md` | What to save with `memory`, when to link related entries and how to revisit stale guidance |
 
 ## Sandbox image and toolchains

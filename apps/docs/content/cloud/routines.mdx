@@ -18,7 +18,7 @@ keywords:
   - monitor
 ---
 
-A routine sends a prompt to a project on a schedule. Each run is its own session, so it has a sandbox, a transcript and a place to open a pull request. Routines are the way to make Atlas do work while you are not looking: a nightly check, a weekly report, a dependency sweep.
+A routine sends a prompt to a project on a schedule, or one time at a set time. Each run is its own session, so it has a sandbox, a transcript and a place to open a pull request. Routines are the way to make Atlas do work while you are not looking: a nightly check, a weekly report, a dependency sweep.
 
 ## Create a routine
 
@@ -43,7 +43,7 @@ Three limits are enforced when you save:
 
 Turn on **Run once** to schedule a single session, for example a check on the morning after a release. The routine runs at the next time that matches its schedule, then turns off. A schedule with a date, such as `January 5 at 2pm`, picks the next January 5.
 
-A finished one-time routine moves to the end of its project's list and keeps its run and its session. Change its schedule to run it again, or delete it. If the run could not start, Atlas sends the usual notification and does not try again.
+A finished one-time routine shows `done`, moves to the end of its project's list and keeps its run and its session. Change its schedule to run it again, or delete it. If the run could not start, Atlas sends the usual notification and does not try again.
 
 ## Write a prompt that finishes
 
@@ -77,7 +77,7 @@ The routine page lists recent runs. Each row has an outcome:
 | Skipped        | The routine is paused, or the occurrence was already handled.                     |
 | Failed         | The run could not start. The row carries the reason.                              |
 
-If the previous session is still working, Atlas skips the next scheduled run. **Run now** can start a second session even while an earlier one is working. Check recent runs first to avoid duplicate work.
+If the previous session is still working, Atlas skips the next scheduled run. A one-time routine is never skipped this way. **Run now** can start a second session even while an earlier one is working. Check recent runs first to avoid duplicate work.
 
 Each run starts from the project's base branch, so two runs do not build on each other. If a run must continue work, have it read the state it needs from the repository, a pull request, or memory instead.
 

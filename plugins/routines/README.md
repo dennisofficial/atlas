@@ -35,11 +35,11 @@ The API composes it as the `routines` plugin.
 
 ### Pod tier (`routinesPod`)
 
-| Kind       | Name                | What it adds                                                                                         |
-| ---------- | ------------------- | ---------------------------------------------------------------------------------------------------- |
-| Tool       | `routine`           | The six actions below.                                                                               |
-| Prompt     | `routines.schedule` | Tells the main thread how to schedule a saved prompt. Each run starts a new session in this project. |
-| Child deny | `routine`           | A sub-agent cannot call the tool.                                                                    |
+| Kind       | Name                | What it adds                                                                                              |
+| ---------- | ------------------- | --------------------------------------------------------------------------------------------------------- |
+| Tool       | `routine`           | The six actions below.                                                                                    |
+| Prompt     | `routines.schedule` | Tells the main thread how to schedule a new session, one time or repeating. See `references/routines.md`. |
+| Child deny | `routine`           | A sub-agent cannot call the tool.                                                                         |
 
 `routine` takes one `action`:
 
