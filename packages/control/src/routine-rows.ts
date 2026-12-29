@@ -6,6 +6,7 @@ export type RoutineRow = {
   prompt: string
   cron: string
   timezone: string
+  once: boolean
   enabled: boolean
   modelRef: string | null
   modelEffort: string | null
@@ -25,6 +26,7 @@ export type AdvanceRoutineParams = {
   nextRunAt: string
   lastRunAt?: string | undefined
   lastSessionId?: string | undefined
+  enabled?: boolean | undefined
   at: string
 }
 

@@ -22,6 +22,7 @@ const routineOf = (params: {
   routineId?: string
   nextRunAt: string
   enabled?: boolean
+  once?: boolean
   lastSessionId?: string | null
 }): RoutineRow => ({
   routineId: params.routineId ?? 'routine-1',
@@ -31,6 +32,7 @@ const routineOf = (params: {
   prompt: 'Summarise what happened overnight',
   cron: '0 * * * *',
   timezone: 'UTC',
+  once: params.once ?? false,
   enabled: params.enabled ?? true,
   modelRef: 'anthropic/claude-sonnet-4-6',
   modelEffort: 'high',
@@ -183,6 +185,36 @@ describe('ControlPlane.runRoutine', () => {
     const result = await run({ scheduledFor: at(0), now: at(0) })
     expect(result).toEqual({ outcome: 'started', sessionId: 'session-1' })
     expect(store.routineRuns('routine-1').map((row) => row.outcome)).toEqual(['started'])
+  })
+
+  it('turns a one-time routine off after its run and starts nothing on a replay', async () => {
+    seed(routineOf({ nextRunAt: at(0), once: true }))
+    const first = await run({ scheduledFor: at(0), now: at(1) })
+    expect(first).toEqual({ outcome: 'started', sessionId: 'session-1' })
+    expect(await routineNow()).toMatchObject({
+      enabled: false,
+      nextRunAt: at(0),
+      lastRunAt: at(1),
+      lastSessionId: 'session-1',
+    })
+    expect(await store.listDueRoutines({ now: at(600), limit: 10 })).toEqual([])
+
+    const replay = await run({ scheduledFor: at(0), now: at(2) })
+    expect(replay).toEqual({ outcome: 'skipped', reason: 'already-ran' })
+    expect(minted).toBe(1)
+  })
+
+  it('starts a one-time routine even while a session it ran by hand is still working', async () => {
+    seed(routineOf({ nextRunAt: at(60), once: true }))
+    await plane.runRoutineNow({
+      routineId: 'routine-1',
+      userId: 'user-1',
+      sessionId: 'by-hand',
+      mainThreadId: 'by-hand-thread',
+    })
+    expect(await routineNow()).toMatchObject({ enabled: true, nextRunAt: at(60) })
+    const result = await run({ scheduledFor: at(60), now: at(60) })
+    expect(result.outcome).toBe('started')
   })
 
   it('spawns exactly one session when the same occurrence is dispatched twice', async () => {

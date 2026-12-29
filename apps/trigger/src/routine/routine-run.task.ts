@@ -5,6 +5,7 @@ import {
   type RoutineRunPayload,
   routineRunPayloadSchema,
 } from '@dltech/atlas-jobs'
+import { isRoutineFinished } from '@dltech/atlas-protocol'
 import { concurrencyLimit, schemaTask } from '@trigger.dev/sdk'
 import '../init'
 import { cronOf, nextOccurrenceFrom, nextRunAtAfterFailure, wedgedAfterMs } from './routine-cron'
@@ -57,19 +58,23 @@ export const recordRoutineFailure = async (params: {
 
   return params.graph.store.transact(async (tx) => {
     const routine = await tx.readRoutine(params.payload.routineId)
-    if (routine === undefined) return undefined
+    if (routine === undefined || isRoutineFinished(routine)) return undefined
 
-    const nextRunAt = nextRunAtAfterFailure({
-      cronExpression: routine.cron,
-      timezone: routine.timezone,
-      scheduledFor: params.payload.scheduledFor,
-      now: params.now,
-    })
+    const advance = routine.once
+      ? { nextRunAt: params.payload.scheduledFor, lastRunAt: params.now, enabled: false }
+      : {
+          nextRunAt: nextRunAtAfterFailure({
+            cronExpression: routine.cron,
+            timezone: routine.timezone,
+            scheduledFor: params.payload.scheduledFor,
+            now: params.now,
+          }),
+        }
 
     const advanced = await tx.advanceRoutine({
       routineId: routine.routineId,
       expectedNextRunAt: params.payload.scheduledFor,
-      nextRunAt,
+      ...advance,
       at: params.now,
     })
     if (!advanced) return undefined

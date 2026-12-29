@@ -1,0 +1,40 @@
+# Routines
+
+A routine starts a new session with a saved prompt at a set time. The session has its own pod and clone and no memory of this conversation. Use `routine`; it reaches this session's project only.
+
+Choose by what should start the work:
+
+| Start | Tool |
+| --- | --- |
+| One set time, such as tomorrow at 9:00 | `routine` with `once: true` |
+| A repeating time | `routine` |
+| Now | `spawn_session` or `spawn_teammate` |
+| A pull request or workflow event, in this thread | `subscription` |
+
+## Schedule one session
+
+Run `date` first when the operator gives a relative time such as "in two hours". Then pin the minute, hour, day and month in `cron`. Read them in `timezone`, the operator's IANA zone. `list` shows the zone of existing routines; ask when nothing states it.
+
+```json
+{
+  "action": "create",
+  "name": "Check error rate after release",
+  "prompt": "The billing release (PR #412) deployed on January 4. Compare ...",
+  "cron": "0 9 5 1 *",
+  "timezone": "Europe/London",
+  "once": true
+}
+```
+
+The routine runs at the next match, then turns off. Check the next run in the reply, which is in UTC: a time that already passed means next year. The session can start up to a minute or so after the set time.
+
+## Write the prompt
+
+Nobody answers questions during the run. Name the goal, the repository facts it needs, the commands, where the result goes and what it must not do. Replace "this", "today" and "the PR above" with names, dates and links. Uncommitted work and `$ATLAS_CONTEXT_DIR` files do not travel, so push a branch and name it.
+
+## Change or stop a routine
+
+- `update` with `enabled: false` pauses. `delete` removes the routine and keeps its past sessions.
+- `list` shows a one-time routine that ran as `finished`. A new `cron` or `timezone` arms it again, so reuse it rather than creating a copy.
+- A one-time run that cannot start does not retry. The operator gets a notification.
+- A repeating routine skips a run while its previous session still works, and runs at most every 5 minutes. A one-time routine has neither limit.

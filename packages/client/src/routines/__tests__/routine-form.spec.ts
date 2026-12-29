@@ -46,6 +46,7 @@ describe('routineSaveOf', () => {
         prompt: 'Summarise the PRs.',
         cron: '0 7 * * 1-5',
         timezone: 'Europe/London',
+        once: false,
         model: null,
         effort: null,
         fast: null,
@@ -123,5 +124,15 @@ describe('schedulePreviewOf', () => {
       runsPerDay: 4,
     })
     expect(preview.kind === ESchedulePreview.Ready && preview.occurrences).toHaveLength(3)
+  })
+
+  it('shows the single run of a one-time schedule', () => {
+    expect(schedulePreviewOf({ cron: '0 9 * * *', timezone: 'UTC', once: true, from })).toEqual({
+      kind: ESchedulePreview.Ready,
+      summary: 'One time, UTC',
+      title: 'Runs once',
+      occurrences: ['2026-12-09T09:00:00.000Z'],
+      runsPerDay: 1,
+    })
   })
 })

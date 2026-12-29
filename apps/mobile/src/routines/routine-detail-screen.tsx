@@ -4,6 +4,7 @@ import {
   routineModelLineOf,
   routineStateOf,
 } from '@dltech/atlas-client/routines'
+import { isRoutineFinished } from '@dltech/atlas-protocol'
 import { router, Stack } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { Alert } from 'react-native'
@@ -125,6 +126,7 @@ export const RoutineDetailScreen = ({ routineId }: { routineId: string }) => {
         />
         <RoutineActionsSection
           enabled={routine.enabled}
+          finished={isRoutineFinished(routine)}
           running={starting}
           deleting={deleting}
           onRunNow={() => void handleRunNow()}

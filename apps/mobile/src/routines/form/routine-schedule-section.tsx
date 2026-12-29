@@ -23,6 +23,7 @@ import { ChoiceRow } from '../../settings/choice-row'
 import { FieldRow } from '../../settings/field-row'
 import { FormMessage } from '../../settings/form-message'
 import { NavRow, Section } from '../../settings/settings-parts'
+import { SwitchRow } from '../../settings/switch-row'
 import { ROUTINE_TIMEZONE_ROUTE } from '../routine-routes'
 import { formStyles } from './form-styles'
 import { TimeOfDayRow } from './time-of-day-row'
@@ -33,7 +34,7 @@ const APPROXIMATION_NOTE =
 const UNKNOWN_CRON_NOTE = 'Atlas does not understand this schedule yet'
 
 const EXAMPLES_NOTE =
-  'Say it the way you would say it: “every weekday at 7am”, “every Monday at 9”, “every 15 minutes”, “first of the month at 8”. Runs start at the same wall-clock time in the time zone below.'
+  'Say it the way you would say it: “every weekday at 7am”, “every 15 minutes”, “first of the month at 8”, “January 5 at 2pm”. Runs start at the same wall-clock time in the time zone below.'
 
 const presetOf = (value: string): ESchedulePreset | undefined =>
   Object.values(ESchedulePreset).find((preset) => preset === value)
@@ -53,8 +54,16 @@ const scheduleFieldsOf = ({
   return schedule.ok ? fieldsOfCron(schedule.cron) : DEFAULT_SCHEDULE_FIELDS
 }
 
-const previewTextOf = ({ cron, timezone }: { cron: string; timezone: string }) => {
-  const preview = schedulePreviewOf({ cron, timezone, from: Date.now() })
+const previewTextOf = ({
+  cron,
+  timezone,
+  once,
+}: {
+  cron: string
+  timezone: string
+  once: boolean
+}) => {
+  const preview = schedulePreviewOf({ cron, timezone, once, from: Date.now() })
   if (preview.kind === ESchedulePreview.UnknownCron)
     return { text: UNKNOWN_CRON_NOTE, error: false }
   if (preview.kind === ESchedulePreview.UnknownTimezone) {
@@ -63,7 +72,7 @@ const previewTextOf = ({ cron, timezone }: { cron: string; timezone: string }) =
   const runs = preview.occurrences.map((iso) => dateAt({ iso, timeZone: timezone }))
   const lines = [
     preview.summary,
-    ...(runs.length === 0 ? [] : ['', 'Next three runs', ...runs]),
+    ...(runs.length === 0 ? [] : ['', preview.title, ...runs]),
     ...(preview.runsPerDay > 1 ? [`${preview.runsPerDay} runs a day`] : []),
   ]
   return { text: lines.join('\n'), error: false }
@@ -158,7 +167,7 @@ export const RoutineScheduleSection = ({
   const schedule = scheduleOfDraft(draft)
   const fields = scheduleFieldsOf({ draft, schedule, keepsCustom: customWhen === draft.when })
   const preview = schedule.ok
-    ? previewTextOf({ cron: schedule.cron, timezone: draft.timezone })
+    ? previewTextOf({ cron: schedule.cron, timezone: draft.timezone, once: draft.once })
     : null
   const handleFields = (next: ScheduleFields) => {
     const custom = next.preset === ESchedulePreset.Custom
@@ -185,6 +194,12 @@ export const RoutineScheduleSection = ({
           }
         />
         <ScheduleRows fields={fields} onChange={handleFields} />
+        <SwitchRow
+          label="Run once"
+          detail="Runs at the next matching time, then turns off."
+          value={draft.once}
+          onValueChange={(once) => patch({ once })}
+        />
         <NavRow
           label="Time zone"
           value={draft.timezone}

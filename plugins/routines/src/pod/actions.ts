@@ -1,20 +1,31 @@
 import type { ToolOutcome } from '@dltech/atlas-core'
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
-import type { Routine } from '@dltech/atlas-protocol'
+import { isRoutineFinished, type Routine } from '@dltech/atlas-protocol'
 
 import { done, failed, routineRefusal } from './outcome'
 import type { RoutineInput } from './schema'
 
+const stateOf = (routine: Routine): string => {
+  if (isRoutineFinished(routine)) return 'finished'
+  return routine.enabled ? 'enabled' : 'paused'
+}
+
+const nextRunOf = (routine: Routine): string =>
+  isRoutineFinished(routine) ? 'none' : routine.nextRunAt
+
+const onceOf = (routine: Routine): string => (routine.once ? ', one time' : '')
+
 const lineFor = (routine: Routine): string =>
-  `${routine.routineId}  ${routine.name}  ${routine.cron} in ${routine.timezone}  ${
-    routine.enabled ? 'enabled' : 'paused'
-  }  next ${routine.nextRunAt}  last session ${routine.lastSessionId ?? 'none'}`
+  `${routine.routineId}  ${routine.name}  ${routine.cron} in ${routine.timezone}${onceOf(routine)}  ${stateOf(
+    routine,
+  )}  next ${nextRunOf(routine)}  last session ${routine.lastSessionId ?? 'none'}`
 
 const summaryOf = (routine: Routine) => ({
   routineId: routine.routineId,
   name: routine.name,
   cron: routine.cron,
   timezone: routine.timezone,
+  once: routine.once,
   enabled: routine.enabled,
   nextRunAt: routine.nextRunAt,
   lastSessionId: routine.lastSessionId,
@@ -28,9 +39,11 @@ const settingsOf = (routine: Routine): string =>
 const detailOf = (routine: Routine): ToolOutcome =>
   done({
     text: [
-      `Routine ${routine.name} (${routine.routineId}): "${routine.cron}" in ${routine.timezone}, ${
-        routine.enabled ? 'enabled' : 'paused'
-      }, next run ${routine.nextRunAt}, last session ${routine.lastSessionId ?? 'none'}.`,
+      `Routine ${routine.name} (${routine.routineId}): "${routine.cron}" in ${routine.timezone}${onceOf(
+        routine,
+      )}, ${stateOf(routine)}, next run ${nextRunOf(routine)}, last session ${
+        routine.lastSessionId ?? 'none'
+      }.`,
       `Settings: ${settingsOf(routine)}.`,
       `Prompt:\n${routine.prompt}`,
     ].join('\n'),
@@ -77,10 +90,11 @@ export const createRoutine = async (args: {
       ...(input.model === undefined || input.model === null ? {} : { model: input.model }),
       ...(input.effort === undefined || input.effort === null ? {} : { effort: input.effort }),
       ...(input.fast === undefined || input.fast === null ? {} : { fast: input.fast }),
+      ...(input.once === undefined ? {} : { once: input.once }),
       ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
     })
     return done({
-      text: `Created routine ${routine.name} (${routine.routineId}): "${routine.cron}" in ${routine.timezone}, next run ${routine.nextRunAt}${routine.enabled ? '' : ', paused'}.`,
+      text: `Created routine ${routine.name} (${routine.routineId}): "${routine.cron}" in ${routine.timezone}${onceOf(routine)}, next run ${routine.nextRunAt}${routine.enabled ? '' : ', paused'}.`,
       output: routine,
     })
   } catch (error) {
@@ -100,13 +114,14 @@ export const updateRoutine = async (args: {
       ...(input.prompt === undefined ? {} : { prompt: input.prompt }),
       ...(input.cron === undefined ? {} : { cron: input.cron }),
       ...(input.timezone === undefined ? {} : { timezone: input.timezone }),
+      ...(input.once === undefined ? {} : { once: input.once }),
       ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
       ...(input.model === undefined ? {} : { model: input.model }),
       ...(input.effort === undefined ? {} : { effort: input.effort }),
       ...(input.fast === undefined ? {} : { fast: input.fast }),
     })
     return done({
-      text: `Updated routine ${routine.name} (${routine.routineId}): "${routine.cron}" in ${routine.timezone}, ${routine.enabled ? 'enabled' : 'paused'}, next run ${routine.nextRunAt}.`,
+      text: `Updated routine ${routine.name} (${routine.routineId}): "${routine.cron}" in ${routine.timezone}${onceOf(routine)}, ${stateOf(routine)}, next run ${nextRunOf(routine)}.`,
       output: routine,
     })
   } catch (error) {

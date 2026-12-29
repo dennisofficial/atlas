@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { EToolEffect } from '@dltech/atlas-core'
 
 import { routinesPod } from '..'
-import { fakeRoutines, invoke, REFUSAL, rig, textOf } from './support'
+import { fakeRoutines, invoke, REFUSAL, rig, routineRow, textOf } from './support'
 
 const created = {
   action: 'create',
@@ -91,6 +91,38 @@ describe('the routine tool', () => {
     })
     expect(outcome.ok).toBe(true)
     expect(routines.rows.get('created')?.fast).toBe(true)
+  })
+
+  it('create schedules a one-time run and says so', async () => {
+    const routines = fakeRoutines({ routines: [] })
+    const { ctx } = rig(routines.port)
+    const outcome = await invoke({ ctx, input: { ...created, cron: '0 9 20 11 *', once: true } })
+    expect(routines.rows.get('created')?.once).toBe(true)
+    expect(textOf(outcome)).toBe(
+      'Created routine standup (created): "0 9 20 11 *" in Europe/London, one time, next run 2026-11-20T09:00:00.000Z.',
+    )
+  })
+
+  it('list shows a one-time routine that already ran as finished, with no next run', async () => {
+    const ran = routineRow({
+      cron: '0 9 20 11 *',
+      once: true,
+      enabled: false,
+      lastRunAt: '2026-11-20T09:00:50.000Z',
+      lastSessionId: 'session-9',
+    })
+    const { ctx } = rig(fakeRoutines({ routines: [ran] }).port)
+    const outcome = await invoke({ ctx, input: { action: 'list' } })
+    expect(textOf(outcome)).toBe(
+      'Routines:\nr1  standup  0 9 20 11 * in Europe/London, one time  finished  next none  last session session-9',
+    )
+  })
+
+  it('update can turn a routine into a one-time run', async () => {
+    const routines = fakeRoutines()
+    const { ctx } = rig(routines.port)
+    await invoke({ ctx, input: { action: 'update', routineId: 'r1', once: true } })
+    expect(routines.rows.get('r1')?.once).toBe(true)
   })
 
   it('update reports the enabled flag and the new next run', async () => {

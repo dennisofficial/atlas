@@ -75,6 +75,13 @@ describe('scheduleSummaryOf', () => {
     expect(scheduleSummaryOf('* * * * *')).toBe('Every minute')
   })
 
+  it('names a date of the year', () => {
+    expect(scheduleSummaryOf('30 14 5 1 *')).toBe('Every January 5 at 14:30')
+    expect(scheduleSummaryIsExact('30 14 5 1 *')).toBe(true)
+    expect(scheduleSummaryOf('0 9 31 12 *')).toBe('Every December 31 at 09:00')
+    expect(scheduleSummaryOf('0 9 31 12 1')).toBe('0 9 31 12 1')
+  })
+
   it('hands the expression back when it cannot translate it', () => {
     expect(scheduleSummaryOf('0 7 1 * 1')).toBe('0 7 1 * 1')
     expect(scheduleSummaryOf('0 7 * 12 *')).toBe('0 7 * 12 *')

@@ -5,9 +5,9 @@ import type { BuiltInSkillCatalogueEntry } from './types'
 export const BUILT_IN_SKILL_CATALOGUE: readonly BuiltInSkillCatalogueEntry[] = [
   {
     name: "atlas",
-    description: "Atlas handbook: configure projects, Cloud access, skills, MCP, services and previews. Look up worktrees, delegation, artifacts, subscriptions, memory entries, sandbox setup, logs and sign-in callbacks.",
+    description: "Atlas handbook: configure projects, Cloud access, skills, MCP, services and previews. Look up worktrees, delegation, scheduled sessions and routines, artifacts, subscriptions, memory entries, sandbox setup, logs and sign-in callbacks.",
     updatedAt: "1970-01-01T00:00:00.000Z",
-    entry: { path: 'SKILL.md', digest: "1d09e7ae665d5fedfb5475f86d36fd332ea0a985df43fe745e86e5de22d3464e", sizeBytes: 5336 },
+    entry: { path: 'SKILL.md', digest: "78efe8ef959218bd8df0ea3c034c0d9766ace4bec32b7a7fada204907485ce70", sizeBytes: 5510 },
     files: [
       { path: "references/agents.md", digest: "62958dd1920d45ff42df52fadce5a74ef9e322515bec01bdd988c618986b1b0a", sizeBytes: 2589, isText: true },
       { path: "references/artifacts.md", digest: "f09f6ee586ad0112f2297aa179e8944faaac4e08b84035239fab7408259d34ec", sizeBytes: 5413, isText: true },
@@ -15,6 +15,7 @@ export const BUILT_IN_SKILL_CATALOGUE: readonly BuiltInSkillCatalogueEntry[] = [
       { path: "references/cloud.md", digest: "2602b30d0c6d6f27031d41447f244c2731931fbf5744183f36edba350bea7a23", sizeBytes: 8493, isText: true },
       { path: "references/config.md", digest: "06813129b28a0e0a4d23163a26809ec51c67b617e71a0eb5d78d3e0d0e6a0161", sizeBytes: 9141, isText: true },
       { path: "references/memory.md", digest: "6ddd29d1190cee36defadf20ee1630b8b1ca5df93c4540ec0377923d57858779", sizeBytes: 2313, isText: true },
+      { path: "references/routines.md", digest: "35c20775eee1dfaa38e976e66304a8234d78f7a998c26453a5b85e284ef70e1e", sizeBytes: 2060, isText: true },
       { path: "references/services.md", digest: "4bf156c3e14d5c68d4137205f3fcdced15fbc782c18c0fe26f95d4b4f8cdb975", sizeBytes: 12885, isText: true },
       { path: "references/subscriptions.md", digest: "ce614b05662caca98d3fb5d54565cafa82d94e46ee659a391118851cf0ceb3f0", sizeBytes: 2517, isText: true },
       { path: "references/worktrees.md", digest: "47d2646631eac4d470e6417239789da1cd2f5c81a6a04c7d49b243cf81da5c02", sizeBytes: 5988, isText: true },

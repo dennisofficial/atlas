@@ -1,6 +1,6 @@
 ---
 title: Routines
-description: Run a prompt on a schedule as its own session, read what each run produced, and fix a run that did not start.
+description: Run a prompt on a schedule or one time as its own session, read what each run produced, and fix a run that did not start.
 task: Schedule a routine
 keywords:
   - schedule
@@ -12,10 +12,13 @@ keywords:
   - automation
   - recurring task
   - run a prompt daily
+  - one time
+  - run once
+  - scheduled session
   - monitor
 ---
 
-A routine sends a prompt to a project on a schedule. Each run is its own session, so it has a sandbox, a transcript and a place to open a pull request. Routines are the way to make Atlas do work while you are not looking: a nightly check, a weekly report, a dependency sweep.
+A routine sends a prompt to a project on a schedule, or one time at a set time. Each run is its own session, so it has a sandbox, a transcript and a place to open a pull request. Routines are the way to make Atlas do work while you are not looking: a nightly check, a weekly report, a dependency sweep.
 
 ## Create a routine
 
@@ -23,7 +26,8 @@ Open **Routines** in the sidebar and choose **New routine**.
 
 - **Name** tells the runs apart. Name it by the work, not the time.
 - **Project** decides the repository and the branch each run clones. It cannot change after the routine exists, so a routine that moves to another project is a new routine.
-- **Schedule** takes a phrase such as `every weekday at 7am`, or a cron expression such as `0 7 * * 1-5`. The field shows the next three run times, so read them before saving.
+- **Schedule** takes a phrase such as `every weekday at 7am` or `January 5 at 2pm`, or a cron expression such as `0 7 * * 1-5`. The field shows the next three run times, so read them before saving.
+- **Run once** runs the prompt at the next matching time only. See [Run a prompt one time](#run-a-prompt-one-time).
 - **Model** is **Account default**, which follows your model setting when each run starts, or a model, effort and fast mode fixed for this routine.
 - **Prompt** is sent as the session's first message, unchanged. It can be up to 20,000 characters, so it can carry the whole checklist.
 
@@ -31,9 +35,15 @@ Save, and the routine runs at its next scheduled time.
 
 Three limits are enforced when you save:
 
-- A cron more frequent than every five minutes is refused.
+- A repeating cron more frequent than every five minutes is refused.
 - A cron the parser cannot read is refused.
 - A valid time zone is required. Check the prefilled zone and change it if necessary.
+
+## Run a prompt one time
+
+Turn on **Run once** to schedule a single session, for example a check on the morning after a release. The routine runs at the next time that matches its schedule, then turns off. A schedule with a date, such as `January 5 at 2pm`, picks the next January 5.
+
+A finished one-time routine shows `done`, moves to the end of its project's list and keeps its run and its session. Change its schedule to run it again, or delete it. If the run could not start, Atlas sends the usual notification and does not try again.
 
 ## Write a prompt that finishes
 
@@ -67,7 +77,7 @@ The routine page lists recent runs. Each row has an outcome:
 | Skipped        | The routine is paused, or the occurrence was already handled.                     |
 | Failed         | The run could not start. The row carries the reason.                              |
 
-If the previous session is still working, Atlas skips the next scheduled run. **Run now** can start a second session even while an earlier one is working. Check recent runs first to avoid duplicate work.
+If the previous session is still working, Atlas skips the next scheduled run. A one-time routine is never skipped this way. **Run now** can start a second session even while an earlier one is working. Check recent runs first to avoid duplicate work.
 
 Each run starts from the project's base branch, so two runs do not build on each other. If a run must continue work, have it read the state it needs from the repository, a pull request, or memory instead.
 
@@ -89,6 +99,13 @@ Its prompt is the dependency prompt above. Then list my routines.
 
 The `routine` tool has six actions: `list`, `get`, `create`, `update`, `delete` and `run`. It reaches only the project of the current session, so a routine for another project needs a session in that project. A sub-agent cannot call it.
 
+The agent can also schedule one session for later:
+
+```text
+Tomorrow at 9am Europe/London, start a session that checks the error rate since today's deploy.
+Run it once.
+```
+
 ## Know when a run did not start
 
 A scheduled run that cannot start, because the session could not be created or the run raised an error, sends a notification named after the routine instead of starting a session. Choose it to open the routine and read the reason.
@@ -101,7 +118,7 @@ A run that does start is an ordinary session, so the **Finished** and **Failed**
 - Confirm the routine is not paused, and read the run row's outcome for the reason.
 - A project must still have its repository. A deleted or renamed repository stops the run.
 - A routine that skips with "busy" every time has a prompt that does not finish. Shorten the work or widen the interval.
-- A schedule that never fires again usually used a fixed date. Use a repeating cron such as `0 7 * * 1`.
+- A one-time routine whose time already passed when you saved it waits for the next match, which can be a year away for a date. Check the preview, or the next run on the routine page.
 
 ## Related
 

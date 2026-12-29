@@ -140,6 +140,7 @@ const routine = {
   prompt: 'Check',
   cron: '0 7 * * *',
   timezone: 'America/New_York',
+  once: false,
   enabled: true,
   model: null,
   effort: null,

@@ -29,8 +29,8 @@ timezone. The routines feature uses it in the web, in the API and in the Trigger
 - `parseCron(expression)`: returns `{ ok: true, cron }` or `{ ok: false, reason }` for a five-field
   cron expression.
 - `parseScheduleText(text)`: returns `{ ok: true, cron }` or `{ ok: false, reason }` for phrases
-  such as "every 15 minutes", "daily at 9am" or "on the 1st of the month". It also accepts a
-  five-field cron text.
+  such as "every 15 minutes", "daily at 9am", "on the 1st of the month" or "January 5 at 2pm". It
+  also accepts a five-field cron text.
 - `Cron`, `ParsedCron`, `ParsedScheduleText`: the parsed value and the two result types.
 - `ECronField`: the five cron fields, `Minute` to `DayOfWeek`.
 - `CronFieldSyntaxError`: the error for a bad cron field. `parseCron` catches it and returns

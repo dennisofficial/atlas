@@ -11,6 +11,7 @@ const routine = (patch: Partial<Routine> = {}): Routine => ({
   prompt: 'Summarise the PRs that changed overnight.',
   cron: '0 7 * * 1-5',
   timezone: 'Europe/London',
+  once: false,
   enabled: true,
   model: null,
   effort: null,
@@ -100,6 +101,21 @@ describe('scheduleOfDraft', () => {
   it('derives the default schedule of a routine that was never loaded', () => {
     const draft = draftOf(undefined, { projectId: 'project-1', defaultTimezone: 'UTC' })
     expect(scheduleOfDraft(draft)).toEqual({ ok: true, cron: '0 7 * * 1-5' })
+  })
+})
+
+describe('a one-time draft', () => {
+  const dated = routine({ cron: '30 14 5 1 *', once: true })
+
+  it('opens as its date and saves back unchanged', () => {
+    const draft = draftOf(dated, { projectId: '', defaultTimezone: 'UTC' })
+    expect(draft.once).toBe(true)
+    expect(draft.when).toBe('Every January 5 at 14:30')
+    expect(scheduleOfDraft(draft)).toEqual({ ok: true, cron: '30 14 5 1 *' })
+  })
+
+  it('is off for a new routine', () => {
+    expect(draftOf(undefined, { projectId: 'p1', defaultTimezone: 'UTC' }).once).toBe(false)
   })
 })
 

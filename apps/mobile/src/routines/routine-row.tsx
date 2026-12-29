@@ -1,5 +1,5 @@
-import { type ERoutineState, metaLineOf } from '@dltech/atlas-client/routines'
-import type { Routine } from '@dltech/atlas-protocol'
+import { ERoutineState, metaLineOf } from '@dltech/atlas-client/routines'
+import { isRoutineFinished, type Routine } from '@dltech/atlas-protocol'
 import { ETextRole, ETextTone, Text } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { Pressable, StyleSheet, View } from 'react-native'
@@ -8,6 +8,9 @@ import { RoutineRowMenu } from './routine-row-menu'
 import { RoutineStateBadge } from './routine-state-badge'
 
 const DEVICE_TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
+
+const isResting = (state: ERoutineState): boolean =>
+  state === ERoutineState.Off || state === ERoutineState.Done
 
 export const RoutineRow = ({
   routine,
@@ -30,6 +33,7 @@ export const RoutineRow = ({
 }) => (
   <RoutineRowMenu
     enabled={routine.enabled}
+    finished={isRoutineFinished(routine)}
     onEdit={onEdit}
     onRunNow={onRunNow}
     onToggleEnabled={onToggleEnabled}
@@ -39,7 +43,7 @@ export const RoutineRow = ({
       accessibilityRole="button"
       accessibilityLabel={`${routine.name}, ${state}`}
       onPress={onOpen}
-      style={[styles.row, routine.enabled ? null : styles.disabled]}
+      style={[styles.row, isResting(state) ? styles.disabled : null]}
     >
       <View style={styles.body}>
         <Text size={ETextRole.Base} numberOfLines={1}>

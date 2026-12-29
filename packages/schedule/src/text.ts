@@ -39,6 +39,24 @@ const ORDINAL_DAY = /^(?:on )?(?:the )?(\d{1,2})(?:st|nd|rd|th)(?: of (?:the |ev
 const DAY_NUMBER = /^(?:on )?day (\d{1,2})$/
 const FIRST_OF_MONTH = /^(?:the )?first of (?:the |every )?month$/
 const NAMED_DAY = /^(?:every |on )?([a-z]+)$/
+const MONTH_THEN_DAY = /^(?:every |on )?([a-z]+) (\d{1,2})(?:st|nd|rd|th)?$/
+const DAY_THEN_MONTH = /^(?:every |on )?(?:the )?(\d{1,2})(?:st|nd|rd|th)?(?: of)? ([a-z]+)$/
+
+const MONTH_NAMES = [
+  'january',
+  'february',
+  'march',
+  'april',
+  'may',
+  'june',
+  'july',
+  'august',
+  'september',
+  'october',
+  'november',
+  'december',
+]
+const SHORTEST_MONTH_NAME = 3
 
 const DAY_NUMBERS: Readonly<Record<string, number>> = {
   sunday: 0,
@@ -132,6 +150,28 @@ const namedDayResult = ({
   return ready(weeklyExpression({ clock, day }))
 }
 
+const monthOf = (word: string): number | undefined => {
+  if (word.length < SHORTEST_MONTH_NAME) return undefined
+  const index = MONTH_NAMES.findIndex((name) => name.startsWith(word))
+  return index === -1 ? undefined : index + 1
+}
+
+const dateResult = ({
+  text,
+  clock,
+}: {
+  text: string
+  clock: Clock
+}): ExpressionRead | undefined => {
+  const monthFirst = MONTH_THEN_DAY.exec(text)
+  const dayFirst = DAY_THEN_MONTH.exec(text)
+  const month = monthOf(monthFirst?.[1] ?? dayFirst?.[2] ?? '')
+  if (month === undefined) return undefined
+  const day = Number(monthFirst?.[2] ?? dayFirst?.[1] ?? '')
+  if (day < FIRST_DAY_OF_MONTH || day > LAST_DAY_OF_MONTH) return refused(DAY_REASON)
+  return ready(`${clock.minute} ${clock.hour} ${day} ${month} ${STAR}`)
+}
+
 const readExpression = ({
   text,
   clock,
@@ -155,7 +195,7 @@ const readExpression = ({
   const ordinal = ORDINAL_DAY.exec(text) ?? DAY_NUMBER.exec(text)
   if (ordinal !== null) return dayOfMonthResult({ day: Number(ordinal[1] ?? ''), clock })
   if (FIRST_OF_MONTH.test(text)) return ready(monthlyExpression({ clock, day: FIRST_DAY_OF_MONTH }))
-  return namedDayResult({ text, clock })
+  return dateResult({ text, clock }) ?? namedDayResult({ text, clock })
 }
 
 const scheduleOf = (expression: string): ParsedScheduleText => {

@@ -37,6 +37,7 @@ export const advanceRoutineIn = async (
     updatedAt: new Date(params.at),
     ...(params.lastRunAt === undefined ? {} : { lastRunAt: new Date(params.lastRunAt) }),
     ...(params.lastSessionId === undefined ? {} : { lastSessionId: params.lastSessionId }),
+    ...(params.enabled === undefined ? {} : { enabled: params.enabled }),
   })
   return changed === 1
 }

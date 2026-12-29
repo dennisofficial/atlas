@@ -246,3 +246,18 @@ No classifier change was needed: a tool with `TAKES_NO_PATHS` and no deeds of it
 `EDeed.Routine`, which the prefilter already treats as quiet, exactly as `cloud_config` and
 `subscribe` are treated. Only `EToolEffect` differs — `routine_list` is Read and concurrency-safe; the
 four writers are Write.
+
+## 10. Follow-up, 2026-12-29: one-time routines
+
+The operator asked for one-time routines on 2026-12-29: agents schedule single sessions often.
+A routine carries `once`. Its cron still says when, and the occurrence it names is the only one.
+1. **A flag on the cron, not a second time format.** A date is a cron that pins the day and the
+   month, so parsing, time zones and previews stay the same code. The cost: a time that just passed
+   means next year, so the tool reply and the form show the next run.
+2. **The run turns the routine off.** The transaction that starts the session sets `enabled` to false
+   and keeps `nextRunAt`. `isRoutineFinished` derives "finished" from
+   `once && !enabled && lastRunAt >= nextRunAt`; there is still no status column.
+3. **A failed start is final.** It turns the routine off, writes the `failed` row and notifies.
+4. **No busy skip.** A skip would lose the only run, so a one-time routine starts even while a
+   session from **Run now** works. The five-minute floor does not apply either.
+5. **A changed schedule arms a finished routine again.** Saving the same schedule does not.

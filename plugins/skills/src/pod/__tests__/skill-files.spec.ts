@@ -204,6 +204,7 @@ describe('the skill tool indexing what a skill bundles', () => {
       { path: 'references/artifacts.md', text: 'window.atlas.storage' },
       { path: 'references/subscriptions.md', text: 'github.pull-request' },
       { path: 'references/agents.md', text: 'agent_spawn' },
+      { path: 'references/routines.md', text: '"once": true' },
       { path: 'references/memory.md', text: 'Related: project/release-rule' },
     ]) {
       expect(entry).toContain(`\`${page.path}\``)

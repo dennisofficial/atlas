@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'ad748210d1474b56d07b2c4cc6886619cf0e5d8e1d8e6031f4a07407060edce1'>;
+  StorageHashBase<'86f6aa76316330b2d0dde7ec45e775327b80227f903dc4de113b19120b12fd33'>;
 export type ExecutionHash =
   ExecutionHashBase<'1124237bcf45298eece68dafe258a92a511a43333fd13b5b31c1bbd762b8ee25'>;
 export type ProfileHash =
@@ -1106,6 +1106,7 @@ export namespace Models {
     modelRef: FieldOutputTypes['public']['Routine']['modelRef'];
     name: FieldOutputTypes['public']['Routine']['name'];
     nextRunAt: FieldOutputTypes['public']['Routine']['nextRunAt'];
+    once: FieldOutputTypes['public']['Routine']['once'];
     projectId: FieldOutputTypes['public']['Routine']['projectId'];
     prompt: FieldOutputTypes['public']['Routine']['prompt'];
     timezone: FieldOutputTypes['public']['Routine']['timezone'];
@@ -6961,6 +6962,16 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/timestamptz-date@1';
                   readonly nullable: false;
                   readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly once: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
                   readonly many: false;
                 };
                 readonly projectId: {
@@ -14047,6 +14058,10 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                 };
               };
+              readonly once: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
               readonly projectId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -14088,6 +14103,7 @@ type ContractBase = Omit<
                 readonly modelRef: { readonly column: 'modelRef' };
                 readonly name: { readonly column: 'name' };
                 readonly nextRunAt: { readonly column: 'nextRunAt' };
+                readonly once: { readonly column: 'once' };
                 readonly projectId: { readonly column: 'projectId' };
                 readonly prompt: { readonly column: 'prompt' };
                 readonly timezone: { readonly column: 'timezone' };

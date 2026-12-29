@@ -193,6 +193,53 @@ describe('a failed routine run', () => {
     expect(record.runs).toEqual([])
   })
 
+  it('turns a one-time routine off and records why it did not start', async () => {
+    const record = writes()
+
+    const failure = await recordRoutineFailure({
+      graph: runGraphOf({ routine: routineRowOf({ once: true }), writes: record }),
+      payload: { routineId: 'rtn_1', scheduledFor: '2026-11-10T03:00:00.000Z' },
+      error: new Error('boom'),
+      now: '2026-11-10T03:00:02.000Z',
+    })
+
+    expect(failure?.reason).toBe('failed: boom')
+    expect(record.advanced).toEqual([
+      {
+        routineId: 'rtn_1',
+        expectedNextRunAt: '2026-11-10T03:00:00.000Z',
+        nextRunAt: '2026-11-10T03:00:00.000Z',
+        lastRunAt: '2026-11-10T03:00:02.000Z',
+        enabled: false,
+        at: '2026-11-10T03:00:02.000Z',
+      },
+    ])
+    expect(record.runs.map((run) => run.outcome)).toEqual(['failed'])
+  })
+
+  it('records no failure for a one-time routine whose session already started', async () => {
+    const record = writes()
+
+    const failure = await recordRoutineFailure({
+      graph: runGraphOf({
+        routine: routineRowOf({
+          once: true,
+          enabled: false,
+          lastRunAt: '2026-11-10T03:00:01.000Z',
+          lastSessionId: 'ses_1',
+        }),
+        writes: record,
+      }),
+      payload: { routineId: 'rtn_1', scheduledFor: '2026-11-10T03:00:00.000Z' },
+      error: new Error('boom'),
+      now: '2026-11-10T03:00:02.000Z',
+    })
+
+    expect(failure).toBeUndefined()
+    expect(record.advanced).toEqual([])
+    expect(record.runs).toEqual([])
+  })
+
   it('does nothing for a routine that was deleted mid-run', async () => {
     const record = writes()
 

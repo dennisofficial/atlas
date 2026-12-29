@@ -5,6 +5,7 @@ export type RoutinePatch = {
   prompt?: string | undefined
   cron?: string | undefined
   timezone?: string | undefined
+  once?: boolean | undefined
   enabled?: boolean | undefined
   modelRef?: string | null | undefined
   modelEffort?: string | null | undefined
@@ -22,6 +23,7 @@ const patched = (
   ...(patch.prompt === undefined ? {} : { prompt: patch.prompt }),
   ...(patch.cron === undefined ? {} : { cron: patch.cron }),
   ...(patch.timezone === undefined ? {} : { timezone: patch.timezone }),
+  ...(patch.once === undefined ? {} : { once: patch.once }),
   ...(patch.enabled === undefined ? {} : { enabled: patch.enabled }),
   ...(patch.modelRef === undefined ? {} : { modelRef: patch.modelRef }),
   ...(patch.modelEffort === undefined ? {} : { modelEffort: patch.modelEffort }),

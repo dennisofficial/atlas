@@ -12,6 +12,7 @@ const storedRoutineSchema = z.object({
   prompt: z.string(),
   cron: z.string(),
   timezone: z.string(),
+  once: z.boolean().default(false),
   enabled: z.boolean(),
   modelRef: z.string().nullable(),
   modelEffort: z.string().nullable(),

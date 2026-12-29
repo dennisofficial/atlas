@@ -183,6 +183,7 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - `routineListInputSchema`, `routineCreateInputSchema`, `routineUpdateInputSchema`,
   `routineRunsInputSchema`: list, create, update and read the runs of a routine.
   `routineRunOutputSchema` answers the `sessionId` that a run starts.
+  `isRoutineFinished(routine)` tells whether a one-time routine already had its run.
 - `browserWorkspaceStateSchema`, `BrowserWorkspaceState`, `browserTabSchema` and `BrowserTabState`:
   the tab workspace of a session. A tab has at least one history entry, and its `index` names one.
   A tab also has a `viewport`: `full`, or a `fixed` width and height. `BROWSER_NEW_TAB_URL` is the

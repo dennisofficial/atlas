@@ -4,6 +4,7 @@ import { ChevronRight, FolderGit2 } from 'lucide-react'
 import Link from 'next/link'
 
 import {
+  ERoutineState,
   metaLineOf,
   pushedSessionStateOf,
   type RoutineGroup,
@@ -29,6 +30,7 @@ function RoutineRow({ routine, active, now }: { routine: Routine; active: boolea
   const sessions = useSessions()
   const sessionState = pushedSessionStateOf({ sessionId: routine.lastSessionId, sessions })
   const state = routineStateOf({ routine, sessionState })
+  const resting = state === ERoutineState.Off || state === ERoutineState.Done
   return (
     <Link
       href={`/routines/${encodeURIComponent(routine.routineId)}`}
@@ -37,7 +39,7 @@ function RoutineRow({ routine, active, now }: { routine: Routine; active: boolea
       className={cn(
         'flex flex-col gap-0.5 rounded-md px-2 py-1.5 outline-hidden hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring',
         active && 'bg-sidebar-accent',
-        !routine.enabled && 'opacity-70',
+        resting && 'opacity-70',
       )}
     >
       <span className="flex min-w-0 items-center gap-2">

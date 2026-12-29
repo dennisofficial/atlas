@@ -17,6 +17,11 @@ const TONES: Record<ERoutineState, { dot: string; word: string; label: string }>
     word: 'text-amber-600 dark:text-amber-400',
     label: 'skipped',
   },
+  [ERoutineState.Done]: {
+    dot: 'bg-border',
+    word: 'text-muted-foreground/60',
+    label: 'done',
+  },
   [ERoutineState.Off]: {
     dot: 'bg-border',
     word: 'text-muted-foreground/60',

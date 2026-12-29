@@ -14,6 +14,7 @@ const row = {
   prompt: 'post the standup',
   cron: '0 9 * * 1-5',
   timezone: 'Europe/London',
+  once: false,
   enabled: true,
   modelRef: null,
   modelEffort: null,

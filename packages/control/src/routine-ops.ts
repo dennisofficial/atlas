@@ -6,7 +6,7 @@ import {
   type PluginViewFold,
   type RecordEvent,
 } from '@dltech/atlas-core'
-import { INBOX_KIND_MESSAGE } from '@dltech/atlas-protocol'
+import { INBOX_KIND_MESSAGE, isRoutineFinished } from '@dltech/atlas-protocol'
 import type { z } from 'zod'
 
 import { postIn } from './inbox-ops'
@@ -195,18 +195,21 @@ export const runRoutineIn = async (
     return { outcome: advance ? 'skipped-busy' : 'skipped', reason }
   }
 
+  if (isRoutineFinished(routine)) return skip('already-ran', false)
   if (!routine.enabled) return skip('disabled', false)
   if (Date.parse(routine.nextRunAt) > Date.parse(scheduledFor)) return skip('already-ran', false)
 
-  const busy = await busyStateOf({
-    tx,
-    leases: params.leases,
-    routine,
-    now,
-    wedgedAfterMs: params.wedgedAfterMs,
-    eventSchema: params.eventSchema,
-    pluginViews: params.pluginViews,
-  })
+  const busy = routine.once
+    ? undefined
+    : await busyStateOf({
+        tx,
+        leases: params.leases,
+        routine,
+        now,
+        wedgedAfterMs: params.wedgedAfterMs,
+        eventSchema: params.eventSchema,
+        pluginViews: params.pluginViews,
+      })
   if (busy !== undefined) return skip(busy, true)
 
   const { sessionId, mainThreadId } = params.createSessionId()
@@ -214,9 +217,9 @@ export const runRoutineIn = async (
   await tx.advanceRoutine({
     routineId,
     expectedNextRunAt: routine.nextRunAt,
-    nextRunAt: params.nextOccurrence({
-      after: laterOccurrence({ scheduledFor, now }),
-    }),
+    ...(routine.once
+      ? { nextRunAt: routine.nextRunAt, enabled: false }
+      : { nextRunAt: params.nextOccurrence({ after: laterOccurrence({ scheduledFor, now }) }) }),
     lastRunAt: now,
     lastSessionId: sessionId,
     at: now,

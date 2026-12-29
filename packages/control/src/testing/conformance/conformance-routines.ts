@@ -25,6 +25,7 @@ const routineOf = (params: {
   prompt: 'summarise the inbox',
   cron: '0 * * * *',
   timezone: 'UTC',
+  once: false,
   enabled: params.enabled ?? true,
   modelRef: null,
   modelEffort: null,
@@ -171,6 +172,33 @@ export function describeControlPlaneRoutines(params: RoutinesConformanceParams):
       expect((await harness.plane.readSession({ sessionId: 'now-session' }))?.routineId).toBe(
         'digest',
       )
+    })
+
+    it('starts one session for a one-time routine dispatched twice, then lists it no more', async () => {
+      const harness = makeHarness(store)
+      await harness.plane.createRoutine({
+        ...routineOf({ routineId: 'launch', nextRunAt: at(0) }),
+        once: true,
+      })
+      const runAs = (sessionId: string) =>
+        harness.plane.runRoutine({
+          routineId: 'launch',
+          scheduledFor: at(0),
+          now: at(1),
+          wedgedAfterMs: 5 * 60_000,
+          nextOccurrence: () => at(60),
+          createSessionId: () => ({ sessionId, mainThreadId: `${sessionId}-thread` }),
+        })
+      const results = await Promise.all([runAs('first'), runAs('second')])
+      expect(results.map((result) => result.outcome).sort()).toEqual(['skipped', 'started'])
+      const row = await harness.plane.readRoutine({ routineId: 'launch', userId: 'user-1' })
+      expect(row).toMatchObject({
+        once: true,
+        enabled: false,
+        nextRunAt: at(0),
+        lastRunAt: at(1),
+      })
+      expect(await dueIds(at(600))).toEqual([])
     })
 
     it('starts nothing for a run-now of a routine the user does not own', async () => {

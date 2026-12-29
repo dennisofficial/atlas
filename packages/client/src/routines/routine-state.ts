@@ -1,10 +1,11 @@
 import { ESessionStatus } from '@dltech/atlas-core'
-import type { Routine, SessionSummary } from '@dltech/atlas-protocol'
+import { isRoutineFinished, type Routine, type SessionSummary } from '@dltech/atlas-protocol'
 
 export enum ERoutineState {
   Working = 'working',
   Idle = 'idle',
   Skipped = 'skipped',
+  Done = 'done',
   Off = 'off',
 }
 
@@ -32,8 +33,10 @@ export const routineStateOf = (args: {
   sessionState: ESessionStatus | undefined
 }): ERoutineState => {
   const { routine, sessionState } = args
-  if (!routine.enabled) return ERoutineState.Off
+  const finished = isRoutineFinished(routine)
+  if (!routine.enabled && !finished) return ERoutineState.Off
   if (isRoutineSessionLive(sessionState)) return ERoutineState.Working
   const lastRunSkipped = routine.lastRunAt !== null && routine.lastSessionId === null
-  return lastRunSkipped ? ERoutineState.Skipped : ERoutineState.Idle
+  if (lastRunSkipped) return ERoutineState.Skipped
+  return finished ? ERoutineState.Done : ERoutineState.Idle
 }

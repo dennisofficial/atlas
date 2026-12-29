@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import type { JsonValue } from '@dltech/atlas-core'
 import {
+  isRoutineFinished,
   type Routine,
   type RoutineCreateInput,
   type RoutineListOutput,
@@ -66,11 +67,19 @@ const knownTimezone = (timezone: string): void => {
   }
 }
 
-const checkedCron = ({ cron, timezone }: { cron: string; timezone: string }): Cron => {
+const checkedCron = ({
+  cron,
+  timezone,
+  once,
+}: {
+  cron: string
+  timezone: string
+  once: boolean
+}): Cron => {
   const parsed = parseCron(cron)
   if (!parsed.ok) throw new RoutineInvalidError(`cron: ${parsed.reason}`)
   knownTimezone(timezone)
-  if (minimumGapMinutes(parsed.cron) < MINIMUM_ROUTINE_GAP_MINUTES) {
+  if (!once && minimumGapMinutes(parsed.cron) < MINIMUM_ROUTINE_GAP_MINUTES) {
     throw new RoutineInvalidError(
       `a routine runs at most every ${MINIMUM_ROUTINE_GAP_MINUTES} minutes`,
     )
@@ -102,6 +111,7 @@ export const routineOf = (row: RoutineRow): Routine => ({
   prompt: row.prompt,
   cron: row.cron,
   timezone: row.timezone,
+  once: row.once,
   enabled: row.enabled,
   model: row.modelRef,
   effort: row.modelEffort,
@@ -154,7 +164,8 @@ export const routineCreateOf = async (
     plane: RoutinePlane
   },
 ): Promise<Routine> => {
-  const cron = checkedCron({ cron: args.input.cron, timezone: args.input.timezone })
+  const once = args.input.once ?? false
+  const cron = checkedCron({ cron: args.input.cron, timezone: args.input.timezone, once })
   const now = new Date()
   const at = now.toISOString()
   const row: RoutineRow = {
@@ -165,6 +176,7 @@ export const routineCreateOf = async (
     prompt: args.input.prompt,
     cron: args.input.cron,
     timezone: args.input.timezone,
+    once,
     enabled: args.input.enabled ?? true,
     modelRef: args.input.model ?? null,
     modelEffort: args.input.effort ?? null,
@@ -191,16 +203,19 @@ export const routineUpdateOf = async (
   const row = await routineIn({ ...args, routineId: args.input.routineId })
   const cron = args.input.cron ?? row.cron
   const timezone = args.input.timezone ?? row.timezone
-  const rescheduled = args.input.cron !== undefined || args.input.timezone !== undefined
-  const enabling = args.input.enabled === true && !row.enabled
-  const parsed = checkedCron({ cron, timezone })
+  const once = args.input.once ?? row.once
+  const rescheduled = cron !== row.cron || timezone !== row.timezone || once !== row.once
+  const enabled = args.input.enabled ?? (rescheduled && isRoutineFinished(row) ? true : undefined)
+  const enabling = enabled === true && !row.enabled
+  const parsed = checkedCron({ cron, timezone, once })
   const at = new Date().toISOString()
   const patch: RoutinePatch = {
     ...(args.input.name === undefined ? {} : { name: args.input.name }),
     ...(args.input.prompt === undefined ? {} : { prompt: args.input.prompt }),
     ...(args.input.cron === undefined ? {} : { cron: args.input.cron }),
     ...(args.input.timezone === undefined ? {} : { timezone: args.input.timezone }),
-    ...(args.input.enabled === undefined ? {} : { enabled: args.input.enabled }),
+    ...(args.input.once === undefined ? {} : { once: args.input.once }),
+    ...(enabled === undefined ? {} : { enabled }),
     ...(args.input.model === undefined ? {} : { modelRef: args.input.model }),
     ...(args.input.effort === undefined ? {} : { modelEffort: args.input.effort }),
     ...(args.input.fast === undefined ? {} : { modelFast: args.input.fast }),

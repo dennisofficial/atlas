@@ -12,6 +12,7 @@ const routine = (overrides: Partial<Routine> = {}): Routine => ({
   prompt: 'Sweep the workspace.',
   cron: '0 7 * * 1-5',
   timezone: 'Europe/London',
+  once: false,
   enabled: true,
   model: null,
   effort: null,
