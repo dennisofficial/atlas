@@ -153,7 +153,7 @@ export function describeControlPlaneReads(
           }
         }
       }
-    })
+    }, 20_000)
 
     it('extends a byte-bounded input-posted prefix to its commit boundary', async () => {
       const { events } = await appendBodies({

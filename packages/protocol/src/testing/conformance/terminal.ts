@@ -5,13 +5,13 @@ import type { DaemonSession } from '../client'
 import {
   EPOCH,
   connectAt,
+  diedWithin,
   failureOf,
   okValue,
   replyOf,
   resultOf,
   runToEnd,
   sendRun,
-  sleep,
   withDaemon,
   type DaemonConformanceTarget,
 } from './support'
@@ -159,8 +159,7 @@ export const describeTerminalConformance = (target: DaemonConformanceTarget): vo
         const pid = Number(match?.[1])
         expect(handle.processAlive(pid)).toBe(true)
         await close({ session, terminalId: 't-tree' })
-        await sleep(3000)
-        expect(handle.processAlive(pid)).toBe(false)
+        expect(await diedWithin({ handle, pid, ms: 3_000 })).toBe(true)
       } finally {
         await handle.stop()
       }

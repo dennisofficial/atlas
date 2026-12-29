@@ -1,22 +1,16 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
-import pg from 'pg'
+import { beforeEach, describe, expect, it } from 'bun:test'
 
 import { useTestDatabase } from '@dltech/atlas-db/testing'
-import {
-  PG_CHANGE_CHANNEL,
-  PG_WAKE_CHANNEL,
-  sessionChangeSchema,
-  type SessionChange,
-} from '@dltech/atlas-protocol'
+import type { SessionChange } from '@dltech/atlas-protocol'
 
 import { ControlPlane } from '../src/control-plane'
 import type { ControlStorePort, ControlTx } from '../src/port'
 import { PostgresControlStore } from '../src/postgres'
 import { PROJECT, SESSION, T0, THREAD, USER } from '../src/testing/conformance/support'
 import { InMemoryControlStore } from '../src/testing/memory'
+import { useSessionNotifications } from './session-notifications'
 
 const LATER = '2026-11-02T13:00:00.000Z'
-const MARKER = 'marker'
 const SILENT = { changes: [], wakes: 0 }
 const ANNOUNCED = { changes: [{ sessionId: SESSION }], wakes: 0 }
 const MISSING = 'missing'
@@ -245,45 +239,16 @@ describePodWrites({ name: 'memory', rigOf: memoryRig })
 
 describe('on postgres', () => {
   const testDb = useTestDatabase()
-  let listener: pg.Client | undefined
-  let heard: Heard = { changes: [], wakes: 0 }
-  let handleMarker = (): void => undefined
+  const notifications = useSessionNotifications(testDb)
 
-  beforeAll(async () => {
-    listener = new pg.Client(testDb().url)
-    listener.on('notification', ({ channel, payload = '' }) => {
-      if (channel === PG_WAKE_CHANNEL) {
-        if (payload === SESSION) heard.wakes += 1
-        return
-      }
-      const change = sessionChangeSchema.parse(JSON.parse(payload))
-      if (change.sessionId === MARKER) return handleMarker()
-      heard.changes.push(change)
-    })
-    await listener.connect()
-    await listener.query(`LISTEN ${PG_WAKE_CHANNEL}; LISTEN ${PG_CHANGE_CHANNEL}`)
+  const postgresRig = (): Rig => ({
+    store: new PostgresControlStore(testDb().db),
+    takeHeard: async () => {
+      const { changes, wakes } = await notifications.heard()
+      await notifications.clear()
+      return { changes, wakes: wakes.filter((wake) => wake === SESSION).length }
+    },
   })
-
-  afterAll(async () => {
-    await listener?.end()
-  })
-
-  const postgresRig = (): Rig => {
-    const store = new PostgresControlStore(testDb().db)
-    return {
-      store,
-      takeHeard: async () => {
-        const marked = new Promise<void>((resolve) => {
-          handleMarker = resolve
-        })
-        await store.transact((tx) => tx.announce({ sessionId: MARKER }))
-        await marked
-        const taken = heard
-        heard = { changes: [], wakes: 0 }
-        return taken
-      },
-    }
-  }
 
   describePodWrites({ name: 'postgres', rigOf: postgresRig })
 })

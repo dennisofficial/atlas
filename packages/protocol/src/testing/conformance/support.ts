@@ -185,6 +185,19 @@ export const closedWithin = (args: {
 }): Promise<{ code: number; reason: string } | null> =>
   Promise.race([args.session.closed, sleep(args.ms).then(() => null)])
 
+export const diedWithin = async (args: {
+  handle: DaemonHandle
+  pid: number
+  ms: number
+}): Promise<boolean> => {
+  const deadline = Date.now() + args.ms
+  while (args.handle.processAlive(args.pid)) {
+    if (Date.now() >= deadline) return false
+    await sleep(50)
+  }
+  return true
+}
+
 type OkOf<K extends OpName> = Extract<OkCallResult, { op: K }>
 
 const isOkOf = <K extends OpName>(args: {

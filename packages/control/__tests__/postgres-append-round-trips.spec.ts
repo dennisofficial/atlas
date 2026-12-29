@@ -1,14 +1,8 @@
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import pg from 'pg'
+import { describe, expect, it } from 'bun:test'
 
 import { GENESIS_HASH, type LogHead, type RecordEventBody } from '@dltech/atlas-core'
 import { countQueries, useTestDatabase } from '@dltech/atlas-db/testing'
-import {
-  ESessionChangeDomain,
-  PG_CHANGE_CHANNEL,
-  sessionChangeSchema,
-  type SessionChange,
-} from '@dltech/atlas-protocol'
+import { ESessionChangeDomain, type SessionChange } from '@dltech/atlas-protocol'
 
 import { ControlPlane } from '../src/control-plane'
 import { PostgresControlStore } from '../src/postgres'
@@ -16,28 +10,10 @@ import type { SessionViewRow } from '../src/port'
 import { sessionViewKeyFor } from '../src/session-view-key'
 import { decodeViewState } from '../src/session-view-codec'
 import { mint, said, SESSION, T0, THREAD } from '../src/testing/conformance/support'
+import { useSessionNotifications } from './session-notifications'
 
 const testDb = useTestDatabase()
-
-const changeLog = new Map<string, SessionChange[]>()
-let listener: pg.Client | undefined
-
-beforeAll(async () => {
-  listener = new pg.Client(testDb().url)
-  listener.on('notification', (message) => {
-    if (message.payload === undefined || message.channel !== PG_CHANGE_CHANNEL) return
-    const change = sessionChangeSchema.parse(JSON.parse(message.payload))
-    changeLog.set(change.sessionId, [...(changeLog.get(change.sessionId) ?? []), change])
-  })
-  await listener.connect()
-  await listener.query(`LISTEN ${PG_CHANGE_CHANNEL}`)
-})
-
-afterAll(async () => {
-  await listener?.end()
-})
-
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 150))
+const notifications = useSessionNotifications(testDb)
 
 const store = (): PostgresControlStore => new PostgresControlStore(testDb().db)
 
@@ -75,8 +51,8 @@ const readView = async (): Promise<SessionViewRow | undefined> =>
   store().transact((tx) => tx.readSessionView(SESSION))
 
 const announcedSince = async (count: number): Promise<SessionChange[]> => {
-  await settle()
-  return (changeLog.get(SESSION) ?? []).slice(count)
+  const { changes } = await notifications.heard()
+  return changes.filter((change) => change.sessionId === SESSION).slice(count)
 }
 
 const shapeOf = (statements: readonly string[]): string[] =>

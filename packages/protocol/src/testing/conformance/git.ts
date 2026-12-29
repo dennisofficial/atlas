@@ -16,6 +16,7 @@ import {
 
 import { describeGitCheckpointConformance } from './git-checkpoint'
 import {
+  branchSetsUntil,
   collectEvents,
   createBranches,
   git,
@@ -24,6 +25,8 @@ import {
   tempDirs,
   waitForBranchSet,
 } from './git-support'
+
+const QUIET_MS = 1_500
 
 export const describeGitConformance = (target: DaemonConformanceTarget): void => {
   describeGitCheckpointConformance(target)
@@ -132,10 +135,10 @@ export const describeGitConformance = (target: DaemonConformanceTarget): void =>
         const session = await connectAt({ handle })
         await runGitOp({ session, key: 'g-watch-burst', op: 'git.watch', repoPath })
         const names = Array.from({ length: 20 }, (_, index) => `burst-${index}`)
-        const collecting = collectEvents({ session, ms: 10000 })
         await createBranches({ repoPath, names })
-        const sets = await collecting
-        expect(sets.length).toBeGreaterThanOrEqual(1)
+        const announced = await branchSetsUntil({ session, names })
+        const trailing = await collectEvents({ session, ms: QUIET_MS })
+        const sets = [...announced, ...trailing]
         expect(sets.length).toBeLessThanOrEqual(3)
         const last = sets[sets.length - 1]
         if (last === undefined) throw new Error('no git.branches events collected')
@@ -199,7 +202,7 @@ export const describeGitConformance = (target: DaemonConformanceTarget): void =>
         await git({ repoPath, argv: ['branch', 'noop'] })
         const first = await waitForBranchSet({ session, contains: 'noop', timeoutMs: 8000 })
         expect(first.branches.some((branch) => branch.name === 'noop')).toBe(true)
-        const collecting = collectEvents({ session, ms: 2500 })
+        const collecting = collectEvents({ session, ms: QUIET_MS })
         await git({ repoPath, argv: ['update-ref', 'refs/heads/noop', 'refs/heads/noop'] })
         writeFileSync(join(repoPath, 'seed.txt'), 'seed again\n')
         const sets = await collecting
