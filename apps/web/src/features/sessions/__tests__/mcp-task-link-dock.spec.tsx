@@ -36,7 +36,7 @@ const taskOf = (overrides: Partial<SessionMcpTask> = {}): SessionMcpTask => ({
   tool: 'check_request',
   status: EMcpTaskStatus.InputRequired,
   startedAt: '2026-12-28T15:01:46.000Z',
-  link: LINK,
+  links: [LINK],
   ...overrides,
 })
 
@@ -139,13 +139,13 @@ describe('MCP task link dock', () => {
     ])
     expect(open()?.href).toBe(LINK.url)
     expect(decline()?.disabled).toBe(false)
-    await render([taskOf({ link: { ...LINK, opened: true } })])
+    await render([taskOf({ links: [{ ...LINK, opened: true }] })])
     expect(open()?.textContent).toBe('Open again')
     expect(container.textContent).toContain(MCP_TASK_LINK_OPENED)
     expect(container.querySelector('[role="alert"]')).toBeNull()
     await clickLink()
     expect(calls).toHaveLength(2)
-    await render([taskOf({ link: undefined })])
+    await render([taskOf({ links: undefined })])
     expect(container.childElementCount).toBe(0)
   })
 
@@ -192,7 +192,7 @@ describe('MCP task link dock', () => {
     expect(decline()?.disabled).toBe(true)
     await act(async () => declining.resolve({ answered: true }))
     expect(container.querySelectorAll('button:disabled')).toHaveLength(2)
-    await render([taskOf({ link: { ...LINK, key: 'replacement' } })])
+    await render([taskOf({ links: [{ ...LINK, key: 'replacement' }] })])
     expect(decline()?.disabled).toBe(false)
     expect(open()?.href).toBe(LINK.url)
   })
@@ -213,22 +213,30 @@ describe('MCP task link dock', () => {
     expect(decline()?.disabled).toBe(true)
   })
 
-  it('keeps the actions independent when two links are waiting', async () => {
-    const { container, decline } = await mount({
-      tasks: [taskOf(), taskOf({ id: 'task-2', server: 'posthog' })],
-      api: { answerMcpTask: async () => ({ answered: true }) },
-    })
-    expect(container.querySelectorAll('[role="group"]')).toHaveLength(2)
-    expect(container.querySelectorAll('a')).toHaveLength(2)
-    await act(async () => decline()?.click())
-    expect(container.querySelectorAll('a')).toHaveLength(1)
-    expect(container.querySelector('a')?.closest('[role="group"]')?.textContent).toContain(
-      'PostHog',
-    )
-  })
+  it.each([
+    ['two tasks', [taskOf(), taskOf({ id: 'task-2', server: 'posthog' })], 'PostHog'],
+    [
+      'one task',
+      [taskOf({ links: [LINK, { ...LINK, key: 'second', message: 'Sign in to Dropbox' }] })],
+      'Sign in to Dropbox',
+    ],
+  ])(
+    'keeps the actions independent when two links of %s are waiting',
+    async (_name, tasks, left) => {
+      const { container, decline } = await mount({
+        tasks,
+        api: { answerMcpTask: async () => ({ answered: true }) },
+      })
+      expect(container.querySelectorAll('[role="group"]')).toHaveLength(2)
+      expect(container.querySelectorAll('a')).toHaveLength(2)
+      await act(async () => decline()?.click())
+      expect(container.querySelectorAll('a')).toHaveLength(1)
+      expect(container.querySelector('a')?.closest('[role="group"]')?.textContent).toContain(left)
+    },
+  )
 
   it('shows nothing without a waiting link, including an older view with no tasks field', async () => {
-    const { container, render } = await mount({ tasks: [taskOf({ link: undefined })] })
+    const { container, render } = await mount({ tasks: [taskOf({ links: undefined })] })
     expect(container.childElementCount).toBe(0)
     await render(undefined)
     expect(container.childElementCount).toBe(0)

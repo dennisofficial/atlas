@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util'
+
 import type { ControlPlane, McpTaskRow, McpTaskUpdate } from '@dltech/atlas-control'
 import {
   EMcpTaskEndReason,
@@ -84,9 +86,6 @@ export const releaseOf = async (args: {
   })
 }
 
-const sameLink = (left: McpTaskLink, right: McpTaskLink | null): boolean =>
-  left.key === right?.key && left.url === right.url && left.message === right.message
-
 export const deferOf = async (args: {
   check: Check
   nowMs: number
@@ -94,20 +93,20 @@ export const deferOf = async (args: {
   statusMessage: string | undefined
   pollIntervalMs?: number | undefined
   unknownSince?: string | null | undefined
-  link?: McpTaskLink | undefined
+  links?: McpTaskLink[] | undefined
 }): Promise<boolean> => {
   const task = args.check.task
   const changed =
     (args.status !== undefined && args.status !== task.status) ||
     (args.statusMessage ?? null) !== task.statusMessage ||
-    (args.link !== undefined && !sameLink(args.link, task.link))
+    (args.links !== undefined && !isDeepStrictEqual(args.links, task.links))
   return await writeOf({
     check: args.check,
     announce: changed,
     update: {
       ...(args.status === undefined ? {} : { status: args.status }),
       statusMessage: args.statusMessage ?? null,
-      ...(args.link === undefined ? {} : { link: args.link }),
+      ...(args.links === undefined ? {} : { links: args.links }),
       ...(args.pollIntervalMs === undefined ? {} : { pollIntervalMs: args.pollIntervalMs }),
       nextPollAt: atOf(args.nowMs, args.pollIntervalMs ?? MCP_TASK_POLL_BACKOFF_MS),
       claimedPollAt: task.nextPollAt,

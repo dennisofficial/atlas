@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { mcpTaskLinkOf, type McpTaskLink } from './task-link'
+import { mcpTaskLinksOf, type McpTaskLink } from './task-link'
 import { EMcpTaskStatus } from './task-status'
 
 export { EMcpTaskStatus } from './task-status'
@@ -59,7 +59,7 @@ export type McpTaskCheck =
       kind: 'wait'
       pollIntervalMs: number
       statusMessage: string | undefined
-      link?: McpTaskLink | undefined
+      links?: McpTaskLink[] | undefined
     }
   | { kind: 'end'; outcome: EMcpTaskOutcome; reason: EMcpTaskEndReason }
 
@@ -82,14 +82,14 @@ export const mcpTaskExpiryOf = (args: {
     : undefined
 
 const inputRequiredOf = (task: McpTaskAnswer): McpTaskCheck => {
-  const link = mcpTaskLinkOf(task.inputRequests)
-  if (link === undefined)
+  const links = mcpTaskLinksOf(task.inputRequests)
+  if (links === undefined)
     return ended({ outcome: EMcpTaskOutcome.Failed, reason: EMcpTaskEndReason.InputRequired })
   return {
     kind: 'wait',
     pollIntervalMs: mcpTaskPollIntervalOf(task.pollIntervalMs),
     statusMessage: task.statusMessage,
-    link,
+    links,
   }
 }
 

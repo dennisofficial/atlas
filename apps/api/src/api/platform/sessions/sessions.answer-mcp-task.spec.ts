@@ -27,7 +27,7 @@ const waitingOf = async () => {
     id: task.id,
     leaseOwner: 'poller',
     status: EMcpTaskStatus.InputRequired,
-    link: LINK,
+    links: [LINK],
     releaseLease: true,
   })
   return { plane, service, dispatcher, input: { sessionId, taskId: task.id, key: LINK.key } }
@@ -43,7 +43,7 @@ it('saves the answer of the owner, rings the poller and clears the notification'
     const accept = { ...input, userId: 'user-a', action: EMcpTaskLinkAction.Accept }
     expect(await service.answerMcpTask(accept)).toEqual({ answered: true })
     expect(rings).toBe(1)
-    expect((await plane.listMcpTasks(input))[0]?.link?.opened).toBe(true)
+    expect((await plane.listMcpTasks(input))[0]?.links?.[0]?.opened).toBe(true)
     expect(dispatcher.dispatches).toEqual([
       {
         payload: { userId: 'user-a', sessionId: input.sessionId },
@@ -64,5 +64,5 @@ it('is not reachable by a non-owner', async () => {
   await expect(
     service.answerMcpTask({ ...input, userId: 'user-b', action: EMcpTaskLinkAction.Decline }),
   ).rejects.toThrow('session not found')
-  expect((await plane.listMcpTasks(input))[0]?.link?.opened).toBe(false)
+  expect((await plane.listMcpTasks(input))[0]?.links?.[0]?.opened).toBe(false)
 })

@@ -16,6 +16,7 @@ type Approval = {
   text: string
   isError: boolean
   delivered: boolean
+  keys: string[]
 }
 
 type Sent = { taskId: string; key: string; action: string }
@@ -44,6 +45,7 @@ const freshOf = (): Approval => ({
   text: '',
   isError: false,
   delivered: false,
+  keys: [APPROVAL_KEY],
 })
 
 export const approvalServerOf = () => {
@@ -79,12 +81,15 @@ export const approvalServerOf = () => {
         ...taskOf(taskId),
         status: 'input_required',
         statusMessage: 'Waiting for approval',
-        inputRequests: {
-          [APPROVAL_KEY]: {
-            method: 'elicitation/create',
-            params: { mode: 'url', url: APPROVAL_PAGE, message: APPROVAL_MESSAGE },
-          },
-        },
+        inputRequests: Object.fromEntries(
+          approval.keys.map((key) => [
+            key,
+            {
+              method: 'elicitation/create',
+              params: { mode: 'url', url: APPROVAL_PAGE, message: APPROVAL_MESSAGE },
+            },
+          ]),
+        ),
       }
     const text = approval.delivered ? 'The one-time secret was already read' : approval.text
     approval.delivered = true
@@ -164,6 +169,10 @@ export const approvalServerOf = () => {
     undeclared,
     state,
     open,
+    askFor: (args: { taskId: string; keys: string[] }): void => {
+      const held = approvals.get(args.taskId)
+      if (held !== undefined) held.keys = args.keys
+    },
     approve: (taskId: string): void => settle({ taskId, text: APPROVED_RESULT, isError: false }),
     deny,
     expire: (taskId: string): void => settle({ taskId, text: EXPIRED_RESULT, isError: true }),

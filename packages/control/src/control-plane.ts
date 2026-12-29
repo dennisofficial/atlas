@@ -1050,7 +1050,7 @@ export class ControlPlane {
     reason?: EMcpTaskEndReason | undefined
   }): Promise<boolean> {
     return this.store.transact(async (tx) => {
-      const task = await tx.readMcpTask({ id: params.taskId })
+      const task = await tx.lockMcpTask({ id: params.taskId })
       if (task === undefined) return false
       const session = await this.requireSession({ tx, sessionId: task.sessionId })
       return finishMcpTaskIn({

@@ -37,7 +37,7 @@ const LINK = {
   opened: false,
 }
 
-const LINKED = { ...TASK, link: LINK }
+const LINKED = { ...TASK, links: [LINK] }
 const TARGET = { sessionId: SESSION_ID, taskId: TASK.id, key: LINK.key }
 const TITLE = 'Cubix Hosts needs you to open a page'
 
@@ -97,7 +97,7 @@ describe('an MCP task awaiting a browser visit', () => {
       expect(opened).toEqual([LINK.url])
       expect(client.calls.answerMcpTask).toEqual([{ ...TARGET, action: EMcpTaskLinkAction.Accept }])
       expect(setup.captureCharFrame()).toContain(TITLE)
-      show([{ ...TASK, link: { ...LINK, opened: true } }])
+      show([{ ...TASK, links: [{ ...LINK, opened: true }] }])
       const next = await frameShowing({ setup, text: 'Open again', within: WITHIN })
       expect(next).toContain(MCP_TASK_LINK_OPENED)
       setup.mockInput.pressKey('F7')
@@ -207,7 +207,7 @@ describe('an MCP task awaiting a browser visit', () => {
       const url = `https://${LINK.host}/deploy?id=72&approval=${'a7Jy2K3Ms5v'.repeat(12)}&next=project%2Falpha#review`
       const message = `${'Review the new API deployment before it goes live. '.repeat(8)}Hidden tail`
       try {
-        show([{ ...TASK, link: { ...LINK, url, message } }])
+        show([{ ...TASK, links: [{ ...LINK, url, message }] }])
         const frame = await frameShowing({ setup, text: 'f7 Open page', within: WITHIN })
         const text = frame
           .split('\n')
@@ -227,7 +227,7 @@ describe('an MCP task awaiting a browser visit', () => {
     const { setup, client, show } = await open({ width: 80, height: 24 })
     const url = `https://${LINK.host}/review?approval=${'a7Jy2K3Ms5v'.repeat(24)}#end`
     try {
-      show([{ ...TASK, link: { ...LINK, url } }])
+      show([{ ...TASK, links: [{ ...LINK, url }] }])
       await frameShowing({ setup, text: 'f6 More', within: WITHIN })
       await setup.mockInput.typeText('editing')
       const first = await frameShowing({ setup, text: 'editing', within: WITHIN })
@@ -247,7 +247,10 @@ describe('an MCP task awaiting a browser visit', () => {
   test('F6 selects a second request without disturbing the first', async () => {
     const { setup, client, show } = await open()
     try {
-      show([LINKED, { ...TASK, id: 'task-2', server: 'linear', link: { ...LINK, key: 'second' } }])
+      show([
+        LINKED,
+        { ...TASK, id: 'task-2', server: 'linear', links: [{ ...LINK, key: 'second' }] },
+      ])
       const frame = await frameShowing({ setup, text: 'Linear needs you', within: WITHIN })
       expect(frame).toContain(TITLE)
       setup.mockInput.pressKey('F6')

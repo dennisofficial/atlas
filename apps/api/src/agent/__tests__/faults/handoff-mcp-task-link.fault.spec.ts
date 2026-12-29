@@ -21,7 +21,7 @@ let running: ApprovalServer | undefined
 
 const serverOf = (): ApprovalServer => (running ??= approvalServerOf())
 
-const linkOf = async (ctx: HandoffContext) => (await openTasksOf(ctx))[0]?.link
+const linkOf = async (ctx: HandoffContext) => (await openTasksOf(ctx))[0]?.links?.[0]
 
 const approvalOf = (): string => {
   const [taskId] = serverOf().created

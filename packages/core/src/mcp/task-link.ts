@@ -10,6 +10,8 @@ export enum EMcpTaskLinkAction {
 
 export const MCP_TASK_LINK_MESSAGE_LIMIT = 2_000
 
+export const MCP_TASK_LINKS_LIMIT = 16
+
 export const mcpTaskLinkSchema = z.object({
   key: z.string(),
   url: z.string(),
@@ -41,30 +43,43 @@ const safeUrlOf = (raw: string): string | undefined => {
   return url.href
 }
 
-export const mcpTaskLinkOf = (inputRequests: unknown): McpTaskLink | undefined => {
+export const mcpTaskLinksOf = (inputRequests: unknown): McpTaskLink[] | undefined => {
   const parsed = linkRequestsSchema.safeParse(inputRequests)
   if (!parsed.success) return undefined
-  const [asked, ...others] = Object.entries(parsed.data)
-  if (asked === undefined || others.length > 0) return undefined
-  const [key, { params }] = asked
-  const url = safeUrlOf(params.url)
-  if (url === undefined) return undefined
-  return { key, url, message: params.message.slice(0, MCP_TASK_LINK_MESSAGE_LIMIT) }
+  const asked = Object.entries(parsed.data)
+  if (asked.length === 0 || asked.length > MCP_TASK_LINKS_LIMIT) return undefined
+  const links = asked.flatMap(([key, { params }]) => {
+    const url = safeUrlOf(params.url)
+    if (url === undefined) return []
+    return [{ key, url, message: params.message.slice(0, MCP_TASK_LINK_MESSAGE_LIMIT) }]
+  })
+  return links.length === asked.length ? links : undefined
 }
 
 export const mcpTaskLinkAnswerOf = (args: {
-  link: McpTaskLink | null
-  answer: McpTaskLinkAnswer | null
-}): McpTaskLinkAnswer | undefined =>
-  args.link !== null && args.answer?.key === args.link.key ? args.answer : undefined
+  key: string
+  answers: readonly McpTaskLinkAnswer[]
+}): McpTaskLinkAnswer | undefined => args.answers.find((answer) => answer.key === args.key)
 
-export const openMcpTaskLinkOf = (args: {
+export const sentMcpTaskLinkAnswersOf = (args: {
+  answers: readonly McpTaskLinkAnswer[]
+  keys: readonly string[]
+}): McpTaskLinkAnswer[] =>
+  args.answers.map((answer) =>
+    args.keys.includes(answer.key) ? { ...answer, sent: true } : answer,
+  )
+
+export const openMcpTaskLinksOf = (args: {
   status: EMcpTaskStatus
-  link: McpTaskLink | null
-  answer: McpTaskLinkAnswer | null
-}): McpTaskLink | undefined => {
-  if (args.status !== EMcpTaskStatus.InputRequired || args.link === null) return undefined
-  return mcpTaskLinkAnswerOf(args)?.action === EMcpTaskLinkAction.Decline ? undefined : args.link
+  links: readonly McpTaskLink[]
+  linkAnswers: readonly McpTaskLinkAnswer[]
+}): McpTaskLink[] => {
+  if (args.status !== EMcpTaskStatus.InputRequired) return []
+  return args.links.filter(
+    ({ key }) =>
+      mcpTaskLinkAnswerOf({ key, answers: args.linkAnswers })?.action !==
+      EMcpTaskLinkAction.Decline,
+  )
 }
 
 const QUIET_STATUSES: readonly ESessionStatus[] = [

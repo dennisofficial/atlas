@@ -1,4 +1,4 @@
-import { openMcpTaskLinkOf, queuedSinceOfInbox } from '@dltech/atlas-core'
+import { openMcpTaskLinksOf, queuedSinceOfInbox } from '@dltech/atlas-core'
 
 import type { DigestViewRows, MarkReadFacts, MarkReadViews } from '../../port'
 import { lastTurnOf } from './memory-digests'
@@ -16,7 +16,7 @@ const openLinkSessionIdsOf = (params: {
     [...params.state.mcpTasks.values()].flatMap((row) =>
       row.endedAt === null &&
       params.sessionIds.includes(row.sessionId) &&
-      openMcpTaskLinkOf({ ...row, answer: row.linkAnswer }) !== undefined
+      openMcpTaskLinksOf(row).length > 0
         ? [row.sessionId]
         : [],
     ),

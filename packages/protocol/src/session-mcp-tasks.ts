@@ -21,6 +21,7 @@ export const sessionMcpTaskSchema = z.strictObject({
   statusMessage: z.string().optional(),
   startedAt: z.string().min(1),
   link: sessionMcpTaskLinkSchema.optional(),
+  links: z.array(sessionMcpTaskLinkSchema).optional(),
 })
 
 export type SessionMcpTask = z.infer<typeof sessionMcpTaskSchema>

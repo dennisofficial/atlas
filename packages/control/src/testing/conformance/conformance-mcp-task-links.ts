@@ -28,6 +28,8 @@ const LINK: McpTaskLink = {
   message: 'Approve the new node',
 }
 
+const SECOND: McpTaskLink = { ...LINK, key: 'second', message: 'Sign in' }
+
 const LEASE = { leaseMs: 60_000, limit: 10 }
 
 const seedEndedTurn = async (harness: Harness): Promise<void> => {
@@ -71,13 +73,13 @@ export function describeControlPlaneMcpTaskLinks(params: ConformanceParams): voi
       taskId = task.id
     })
 
-    const wait = async (link: McpTaskLink = LINK) => {
+    const wait = async (...links: McpTaskLink[]) => {
       await harness.plane.claimMcpTasks({ owner: 'a', ...LEASE })
       await harness.plane.updateMcpTask({
         id: taskId,
         leaseOwner: 'a',
         status: EMcpTaskStatus.InputRequired,
-        link,
+        links: links.length === 0 ? [LINK] : links,
         releaseLease: true,
       })
     }
@@ -87,7 +89,10 @@ export function describeControlPlaneMcpTaskLinks(params: ConformanceParams): voi
 
     const claimed = async () => (await harness.plane.claimMcpTasks({ owner: 'b', ...LEASE }))[0]
 
-    const shown = async () => (await harness.plane.listMcpTasks({ sessionId: SESSION }))[0]?.link
+    const allShown = async () =>
+      (await harness.plane.listMcpTasks({ sessionId: SESSION }))[0]?.links
+
+    const shown = async () => (await allShown())?.[0]
 
     const statuses = async () => {
       const [digest] = await harness.plane.listSessionDigests({
@@ -123,11 +128,9 @@ export function describeControlPlaneMcpTaskLinks(params: ConformanceParams): voi
 
       expect((await shown())?.opened).toBe(true)
       expect(await statuses()).toEqual({ list: true, open: true, read: true })
-      expect((await claimed())?.linkAnswer).toEqual({
-        key: LINK.key,
-        action: EMcpTaskLinkAction.Accept,
-        sent: false,
-      })
+      expect((await claimed())?.linkAnswers).toEqual([
+        { key: LINK.key, action: EMcpTaskLinkAction.Accept, sent: false },
+      ])
     })
 
     it('takes a declined link off the screen and keeps following the task', async () => {
@@ -139,7 +142,7 @@ export function describeControlPlaneMcpTaskLinks(params: ConformanceParams): voi
       expect(await statuses()).toEqual({ list: false, open: false, read: false })
       expect(await claimed()).toMatchObject({
         endedAt: null,
-        linkAnswer: { key: LINK.key, action: EMcpTaskLinkAction.Decline, sent: false },
+        linkAnswers: [{ key: LINK.key, action: EMcpTaskLinkAction.Decline, sent: false }],
       })
     })
 
@@ -159,10 +162,53 @@ export function describeControlPlaneMcpTaskLinks(params: ConformanceParams): voi
     it('asks again when the task brings a new link', async () => {
       await wait()
       await answer(EMcpTaskLinkAction.Decline)
-      await wait({ ...LINK, key: 'second' })
+      await wait(SECOND)
 
       expect(await shown()).toMatchObject({ key: 'second', opened: false })
       expect(await statuses()).toEqual({ list: true, open: true, read: true })
+    })
+
+    it('shows several links, and waits until none is left to answer', async () => {
+      await wait(LINK, SECOND)
+      await answer(EMcpTaskLinkAction.Accept)
+      expect((await allShown())?.map(({ key, opened }) => ({ key, opened }))).toEqual([
+        { key: LINK.key, opened: true },
+        { key: SECOND.key, opened: false },
+      ])
+
+      await answer(EMcpTaskLinkAction.Decline, SECOND.key)
+      expect((await allShown())?.map(({ key }) => key)).toEqual([LINK.key])
+      expect(await statuses()).toEqual({ list: true, open: true, read: true })
+
+      await wait(SECOND)
+      expect(await allShown()).toBeUndefined()
+      expect(await statuses()).toEqual({ list: false, open: false, read: false })
+    })
+
+    it('keeps an answer that arrives while the poller sends another one', async () => {
+      await wait(LINK, SECOND)
+      await answer(EMcpTaskLinkAction.Accept)
+      await claimed()
+      await answer(EMcpTaskLinkAction.Accept, SECOND.key)
+      await harness.plane.updateMcpTask({
+        id: taskId,
+        leaseOwner: 'b',
+        sentLinkKeys: [LINK.key],
+        releaseLease: true,
+      })
+
+      expect((await claimed())?.linkAnswers).toEqual([
+        { key: LINK.key, action: EMcpTaskLinkAction.Accept, sent: true },
+        { key: SECOND.key, action: EMcpTaskLinkAction.Accept, sent: false },
+      ])
+    })
+
+    it('remembers an answered link that comes back', async () => {
+      await wait()
+      await answer(EMcpTaskLinkAction.Accept)
+      await wait(SECOND)
+      await wait()
+      expect((await shown())?.opened).toBe(true)
     })
 
     it('refuses an answer to a link that no longer waits', async () => {
@@ -182,7 +228,7 @@ export function describeControlPlaneMcpTaskLinks(params: ConformanceParams): voi
           id: taskId,
           leaseOwner: 'a',
           status: EMcpTaskStatus.InputRequired,
-          link: LINK,
+          links: [LINK],
           nextPollAt: later,
           claimedPollAt: task?.nextPollAt,
           releaseLease: true,
@@ -191,13 +237,13 @@ export function describeControlPlaneMcpTaskLinks(params: ConformanceParams): voi
         id: taskId,
         leaseOwner: 'a',
         status: EMcpTaskStatus.InputRequired,
-        link: LINK,
+        links: [LINK],
       })
       harness.setNow('2026-11-02T12:00:01.000Z')
       await answer(EMcpTaskLinkAction.Accept)
 
       expect(await defer()).toBe(true)
-      expect(await claimed()).toMatchObject({ linkAnswer: { sent: false } })
+      expect(await claimed()).toMatchObject({ linkAnswers: [{ sent: false }] })
     })
 
     it('waits for the next check when nothing happened during a check', async () => {

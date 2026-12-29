@@ -112,7 +112,7 @@ export const deriveStatusOf = (args: {
   })
   const status = statusWithOpenLink({
     status: derived,
-    openLink: args.frame.mcpTasks.some((task) => task.link !== undefined),
+    openLink: args.frame.mcpTasks.some((task) => task.links !== undefined),
   })
   const commands = commandsOf(args.window)
   return {

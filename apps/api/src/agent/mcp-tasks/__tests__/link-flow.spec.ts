@@ -77,7 +77,9 @@ describe('an MCP task that asks the operator to open a page', () => {
     return started
   }
 
-  const shown = async () => (await plane.listMcpTasks({ sessionId: SESSION }))[0]?.link
+  const allShown = async () => (await plane.listMcpTasks({ sessionId: SESSION }))[0]?.links
+
+  const shown = async () => (await allShown())?.[0]
 
   const endings = async (): Promise<{ outcome: string; text: string }[]> =>
     (await plane.readInbox({ sessionId: SESSION, afterId: 0, limit: 100 })).flatMap((entry) => {
@@ -91,11 +93,11 @@ describe('an MCP task that asks the operator to open a page', () => {
     return await endings()
   }
 
-  const answer = async (action: EMcpTaskLinkAction) => {
+  const answer = async (action: EMcpTaskLinkAction, key = APPROVAL_KEY) => {
     const answered = await plane.answerMcpTaskLink({
       sessionId: SESSION,
       taskId,
-      key: APPROVAL_KEY,
+      key,
       action,
     })
     ringMcpTasks()
@@ -175,6 +177,34 @@ describe('an MCP task that asks the operator to open a page', () => {
 
     expect(await ended()).toEqual([{ outcome: 'completed', text: APPROVED_RESULT }])
     expect(server.cancels).toEqual([])
+  }, 30_000)
+
+  it('follows a task that asks for two pages at once until both are answered', async () => {
+    server.askFor({ taskId: serverTaskId, keys: [APPROVAL_KEY, 'sign-in'] })
+    await waitFor({
+      what: 'both links',
+      check: async () => (await allShown())?.length === 2,
+    })
+    expect(notices.map((notice) => notice.key)).toEqual([APPROVAL_KEY, 'sign-in'])
+
+    await answer(EMcpTaskLinkAction.Accept)
+    await answer(EMcpTaskLinkAction.Accept, 'sign-in')
+    await waitFor({ what: 'both accepts', check: async () => server.sent.length >= 2 })
+    await checkedAgain()
+    expect(server.sent.map((sent) => sent.key).sort()).toEqual([APPROVAL_KEY, 'sign-in'])
+    expect((await allShown())?.map((link) => link.opened)).toEqual([true, true])
+
+    server.askFor({ taskId: serverTaskId, keys: ['sign-in'] })
+    await waitFor({
+      what: 'one link to go',
+      check: async () => (await allShown())?.length === 1,
+    })
+    expect(await endings()).toEqual([])
+    server.approve(serverTaskId)
+
+    expect(await ended()).toEqual([{ outcome: 'completed', text: APPROVED_RESULT }])
+    expect(server.cancels).toEqual([])
+    expect(notices).toHaveLength(2)
   }, 30_000)
 
   it('reports a request that was denied on the page', async () => {

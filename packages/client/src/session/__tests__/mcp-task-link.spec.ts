@@ -9,6 +9,7 @@ import {
   MCP_TASK_LINK_LOOKALIKE,
   MCP_TASK_LINK_OPENED,
   MCP_TASK_LINK_UNOPENED,
+  mcpTaskLinkCardKeyOf,
   mcpTaskLinkCardsOf,
   mcpTaskLinkViewOf,
 } from '../mcp-task-link'
@@ -29,12 +30,12 @@ const taskOf = (over: Partial<SessionMcpTask> = {}): SessionMcpTask => ({
   tool: 'create_node',
   status: EMcpTaskStatus.InputRequired,
   startedAt: '2026-12-28T10:00:00.000Z',
-  link: LINK,
+  links: [LINK],
   ...over,
 })
 
 const cardOf = (over: Partial<typeof LINK> = {}) => {
-  const [card] = mcpTaskLinkCardsOf([taskOf({ link: { ...LINK, ...over } })])
+  const [card] = mcpTaskLinkCardsOf([taskOf({ links: [{ ...LINK, ...over }] })])
   if (card === undefined) throw new Error('no card')
   return card
 }
@@ -43,11 +44,17 @@ describe('the cards of the links that wait', () => {
   it('shows one card per task with a link, the oldest first', () => {
     const cards = mcpTaskLinkCardsOf([
       taskOf({ id: 'newer', startedAt: '2026-12-28T11:00:00.000Z' }),
-      taskOf({ id: 'plain', link: undefined }),
+      taskOf({ id: 'plain', links: undefined }),
       taskOf({ id: 'older' }),
     ])
     expect(cards.map((card) => card.taskId)).toEqual(['older', 'newer'])
     expect(cards[0]).toMatchObject({ server: 'PostHog', tool: 'create_node', ...LINK })
+  })
+
+  it('shows one card per link when a task asks for several pages', () => {
+    const cards = mcpTaskLinkCardsOf([taskOf({ links: [LINK, { ...LINK, key: 'second' }] })])
+    expect(cards.map((card) => card.key)).toEqual([LINK.key, 'second'])
+    expect(new Set(cards.map(mcpTaskLinkCardKeyOf)).size).toBe(2)
   })
 
   it('has none for an older server', () => {

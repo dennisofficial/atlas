@@ -97,7 +97,7 @@ export const readSessionViewIn = async (args: {
           eventSchema: args.eventSchema,
         }),
         session: await tx.readSession({ sessionId }),
-        openLink: mcpTasks.some((task) => task.link !== undefined),
+        openLink: mcpTasks.some((task) => task.links !== undefined),
       }),
       pullRequests: await trackedPullRequestsOf({ tx, sessionId }),
       subscriptions: await listSubscriptionsIn({ tx, sessionId }),
