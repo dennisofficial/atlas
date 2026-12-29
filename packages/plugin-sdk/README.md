@@ -148,6 +148,7 @@ A `PodResource<T>` needs a `name`, a `schema` and a `load({ctx, directory, signa
 - For file changes, return a `ResourceWatch` from `watch(directory)` with `roots` and optional `basenames`. Use `stale(value)` to flag an obsolete value.
 - If `announce(value, ctx)` returns events to append, list their types in `announces`.
 - Set `background` to let the step proceed before the load finishes. With `awaitsCloudChange`, the first step waits up to 5 s for a refresh after a Cloud change.
+- A resource with `awaitsCloudChange` and no `watch` reloads after a Cloud change while the sandbox can still be waking. If a part of `load` needs the sandbox, await `sandboxReady` before that part. It is absent when there is nothing to wait for, and it also settles when the sandbox did not answer.
 - Use `cloud: [ECloudSetting.McpServers]` to follow MCP settings. Resources can also follow `ECloudSetting.Skills` and `ECloudSetting.PersonalInstructions`. Compare `ctx.control.settingsVersions()` with `UNVERSIONED_SETTINGS`. The host pushes Cloud file mounts and the signing key directly to the sandbox. Do not follow `ECloudSetting.Files` or `ECloudSetting.Signing` in a resource.
 - A tool declares the settings it changes with `cloudSettingsChangedBy(input)`. After a successful call, the host reloads each affected resource before it returns the result.
 
