@@ -1,3 +1,5 @@
+import { sandboxStatusIsAsleep } from '../sandbox/sandbox-status-refresh'
+
 export enum EPodPowerPhase {
   Unknown = 'unknown',
   Starting = 'starting',
@@ -37,12 +39,8 @@ const FAILED_STATUSES: ReadonlySet<string> = new Set(['failed', 'error'])
 // https://www.agent37.com/docs/agents-api/instances/object.md — Agent37 returns an instance whose
 // start it gave up on to `sleeping`, so an asleep instance that carries a reason is the failure;
 // any other reason is one it has since moved past.
-const ASLEEP_STATUSES: ReadonlySet<string> = new Set(['sleeping', 'stopped'])
-
 const failedAtRest = (facts: PodPowerFacts): boolean =>
-  facts.sandboxStatus !== undefined &&
-  ASLEEP_STATUSES.has(facts.sandboxStatus) &&
-  (facts.sandboxStatusReason ?? '') !== ''
+  sandboxStatusIsAsleep(facts.sandboxStatus) && (facts.sandboxStatusReason ?? '') !== ''
 
 const phaseOf = (facts: PodPowerFacts): EPodPowerPhase => {
   if (facts.sandboxStatus === undefined) return EPodPowerPhase.Unknown

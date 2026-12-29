@@ -2,6 +2,7 @@ import type { ControlSessionRow } from '@dltech/atlas-control'
 import {
   agent37MaxDiskGbOf,
   EPodResizeNotice,
+  sandboxStatusIsAsleep,
   type PodBusy,
   type PodResizeNotice,
   type PodShape,
@@ -64,8 +65,6 @@ export type PodResizeDeps = PodResizeInterruptDeps & {
 
 export const NO_SANDBOX_TO_RESIZE = 'No sandbox to resize'
 
-const ASLEEP_STATUSES: ReadonlySet<string> = new Set(['sleeping', 'stopped'])
-
 const POD_RESIZE_DURATION_MARGIN_MS = 5 * 60_000
 
 export const POD_RESIZE_MAX_DURATION_SECONDS = Math.ceil(
@@ -94,7 +93,7 @@ export const runPodResize = async (args: {
   const sandboxSessionId = session.podSessionId ?? session.sessionId
   // A stopped pod is woken by any exec, so it must be parked again on purpose
   // (https://www.agent37.com/docs/agents-api/instance-auto-sleep.md).
-  const wasAsleep = session.podParkedAt !== null || ASLEEP_STATUSES.has(session.sandboxStatus ?? '')
+  const wasAsleep = session.podParkedAt !== null || sandboxStatusIsAsleep(session.sandboxStatus)
   const wantedDiskGb = session.podDesiredDiskGb ?? payload.diskGb
   const diskGb =
     wantedDiskGb === undefined ? undefined : Math.min(wantedDiskGb, agent37MaxDiskGbOf(shape))

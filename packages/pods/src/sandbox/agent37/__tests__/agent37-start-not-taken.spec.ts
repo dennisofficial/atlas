@@ -75,26 +75,54 @@ describe('readyAgent37Instance on a start that does not take', () => {
     expect(starts).toBe(1)
   })
 
-  it('waits out an asleep read while the start call is still in flight', async () => {
-    let starts = 0
-    let answered = false
-    const { client } = clientOf({
-      read: () => instanceOf(answered ? 'running' : 'sleeping'),
+  it.each(['sleeping', 'stopped'] as const)(
+    'waits out a %s read while the start call is still in flight',
+    async (asleep) => {
+      let starts = 0
+      let answered = false
+      const { client } = clientOf({
+        read: () => instanceOf(answered ? 'running' : asleep),
+      })
+      const slowStart: Agent37Client = {
+        ...client,
+        start: async ({ id }) => {
+          starts += 1
+          await new Promise((resolve) => setTimeout(resolve, 10))
+          answered = true
+          return { id, status: 'starting' }
+        },
+      }
+
+      const start = await readyAgent37Instance({ client: slowStart, id: 'inst-1', pollMs: 1 })
+
+      expect(start).toBe(EPodStart.Woke)
+      expect(starts).toBe(1)
+    },
+  )
+
+  it('never starts a deleted instance', async () => {
+    const { client, started } = clientOf({
+      read: (seen) => instanceOf(seen.started ? 'running' : 'deleted'),
     })
-    const slowStart: Agent37Client = {
-      ...client,
-      start: async ({ id }) => {
-        starts += 1
-        await new Promise((resolve) => setTimeout(resolve, 10))
-        answered = true
-        return { id, status: 'starting' }
+
+    await expect(readyAgent37Instance({ client, id: 'inst-1', pollMs: 1 })).rejects.toThrow(
+      'agent37 instance inst-1 is deleted instead of running',
+    )
+    expect(started).toEqual([])
+  })
+
+  it('gives up on an instance deleted during its start instead of starting it again', async () => {
+    const { client, started } = clientOf({
+      read: (seen) => {
+        if (!seen.started) return instanceOf('sleeping')
+        return instanceOf(started.length === 1 ? 'deleted' : 'running')
       },
-    }
+    })
 
-    const start = await readyAgent37Instance({ client: slowStart, id: 'inst-1', pollMs: 1 })
-
-    expect(start).toBe(EPodStart.Woke)
-    expect(starts).toBe(1)
+    await expect(readyAgent37Instance({ client, id: 'inst-1', pollMs: 1 })).rejects.toThrow(
+      'agent37 instance inst-1 woke as "deleted" instead of running',
+    )
+    expect(started).toEqual(['inst-1'])
   })
 
   it('re-issues a start at most once per poll window and logs each re-issue once', async () => {

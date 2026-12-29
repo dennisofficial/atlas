@@ -1,6 +1,11 @@
 import { Inject, Injectable, Logger } from '@nestjs/common'
 import { ControlPlane, type ControlSessionRow } from '@dltech/atlas-control'
-import { holdActive, sandboxStatusIsStale, sandboxStatusReadDue } from '@dltech/atlas-core'
+import {
+  holdActive,
+  sandboxStatusIsAsleep,
+  sandboxStatusIsStale,
+  sandboxStatusReadDue,
+} from '@dltech/atlas-core'
 import { ESandboxStatus } from '@dltech/atlas-protocol'
 import { recordSandboxRunCloseForInstance, recordSandboxRunReopenForInstance } from '../../../agent'
 import { BackgroundWork } from '../../../_core/ports/background-work'
@@ -109,7 +114,7 @@ export class Agent37StatusRefreshService {
     })
     if (!applied) return
     const at = Date.parse(observedAt)
-    if (observed.status === ESandboxStatus.Sleeping || observed.status === ESandboxStatus.Stopped) {
+    if (sandboxStatusIsAsleep(observed.status)) {
       await recordSandboxRunCloseForInstance({ sandboxInstanceId: args.instanceId, at })
       return
     }

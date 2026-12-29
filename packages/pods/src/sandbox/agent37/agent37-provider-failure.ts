@@ -1,3 +1,5 @@
+import { sandboxStatusIsAsleep } from '@dltech/atlas-core'
+
 import { EWakeFailure, EWakeStage, WakeFailedError, type WakeFailureReport } from '../wake-failure'
 import type { Agent37InstanceIds } from './agent37-instances'
 import type { Agent37Instance, Agent37Status, Agent37StatusReason } from './agent37-types'
@@ -6,7 +8,6 @@ import type { Agent37Instance, Agent37Status, Agent37StatusReason } from './agen
 // lifecycle failure and lingers after Agent37 has moved on, so it names a failed start only when
 // the instance failed outright or went back to sleep once Agent37 had stamped it.
 const FAILED_STATUSES: ReadonlySet<string> = new Set(['failed', 'error'])
-const ASLEEP_STATUSES: ReadonlySet<string> = new Set(['sleeping', 'stopped'])
 
 const secondsOf = (ms: number): number => Math.floor(ms / 1000)
 
@@ -19,7 +20,7 @@ export const agent37StartFailureOf = (args: {
   enteredStatusAtMs: number | undefined
 }): Agent37StatusReason | null => {
   if (FAILED_STATUSES.has(args.status)) return failedReasonOf(args.reason)
-  if (!ASLEEP_STATUSES.has(args.status)) return null
+  if (!sandboxStatusIsAsleep(args.status)) return null
   const reason = args.reason
   if (reason === null || reason === undefined) return null
   if (args.enteredStatusAtMs === undefined || reason.at === undefined) return null

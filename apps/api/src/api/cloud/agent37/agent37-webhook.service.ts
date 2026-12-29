@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { ControlPlane } from '@dltech/atlas-control'
+import { sandboxStatusIsAsleep } from '@dltech/atlas-core'
 import { ESandboxStatus } from '@dltech/atlas-protocol'
 import { recordSandboxRunCloseForInstance, recordSandboxRunReopenForInstance } from '../../../agent'
 
@@ -19,10 +20,7 @@ export class Agent37WebhookService {
       ...(args.reason === undefined ? {} : { reason: args.reason }),
       at: args.at,
     })
-    if (
-      applied &&
-      (args.status === ESandboxStatus.Sleeping || args.status === ESandboxStatus.Stopped)
-    )
+    if (applied && sandboxStatusIsAsleep(args.status))
       await recordSandboxRunCloseForInstance({
         sandboxInstanceId: args.instanceId,
         at: Date.parse(args.at),

@@ -93,6 +93,14 @@ describe('podPowerOf', () => {
     ).toEqual({ phase: EPodPowerPhase.Asleep, since: AT })
   })
 
+  it('keeps a deleted instance asleep even when it carries a reason', () => {
+    expect(
+      podPowerOf(
+        factsOf({ sandboxStatus: 'deleted', sandboxStatusAt: AT, sandboxStatusReason: 'expired' }),
+      ),
+    ).toEqual({ phase: EPodPowerPhase.Asleep, since: AT })
+  })
+
   it('keeps a start Agent37 is still working on as starting, whatever the reason says', () => {
     const stale = 'The operation timed out before the instance was ready.'
 

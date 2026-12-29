@@ -4,7 +4,7 @@
 
 1. Bug, needs a behavior change (report it, do not fold it in silently): whether a skill file `isText` depends on who wrote it. API `skills.service` uses wire `SKILL_TEXT_EXTENSIONS`; agent `config/skill-writes` has its own list. `rb go rs mjs cjs xml svg` are text only by API, `markdown csv sql` only by agent; web and mobile open the editor from `isText`. The agent's `pathProblem` also accepts a segment with surrounding whitespace, which the API refuses. The plugin's `generate-skills` holds a third list.
 2. Bug, needs a behavior change (report it): SDK `isPathInside` refuses every child of a root that ends in `/`. `fileTools({ root: '/etc/' })` refuses each absolute path (`AgentFileSystemAdapter` does not normalize its root), and root `/` refuses them in `LocalFileSystemPort` too. `sandbox/files-adapter` `insideOf` accepts such a root, so it stays separate until this is fixed.
-3. `ASLEEP_STATUSES` (`sleeping`, `stopped`): core `pod-power` and `sandbox-status-refresh`, pods `agent37-lifecycle` (exported), `agent37-provider-failure`, `pod-resize-run`, and api `agent37-instance-status` inline. Keep `deleted` out of it.
+3. Sandbox run close and reopen by status: api `agent37-webhook.service` and `agent37-status-refresh.service` both write the status, close the run when asleep and reopen it when running, with the same `at`. One pods helper next to `recordSandboxRunCloseForInstance` could take the status.
 4. `mergeWithdrawnIntoDraft`: web `sessions/data/queued-messages` and tui `use-pending-take-back` are the same expression → `client/session`.
 5. Access-grant `list` mapper: api `access-grants/{group,personal,project}-access-grants.service` map rows to one wire shape three times.
 6. Dialog copy (replace pod, pod restart, `No project`) repeated in web, mobile and tui; client already holds `NO_PROJECT_NAME`.
@@ -24,6 +24,8 @@
 20. Plugin refusal wrappers `crewRefusal`, `sessionsRefusal`, `routineRefusal`, `memoryRefusal` (and artifacts inline) are the same `{ ok: false, reason: messageOf(error) }`; a plugin-sdk helper could serve all. Low value.
 21. Product decision: `mergeClean` from GitHub's `mergeable_state`. `packages/github` `mergeCleanOf` (webhook fill) accepts `clean` and `has_hooks`; core `mergeabilitySampleOfPayload` and `mergeabilitySampleOfRest` (poll) accept only `clean`. The same PR in `has_hooks` can read mergeable or not by path. Looks like a bug, but a fix changes behavior.
 22. Containment through `relative` (`..`, `../`, or absolute means outside): SDK `workspace-files` `workspaceEntry` and `prebuilt/bash` `workdirOf`, api `files-checkout` `resolveInside`. Same check, three failure shapes. It accepts a root of `/` and a relative root, so it is not `isPathInside`; fix item 2 first.
+23. Possible bug, needs a behavior change (report it): core `TRANSITIONAL_STATUSES` holds `waking starting stopping`; pods `TRANSIENT_STATUSES` adds `provisioning updating restarting`. If the webhook that ends one of those three is lost, `sandboxStatusIsStale` never asks for a new read.
+24. `FAILED_STATUSES` (`failed`, `error`): core `pod-power` and pods `agent37-provider-failure` hold the same set. Low value.
 
 ## Ruled out (intentional divergence — do not re-investigate)
 
@@ -48,6 +50,7 @@
 - Agent `config/skill-writes` `storeFile` vs api `revisioned-files`: same guarded write, but the agent returns `{ ok: false, reason, current }` with its own wording and `src/agent` must not import `src/api`.
 - SDK `sandbox/ports/uid-worker` `insideOf`, `nearestExisting` and `symlinkChain`: the script is a string run by a separate unprivileged process, so it cannot import the shared code.
 - `nearestExisting` in daemon `ops/git/discover` starts at the parent and never returns the path itself; SDK `local-files` starts at the path.
+- Agent37 status checks that are not the asleep pair: pods `pod-keep-warm`, `pod-keep-warm-run` and trigger `pod-keep-warm-graph` want `sleeping` only (specs refuse `stopped`); pods `ENDED_STATUSES` (`stopped`, `failed`, `deleting`, `deleted`) ends a daemon wait; `PHASE_OF_SANDBOX_STATUS` counts `deleted` as asleep for display; `session-details` `podAsleepOf` reads the power phase.
 
 ## Unified (caller details in runs)
 
@@ -59,6 +62,7 @@
 - GitHub PR state: core `pullStateOfSample`; `packages/github` `pullRequestStateOf` is the one REST adapter.
 - Api `cloud/revisioned-files`: path check, content and hash check, and the `baseRevision` conflict rule for user files and skill files.
 - SDK `path-inside` `isPathInside`: skills, instructions, `AgentFileSystemAdapter`, `LocalFileSystemPort`.
+- Core `sandboxStatusIsAsleep` (`sleeping`, `stopped`, never `deleted`): core, pods and api. Pods `agent37EnteredStatusAtMsOf` is the one reader of `slept_at` as an entry time.
 
 ## Runs
 
@@ -277,3 +281,11 @@
 - Pinned first through each caller (root itself, child, sibling that shares the root's name prefix, symlink into it); green on the old code. Then a table spec.
 - Mutation-checked 27 ways (8 on the old copies, 19 on the new code). The lexical write check survived at first; a link outside the root that points back in now covers it. Restored by SHA-256.
 - Found the trailing-slash root bug (item 2) and item 22.
+
+### 2026-12-29
+
+- #3977 is older and holds the core README; its session was told this PR adds one bullet there. #3979 is this run.
+- Backlog item 3: 8 copies of the asleep check (2 more than listed, in the api webhook and status refresh services) → core `sandboxStatusIsAsleep`. Truth table: same output for every status, `null` and `undefined`.
+- Two checks had no effect and are gone: `sleepAgent37Instance` returns on every status but `running` anyway, and `instanceObservationOf` gated a time that `agent37StartFailureOf` ignores unless the instance is asleep.
+- Pinned first at every site (`stopped` counted, `deleted` refused); green on the old code.
+- Mutation-checked 67 ways (24 on the old copies, 43 on the new code). One survived on the old code: it is the gate with no effect. Restored by SHA-256.

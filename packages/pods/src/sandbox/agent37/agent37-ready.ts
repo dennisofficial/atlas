@@ -1,3 +1,5 @@
+import { sandboxStatusIsAsleep } from '@dltech/atlas-core'
+
 import { EPodStart } from '../sandbox-provider'
 import type { WakeFailedError } from '../wake-failure'
 import { Agent37Error, type Agent37Client } from './agent37-client'
@@ -5,7 +7,6 @@ import { AGENT37_POLL_MS, AGENT37_REISSUE_POLLS, pollPause } from './agent37-pol
 import { agent37WakeFailureOf } from './agent37-provider-failure'
 import type { Agent37Instance } from './agent37-types'
 import {
-  ASLEEP_STATUSES,
   TRANSIENT_STATUSES,
   agent37SleptForMsOf,
   repairAgent37IfWedged,
@@ -77,7 +78,7 @@ const startWatchingGivenUpOf = async (args: {
       const failure = args.givenUp(seen)
       if (failure !== null) throw failure
       if (TRANSIENT_STATUSES.has(seen.status)) continue
-      if (ASLEEP_STATUSES.has(seen.status) && !startSettled) continue
+      if (sandboxStatusIsAsleep(seen.status) && !startSettled) continue
       return
     }
   })()
@@ -136,7 +137,7 @@ export const readyAgent37Instance = async (args: {
   const settledAt = reads.lastReadAt()
   const settledFailure = failureOf(instance, settleWaitMs)
   if (settledFailure !== null) throw settledFailure
-  if (ASLEEP_STATUSES.has(instance.status)) {
+  if (sandboxStatusIsAsleep(instance.status)) {
     args.signal?.throwIfAborted()
     const sleptForMs = agent37SleptForMsOf({ instance, atMs: wallNow() })
     const startingAt = now()
@@ -167,7 +168,7 @@ export const readyAgent37Instance = async (args: {
       }
       const failure = failureOf(running, Math.max(0, now() - startingAt))
       if (failure !== null) throw failure
-      if (!ASLEEP_STATUSES.has(running.status)) {
+      if (!sandboxStatusIsAsleep(running.status)) {
         throw new Error(
           `agent37 instance ${args.id} woke as "${running.status}" instead of running`,
         )

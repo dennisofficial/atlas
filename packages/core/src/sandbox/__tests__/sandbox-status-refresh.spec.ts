@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import {
+  sandboxStatusIsAsleep,
   sandboxStatusIsStale,
   sandboxStatusIsTransitional,
   sandboxStatusReadDue,
@@ -86,6 +87,21 @@ describe('sandboxStatusIsStale', () => {
     ).toBe(true)
   })
 
+  it.each(['running', 'failed', 'deleting', 'deleted'])(
+    'never refreshes a %s status, even while a wake is waiting on it',
+    (sandboxStatus) => {
+      expect(
+        sandboxStatusIsStale(
+          factsOf({
+            sandboxStatus,
+            sandboxStatusAt: new Date(NOW - 600_000).toISOString(),
+            wakeRequested: true,
+          }),
+        ),
+      ).toBe(false)
+    },
+  )
+
   it('refreshes a transitional status that carries no read time', () => {
     expect(sandboxStatusIsStale(factsOf({ sandboxStatusAt: null }))).toBe(true)
   })
@@ -112,6 +128,19 @@ describe('sandboxStatusIsTransitional', () => {
     expect(sandboxStatusIsTransitional('sleeping')).toBe(false)
     expect(sandboxStatusIsTransitional(null)).toBe(false)
   })
+})
+
+describe('sandboxStatusIsAsleep', () => {
+  it.each(['sleeping', 'stopped'])('counts %s', (status) => {
+    expect(sandboxStatusIsAsleep(status)).toBe(true)
+  })
+
+  it.each(['running', 'stopping', 'waking', 'failed', 'deleting', 'deleted', '', null, undefined])(
+    'leaves %p out',
+    (status) => {
+      expect(sandboxStatusIsAsleep(status)).toBe(false)
+    },
+  )
 })
 
 describe('sandboxStatusReadDue', () => {

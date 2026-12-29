@@ -4,7 +4,10 @@ import {
   liveAgent37Client,
   type Agent37Client,
 } from '@dltech/atlas-pods/sandbox/agent37/agent37-client'
-import { agent37StartFailureOf } from '@dltech/atlas-pods/sandbox/agent37/agent37-provider-failure'
+import {
+  agent37EnteredStatusAtMsOf,
+  agent37StartFailureOf,
+} from '@dltech/atlas-pods/sandbox/agent37/agent37-provider-failure'
 import type { Agent37Instance } from '@dltech/atlas-pods/sandbox/agent37/agent37-types'
 
 export type Agent37InstanceObservation = {
@@ -21,23 +24,15 @@ export const sandboxStatusOf = (raw: string): ESandboxStatus | undefined => {
   return undefined
 }
 
-// https://www.agent37.com/docs/agents-api/instances/object.md — `slept_at` is the epoch second the
-// instance went to sleep, which is when an asleep one entered the status Agent37 filed the reason in.
-const asleepStatusOf = (raw: string): boolean => raw === 'sleeping' || raw === 'stopped'
-
 export const instanceObservationOf = (
   instance: Agent37Instance,
 ): Agent37InstanceObservation | undefined => {
   const status = sandboxStatusOf(instance.status)
   if (status === undefined) return undefined
-  const sleptAt = instance.slept_at
   const failure = agent37StartFailureOf({
     status: instance.status,
     reason: instance.status_reason,
-    enteredStatusAtMs:
-      asleepStatusOf(instance.status) && sleptAt !== undefined && sleptAt !== null
-        ? sleptAt * 1000
-        : undefined,
+    enteredStatusAtMs: agent37EnteredStatusAtMsOf({ instance, wakeStartedAtMs: undefined }),
   })
   const reason = failure === null ? undefined : (failure.message ?? failure.detail)
   return { status, ...(reason === undefined || reason.length === 0 ? {} : { reason }) }

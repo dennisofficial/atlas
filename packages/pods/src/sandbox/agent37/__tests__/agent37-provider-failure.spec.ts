@@ -61,6 +61,17 @@ describe('agent37StartFailureOf', () => {
     ).toBeNull()
   })
 
+  it('never fails an instance that is stopping or deleted, whatever its reason says', () => {
+    for (const status of ['stopping', 'deleting', 'deleted'])
+      expect(
+        agent37StartFailureOf({
+          status,
+          reason: START_TIMEOUT,
+          enteredStatusAtMs: START_STAMP_MS,
+        }),
+      ).toBeNull()
+  })
+
   it('fails an instance Agent37 reports as failed, with a reason of its own when it gives none', () => {
     expect(
       agent37StartFailureOf({
