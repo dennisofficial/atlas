@@ -350,9 +350,8 @@
 
 ### 2026-12-29
 
-- 26 h, 26 commits (left out README-only #3955), 21 changed directories. Rotation: `packages/commands`, `packages/control` (N is 51). Left `host` to #3976 and `core` to #3977.
-- #3980 corrects 8 READMEs. Wrong claims: client `schedulePreviewOf` arguments, control `readDigestViews` is on the transaction, protocol `fetchToFile`, commands `writeSummary` and an example that did not compile.
-- Omissions: `rotateNow` `windowTokens`, `CommandContext` `visibility()`/`windowTokens()`, client `once` and `rewindPointsOf`, pods names that moved to core (#3951), mcp task deadline, ui `help-tip`, `run-failed-marker`, `notice-scroll`.
+- 26 h, 26 commits (left out README-only #3955), 21 changed directories. Rotation: `packages/commands`, `packages/control` (N is 51). Left `host` to #3976.
+- #3980 corrects 9 READMEs. Wrong claims: core `rotationPromptIds` and `transcriptForWindow`, client `schedulePreviewOf` arguments, control `readDigestViews` is on the transaction, protocol `fetchToFile`, commands `writeSummary` and an example that did not compile.
+- Omissions: core `transcriptWithin`, `rotateNow` `windowTokens`, `CommandContext` `visibility()`/`windowTokens()`, client `once` and `rewindPointsOf`, pods names that moved to core (#3951), mcp task deadline, ui `help-tip`, `run-failed-marker`, `notice-scroll`.
 - No drift: agent, api-router, db, github, models, observability, schedule, sdk, ui-native, routines, skills.
-- Sent three `packages/core` corrections to the session of #3977 (`rotationPromptIds`, `transcriptForWindow`, `transcriptWithin`). Check that they landed.
 - No new possible bugs.
