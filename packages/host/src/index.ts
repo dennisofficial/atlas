@@ -14,6 +14,7 @@ export {
   dispatchableScopeKey,
   markDispatched,
   nextKey,
+  outsideCallScope,
   runInCallScope,
   scopeAttachOnly,
   scopeDispatchedBootId,

@@ -75,6 +75,8 @@ export const runInCallScope = <T>(args: {
     args.body,
   )
 
+export const outsideCallScope = <T>(body: () => T): T => storage.exit(body)
+
 export const scopeAttachOnly = (): boolean => storage.getStore()?.attachOnly === true
 
 export const scopeDetachOnHandoff = (): boolean => storage.getStore()?.detachOnHandoff === true

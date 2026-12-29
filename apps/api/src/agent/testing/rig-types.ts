@@ -50,4 +50,5 @@ export type HostKnobs = {
   projectFilesGate?: string
   instanceIdFile?: string
   remoteDir?: string
+  signingKey?: boolean
 }

@@ -6,6 +6,7 @@ import type { EventDraft, CallId, RunId, ThreadId } from '@dltech/atlas-core'
 import {
   ScopedToolDispatcher,
   nextKey,
+  outsideCallScope,
   runInCallScope,
   scopeDetachOnHandoff,
   scopeKeyOf,
@@ -55,6 +56,22 @@ describe('nextKey', () => {
       },
     })
     expect(nextKey()).toMatch(/^host-[0-9a-f-]{36}$/)
+  })
+})
+
+describe('outsideCallScope', () => {
+  it('gives host work its own keys, so the call that waited for it keeps its slots', async () => {
+    await runInCallScope({
+      scopeKey: 'call_2',
+      body: async () => {
+        const hostKey = await outsideCallScope(async () => {
+          await Promise.resolve()
+          return nextKey()
+        })
+        expect(hostKey).toMatch(/^host-[0-9a-f-]{36}$/)
+        expect(nextKey()).toBe('call_2.0')
+      },
+    })
   })
 })
 
