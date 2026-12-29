@@ -43,7 +43,6 @@ const rowsOf = (args: {
       args.bodies === undefined ? EMPTY : pendingInputsOf(mintEvents({ bodies: args.bodies })),
     staged: args.staged ?? [],
     refused: args.refused ?? [],
-    working: true,
     ...(args.hiddenInboxIds === undefined ? {} : { hiddenInboxIds: args.hiddenInboxIds }),
   })
 
@@ -60,13 +59,13 @@ describe('pendingRowsOf', () => {
     ])
   })
 
-  test('drops a queued message whose clientId a staged row already shows', () => {
+  test('shows a staged message the server queued as one editable row', () => {
     const rows = rowsOf({
       bodies: [posted({ inboxId: 7, text: 'hello', clientId: 'c1' })],
       staged: [staged('c1', 'hello')],
     })
 
-    expect(rows.map((row) => row.id)).toEqual(['c1'])
+    expect(rows).toEqual([{ kind: EPendingKind.Operator, id: 'c1', text: 'hello' }])
   })
 
   test('drops a staged row whose posted inbox a take-back hid', () => {

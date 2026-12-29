@@ -42,6 +42,7 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
   const { sidebarOpen, setSidebarOpen, contentWidth, restoreText } = useChatScreenShell(props)
 
   const staged = useStagedMessages({
+    store: props.client.staged,
     sessionId: props.sessionId,
     events: transcript.rawEvents,
     pending: transcript.pending,
@@ -142,6 +143,7 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
   })
 
   useQuickStopRestore({
+    store: props.client.staged,
     sessionId: props.sessionId,
     quickStops: transcript.quickStops,
     draft: composer.draft,
@@ -191,9 +193,7 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
 
   const pending = usePendingRows({
     pending: transcript.pending,
-    staged: staged.staged,
-    refused: staged.refused,
-    working: transcript.working,
+    staged,
     hiddenInboxIds: takeBack.hiddenInboxIds,
   })
 

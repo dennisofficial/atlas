@@ -14,7 +14,9 @@ import {
   stagedWithdrawOwnedIdsOf,
 } from '@dltech/atlas-client/stream'
 
-export type StagedMessage = { clientId: string; text: string; attachments: readonly Attachment[] }
+import type { SessionStagedStore, StagedMessage } from './staged-store'
+
+export type { StagedMessage }
 
 export type StagedState = {
   staged: readonly StagedMessage[]
@@ -27,6 +29,7 @@ export type StagedState = {
 }
 
 export function useStagedMessages(args: {
+  store: SessionStagedStore
   sessionId: string
   events: readonly RecordEvent[]
   pending: PendingInputsState
@@ -37,9 +40,13 @@ export function useStagedMessages(args: {
     reason: string | undefined
   }) => void
 }): StagedState {
-  const { sessionId, events, pending, working } = args
-  const held = useRef(new Map<string, readonly StagedMessage[]>())
-  const [staged, setStaged] = useState<readonly StagedMessage[]>(() => [])
+  const { store, sessionId, events, pending, working } = args
+  const subscribeStaged = useCallback(
+    (listener: () => void) => store.subscribe({ sessionId, listener }),
+    [store, sessionId],
+  )
+  const getStaged = useCallback(() => store.stagedOf(sessionId), [store, sessionId])
+  const staged = useSyncExternalStore(subscribeStaged, getStaged, getStaged)
   const handled = useRef(new Set<string>())
   const [refused, setRefused] = useState<readonly StagedMessage[]>(() => [])
   const restore = useRef(args.onRestore)
@@ -51,45 +58,32 @@ export function useStagedMessages(args: {
   const getIntents = useCallback(() => withdrawStore.intentsOf(sessionId), [sessionId])
   const intents = useSyncExternalStore<readonly WithdrawIntent[]>(subscribe, getIntents, getIntents)
 
-  const put = useCallback(
-    (next: readonly StagedMessage[]) => {
-      held.current.set(sessionId, next)
-      setStaged(next)
-    },
-    [sessionId],
-  )
-
   useEffect(() => {
     handled.current = new Set()
     setRefused([])
-    setStaged(held.current.get(sessionId) ?? [])
   }, [sessionId])
 
   const stage = useCallback(
     (message: StagedMessage) => {
-      put([...(held.current.get(sessionId) ?? []), message])
+      store.stage({ sessionId, message })
       setRefused((current) => current.filter((entry) => entry.text !== message.text))
     },
-    [put, sessionId],
+    [store, sessionId],
   )
 
   const withdraw = useCallback(
     (clientId: string): StagedMessage | null => {
-      const current = held.current.get(sessionId) ?? []
-      const found = current.find((entry) => entry.clientId === clientId)
+      const found = store.stagedOf(sessionId).find((entry) => entry.clientId === clientId)
       if (found === undefined) return null
-      put(current.filter((entry) => entry.clientId !== clientId))
+      store.settle({ sessionId, clientIds: new Set([clientId]) })
       return found
     },
-    [put, sessionId],
+    [store, sessionId],
   )
 
   const settle = useCallback(
-    (clientIds: ReadonlySet<string>) => {
-      const current = held.current.get(sessionId) ?? []
-      put(current.filter((entry) => !clientIds.has(entry.clientId)))
-    },
-    [put, sessionId],
+    (clientIds: ReadonlySet<string>) => store.settle({ sessionId, clientIds }),
+    [store, sessionId],
   )
 
   const outcomes = useMemo(

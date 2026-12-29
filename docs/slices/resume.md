@@ -729,8 +729,10 @@ and the `Resume` action disappear with the turn. A restore and a resume can neve
 
 `clientId` is minted per message by the client that sent it, and it is durable on `user-said` and
 `input-posted`. Each client keeps the set of `clientId`s it sent in this session for the life of the
-page (web `staged-store`, the TUI send hook, the mobile session screen). One pure function in
-`packages/client` decides both windows:
+page, in a `createStagedStore()` from `packages/client`. The first message of a new session follows
+the same rule: `sessions.create` carries its `clientId` in `firstMessage`, and the client stages it
+under the new session id before the session screen opens. One pure function in `packages/client`
+decides both windows:
 - Window A: `stagedOutcomesOf` maps `input-consumed{discarded}` to a new `EStagedOutcome.Discarded`.
   The restore path that today handles `Refused` puts the staged copy back (text and attachments), with
   no toast.

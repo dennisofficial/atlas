@@ -43,6 +43,7 @@ import { createFakeTransport, eventsMessage } from '@dltech/atlas-client/stream-
 
 import { eventSchema, eventTypes, views } from '../registered-plugins'
 import type { AuthRefusal, SessionClient } from '../session-client'
+import { createSessionStagedStore } from '../staged-store'
 import { fakeArtifacts } from './fake-artifacts'
 import type { ProjectChoice } from '../../ui/project-prompt-model'
 import type { RepoTrackingWireEntry } from '@dltech/atlas-core'
@@ -824,6 +825,7 @@ export const fakeSessionClient = (args: {
     api,
     calls,
     connection,
+    staged: createSessionStagedStore(),
     close: () => connection.close(),
     queueTrees: (next) => {
       trees.push(...next)

@@ -44,6 +44,7 @@ export function NewSessionHost(props: {
 
   const session = useNewSession({
     api,
+    staged: props.client.staged,
     cwd: props.cwd,
     model: props.model,
     ask: prompt.ask,

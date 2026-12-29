@@ -11,6 +11,7 @@ import { EventSource } from 'eventsource'
 import { authWatchingTransport } from './auth-transport'
 import { eventSchema, eventTypes, views } from './registered-plugins'
 import { sessionApiOf, type SessionApi } from './session-api'
+import { createSessionStagedStore, type SessionStagedStore } from './staged-store'
 
 export type AuthRefusal = 401 | 403
 
@@ -18,6 +19,7 @@ export type SessionClient = {
   apiUrl: string
   api: SessionApi
   connection: StreamConnection
+  staged: SessionStagedStore
   close: () => void
 }
 
@@ -60,6 +62,7 @@ export const createSessionClient = (args: {
     apiUrl: args.apiUrl,
     api: sessionApiOf({ api: client, onAuthLost: args.onAuthLost }),
     connection,
+    staged: createSessionStagedStore(),
     close: () => connection.close(),
   }
 }

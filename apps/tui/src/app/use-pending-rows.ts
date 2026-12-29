@@ -3,18 +3,17 @@ import { useMemo } from 'react'
 
 import type { PendingRow } from '../store'
 import { pendingRowsOf } from './pending-rows'
-import type { StagedMessage } from './staged-messages'
+import type { StagedState } from './staged-messages'
 
 export function usePendingRows(args: {
   pending: PendingInputsState
-  staged: readonly StagedMessage[]
-  refused: readonly StagedMessage[]
-  working: boolean
+  staged: Pick<StagedState, 'staged' | 'refused'>
   hiddenInboxIds: ReadonlySet<number>
 }): readonly PendingRow[] {
-  const { pending, staged, refused, working, hiddenInboxIds } = args
+  const { pending, hiddenInboxIds } = args
+  const { staged, refused } = args.staged
   return useMemo(
-    () => pendingRowsOf({ pending, staged, refused, working, hiddenInboxIds }),
-    [pending, staged, refused, working, hiddenInboxIds],
+    () => pendingRowsOf({ pending, staged, refused, hiddenInboxIds }),
+    [pending, staged, refused, hiddenInboxIds],
   )
 }

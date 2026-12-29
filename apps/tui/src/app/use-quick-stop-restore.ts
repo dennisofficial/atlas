@@ -6,10 +6,11 @@ import {
 import { useEffect, useRef } from 'react'
 
 import type { DraftControls } from '../ui/hooks/use-draft'
-import { handledQuickStopsOf, rememberHandledQuickStops, sentClientIds } from './sent-client-ids'
+import type { SessionStagedStore } from './staged-store'
 import type { SessionAttachments } from './use-session-attachments'
 
 export function useQuickStopRestore(args: {
+  store: SessionStagedStore
   sessionId: string
   quickStops: readonly QuickStopEvidence[]
   draft: Pick<DraftControls, 'value' | 'setValue'> & { editor: DraftControls['editor'] }
@@ -19,13 +20,14 @@ export function useQuickStopRestore(args: {
   latest.current = args
 
   useEffect(() => {
+    const { store } = args
     const pending = quickStopRestoresToApply({
       quickStops: args.quickStops,
-      clientIds: sentClientIds(),
-      handled: handledQuickStopsOf(args.sessionId),
+      clientIds: store.sentClientIdsOf(args.sessionId),
+      handled: store.handledQuickStopsOf(args.sessionId),
     })
     if (pending.length === 0) return
-    rememberHandledQuickStops({
+    store.rememberHandledQuickStops({
       sessionId: args.sessionId,
       rewindEventIds: pending.map((entry) => entry.rewindEventId),
     })
@@ -35,5 +37,5 @@ export function useQuickStopRestore(args: {
       draft.setValue(mergedDraftOf({ rewound: entry.text, current }))
       latest.current.attachments.restore(entry.attachments)
     }
-  }, [args.quickStops, args.sessionId])
+  }, [args.quickStops, args.sessionId, args.store])
 }

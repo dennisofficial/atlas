@@ -4,6 +4,9 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { EInputConsumed } from '@dltech/atlas-core'
+import { mintEvents } from '@dltech/atlas-client/stream-fixture'
+
 import { frameShowing, frameWhen } from '../../ui/__tests__/waiting'
 import { teardown } from '../../ui/markdown/__tests__/harness'
 import { ACCOUNT_FILE_VERSION, writeAccount, type AccountFile } from '../account/account-file'
@@ -100,9 +103,65 @@ describe('the new-session screen', () => {
           projectId: 'project-1',
           model: 'anthropic/claude-opus-5-5',
           effort: 'medium',
-          firstMessage: { text: 'hello' },
+          firstMessage: { text: 'hello', clientId: expect.any(String) },
         },
       ])
+    } finally {
+      await teardown(mounted.setup)
+    }
+  })
+
+  test('a stop before the sandbox is up puts the first message back in the composer', async () => {
+    const mounted = await mount({
+      launch: launchOf(null),
+      git: gitOf('git@github.com:a/b.git'),
+    })
+
+    try {
+      const client = mounted.client()
+      client?.setProjects([
+        { id: 'project-1', name: 'b', repo: 'a/b', updatedAt: '2026-11-01T00:00:00.000Z' },
+      ])
+      client?.pushCreated({ sessionId: 'session-stopped', mainThreadId: 'thread-1' })
+
+      mounted.setup.mockInput.pressKey('n', { ctrl: true })
+      await frameShowing({ setup: mounted.setup, text: 'new session', within: WITHIN })
+      await mounted.setup.mockInput.typeText('fix the login page')
+      mounted.setup.mockInput.pressEnter()
+      await frameShowing({ setup: mounted.setup, text: 'session-stopped', within: WITHIN })
+
+      const clientId = client?.calls.createSession[0]?.firstMessage?.clientId ?? ''
+      const posted = {
+        type: 'input-posted',
+        inboxId: 1,
+        kind: 'message',
+        postedAt: '2026-12-29T10:00:00.000Z',
+        message: { text: 'fix the login page', clientId },
+      } as const
+      client?.pushEvents({
+        sessionId: 'session-stopped',
+        events: mintEvents({ bodies: [posted] }),
+        live: true,
+      })
+      await frameShowing({ setup: mounted.setup, text: '↑ to edit', within: WITHIN })
+
+      client?.pushEvents({
+        sessionId: 'session-stopped',
+        events: mintEvents({
+          bodies: [
+            posted,
+            { type: 'input-consumed', inboxId: 1, consumed: EInputConsumed.Discarded },
+          ],
+        }),
+        live: true,
+      })
+      const frame = await frameWhen({
+        setup: mounted.setup,
+        holds: (shot) => !shot.includes('↑ to edit') && shot.includes('fix the login page'),
+        describe: 'the queued row to go and the composer to hold the message',
+        within: WITHIN,
+      })
+      expect(frame.split('fix the login page')).toHaveLength(2)
     } finally {
       await teardown(mounted.setup)
     }
