@@ -121,7 +121,7 @@ export const stopMcpTaskIn = async (args: {
   taskId: string
   at: string
 }): Promise<{ stopped: boolean }> => {
-  const task = await args.tx.readMcpTask({ id: args.taskId })
+  const task = await args.tx.lockMcpTask({ id: args.taskId })
   if (task === undefined || task.sessionId !== args.session.sessionId) return { stopped: false }
   if (task.endedAt !== null) return { stopped: false }
   const stopped = await finishMcpTaskIn({
@@ -145,8 +145,7 @@ export const answerMcpTaskLinkIn = async (args: {
   action: EMcpTaskLinkAction
   at: string
 }): Promise<{ answered: boolean }> => {
-  await args.tx.lockSession(args.session.sessionId)
-  const task = await args.tx.readMcpTask({ id: args.taskId })
+  const task = await args.tx.lockMcpTask({ id: args.taskId })
   if (task === undefined || task.sessionId !== args.session.sessionId) return { answered: false }
   if (task.endedAt !== null || !openMcpTaskLinksOf(task).some((link) => link.key === args.key))
     return { answered: false }
@@ -156,7 +155,7 @@ export const answerMcpTaskLinkIn = async (args: {
   }
   await args.tx.answerMcpTaskLink({
     id: task.id,
-    answer: { key: args.key, action: args.action, sent: false },
+    answers: [...task.linkAnswers, { key: args.key, action: args.action, sent: false }],
     at: args.at,
   })
   await args.tx.announce({ sessionId: args.session.sessionId })

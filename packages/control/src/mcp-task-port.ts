@@ -66,7 +66,7 @@ export interface McpTaskTx {
     serverTaskId: string
   }): Promise<McpTaskRow | undefined>
   insertMcpTask(row: McpTaskDraft): Promise<McpTaskRow>
-  readMcpTask(params: { id: string }): Promise<McpTaskRow | undefined>
+  lockMcpTask(params: { id: string }): Promise<McpTaskRow | undefined>
   readSessionMcpTasks(sessionId: string): Promise<McpTaskRow[]>
   claimMcpTasks(params: {
     owner: string
@@ -88,6 +88,6 @@ export interface McpTaskTx {
   }): Promise<McpTaskRow[]>
   releaseMcpTasks(owner: string): Promise<void>
   requestMcpTaskCancel(params: { id: string; at: string }): Promise<void>
-  answerMcpTaskLink(params: { id: string; answer: McpTaskLinkAnswer; at: string }): Promise<void>
+  answerMcpTaskLink(params: { id: string; answers: McpTaskLinkAnswer[]; at: string }): Promise<void>
   nextMcpTaskPollAt(now: string): Promise<string | undefined>
 }

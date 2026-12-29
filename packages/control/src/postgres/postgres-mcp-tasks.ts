@@ -17,6 +17,14 @@ type Held = Row<'McpTask'>
 
 const timeOf = (value: Date | null): string | null => (value === null ? null : value.toISOString())
 
+const listOf = (stored: unknown): unknown[] => {
+  if (stored === null) return []
+  return Array.isArray(stored) ? stored : [stored]
+}
+
+const storedOf = <T>(list: T[]): T | T[] =>
+  list.length === 1 && list[0] !== undefined ? list[0] : list
+
 const toRow = (row: Held): McpTaskRow => ({
   id: row.id,
   sessionId: row.sessionId,
@@ -29,8 +37,8 @@ const toRow = (row: Held): McpTaskRow => ({
   discover: row.discover === null ? null : (row.discover as JsonValue),
   status: row.status as EMcpTaskStatus,
   statusMessage: row.statusMessage,
-  links: mcpTaskLinkSchema.array().catch([]).parse(row.link),
-  linkAnswers: mcpTaskLinkAnswerSchema.array().catch([]).parse(row.linkAnswer),
+  links: mcpTaskLinkSchema.array().catch([]).parse(listOf(row.link)),
+  linkAnswers: mcpTaskLinkAnswerSchema.array().catch([]).parse(listOf(row.linkAnswer)),
   startedAt: row.startedAt.toISOString(),
   pollIntervalMs: row.pollIntervalMs,
   nextPollAt: row.nextPollAt.toISOString(),
@@ -84,12 +92,12 @@ export const insertMcpTaskIn = async (params: {
   return toRow(created)
 }
 
-export const readMcpTaskIn = async (params: {
+export const lockMcpTaskIn = async (params: {
   tx: Tx
   id: string
 }): Promise<McpTaskRow | undefined> => {
-  const row = await params.tx.orm.public.McpTask.where({ id: params.id }).first()
-  return row === null ? undefined : toRow(row)
+  const [row] = await params.tx.orm.public.McpTask.where({ id: params.id }).forUpdate().all()
+  return row === undefined ? undefined : toRow(row)
 }
 
 export const readSessionMcpTasksIn = async (params: {
@@ -139,9 +147,9 @@ export const claimMcpTasksIn = async (params: {
   }))
 }
 
-const lockedAnswersIn = async (params: { tx: Tx; id: string }): Promise<McpTaskLinkAnswer[]> => {
-  const rows = await params.tx.orm.public.McpTask.where({ id: params.id }).forUpdate().all()
-  return rows.flatMap((row) => toRow(row).linkAnswers)
+const sentAnswersIn = async (params: { tx: Tx; id: string; keys: readonly string[] }) => {
+  const task = await lockMcpTaskIn(params)
+  return storedOf(sentMcpTaskLinkAnswersOf({ answers: task?.linkAnswers ?? [], keys: params.keys }))
 }
 
 const movedPollIn = async (params: { tx: Tx; update: McpTaskUpdate }): Promise<boolean> => {
@@ -167,12 +175,13 @@ export const updateMcpTaskIn = async (params: {
   }).updateAndCount({
     ...(update.status === undefined ? {} : { status: update.status }),
     ...(update.statusMessage === undefined ? {} : { statusMessage: update.statusMessage }),
-    ...(update.links === undefined ? {} : { link: update.links }),
+    ...(update.links === undefined ? {} : { link: storedOf(update.links) }),
     ...(update.sentLinkKeys === undefined
       ? {}
       : {
-          linkAnswer: sentMcpTaskLinkAnswersOf({
-            answers: await lockedAnswersIn({ tx: params.tx, id: update.id }),
+          linkAnswer: await sentAnswersIn({
+            tx: params.tx,
+            id: update.id,
             keys: update.sentLinkKeys,
           }),
         }),
@@ -261,12 +270,11 @@ export const requestMcpTaskCancelIn = async (params: {
 export const answerMcpTaskLinkIn = async (params: {
   tx: Tx
   id: string
-  answer: McpTaskLinkAnswer
+  answers: McpTaskLinkAnswer[]
   at: string
 }): Promise<void> => {
-  const answers = await lockedAnswersIn(params)
   await params.tx.orm.public.McpTask.where({ id: params.id, endedAt: null }).updateAndCount({
-    linkAnswer: [...answers, params.answer],
+    linkAnswer: storedOf(params.answers),
     nextPollAt: new Date(params.at),
   })
 }

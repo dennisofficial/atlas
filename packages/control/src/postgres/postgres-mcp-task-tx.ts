@@ -9,7 +9,7 @@ import {
   findOpenMcpTaskIn,
   insertMcpTaskIn,
   nextMcpTaskPollAtIn,
-  readMcpTaskIn,
+  lockMcpTaskIn,
   readSessionMcpTasksIn,
   releaseMcpTasksIn,
   requestMcpTaskCancelIn,
@@ -23,8 +23,8 @@ export const mcpTaskTxOf = (tx: Tx): McpTaskTx => ({
   async insertMcpTask(row) {
     return insertMcpTaskIn({ tx, row })
   },
-  async readMcpTask(params) {
-    return readMcpTaskIn({ tx, ...params })
+  async lockMcpTask(params) {
+    return lockMcpTaskIn({ tx, ...params })
   },
   async readSessionMcpTasks(sessionId) {
     return readSessionMcpTasksIn({ tx, sessionId })

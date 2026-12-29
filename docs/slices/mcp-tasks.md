@@ -76,10 +76,12 @@ open `https` pages, for example to approve a change. Atlas shows the links and k
   `elicitation/create` requests with `mode: 'url'` and an `https` URL without a user name or password.
   One request that Atlas cannot serve, or more than the limit, makes the whole task fail as before,
   because the task cannot finish without it. Forms are not supported.
-- **The row.** `McpTask.link` holds the list of links the server waits for: key, URL and message.
-  `McpTask.linkAnswer` holds every answer of the task: key, action and whether the server has it. The
-  operator adds an answer and the poller marks one as sent, each under the row lock, so neither loses
-  the write of the other. A key is answered once: the server may keep the task on `input_required` with
+- **The row.** `McpTask.link` holds the links the server waits for: key, URL and message.
+  `McpTask.linkAnswer` holds every answer of the task: key, action and whether the server has it. One
+  link or answer is stored as an object and several as a list, so an API instance from before lists
+  still reads a task with one link. The operator's answer and the poller's writes take the row lock
+  first, and the answer is checked against the links under that lock, so neither loses the write of
+  the other. A key is answered once: the server may keep the task on `input_required` with
   the same key after `accept`, and the poller does not answer or notify again.
 - **The answer.** `sessions.answerMcpTask` is owner-checked, saves the answer to one key and rings the
   poller, which sends all unsent answers in one `tasks/update` before its next `tasks/get`. An answer

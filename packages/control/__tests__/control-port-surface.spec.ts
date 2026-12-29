@@ -120,7 +120,7 @@ const GITHUB_METHODS = [
 const MCP_TASK_METHODS = [
   'findOpenMcpTask',
   'insertMcpTask',
-  'readMcpTask',
+  'lockMcpTask',
   'readSessionMcpTasks',
   'claimMcpTasks',
   'updateMcpTask',

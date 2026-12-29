@@ -91,10 +91,10 @@ export const openLinkSessionsColumn = (args: DigestViewScope) =>
     WHERE m."sessionId" = ANY(ARRAY(SELECT jsonb_array_elements_text(${args.sessions}::jsonb)))
       AND m."endedAt" IS NULL AND m."status" = ${EMcpTaskStatus.InputRequired}
       AND EXISTS (
-        SELECT 1 FROM jsonb_array_elements(
-          CASE jsonb_typeof(m."link") WHEN 'array' THEN m."link" ELSE '[]'::jsonb END) AS asked(item)
-        WHERE NOT coalesce(m."linkAnswer" @> jsonb_build_array(jsonb_build_object(
-          'key', asked.item -> 'key', 'action', ${EMcpTaskLinkAction.Decline}::text)), false)))
+        SELECT 1 FROM jsonb_path_query(m."link", 'lax $[*]') AS asked(item)
+        WHERE NOT coalesce(jsonb_path_query_array(m."linkAnswer", 'lax $[*]') @>
+          jsonb_build_array(jsonb_build_object(
+            'key', asked.item -> 'key', 'action', ${EMcpTaskLinkAction.Decline}::text)), false)))
     AS "openLinkSessionIds"`.returnsRow({ openLinkSessionIds: 'pg/text@1' })
 
 const branchesColumn = (args: DigestViewScope) =>

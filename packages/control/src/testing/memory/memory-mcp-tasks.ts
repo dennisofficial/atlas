@@ -48,7 +48,7 @@ export const insertMcpTaskIn = (params: {
   return row
 }
 
-export const readMcpTaskIn = (params: {
+export const lockMcpTaskIn = (params: {
   scope: MemoryTxScope
   id: string
 }): McpTaskRow | undefined => {
@@ -195,14 +195,14 @@ export const requestMcpTaskCancelIn = (params: {
 export const answerMcpTaskLinkIn = (params: {
   scope: MemoryTxScope
   id: string
-  answer: McpTaskLinkAnswer
+  answers: McpTaskLinkAnswer[]
   at: string
 }): void => {
   const held = params.scope.state.mcpTasks.get(params.id)
   if (held === undefined || held.endedAt !== null) return
   params.scope.state.mcpTasks.set(params.id, {
     ...held,
-    linkAnswers: [...held.linkAnswers, params.answer],
+    linkAnswers: params.answers,
     nextPollAt: params.at,
   })
 }
