@@ -49,4 +49,5 @@ export type HostKnobs = {
   projectFilesFile?: string
   projectFilesGate?: string
   instanceIdFile?: string
+  remoteDir?: string
 }

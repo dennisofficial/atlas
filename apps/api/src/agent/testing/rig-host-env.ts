@@ -84,6 +84,9 @@ export const hostEnv = (args: {
     ...(knobs?.instanceIdFile === undefined
       ? {}
       : { INSTANCE_ID_FILE: join(args.workspace, knobs.instanceIdFile) }),
+    ...(knobs?.remoteDir === undefined
+      ? {}
+      : { REMOTE_URL: `file://${join(args.workspace, knobs.remoteDir)}` }),
     ...(knobs?.wakeGateFile === undefined
       ? {}
       : { WAKE_GATE_FILE: join(args.workspace, knobs.wakeGateFile) }),
