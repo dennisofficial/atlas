@@ -3,11 +3,12 @@ import { EResourceRefresh, EResourceWait, type TracePort } from '@dltech/atlas-o
 import type { PluginPodContext, PodResource } from '@dltech/atlas-plugin-sdk'
 
 import { ResourceAdoptions } from './plugin-resource-adoptions'
+import { AheadReloads } from './plugin-resource-ahead'
 import { ELoadReason } from './plugin-resource-reason'
 import { refresh, watchOf, type Adoption } from './plugin-resource-refresh'
 import { reloadOne } from './plugin-resource-reload'
 import type { SharedResources } from './plugin-resource-state'
-import { ResourceTurn } from './plugin-resource-turn'
+import { ResourceTurn, type ResourceReload } from './plugin-resource-turn'
 import { refreshSpanOf, spanWaitOf, type ResourceWait } from './plugin-resource-waits'
 
 type Ctx = PluginPodContext
@@ -30,6 +31,7 @@ export class ResourceSync {
   private readonly args: ResourceSyncArgs
   private readonly turn: ResourceTurn
   private readonly running = new Map<string, Promise<void>>()
+  private readonly ahead = new AheadReloads()
   private readonly queued = new Set<string>()
   private readonly notified = new Set<Promise<void>>()
   private readonly backgroundLoads = new Map<string, Promise<void>>()
@@ -181,7 +183,8 @@ export class ResourceSync {
           shared: this.args.shared,
           adopt: (adoptions) => this.adopt(adoptions),
           armAhead: reason !== undefined,
-          loadingOf: (resource) => this.backgroundLoads.has(resource),
+          loadingOf: (resource) =>
+            this.backgroundLoads.has(resource) || this.ahead.passOver(resource),
           onBackground: (background) => this.trackBackground(background),
           onLoad: (load) => this.trackRefreshLoad(load),
           onPlanned: planned,
@@ -255,30 +258,24 @@ export class ResourceSync {
     await this.reload({ resource, directory: this.args.directory(), reason: ELoadReason.Edited })
   }
 
-  private reload(args: {
-    resource: PodResource<unknown>
-    directory: string
-    reason: ELoadReason
-  }): Promise<void> {
+  private reload(args: ResourceReload): Promise<void> {
     const name = args.resource.name
     const running = this.running.get(name)
     if (running !== undefined) return running
+    if (args.aheadOfSandbox === true) this.ahead.begin(name)
     const attempt = this.reloadNow(args).finally(() => {
       this.running.delete(name)
+      if (this.ahead.end(name).passedOver) this.handleReady({ restart: true })
       this.reloadQueued(name)
     })
     this.running.set(name, attempt)
     return attempt
   }
 
-  private async reloadNow(args: {
-    resource: PodResource<unknown>
-    directory: string
-    reason: ELoadReason
-  }): Promise<void> {
+  private async reloadNow(args: ResourceReload): Promise<void> {
     const planned = this.refreshing === undefined ? undefined : this.planned
     const refreshed = this.refreshLoads.get(args.resource.name)
-    if (planned !== undefined) await planned.catch(() => undefined)
+    if (planned !== undefined && args.aheadOfSandbox !== true) await planned.catch(() => undefined)
     if (refreshed !== undefined) await refreshed.catch(() => undefined)
     const background = this.backgroundLoads.get(args.resource.name)
     if (background !== undefined) await background.catch(() => undefined)
@@ -288,6 +285,7 @@ export class ResourceSync {
       resource: args.resource,
       directory: this.args.directory(),
       reason: args.reason,
+      sandboxReady: planned,
       onUnreached: () => {
         this.retryOnReady = true
       },

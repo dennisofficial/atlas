@@ -73,7 +73,6 @@ describe('port registry', () => {
       ClassifierPort: true,
       JudgePort: true,
       NoticePort: true,
-      ExecutionLocationSinkPort: true,
       ThreadReadCursorPort: true,
     } satisfies Record<RegisteredPortName, true>
 

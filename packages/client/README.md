@@ -76,7 +76,7 @@ The headless client library that web, the TUI and the mobile app share.
   characters, or `unknown` when the error has neither.
 - `checkpoint()` saves the snapshot at once. The follower also saves at a tail base, on the first live page and when the subscription closes.
   `SessionLogSnapshot.completeFrom` marks the first sequence from which the cache holds every row the transcript shows.
-- A restore shows every cached row of the transcript: each row that survives a rewind, including the rows a summary covers, with the summary marker in its place. `SessionWindow.agentEvents` is the same window read the way the agent reads it, and the context meter, the rewind and summarize points, the summary target and the view fold use that reading. `SESSION_LOG_STRUCTURE_VERSION` moved to 9 so a cache filled before the transcript kept summarized rows is refetched. Once live, the follower fills gaps from sequence 1 to the tail in ranges of 1,000 events.
+- A restore shows every cached row of the transcript: each row that survives a rewind, including the rows a summary covers, with the summary marker in its place. `SessionWindow.agentEvents` is the same window read the way the agent reads it, and the context meter, the rewind and summarize points, the summary target and the view fold use that reading. A cached snapshot of another `SESSION_LOG_STRUCTURE_VERSION` is dropped and refetched. Once live, the follower fills gaps from sequence 1 to the tail in ranges of 1,000 events.
   A failed fill resumes when the follower next goes live. `close()` stops the fill.
 - `createSessionsFeed({ follow, write, onProjectsChanged })` holds the session list, as a `SessionsFeed`. `onProjectsChanged` runs for a saved project-order change and for every session snapshot, including the reconnect and gap snapshots, so a surface refetches only projects and closes the read/subscribe race. A session upsert or remove never calls it.
 - `StreamTransport`, `StreamScheduler`, `StreamNetworkSignal`, `systemStreamScheduler`,
@@ -177,7 +177,7 @@ The headless client library that web, the TUI and the mobile app share.
 - `formatDataValue(value)`, `parseDataDraft(text)`: the two-space JSON text of a value, and the value back from a draft. The parse refuses empty text, invalid JSON and text over `ARTIFACT_DATA_VALUE_MAX_BYTES` in UTF-8, and gives a short message.
 - `validDataKey(key)`, `EMPTY_DATA_KEY`, `LONG_DATA_KEY`, `PADDED_DATA_KEY`: the key rule of one entry. It refuses an empty key, a key over `ARTIFACT_DATA_KEY_MAX_CHARS` and a key with whitespace at either end. It gives the message, or `null` for a valid key.
 - `dataSizeLabel(bytes)`: a size as `12 B`, `3.4 KB` or `1.0 MB`.
-- `sortedDataEntries(entries)`, `filteredDataEntries({ entries, query })`: the entries in key order, and the entries whose key holds the query, case-insensitive and in key order too. A blank query keeps every entry. `ArtifactDataEntry` is the wire row.
+- `sortedDataEntries(entries)`, `filteredDataEntries({ entries, query })`: the entries in key order, and the entries whose key holds the query, case-insensitive and in key order too. A blank query keeps every entry. The entries are the `ArtifactDataEntry` rows of `@dltech/atlas-wire/web`.
 - `initialDataEditorState`, `dataEditorReducer`, `EDataEditorAction`, `DataEditorState`, `DataEditorAction`: pass the text the server kept to `Saved`. An edit during the save stays dirty.
 - `isDirty(state)`, `canSave(state)`, `draftError(state)`: whether the draft differs from the saved text, whether a save can start (dirty, valid JSON, not saving), and the problem that the parse of the draft gives.
 - `artifactPreviewUrlOf(artifact)` gives the version-keyed JPEG URL for a live artifact or `undefined` for an unfinished build.
@@ -201,11 +201,11 @@ The headless client library that web, the TUI and the mobile app share.
 
 ### Edit a routine
 
-- `RoutineDraft`, `RoutineModelChoice`, `UNSET_ROUTINE_MODEL`, `NEW_ROUTINE_WHEN`, `draftOf(routine, { projectId, defaultTimezone })`: the form state of a new or existing routine.
+- `RoutineDraft`, `RoutineModelChoice`, `UNSET_ROUTINE_MODEL`, `NEW_ROUTINE_WHEN`, `draftOf(routine, { projectId, defaultTimezone })`: the form state of a new or existing routine. Set `once` on the draft for a routine that runs one time.
 - `scheduleOfDraft(draft)`, `modelPatchOf(choice)`, `routineSaveOf(draft)`: the cron to save as a `DraftSchedule`, the model fields, and the checked save body or the reason the form cannot save.
 - `ESchedulePreset`, `ScheduleFields`, `DEFAULT_SCHEDULE_FIELDS`, `fieldsOfCron(cron)`, `cronOfFields(fields)`, `fieldsWithPreset`, `fieldsWithTime`, `timeOfFields`, `takesTimeOfDay`: the pick-from-a-list schedule, and the fields it starts from.
 - `schedulePhraseOf(fields)`, `scheduleChoiceItems`, `scheduleNumberOf({ next, fallback })`: the sentence a pick writes, the labelled choice lists, and the number a choice gives.
-- `ESchedulePreview`, `schedulePreviewOf({ cron, timezone, from, count })`: the summary and next runs, or why there are none.
+- `ESchedulePreview`, `schedulePreviewOf({ cron, timezone, once?, from })`: the summary and next runs, or why there are none. Pass `once` to preview one run.
 - `routineTimezoneOf(stored)` (from `./settings`): the stored default routine timezone, or this device's.
 
 ### Read skills
@@ -480,6 +480,7 @@ The headless client library that web, the TUI and the mobile app share.
   `SystemContextEntry`, `SystemContextItem`, `ServiceEndedEntry`, `SandboxWakeEntry`: the row types a surface
   reads for an operator message, a pull request event, an MCP task ending, an operator request, a sign-in, the system context,
   an ended service and a sandbox wake.
+- `HistoryCompactedEntry` carries `automatic: true` when Atlas wrote the summary by itself.
 - `mcpTaskEndedLine(ending)`, `mcpTaskEndingToneOf(outcome)`, `mcpTaskEndingFailed(outcome)`,
   `mcpTaskEndingOpens(text)`, `EMcpTaskEndingTone`, `McpTaskEnding`: the shared wording and tone of the
   `mcp-task-ended` line. An outcome this client does not know reads as `unknown`, with the `attention` tone.
@@ -604,7 +605,7 @@ The headless client library that web, the TUI and the mobile app share.
 ### Rewind a session
 
 - `seqByEventIdOf(events)`, `rewoundMessageOf(args)`, `rewindLanded(args)`, `rewindRefused(args)`,
-  `rewindKillsOf(args)`, `mergedDraftOf(args)`: the picked message, its sequence, the draft ahead of the composer, and the shells and services still running that the rewind stops.
+  `rewindKillsOf(args)`, `mergedDraftOf(args)`: the picked message, its sequence, the draft ahead of the composer, and the shells and services still running that the rewind stops. `rewindPointsOf(events)` gives the ids of the messages a rewind can pick. It leaves out a message that a summary covers.
 - `restorePlanOf(attachments)`, `requestRewind(args)`: the attachments back in their composer
   stores, and the queued command with its `ERewindScope`. `RewindApi`, `RewoundMessage`, `RestorePlan`, `RestoredMedia`,
   `RewindKillRow`: the types. `quickStopsOf(events)` folds the `QuickStopEvidence` for quick stops. `quickStopRestoresOf(args)`, `quickStopRestoresToApply(args)`: the composer text and attachments that a quick stop gives back, one `QuickStopRestore` for each rewind.
@@ -756,6 +757,3 @@ connection.connect()
 
 - `docs/decisions/0024-v2-realtime.md`: the stream, the resume by sequence and hash, the overlay.
 - `docs/decisions/0020-v2-sub-agent-worktrees-and-peer-sessions.md` describes the crew.
-
-The `history-compacted` row carries `automatic: true` when Atlas wrote the summary by
-itself, which every surface uses to say so.

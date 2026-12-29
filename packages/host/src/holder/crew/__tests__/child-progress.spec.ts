@@ -38,6 +38,7 @@ const FILE: Attachment = {
 
 type SaidRecord = Extract<RecordEvent, { type: 'assistant-said' }>
 type ResultRecord = Extract<RecordEvent, { type: 'tool-result' }>
+type CalledRecord = Extract<RecordEvent, { type: 'tool-called' }>
 
 const assistant = (args: {
   seq: number
@@ -70,6 +71,21 @@ const result = (args: { seq: number; output: unknown }): ResultRecord => ({
   callId: toCallId('call-1'),
   name: 'edit',
   output: args.output,
+})
+
+const called = (args: { seq: number; name: string }): CalledRecord => ({
+  id: toEventId(`evt_${args.seq}`),
+  seq: args.seq,
+  threadId: THREAD,
+  runId: toRunId('run-1'),
+  depth: 0,
+  at: '2026-11-08T20:00:00.000Z',
+  epoch: 0,
+  prevHash: PREV,
+  type: 'tool-called',
+  callId: toCallId(`call-${args.seq}`),
+  name: args.name,
+  ordinal: 0,
 })
 
 const PATCH = [
@@ -120,6 +136,38 @@ describe('the progress a child ending reports', () => {
 
     expect(progress.prose).toBe('done')
     expect(progress.attachments).toEqual([])
+  })
+
+  it('counts the turns and the tool calls out of the rows the child left behind', () => {
+    const progress = progressOf({
+      events: [
+        assistant({ seq: 1, text: 'looking' }),
+        called({ seq: 2, name: 'read_file' }),
+        result({ seq: 3, output: 'text' }),
+        called({ seq: 4, name: 'grep' }),
+        called({ seq: 5, name: 'grep' }),
+        assistant({ seq: 6, text: 'four callers, in two files' }),
+      ],
+    })
+
+    expect(progress).toMatchObject({
+      turns: 2,
+      toolCalls: 3,
+      prose: 'four callers, in two files',
+      lastTool: 'grep',
+    })
+  })
+
+  it('keeps the last thing the child actually said', () => {
+    const progress = progressOf({
+      events: [assistant({ seq: 1, text: 'looking' }), assistant({ seq: 2, text: '' })],
+    })
+
+    expect(progress).toMatchObject({ turns: 2, prose: 'looking' })
+  })
+
+  it('counts nothing for a child that was lost before it did anything', () => {
+    expect(progressOf({ events: [] })).toMatchObject({ turns: 0, toolCalls: 0, prose: '' })
   })
 
   it('counts the files behind the patches its edits returned', () => {

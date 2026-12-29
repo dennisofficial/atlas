@@ -1,22 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { agentLabel, childThreadTitle } from '../label'
-
-describe('titling a child thread', () => {
-  it('titles a teammate session with its intent alone', () => {
-    expect(childThreadTitle({ agentType: 'teammate', intent: 'Durable send\n intake' })).toBe(
-      'Durable send intake',
-    )
-  })
-
-  it('titles a sub-agent with its intent alone', () => {
-    expect(childThreadTitle({ agentType: 'explore', intent: 'find callers' })).toBe('find callers')
-  })
-
-  it('falls back to the type when a teammate has no intent', () => {
-    expect(childThreadTitle({ agentType: 'teammate', intent: '  ' })).toBe('teammate')
-  })
-})
+import { agentLabel } from '../label'
 
 describe('naming a delegate for the parent that spawned it', () => {
   it('pairs the agent type with the intent it was given', () => {

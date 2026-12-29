@@ -20,7 +20,7 @@ import {
   type MergedMcp,
   type OfferedInstructionsState,
 } from '../core'
-import { connectOf, releaseClient, withCeiling, type McpOpen } from './clients'
+import { connectOf, releaseClient, runsInSandbox, withCeiling, type McpOpen } from './clients'
 import { loadMcpConfig, type McpConfigPort } from './config'
 import { modernAttemptOf } from './connect-modern'
 import { mcpInstructionsDraftsOf } from './instructions'
@@ -247,7 +247,7 @@ export const mcpToolsResource = (args: {
       ...args.signIns.resolutionsOf({ sessionId: ctx.sessionId, rows, now: Date.now() }),
     ]
   },
-  load: async ({ ctx, directory }) => {
+  load: async ({ ctx, directory, sandboxReady }) => {
     const merged = await resolveMcpServers({ ctx, config: args.config })
     const previous = previousToolsOf(ctx)
     const servers = await Promise.all(
@@ -281,6 +281,7 @@ export const mcpToolsResource = (args: {
             discover: modern.server.discover,
           }
         }
+        if (runsInSandbox(entry)) await sandboxReady
         const opened = await connectOf({
           ctx,
           entry,

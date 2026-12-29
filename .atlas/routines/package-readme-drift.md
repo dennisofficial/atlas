@@ -143,6 +143,14 @@
 - `packages/protocol`: the long browser action line stays; `docs/mac-browser-pane.md` lacks its locator, `offset` and `files` facts.
 - `packages/plugin-sdk`: "seven slots" is right; `hostViews` is an optional eighth (`src/plugin.ts:14-22,39-47`).
 - `packages/pods`: it still owns the cloud `SandboxProvider`; #3922 moved only the SDK contract (`src/sandbox/sandbox-provider.ts:62`).
+- `packages/protocol`: `writeFile` runs its remove in a `finally`, but after a rename no staged file is left, so "when the write or the rename fails" stands (`apps/daemon/src/ops/files/write-file.ts:33-38`).
+- `packages/protocol`: a client below stream version 7 gets one MCP task link, and below 6 the words in `statusMessage` (`src/stream-constants.ts:10-13`, `apps/api/src/agent/stream/view-frame.ts:18-39`).
+- `packages/client`: the names under "Read a tool call" and the fold names come from `/transcript`, which re-exports `@dltech/atlas-tool-view` (`src/transcript/index.ts:1`).
+- `packages/host`: "writes the range with `writeSummary` in `summary-write.ts`" is right; `writeAutoSummary` there calls it (`src/holder/summary-write.ts:38,55`).
+- `packages/core`: the automatic summary limits (70% of the window, 5% or 50k growth, batches of eight, one retry) match `src/budget/summary-policy.ts:1-24` and `src/compaction/split-decision.ts:36`.
+- `packages/pods`: `seedStatus` is a method of the exported `Agent37InstanceIds` type (`src/sandbox/agent37/agent37-instances.ts:21-29`).
+- `packages/db`: the importer list omits `plugins/github`; only its spec imports the package.
+- `commands`: `ROTATE_TIMEOUT_MS` covers every attempt; one timeout signal is made before the retry loop (`src/rotate/pod.ts:26,138`).
 
 ## Runs
 
@@ -339,3 +347,11 @@
 - No drift: api-router, bun-test-incremental, models, observability, wire.
 - Possible bugs: legacy MCP HTTP asks for a sign-in on a token outage (`plugins/mcp/src/pod/http.ts:116`); session-details matches a subscription by PR number only (`src/subscription-rows.ts:80`); core labels its own "no question given" as server text (`src/mcp/task-copy.ts:22`).
 - Unproven: the daemon startup prune may remove a running journal before recovery (`apps/daemon/src/disk-store.ts:162-197`).
+
+### 2026-12-29
+
+- 26 h, 26 commits (left out README-only #3955), 21 changed directories. Rotation: `packages/commands`, `packages/control` (N is 51). Left `host` to #3976.
+- #3980 corrects 9 READMEs. Wrong claims: core `rotationPromptIds` and `transcriptForWindow`, client `schedulePreviewOf` arguments, control `readDigestViews` is on the transaction, protocol `fetchToFile`, commands `writeSummary` and an example that did not compile.
+- Omissions: core `transcriptWithin`, `rotateNow` `windowTokens`, `CommandContext` `visibility()`/`windowTokens()`, client `once` and `rewindPointsOf`, pods names that moved to core (#3951), mcp task deadline, ui `help-tip`, `run-failed-marker`, `notice-scroll`.
+- No drift: agent, api-router, db, github, models, observability, schedule, sdk, ui-native, routines, skills.
+- No new possible bugs.

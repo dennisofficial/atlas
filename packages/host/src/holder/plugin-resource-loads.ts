@@ -106,8 +106,13 @@ export const loadedValueOf = async <T>(args: {
   resource: PodResource<T>
   ctx: Ctx
   directory: string
+  sandboxReady?: Promise<void> | undefined
 }): Promise<T> => {
-  const value = await args.resource.load({ ctx: args.ctx, directory: args.directory })
+  const value = await args.resource.load({
+    ctx: args.ctx,
+    directory: args.directory,
+    sandboxReady: args.sandboxReady,
+  })
   const parsed = args.resource.schema.safeParse(value)
   if (!parsed.success) {
     throw new Error(`${args.resource.name} loaded a value its own schema refused`)
@@ -161,11 +166,13 @@ export const appendAllLoadedOf = (args: {
   ctx: Ctx
   trace: TracePort | undefined
   loaded: readonly LoadedValue[]
+  superseded?: (() => boolean) | undefined
 }): Promise<void> =>
   inRecordOrder({
     ctx: args.ctx,
     resources: args.loaded.map((loaded) => loaded.resource.name),
     work: async () => {
+      if (args.superseded?.() === true) return
       const drafts = args.loaded.flatMap((loaded) => draftsOf({ ...loaded, ctx: args.ctx }))
       await appendOf({ ctx: args.ctx, trace: args.trace, drafts })
       for (const loaded of args.loaded) noteLoaded({ ctx: args.ctx, loaded })
@@ -173,11 +180,16 @@ export const appendAllLoadedOf = (args: {
   })
 
 export const appendLoadedOf = (
-  args: LoadedValue & { ctx: Ctx; trace: TracePort | undefined },
+  args: LoadedValue & {
+    ctx: Ctx
+    trace: TracePort | undefined
+    superseded?: (() => boolean) | undefined
+  },
 ): Promise<void> =>
   appendAllLoadedOf({
     ctx: args.ctx,
     trace: args.trace,
+    superseded: args.superseded,
     loaded: [{ resource: args.resource, value: args.value, fingerprint: args.fingerprint }],
   })
 

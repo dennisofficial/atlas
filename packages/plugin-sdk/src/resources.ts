@@ -31,6 +31,7 @@ export type PodResource<T> = {
     ctx: PluginPodContext
     directory: string
     signal?: AbortSignal | undefined
+    sandboxReady?: Promise<void> | undefined
   }): Promise<T>
 }
 

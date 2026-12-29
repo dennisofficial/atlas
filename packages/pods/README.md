@@ -235,6 +235,8 @@ await sleeper.sleep({ sandboxSessionId: 'ses_123' })
   and no connection. The pod sweep readers (`pods`, `linkedSandboxInstanceIds`, `endPodTerminals`)
   and the sandbox run bookkeeping use the `@dltech/atlas-db` singleton.
 - Take the task ids and payload schemas from `@dltech/atlas-jobs`.
+- Import `SandboxUnavailableError`, `EPodResizeProbe` and `DAEMON_READY_DEADLINE_MS` from
+  `@dltech/atlas-core`. This package does not export them.
 
 ## See also
 

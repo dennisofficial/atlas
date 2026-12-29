@@ -80,9 +80,11 @@ message. Native commands and plugin commands both use it.
 
 ### Handle a command
 
-- `CommandHandler<Args>`: runs in the agent host with a `CommandContext<Args>`, which reads the
-  loop events and the whole log, names the session's main thread and its crew, counts the running
-  sub-agents with `runningChildren()`, and lists them with `runningAgents()`.
+- `CommandHandler<Args>`: runs in the agent host with a `CommandContext<Args>`. The context reads
+  the loop events with `visibleEvents()` and the whole log with `logEvents()`. `visibility()` gives
+  the ranges that a rewind or a summary hides. The context names the session's main thread and its crew,
+  counts the running sub-agents with `runningChildren()`, and lists them with `runningAgents()`.
+  `windowTokens()` gives the model's context window, or `null` when the session does not know it.
 - `CommandCheckpoints`: the code checkpoints the host offers through `context.checkpoints` — `list()` returns the refs under the thread's prefix in its current directory, and `restore({ref, backupRef})` puts the files back, once the daemon has backed up the current tree.
 - `CommandResult`: `{kind: 'done'}` or `{kind: 'refused', reason}`.
 - `ControlCommandHandler<Plane, Args>`: runs in the control plane with `{plane, sessionId, args}`.

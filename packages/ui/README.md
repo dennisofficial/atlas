@@ -23,25 +23,25 @@ consume it. The package ships TypeScript source with no build step.
 
 ## Entry points
 
-| Import                               | Use it for                                                                                                |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| `@dltech/atlas-ui`                   | `cn` and the tokens, from one import.                                                                     |
-| `@dltech/atlas-ui/tokens`            | Pure token values. No platform import.                                                                    |
-| `@dltech/atlas-ui/brand`             | Pure brand data: `EBrand`, `BRAND_PATHS`, `brandOfProvider`.                                              |
-| `@dltech/atlas-ui/file-icons`        | Pure file and folder icon data and the name → icon resolver. No platform import.                          |
-| `@dltech/atlas-ui/sandbox-boot-copy` | The sandbox start title, summary and display rules (open, header error, failed), with no platform import. |
-| `@dltech/atlas-ui/components/*`      | A vendored component, such as `components/button`.                                                        |
-| `@dltech/atlas-ui/ai/*`              | An AI pattern, such as `ai/message` or `ai/tool`.                                                         |
-| `@dltech/atlas-ui/lib/*`             | `lib/utils` (`cn`), `lib/language-of-path`, `lib/shiki-languages`, `lib/mermaid-parse`.                   |
-|                                      | `lib/popup-motion`, `lib/chrome-overrides`, `lib/highlight-tokens`, `lib/diff-sides`.                     |
-|                                      | `lib/mermaid-charts`, `lib/mermaid-scheme`, `lib/mermaid-contrast`, `lib/shiki-core`.                     |
-| `@dltech/atlas-ui/lib/highlighter`   | The lazy shiki highlighter.                                                                               |
-| `@dltech/atlas-ui/hooks/*`           | `hooks/use-highlighted-code`, `hooks/use-mobile`, `hooks/use-color-scheme`.                               |
-| `@dltech/atlas-ui/fixtures/*`        | Development data, such as `fixtures/settings-agent`.                                                      |
-| `@dltech/atlas-ui/fixtures/*.json`   | Raw recorded data, such as `real-transcript.json`.                                                        |
-| `@dltech/atlas-ui/theme.css`         | The generated color variables.                                                                            |
-| `@dltech/atlas-ui/base.css`          | The base layer and the safe-area variables.                                                               |
-| `@dltech/atlas-ui/fonts.css`         | The Geist, JetBrains Mono and Space Grotesk faces.                                                        |
+| Import                               | Use it for                                                                                                 |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `@dltech/atlas-ui`                   | `cn` and the tokens, from one import.                                                                      |
+| `@dltech/atlas-ui/tokens`            | Pure token values. No platform import.                                                                     |
+| `@dltech/atlas-ui/brand`             | Pure brand data: `EBrand`, `BRAND_PATHS`, `brandOfProvider`.                                               |
+| `@dltech/atlas-ui/file-icons`        | Pure file and folder icon data and the name → icon resolver. No platform import.                           |
+| `@dltech/atlas-ui/sandbox-boot-copy` | The sandbox start title, summary and display rules (open, header error, failed), with no platform import.  |
+| `@dltech/atlas-ui/components/*`      | A vendored component, such as `components/button`.                                                         |
+| `@dltech/atlas-ui/ai/*`              | An AI pattern, such as `ai/message` or `ai/tool`.                                                          |
+| `@dltech/atlas-ui/lib/*`             | `lib/utils` (`cn`), `lib/language-of-path`, `lib/shiki-languages`, `lib/mermaid-parse`.                    |
+|                                      | `lib/popup-motion`, `lib/notice-scroll`, `lib/chrome-overrides`, `lib/highlight-tokens`, `lib/diff-sides`. |
+|                                      | `lib/mermaid-charts`, `lib/mermaid-scheme`, `lib/mermaid-contrast`, `lib/shiki-core`.                      |
+| `@dltech/atlas-ui/lib/highlighter`   | The lazy shiki highlighter.                                                                                |
+| `@dltech/atlas-ui/hooks/*`           | `hooks/use-highlighted-code`, `hooks/use-mobile`, `hooks/use-color-scheme`.                                |
+| `@dltech/atlas-ui/fixtures/*`        | Development data, such as `fixtures/settings-agent`.                                                       |
+| `@dltech/atlas-ui/fixtures/*.json`   | Raw recorded data, such as `real-transcript.json`.                                                         |
+| `@dltech/atlas-ui/theme.css`         | The generated color variables.                                                                             |
+| `@dltech/atlas-ui/base.css`          | The base layer and the safe-area variables.                                                                |
+| `@dltech/atlas-ui/fonts.css`         | The Geist, JetBrains Mono and Space Grotesk faces.                                                         |
 
 ## Capabilities
 
@@ -107,8 +107,10 @@ consume it. The package ships TypeScript source with no build step.
 - `ai/preview-new-tab`: `PreviewNewTab({ ports, onOpen })` lists the exposed ports for a new preview tab. `PreviewOffline({ port })` is the notice for a port that is not listening.
 - `ai/plan-summary`: `PlanSummary({ steps, onOpen })` is the composer's plan bar with its progress. `dockSummary(steps)` gives the done count and label it shows.
 - `ai/detail-row`: `DetailRow` is one label and value row of a details section, with an optional icon, `meta`, `detail` line, actions and `indent`.
+- `ai/help-tip`: `HelpTip({ label, children })` is the help button beside a field label. It opens `children` in a popover on hover or focus, and its accessible name is `About {label}`.
 - `ai/file-search-results`: `FileSearchResults` lists file hits with the match runs marked. `splitPath(path)` gives the directory, the name and where the name starts.
 - `ai/run-attention-strip`: `RunAttentionStrip` is the strip above the composer for a failed run, with its actions, dismiss and busy reason. `RunAttentionAction` is one of those buttons.
+- `ai/run-failed-marker`: `RunFailedMarker({ label })` is the red monospace line that marks a failed run, with a cross before the `label`.
 - `ai/naming-title`: `NamingTitle({ title, naming, fallback })` shows a shuffled stand-in line while the session names the thread, then settles on the title.
 - `ai/changes-panel` opens on the folder tree with the outlined layout toggle. `selectedPath` with `onSelectFile` makes each file row select that file for a host-owned viewer: the row shows its file icon and `aria-current`, and no inline diff opens. Without the handler, a row expands its diff. A named status icon sits beside each file name, and every row ends at one trailing stats group that leaves out zero terms. A closed folder row shows its totals; an open folder row shows none.
 - `ai/work-summary`: `WorkSummary` folds one work segment. `workSummaryTitle` gives its title: "Working for 3s" while `running`, "Worked for 3s" after, and `title` replaces it. While running, `hint`, then `live`, then `summary` fills the line under the title. An ended row shows `summary` alone. A positive `failures` count appears beside the title. Pass the segment rows as `children`. Without `defaultOpen` the row follows `running`.
