@@ -1,10 +1,11 @@
 import type { RemoteStoredEvent } from '../remote/types'
 import type { StoreAppendArgs, StoreAppendResult, StoreRow } from './port'
 import { uniqueRowsOf } from './port'
+import { insertPostgresRows } from './sql-append-postgres'
 import {
+  ESqlDialect,
   number,
   seqOf,
-  type ESqlDialect,
   type SqlRunner,
   type SqlShape,
   type SqlTables,
@@ -85,6 +86,32 @@ const storeRow = async (args: {
   throw new Error(`could not allocate a cursor for row ${args.row.id}`)
 }
 
+const storeRowsAtOnce = async (args: {
+  deps: AppendDeps
+  streamId: string
+  rows: readonly StoreRow[]
+  stored: Map<string, number>
+}): Promise<void> => {
+  const { deps, streamId, stored } = args
+  let missing = args.rows.filter((row) => !stored.has(row.id))
+  for (let attempt = 0; missing.length > 0; attempt += 1) {
+    if (attempt === ALLOCATE_ATTEMPTS)
+      throw new Error(`could not allocate a cursor for row ${missing[0]?.id ?? ''}`)
+    if (attempt > 0)
+      for (const [id, cursor] of await cursorsOf({
+        deps,
+        streamId,
+        ids: missing.map((row) => row.id),
+      }))
+        stored.set(id, cursor)
+    missing = missing.filter((row) => !stored.has(row.id))
+    if (missing.length === 0) return
+    const inserted = await insertPostgresRows({ ...deps, streamId, rows: missing })
+    for (const [id, cursor] of inserted) stored.set(id, cursor)
+    missing = missing.filter((row) => !stored.has(row.id))
+  }
+}
+
 export const appendOf =
   (deps: AppendDeps) =>
   async (args: StoreAppendArgs): Promise<StoreAppendResult> => {
@@ -95,6 +122,8 @@ export const appendOf =
       ids: rows.map((row) => row.id),
     })
     const stored = new Map(existing)
+    if (deps.dialect === ESqlDialect.Postgres)
+      await storeRowsAtOnce({ deps, streamId: args.streamId, rows, stored })
     for (const row of rows) {
       if (stored.has(row.id)) continue
       await storeRow({ deps, streamId: args.streamId, row, stored })
