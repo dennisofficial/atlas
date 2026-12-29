@@ -87,6 +87,7 @@ export type SpawnGroupModel = {
   span: string
   running: boolean
   failed: boolean
+  stopped: boolean
   tiles: readonly SpawnTile[]
   more: number
 }
@@ -139,6 +140,7 @@ export function spawnGroupModelOf({
     span: formatElapsed(summary.spanMs),
     running: summary.running,
     failed: summary.failed,
+    stopped: summary.stopped,
     tiles: shown.map(tileOf),
     more: agents.length - shown.length,
   }

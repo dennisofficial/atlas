@@ -157,6 +157,18 @@ describe('spawnGroupModelOf', () => {
     expect(model.running).toBe(false)
   })
 
+  it('marks the header stopped when every member was stopped', () => {
+    const model = spawnGroupModelOf({
+      members: [
+        memberOf({ agentId: 'a', status: EAgentStatus.Stopped, endedAt: at(60) }),
+        memberOf({ agentId: 'b', status: EAgentStatus.Stopped, endedAt: at(60) }),
+      ],
+      now: 0,
+    })
+
+    expect(model).toMatchObject({ counts: '2 stopped', stopped: true, failed: false })
+  })
+
   it('builds a brand tile per member and a letter tile without a brand', () => {
     const model = spawnGroupModelOf({
       members: [

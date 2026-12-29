@@ -119,6 +119,17 @@ describe('SubagentGroup markup', () => {
     expect(failed).toContain('text-destructive')
   })
 
+  it('marks a stopped card with the stop mark instead of the check', () => {
+    const html = renderToStaticMarkup(
+      <SubagentGroup {...props} running={false} stopped>
+        {body}
+      </SubagentGroup>,
+    )
+
+    expect(html).toContain('aria-label="stopped"')
+    expect(html).not.toContain('aria-label="done"')
+  })
+
   it('draws a terminal tile for a shell member', () => {
     const html = renderToStaticMarkup(
       <SubagentGroup

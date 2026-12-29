@@ -11,6 +11,7 @@ import {
   spawnRunning,
   spawnToneOf,
   type CardMember,
+  type CardSummary,
   type ShellCardItem,
   type SpawnItem,
 } from '@dltech/atlas-client/transcript'
@@ -169,10 +170,10 @@ const STATUS_GAP = '  '
 
 export type SpawnGroupHead = { before: Span[]; elapsed: Span; after: Span[] }
 
-const stateMarkOf = (summary: { running: boolean; failed: boolean }): Span => {
-  if (summary.running) return { text: glyph.active, fg: theme.court.external }
-  if (summary.failed) return { text: glyph.failed, fg: theme.error }
-  return { text: glyph.passed, fg: theme.ok }
+const stateMarkOf = (summary: CardSummary): Span => {
+  if (summary.running) return TONE_MARK[ESpawnTone.Running]
+  if (summary.failed) return TONE_MARK[ESpawnTone.Failed]
+  return TONE_MARK[summary.stopped ? ESpawnTone.Stopped : ESpawnTone.Done]
 }
 
 export function spawnGroupHeadOf(args: {

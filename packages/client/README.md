@@ -515,6 +515,7 @@ The headless client library that web, the TUI and the mobile app share.
   `shellMembersOf(items)`, `cardMemberRunning(member)`, `cardMemberFailed(member)`, `CardSummary`:
   one header for sub-agents, shells or both. One member uses its intent or shell description, with the agent type or command as fallback.
   Multiple members show counts by kind, such as `2 sub-agents, 1 shell`. The card shows failure only after all members stop.
+  `stopped` is true only when every member was stopped.
   `spanMs` is the time at least one member worked, as in `spawnGroupSummaryOf`.
 - `backgroundRunsOf({ rows, kindOf, running })` returns `BackgroundRun` groups. Use `EBackgroundRow` to classify the rows and `turnAnswerIdsOf(events)` to identify final replies. The transcript keeps the order of the timeline: a finished sub-agent or shell card, a report and every other boundary is its own run at the point where it happened, so the agent's next output follows it. Classify a settled row that may outlive the reply, such as a clean shell ending, as `EBackgroundRow.Settled`: it joins the run of the reply it follows, and that run folds to hide it. Each group keeps the original `rows` for expansion. A settled row after a boundary belongs to the run that follows.
 - `spawnDockOf({ items })`, `SpawnDock`, `spawnCapOf(args)`, `SPAWN_TILE_CAP`, `SPAWN_LIST_CAP`: the sub-agent dock. Pass the items from `spawnItemsOf`. `docked` keeps only active members, oldest first. `landedIds` includes all finished members, even before a group wakes the parent.
