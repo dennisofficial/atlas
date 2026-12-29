@@ -19,26 +19,88 @@ import {
 
 type ProjectionDeps = { query: SqlRunner; shape: SqlShape; tables: SqlTables }
 
+/** Rows per statement: D1 binds at most 100 parameters, and a snapshot takes seven. */
+const ROWS_PER_INSERT = 14
+
+const chunksOf = <T>(items: readonly T[]): T[][] => {
+  const chunks: T[][] = []
+  for (let index = 0; index < items.length; index += ROWS_PER_INSERT)
+    chunks.push(items.slice(index, index + ROWS_PER_INSERT))
+  return chunks
+}
+
+const snapshotValues = (snapshot: StoreSnapshot): SqlValue[] => [
+  snapshot.streamId,
+  snapshot.fingerprint,
+  snapshot.kind ?? 'start',
+  snapshot.rowCursor,
+  snapshot.position,
+  snapshot.chunkCount,
+  JSON.stringify(snapshot.state),
+]
+
+const messageValues = (entry: StoreMessageEntry): SqlValue[] => [
+  entry.streamId,
+  entry.fingerprint,
+  entry.messageId,
+  entry.rowCursor,
+  entry.position,
+  entry.chunkCount,
+]
+
+/** Writes asked for in one tick leave in one statement, so an append pays one round trip for them. */
+const together = <T>(write: (items: readonly T[]) => Promise<void>) => {
+  let waiting: T[] = []
+  let flush: Promise<void> | undefined
+  return (item: T): Promise<void> => {
+    waiting.push(item)
+    flush ??= Promise.resolve().then(() => {
+      const items = waiting
+      waiting = []
+      flush = undefined
+      return write(items)
+    })
+    return flush
+  }
+}
+
 export const projectionsOf = (deps: ProjectionDeps) => {
   const { query, shape, tables } = deps
   const p = shape.param
 
-  return {
-    putSnapshot: async (snapshot: StoreSnapshot) => {
+  const insert = async (args: {
+    table: 'snapshot' | 'message'
+    columns: string
+    rows: readonly SqlValue[][]
+  }): Promise<void> => {
+    for (const chunk of chunksOf(args.rows)) {
+      let index = 0
+      const values = chunk.map((row) => `(${row.map(() => p((index += 1))).join(', ')})`)
       await query(
-        `INSERT INTO ${tables.snapshot} (stream_id, fingerprint, kind, row_cursor, position, chunk_count, state)
-         VALUES (${p(1)}, ${p(2)}, ${p(3)}, ${p(4)}, ${p(5)}, ${p(6)}, ${p(7)}) ${shape.duplicate('snapshot')}`,
-        [
-          snapshot.streamId,
-          snapshot.fingerprint,
-          snapshot.kind ?? 'start',
-          snapshot.rowCursor,
-          snapshot.position,
-          snapshot.chunkCount,
-          JSON.stringify(snapshot.state),
-        ],
+        `INSERT INTO ${tables[args.table]} (${args.columns})
+         VALUES ${values.join(', ')} ${shape.duplicate(args.table)}`,
+        chunk.flat(),
       )
-    },
+    }
+  }
+
+  const putSnapshots = (snapshots: readonly StoreSnapshot[]): Promise<void> =>
+    insert({
+      table: 'snapshot',
+      columns: 'stream_id, fingerprint, kind, row_cursor, position, chunk_count, state',
+      rows: snapshots.map(snapshotValues),
+    })
+
+  const putMessages = (entries: readonly StoreMessageEntry[]): Promise<void> =>
+    insert({
+      table: 'message',
+      columns: 'stream_id, fingerprint, message_id, row_cursor, position, chunk_count',
+      rows: entries.map(messageValues),
+    })
+
+  return {
+    putSnapshot: together(putSnapshots),
+    putMessage: together(putMessages),
     snapshotAt: async (queryArgs: StoreSnapshotQuery) => {
       const rows = await query(
         `SELECT * FROM ${tables.snapshot}
@@ -64,20 +126,6 @@ export const projectionsOf = (deps: ProjectionDeps) => {
       )
       const record = rows[0]
       return record === undefined ? undefined : snapshotOf(record)
-    },
-    putMessage: async (entry: StoreMessageEntry) => {
-      await query(
-        `INSERT INTO ${tables.message} (stream_id, fingerprint, message_id, row_cursor, position, chunk_count)
-         VALUES (${p(1)}, ${p(2)}, ${p(3)}, ${p(4)}, ${p(5)}, ${p(6)}) ${shape.duplicate('message')}`,
-        [
-          entry.streamId,
-          entry.fingerprint,
-          entry.messageId,
-          entry.rowCursor,
-          entry.position,
-          entry.chunkCount,
-        ],
-      )
     },
     messageAt: async (queryArgs: StoreMessageAtQuery) => {
       const rows = await query(
