@@ -239,7 +239,7 @@ export class AutoSummary {
           })
           return
         }
-        report({ status: ESummaryStatus.Summarised })
+        report(ESummaryStatus.Summarised)
         this.failedAtTokens = undefined
         this.doneAtUsed = reading.used ?? undefined
         this.doneAtSeq = record.eventCache().visibleRecords().at(-1)?.seq

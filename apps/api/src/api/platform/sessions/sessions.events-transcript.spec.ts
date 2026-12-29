@@ -5,9 +5,11 @@ import { PostgresControlStore } from '@dltech/atlas-control/postgres'
 import {
   chainEvents,
   ECompactionAnchor,
+  ELane,
   EMPTY_VISIBILITY,
   recordEventSchema,
   stepVisibility,
+  toCallId,
   toRunId,
   toThreadId,
   visibleWithin,
@@ -179,5 +181,24 @@ describe('SessionsService events and the transcript', () => {
     const page = await service.events({ userId: 'user-a', sessionId })
 
     expect(page.events.map(seqOf)).toEqual([1])
+  })
+
+  it('leaves the envelope copy of a tool result out of the page', async () => {
+    const { service, sessionId } = await seed([
+      {
+        type: 'tool-result',
+        callId: toCallId('call-1'),
+        name: 'bash',
+        output: { stdout: 'ran' },
+        modelText: 'ran',
+        envelopeLane: ELane.Untrusted,
+        envelopeBody: 'ran',
+      },
+    ])
+
+    const page = await service.events({ userId: 'user-a', sessionId })
+
+    expect(page.events[0]).toMatchObject({ output: { stdout: 'ran' }, modelText: 'ran' })
+    expect(JSON.stringify(page.events)).not.toContain('envelopeBody')
   })
 })

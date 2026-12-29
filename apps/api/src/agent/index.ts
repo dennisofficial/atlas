@@ -46,6 +46,7 @@ export {
   TERMINAL_DEMAND,
   USAGE,
 } from './host/tokens'
+export { clientEventOf } from './stream/client-event'
 export { UsageService, USAGE_FLOOR_MS, type UsageReportRequest } from './usage/usage-service'
 export type {
   UsageAccountRow,

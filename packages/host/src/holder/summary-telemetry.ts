@@ -21,9 +21,7 @@ export type SummarySpanArgs = {
   window: number | null
   choice: SplitChoice
   thresholdTokens: number
-  run: (
-    report: (args: { status: ESummaryStatus; contextTokensAfter?: number }) => void,
-  ) => Promise<void>
+  run: (report: (status: ESummaryStatus) => void) => Promise<void>
 }
 
 export function summarySpan(args: SummarySpanArgs): Promise<void> {
@@ -33,7 +31,6 @@ export function summarySpan(args: SummarySpanArgs): Promise<void> {
       threadId: args.threadId,
       provider: args.model.identity.id,
       model: args.model.identity.modelId,
-      reason: args.choice.decidedBy,
       extra: {
         threadKind: args.threadKind,
         thresholdTokens: args.thresholdTokens,
@@ -46,22 +43,18 @@ export function summarySpan(args: SummarySpanArgs): Promise<void> {
     },
     run: async (span) => {
       let settled = false
-      const report = (result: { status: ESummaryStatus; contextTokensAfter?: number }): void => {
+      const report = (status: ESummaryStatus): void => {
         settled = true
         span.set({
-          status: result.status,
-          outcome: result.status === ESummaryStatus.Failed ? ESpanOutcome.Error : ESpanOutcome.Ok,
-          extra:
-            result.contextTokensAfter === undefined
-              ? {}
-              : { contextTokensAfter: result.contextTokensAfter },
+          status,
+          outcome: status === ESummaryStatus.Failed ? ESpanOutcome.Error : ESpanOutcome.Ok,
         })
       }
       try {
         await args.run(report)
-        if (!settled) report({ status: ESummaryStatus.Skipped })
+        if (!settled) report(ESummaryStatus.Skipped)
       } catch (error) {
-        if (!settled) report({ status: ESummaryStatus.Failed })
+        if (!settled) report(ESummaryStatus.Failed)
         throw error
       }
     },

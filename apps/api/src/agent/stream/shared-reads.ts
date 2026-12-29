@@ -1,6 +1,8 @@
+import { clientEventOf } from './client-event'
 import type { FollowPlane } from './follow-types'
 
 type ReadEventsParams = Parameters<FollowPlane['readEvents']>[0]
+type ReadEventsPage = Awaited<ReturnType<FollowPlane['readEvents']>>
 
 const shareInFlight = <P, R>(args: {
   call: (params: P) => Promise<R>
@@ -31,6 +33,11 @@ const readKey = (params: ReadEventsParams): string =>
     params.hiddenTypes,
   ])
 
+const clientPageOf = (page: ReadEventsPage): ReadEventsPage => ({
+  ...page,
+  events: page.events.map(clientEventOf),
+})
+
 export const sharedReads = (plane: FollowPlane): FollowPlane => ({
   readSession: (params) => plane.readSession(params),
   readThread: (params) => plane.readThread(params),
@@ -39,7 +46,10 @@ export const sharedReads = (plane: FollowPlane): FollowPlane => ({
   listSessionDigests: (params) => plane.listSessionDigests(params),
   readDigestPullRequest: (params) => plane.readDigestPullRequest(params),
   head: shareInFlight({ call: (params) => plane.head(params), keyOf: (params) => params.threadId }),
-  readEvents: shareInFlight({ call: (params) => plane.readEvents(params), keyOf: readKey }),
+  readEvents: shareInFlight({
+    call: async (params) => clientPageOf(await plane.readEvents(params)),
+    keyOf: readKey,
+  }),
   readEventCursor: (params) => plane.readEventCursor(params),
   readTailBase: (params) => plane.readTailBase(params),
   sessionViewKey: () => plane.sessionViewKey(),
