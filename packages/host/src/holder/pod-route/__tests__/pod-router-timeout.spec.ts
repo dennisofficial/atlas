@@ -124,11 +124,8 @@ describe('a forwarded pod call that times out', () => {
   it('does not ask again when the caller aborts', async () => {
     const hub = createMemoryPodCallHub()
     const targets = targetsSeenBy(hub.bus())
-    const { router } = makeRouter({
-      plane: planeMovingToNextHolder(),
-      bus: hub.bus(),
-      callTimeoutMs: 2_000,
-    })
+    const plane = planeMovingToNextHolder()
+    const { router } = makeRouter({ plane, bus: hub.bus(), callTimeoutMs: 2_000 })
     const controller = new AbortController()
 
     const pending = router.invoke({
@@ -141,5 +138,6 @@ describe('a forwarded pod call that times out', () => {
 
     await expect(pending).rejects.toThrow('was aborted')
     expect(targets).toEqual([FIRST_HOLDER])
+    expect(plane.calls.reads).toBe(2)
   })
 })
