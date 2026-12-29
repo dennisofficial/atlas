@@ -133,6 +133,25 @@ export const waitForBranchSet = async (args: {
   }
 }
 
+export const branchSetsUntil = async (args: {
+  session: DaemonSession
+  names: readonly string[]
+}): Promise<readonly BranchSet[]> => {
+  const sets: BranchSet[] = []
+  for (;;) {
+    const frame = await args.session.until(
+      (candidate) => candidate.kind === 'event' && candidate.event.type === 'git.branches',
+      { label: `git.branches containing ${args.names.join(', ')}` },
+    )
+    if (frame.kind !== 'event' || frame.event.type !== 'git.branches')
+      throw new Error('unreachable')
+    const { set } = frame.event
+    sets.push(set)
+    const seen = new Set(set.branches.map((branch) => branch.name))
+    if (args.names.every((name) => seen.has(name))) return sets
+  }
+}
+
 export const collectEvents = (args: {
   session: DaemonSession
   ms: number

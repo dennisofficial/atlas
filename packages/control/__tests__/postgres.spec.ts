@@ -1,14 +1,8 @@
-import { afterAll, beforeAll, expect, it } from 'bun:test'
+import { afterAll, expect, it } from 'bun:test'
 import pg from 'pg'
 
 import { useTestDatabase } from '@dltech/atlas-db/testing'
-import {
-  PG_CHANGE_CHANNEL,
-  PG_PRESENCE_LOCK_NAMESPACE,
-  PG_WAKE_CHANNEL,
-  sessionChangeSchema,
-  type SessionChange,
-} from '@dltech/atlas-protocol'
+import { PG_PRESENCE_LOCK_NAMESPACE } from '@dltech/atlas-protocol'
 
 import {
   describeControlPlaneBlobs,
@@ -42,34 +36,10 @@ import {
 import { ControlPlane } from '../src/control-plane'
 import type { PrStateRow, RoutineRow } from '../src/port'
 import { PostgresControlStore } from '../src/postgres'
+import { useSessionNotifications } from './session-notifications'
 
 const testDb = useTestDatabase()
-
-const wakeCounts = new Map<string, number>()
-const changeLog = new Map<string, SessionChange[]>()
-let listener: pg.Client | undefined
-
-beforeAll(async () => {
-  listener = new pg.Client(testDb().url)
-  listener.on('notification', (message) => {
-    if (message.payload === undefined) return
-    if (message.channel === PG_CHANGE_CHANNEL) {
-      const change = sessionChangeSchema.parse(JSON.parse(message.payload))
-      changeLog.set(change.sessionId, [...(changeLog.get(change.sessionId) ?? []), change])
-      return
-    }
-    if (message.channel !== PG_WAKE_CHANNEL) return
-    wakeCounts.set(message.payload, (wakeCounts.get(message.payload) ?? 0) + 1)
-  })
-  await listener.connect()
-  await listener.query(`LISTEN ${PG_WAKE_CHANNEL}; LISTEN ${PG_CHANGE_CHANNEL}`)
-})
-
-afterAll(async () => {
-  await listener?.end()
-})
-
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 150))
+const notifications = useSessionNotifications(testDb)
 
 const lockClients: pg.Client[] = []
 
@@ -95,20 +65,19 @@ const conformanceParams = {
   name: 'postgres',
   makeStore: () => new PostgresControlStore(testDb().db),
   reset: async () => {
-    wakeCounts.clear()
-    changeLog.clear()
+    await notifications.clear()
     await testDb().pool.query(
       `INSERT INTO "public"."User" ("id", "name", "email", "active", "createdAt", "updatedAt")
        VALUES ('user-1', 'user-1', 'user-1@test.local', true, now(), now())`,
     )
   },
   wakes: async (sessionId: string) => {
-    await settle()
-    return wakeCounts.get(sessionId) ?? 0
+    const { wakes } = await notifications.heard()
+    return wakes.filter((wake) => wake === sessionId).length
   },
   changes: async (sessionId: string) => {
-    await settle()
-    return changeLog.get(sessionId) ?? []
+    const { changes } = await notifications.heard()
+    return changes.filter((change) => change.sessionId === sessionId)
   },
   nextHostId: async () => {
     lastHostId += 1

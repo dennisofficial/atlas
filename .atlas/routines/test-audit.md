@@ -22,7 +22,7 @@ A spec earns its place by failing when the behaviour it names breaks. A good uni
 
 ## Backlog
 
-Ordered by value. Rechecked 2026-12-28.
+Ordered by value. Rechecked 2026-12-29.
 1. **Restoring the eight shard caches takes 43–88s of every shard**, more than the tests on a cached
    run (51395546899: 61–88s against 5–10s). Each archive holds the whole record set, so every shard
    unpacks eight copies of it, and a record that one shard prunes comes back from the other seven
@@ -38,7 +38,8 @@ Ordered by value. Rechecked 2026-12-28.
    - A take-over while the pod wakes waits 10s before its first step. `readHeldAction`
      (`host/src/holder/held-snapshot.ts:191`) awaits `countRunningShells`, which cannot answer until the
      pod is up and gives up at `SHELL_COUNT_DEADLINE_MS`. It costs ~10s per case in `handoff-wake`,
-     `-long-wake`, `-prepared-reuse`, `-prepared-instance-changed` and `-pod-replaced`.
+     `-long-wake`, `-prepared-reuse`, `-prepared-instance-changed`, `-pod-replaced` and the new
+     `-prompt-during-wake` (tried 12-29 with a 500 ms deadline: 63.6 → 30.2s).
 3. **Each model catalogue regeneration reruns ~1,140 specs.** `models/src/generated/*.json` changed in
    24 of 223 main commits from 12-15 to 12-25: 27,336 of the 111,927 spec reruns a static replay counts,
    the largest single source left. 51391074521 reran 1,117 specs for it (slowest shard 377s, ~100s when
@@ -108,9 +109,9 @@ Ordered by value. Rechecked 2026-12-28.
     `ops/services/__tests__/port-probe.spec.ts:67`, `fold-key.spec.ts:90-97` (<100 ms budget, min of 5),
     SDK `controls-stop.spec.ts:93` (25 ms sleep), `refresh-lost-reply.spec.ts:46` (<3s). Same shape: a fixed tick budget against an
     async decode or load (fixed in `tool-image.spec.tsx` on 2026-12-04); grep `pass < 8` siblings.
-15. **Notification sleeps:** `packages/control/__tests__/postgres.spec.ts:69`,
-    `postgres-append-round-trips.spec.ts:40` and `postgres-change-domains.spec.ts:36` sleep 150 ms per
-    read. Postgres delivers notifications in commit order, so `pg_notify` a marker and await it.
+15. **Daemon `conformance.spec.ts` still takes ~45s on CI:** 103 cases each start a daemon process
+    (~250 ms). Fixed waits left: `calls.ts:150`, `services.ts:81,127,142,204`, `git.ts` quiet windows (1.5s ×2).
+    Next: share one daemon between the cases that never restart it or change its epoch.
 16. **Dead wait:** TUI `use-session-attachments-multipart.spec.tsx:156-172` intercepts upload
     before recording it, then waits 400 × 5ms for that record and silently continues (2.44s local).
     Signal the pending fetch and assert its signal aborts. Other sleeps:
@@ -206,6 +207,18 @@ Ordered by value. Rechecked 2026-12-28.
 - **51391074521 shard 5 at 635s was a slow network, not tests**: 388s of cache restores at 2–6 MB/s.
 - **Main 51751317864 reran all 4,171 specs** because #3920 swapped the root `typescript`, which every
   project resolves. One root dependency change since 12-01, so narrowing the root closure is not worth it.
+
+## 2026-12-29
+
+- **Control specs await Postgres notifications instead of sleeping 150 ms per read** (former backlog 15).
+  `__tests__/session-notifications.ts` sends a marker and waits for it; Postgres delivers in commit
+  order. Four specs share it. Interleaved local pairs: 33.2/36.1s → 21.5/23.6s.
+- **Daemon conformance:** the branch burst case stops 1.5s after the full set arrives, not after 10s
+  (10.4 → 2.4s); the terminal kill case polls for the death (3.4 → 0.4s). 10 breaks red (#3982).
+- `byte-bounded pages` (2.0–2.4s on CI) hit its 5s timeout on a loaded machine; it now has 20s.
+- Screened 113 changed specs: no new skips, no tautologies, no new clock bounds.
+- Main slowest shards: 52488475804 179s, 52488306100 355s, 52487979933 417s, 52485947799 179s, 52467764576
+  374s, 52427826962 178s, 52403780972 342s, 52400779617 354s. All 64 green. 0 env, 17 never cached.
 
 ## 2026-12-28
 
