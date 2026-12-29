@@ -31,7 +31,6 @@ export const pendingRowsOf = (args: {
   pending: PendingInputsState
   staged: readonly StagedMessage[]
   refused: readonly StagedMessage[]
-  working: boolean
   hiddenInboxIds?: ReadonlySet<number> | undefined
 }): readonly PendingRow[] => {
   const inboxIds = inboxIdByClientId(args.pending)

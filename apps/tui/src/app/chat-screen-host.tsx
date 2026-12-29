@@ -193,9 +193,7 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
 
   const pending = usePendingRows({
     pending: transcript.pending,
-    staged: staged.staged,
-    refused: staged.refused,
-    working: transcript.working,
+    staged,
     hiddenInboxIds: takeBack.hiddenInboxIds,
   })
 

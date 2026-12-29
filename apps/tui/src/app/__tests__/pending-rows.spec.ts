@@ -43,7 +43,6 @@ const rowsOf = (args: {
       args.bodies === undefined ? EMPTY : pendingInputsOf(mintEvents({ bodies: args.bodies })),
     staged: args.staged ?? [],
     refused: args.refused ?? [],
-    working: true,
     ...(args.hiddenInboxIds === undefined ? {} : { hiddenInboxIds: args.hiddenInboxIds }),
   })
 
