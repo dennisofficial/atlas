@@ -153,6 +153,39 @@ export const AllFailed: Story = {
   render: (args) => <SubagentGroup {...args}>{rows}</SubagentGroup>,
 }
 
+export const AllStopped: Story = {
+  args: {
+    title: '2 sub-agents',
+    counts: '2 stopped',
+    span: '1h 20m',
+    running: false,
+    stopped: true,
+    marks: MARKS.slice(0, 2),
+  },
+  render: (args) => (
+    <SubagentGroup {...args}>
+      <SubagentRow
+        title="Give each backup rule one owner"
+        status={ESubagentRowStatus.Stopped}
+        model={{ brand: EBrand.Anthropic, label: 'Opus 5.5' }}
+        agentType="builder"
+        elapsed="1h 5m"
+        files={{ count: 93, added: 9165, removed: 8602 }}
+        onOpen={() => undefined}
+      />
+      <SubagentRow
+        title="Test backups on a real node"
+        status={ESubagentRowStatus.Stopped}
+        model={{ brand: EBrand.OpenAI, label: 'GPT-5.5' }}
+        agentType="builder"
+        elapsed="1h 20m"
+        files={{ count: 9, added: 302, removed: 41 }}
+        onOpen={() => undefined}
+      />
+    </SubagentGroup>
+  ),
+}
+
 export const AgentsAndShell: Story = {
   args: {
     title: '2 sub-agents, 1 shell',

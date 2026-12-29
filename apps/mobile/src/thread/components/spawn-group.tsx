@@ -16,7 +16,7 @@ import {
   spawnCapOf,
   spawnToneOf,
 } from '@dltech/atlas-client/transcript'
-import { ChevronRight, CircleCheck, CircleX } from 'lucide-react-native'
+import { ChevronRight, Circle, CircleCheck, CircleX } from 'lucide-react-native'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
@@ -64,10 +64,19 @@ const MoreTile = ({ count }: { count: number }) => {
   )
 }
 
-const StateMark = ({ running, failed }: { running: boolean; failed: boolean }) => {
+const StateMark = ({
+  running,
+  failed,
+  stopped,
+}: {
+  running: boolean
+  failed: boolean
+  stopped: boolean
+}) => {
   const theme = useTheme()
   if (running) return <Spinner color={theme.mutedForeground} size={14} />
   if (failed) return <Icon icon={CircleX} color={theme.destructive} size={14} />
+  if (stopped) return <Icon icon={Circle} color={theme.mutedForeground} size={14} />
   return <Icon icon={CircleCheck} color={theme.success} size={14} />
 }
 
@@ -124,7 +133,7 @@ export const SpawnGroupView = ({
         <Text size={ETextRole.Sm} numberOfLines={1} style={styles.title}>
           {model.title}
         </Text>
-        <StateMark running={model.running} failed={model.failed} />
+        <StateMark running={model.running} failed={model.failed} stopped={model.stopped} />
         {layout.counts ? (
           <Text size={ETextRole.Xs} tone={ETextTone.Muted} numberOfLines={1} style={styles.counts}>
             {model.counts}

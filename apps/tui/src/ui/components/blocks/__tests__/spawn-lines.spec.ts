@@ -11,6 +11,7 @@ import {
 import {
   shellRowHeadSpansOf,
   spawnGroupHeadSpansOf,
+  spawnMarkOf,
   spawnRowHeadSpansOf,
   truncateSpansOf,
 } from '../spawn-lines'
@@ -176,6 +177,27 @@ describe('spawnGroupHeadSpansOf', () => {
         spawnGroupHeadSpansOf({ members: agentMembersOf(items), now, cells: 100, expanded: false }),
       ),
     ).toContain('▸')
+  })
+
+  it('leads with the stopped mark only when every member was stopped', () => {
+    const markOf = (statuses: EAgentStatus[]) =>
+      spawnGroupHeadSpansOf({
+        members: agentMembersOf(
+          statuses.map((status, index) =>
+            itemOf({ agentId: `a${index}`, status, endedAt: at(10) }),
+          ),
+        ),
+        now,
+        cells: 100,
+        expanded: true,
+      })[0]
+
+    expect(markOf([EAgentStatus.Stopped, EAgentStatus.Stopped])).toEqual(
+      spawnMarkOf(itemOf({ status: EAgentStatus.Stopped })),
+    )
+    expect(markOf([EAgentStatus.Stopped, EAgentStatus.Finished])).toEqual(
+      spawnMarkOf(itemOf({ status: EAgentStatus.Finished })),
+    )
   })
 
   it('titles a lone member by its intent', () => {

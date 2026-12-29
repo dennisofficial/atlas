@@ -94,6 +94,7 @@ export type CardSummary = {
   spanMs: number
   running: boolean
   failed: boolean
+  stopped: boolean
 }
 
 const SHELL_SPAWN_TONE: Record<EShellTone, ESpawnTone> = {
@@ -141,11 +142,13 @@ export const cardMemberFailed = (member: CardMember): boolean =>
 
 export function cardSummaryOf(args: { members: readonly CardMember[]; now: number }): CardSummary {
   const running = args.members.some((member) => cardMemberRunning(member))
+  const tones = args.members.map(memberToneOf)
   return {
     title: titleOf(args.members),
-    counts: spawnCountsOf(args.members.map(memberToneOf)),
+    counts: spawnCountsOf(tones),
     spanMs: spanOf(args.members, args.now),
     running,
     failed: !running && args.members.some((member) => cardMemberFailed(member)),
+    stopped: tones.length > 0 && tones.every((tone) => tone === ESpawnTone.Stopped),
   }
 }

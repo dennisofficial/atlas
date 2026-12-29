@@ -1,9 +1,11 @@
 import { isTeammateType, type RecordEvent } from '@dltech/atlas-core'
 import {
   ECardMemberKind,
+  ESpawnRunKind,
   NO_SHELL_CARDS,
   shellCardsOf,
   spawnDockOf,
+  spawnRunsOf,
   type CardMember,
   type ShellCards,
   type ShellCardItem,
@@ -208,11 +210,6 @@ const membersOfMark = (mark: Mark): WebCardMember[] =>
 
 const isCardMark = (mark: Mark): boolean => mark.kind !== EMark.Turn
 
-const groupOfMark = (mark: Mark): string | undefined => {
-  if (mark.kind === EMark.Spawn) return mark.spawn.group
-  return mark.kind === EMark.Shell ? mark.shell.id : undefined
-}
-
 export function feedRowsOf(args: { turns: readonly Turn[]; feed: SpawnFeed }): FeedRow[] {
   const marks = marksOf(args)
   const grouped = rowsOfRuns(marks)
@@ -226,31 +223,15 @@ export function feedRowsOf(args: { turns: readonly Turn[]; feed: SpawnFeed }): F
 }
 
 function rowsOfRuns(marks: readonly Mark[]): FeedRow[] {
-  const rows: FeedRow[] = []
-  let index = 0
-  while (index < marks.length) {
-    const mark = marks[index]
-    if (mark === undefined) break
-    if (mark.kind === EMark.Turn) {
-      rows.push({ kind: EFeedRow.Turn, id: mark.turn.id, turn: mark.turn })
-      index += 1
-      continue
+  return spawnRunsOf({ rows: marks, isSpawn: isCardMark }).flatMap((run): FeedRow[] => {
+    if (run.kind === ESpawnRunKind.Group) {
+      const members = run.rows.flatMap(membersOfMark)
+      return [{ kind: EFeedRow.Spawns, id: memberRowIdOf(members), members }]
     }
-    const members = membersOfMark(mark)
-    let next = index + 1
-    const key = groupOfMark(mark)
-    while (key !== undefined && next < marks.length) {
-      const candidate = marks[next]
-      if (candidate === undefined || !isCardMark(candidate)) break
-      if (groupOfMark(candidate) !== key) break
-      members.push(...membersOfMark(candidate))
-      next += 1
-    }
-    if (members.length > 0)
-      rows.push({ kind: EFeedRow.Spawns, id: memberRowIdOf(members), members })
-    index = next
-  }
-  return rows
+    if (run.row.kind !== EMark.Turn) return []
+    const { turn } = run.row
+    return [{ kind: EFeedRow.Turn, id: turn.id, turn }]
+  })
 }
 
 const memberRowIdOf = (members: readonly WebCardMember[]): string => {

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react'
 import {
   ChevronRightIcon,
   CircleCheckIcon,
+  CircleStopIcon,
   CircleXIcon,
   LoaderCircleIcon,
   TerminalIcon,
@@ -28,6 +29,7 @@ export interface SubagentGroupProps {
   span: string
   running: boolean
   failed?: boolean
+  stopped?: boolean
   marks: SubagentGroupMark[]
   tileCap?: number
   open?: boolean
@@ -60,7 +62,15 @@ function MarkTile({ mark }: { mark: SubagentGroupMark }) {
   )
 }
 
-function StateMark({ running, failed }: { running: boolean; failed: boolean }) {
+function StateMark({
+  running,
+  failed,
+  stopped,
+}: {
+  running: boolean
+  failed: boolean
+  stopped: boolean
+}) {
   if (running) {
     return (
       <span role="img" aria-label="running" className="flex shrink-0 items-center">
@@ -75,6 +85,13 @@ function StateMark({ running, failed }: { running: boolean; failed: boolean }) {
     return (
       <span role="img" aria-label="failed" className="flex shrink-0 items-center">
         <CircleXIcon aria-hidden className="size-3.5 text-destructive" />
+      </span>
+    )
+  }
+  if (stopped) {
+    return (
+      <span role="img" aria-label="stopped" className="flex shrink-0 items-center">
+        <CircleStopIcon aria-hidden className="size-3.5 text-muted-foreground" />
       </span>
     )
   }
@@ -95,6 +112,7 @@ export function SubagentGroup({
   span,
   running,
   failed = false,
+  stopped = false,
   marks,
   tileCap = SUBAGENT_TILE_CAP,
   open: heldOpen,
@@ -126,7 +144,7 @@ export function SubagentGroup({
           {hidden > 0 ? <OverflowTile count={hidden} /> : null}
         </span>
         <span className="min-w-0 truncate whitespace-nowrap text-sm text-foreground">{title}</span>
-        <StateMark running={running} failed={failed} />
+        <StateMark running={running} failed={failed} stopped={stopped} />
         <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">{counts}</span>
         <span className="ml-auto shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground @max-sm:sr-only">
           {span}

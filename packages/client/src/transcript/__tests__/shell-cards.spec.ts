@@ -208,6 +208,23 @@ describe('cardSummaryOf', () => {
     expect(summary).toMatchObject({ counts: '1 done, 1 failed', running: false, failed: true })
   })
 
+  it('marks the card stopped only when every member was stopped', () => {
+    const stoppedOf = (statuses: EAgentStatus[]) =>
+      cardSummaryOf({
+        members: agentMembersOf(
+          statuses.map((status, index) =>
+            spawnOf({ agentId: `a${index}`, status, endedSeconds: 9 }),
+          ),
+        ),
+        now,
+      }).stopped
+
+    expect(stoppedOf([EAgentStatus.Stopped, EAgentStatus.Stopped])).toBe(true)
+    expect(stoppedOf([EAgentStatus.Stopped, EAgentStatus.Finished])).toBe(false)
+    expect(stoppedOf([EAgentStatus.Stopped, EAgentStatus.Failed])).toBe(false)
+    expect(stoppedOf([EAgentStatus.Stopped, EAgentStatus.Running])).toBe(false)
+  })
+
   it('reads a member state for capping and marks', () => {
     const running = {
       kind: ECardMemberKind.Agent,

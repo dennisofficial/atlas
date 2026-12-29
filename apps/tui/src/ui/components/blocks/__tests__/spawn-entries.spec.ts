@@ -271,7 +271,7 @@ describe('spawnDisplayEntriesOf placement', () => {
     expect(displays.map((display) => display.kind)).toEqual([ESpawnDisplayKind.Group])
   })
 
-  it('keeps landed rows of different spawn steps apart', () => {
+  it('groups consecutive landed rows of different spawn steps', () => {
     const displays = spawnDisplayEntriesOf({
       entries: [endedEntryOf({ agentId: 'thr_a' }), endedEntryOf({ agentId: 'thr_b' })],
       spawns: [
@@ -280,10 +280,8 @@ describe('spawnDisplayEntriesOf placement', () => {
       ],
       landedIds: new Set(['thr_a', 'thr_b']),
     })
-    expect(displays.map((display) => display.kind)).toEqual([
-      ESpawnDisplayKind.Group,
-      ESpawnDisplayKind.Group,
-    ])
+    expect(displays.map((display) => display.key)).toEqual(['spawn-group:thr_a'])
+    expect(displays[0]?.kind === ESpawnDisplayKind.Group && displays[0].members.length).toBe(2)
   })
 
   it('keeps a held fleet member card at its own ending, not at its later sibling ending', () => {

@@ -2,9 +2,10 @@ import { isTeammateType, recordsLifecycle, type RecordEvent } from '@dltech/atla
 import {
   ECardMemberKind,
   EEntryKind,
+  ESpawnRunKind,
   eventIdOfEntryKey,
   NO_SHELL_CARDS,
-  sameSpawnGroup,
+  spawnRunsOf,
   type CardMember,
   type ShellCards,
   type ShellCardItem,
@@ -179,43 +180,28 @@ const membersOfShell = (shell: ShellCardItem): CardMember => ({
   item: shell,
 })
 
+const membersOfToken = (token: Token): CardMember[] => {
+  if (token.kind === 'spawn') return [membersOfSpawn(token.item)]
+  return token.kind === 'shell' ? [membersOfShell(token.shell)] : []
+}
+
+const groupKeyOf = (members: readonly CardMember[]): string => {
+  const first = members[0]
+  const anchor = first?.kind === ECardMemberKind.Agent ? first.item.agentId : first?.item.id
+  return `spawn-group:${anchor ?? ''}`
+}
+
 function groupedOf(tokens: readonly Token[]): SpawnDisplayEntry[] {
-  const entries: SpawnDisplayEntry[] = []
-  let index = 0
-  while (index < tokens.length) {
-    const token = tokens[index]
-    if (token === undefined) break
-    if (token.kind === 'entry') {
-      entries.push({ kind: ESpawnDisplayKind.Entry, key: token.key, entry: token.entry })
-      index += 1
-      continue
+  const runs = spawnRunsOf({ rows: tokens, isSpawn: (token) => token.kind !== 'entry' })
+  return runs.flatMap((run): SpawnDisplayEntry[] => {
+    if (run.kind === ESpawnRunKind.Group) {
+      const members = run.rows.flatMap(membersOfToken)
+      return [{ kind: ESpawnDisplayKind.Group, key: groupKeyOf(members), members }]
     }
-    if (token.kind === 'shell') {
-      entries.push({
-        kind: ESpawnDisplayKind.Group,
-        key: `spawn-group:${token.shell.id}`,
-        members: [membersOfShell(token.shell)],
-      })
-      index += 1
-      continue
-    }
-    const members: CardMember[] = [membersOfSpawn(token.item)]
-    let next = index + 1
-    while (next < tokens.length) {
-      const candidate = tokens[next]
-      if (candidate === undefined || candidate.kind !== 'spawn') break
-      if (!sameSpawnGroup({ left: token.item.group, right: candidate.item.group })) break
-      members.push(membersOfSpawn(candidate.item))
-      next += 1
-    }
-    entries.push({
-      kind: ESpawnDisplayKind.Group,
-      key: `spawn-group:${token.item.agentId}`,
-      members,
-    })
-    index = next
-  }
-  return entries
+    if (run.row.kind !== 'entry') return []
+    const { key, entry } = run.row
+    return [{ kind: ESpawnDisplayKind.Entry, key, entry }]
+  })
 }
 
 function dockDisplayOf(args: {

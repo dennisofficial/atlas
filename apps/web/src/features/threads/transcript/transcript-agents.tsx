@@ -158,6 +158,7 @@ export function SpawnGroupView({
       span={formatElapsed(summary.spanMs)}
       running={summary.running}
       failed={summary.failed}
+      stopped={summary.stopped}
       marks={members.map(memberMarkOf)}
       {...(disclosure === null ? {} : { open: disclosure.isOpen(groupKey) })}
       onOpenChange={handleOpenChange}
