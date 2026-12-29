@@ -133,6 +133,9 @@ only what it can rebuild or drop.
   `dispatchableScopeKey`, `markDispatched`, `scopeDispatchedBootId`, `scopeAttachOnly`, `nextKey`: bind a call to one scope. `scopeKeyOf` keeps a call ID that passes `callKeySchema`.
   Otherwise it returns `h` and the first 16 hex digits of the ID's SHA-256 hash.
   The record and the wire use the same step key, `<scopeKey>.<n>`.
+- `outsideCallScope(body)`: runs host work, such as a credential refresh, that a scoped call waits for.
+  The work gets its own keys. A replay on a host that skips or repeats the work therefore gives the
+  call's steps the same keys.
 - The dispatcher reuses a recorded step whose op and digest match, and asks the daemon before it
   replays it. A diverged step takes a slot above the maximum. The digest leaves out `env`,
   `tunnelToken` and the fields the daemon mints.

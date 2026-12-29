@@ -18,6 +18,7 @@ import {
   DaemonProcessPort,
   CONTEXT_FILES_PLACED_MARKER,
   contextFilesPlacerOf,
+  outsideCallScope,
   type HostTimers,
   type SessionRuntimeFactory,
 } from '@dltech/atlas-host'
@@ -329,10 +330,11 @@ export const createSessionRuntimeFactory = (
     })
     const repoAt = (path: string) => repoMap.find((entry) => entry.path === path)
     const additionalRepos = additionalReposOf({ launchDirectory, workspace: config.workspace })
-    const sessionShellEnv = async (): Promise<Record<string, string>> => {
-      await Promise.all([refreshSecrets(), refreshSigning().then(() => refreshGithubToken())])
-      return shellEnvironmentOf({ paths, base: shellEnv.current() })
-    }
+    const sessionShellEnv = (): Promise<Record<string, string>> =>
+      outsideCallScope(async () => {
+        await Promise.all([refreshSecrets(), refreshSigning().then(() => refreshGithubToken())])
+        return shellEnvironmentOf({ paths, base: shellEnv.current() })
+      })
     const daemonToolList = daemonToolsOf({
       processes,
       files,

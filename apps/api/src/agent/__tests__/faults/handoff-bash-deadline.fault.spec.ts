@@ -1,10 +1,20 @@
+import { writeFileSync } from 'node:fs'
+
 import { expect } from 'bun:test'
 
 import { callIdOf } from './fault-support'
-import { describeHandoff, waitUntil, type HandoffContext } from '../../testing/handoff-suite'
-import type { HostProcess, ReadEvent } from '../../testing/fault-rig'
+import { INSTANCE_FILE } from './prepared-instance-support'
+import {
+  describeHandoff,
+  waitUntil,
+  type HandoffContext,
+  type HandoffScenario,
+} from '../../testing/handoff-suite'
+import type { HostKnobs, HostProcess, ReadEvent } from '../../testing/fault-rig'
 
 const CALL_ID = 'c1'
+const EARLIER_CALL_ID = 'c0'
+const INSTANCE = 'inst-1'
 const TIMEOUT_MS = 8_000
 const UNCLAIMED_MS = 2_000
 const SLACK_MS = 1_000
@@ -31,23 +41,43 @@ const backgroundedOf = (row: ReadEvent | undefined): boolean => {
   return event.output?.backgrounded === true
 }
 
-describeHandoff({
-  name: 'a bash call whose foreground deadline the daemon owns',
+const EARLIER_STEP = {
+  calls: [
+    {
+      callId: EARLIER_CALL_ID,
+      name: 'bash',
+      input: { description: 'run an earlier command', command: 'echo earlier' },
+    },
+  ],
+}
+
+const deadlineScenarioOf = (args: {
+  name: string
+  knobs: HostKnobs
+  earlierCall?: boolean
+  preparedInstanceId?: string
+}): HandoffScenario => ({
+  name: args.name,
   prompt: 'run a command that blocks on a gate',
-  knobs: { plugins: true },
+  knobs: args.knobs,
+  ...(args.preparedInstanceId === undefined ? {} : { preparedInstanceId: args.preparedInstanceId }),
 
   async start(ctx): Promise<HostProcess> {
     const started = ctx.path('started')
     const runs = ctx.path('runs')
     const gate = ctx.gate('gate')
     const command = `touch ${started}; echo run >> ${runs}; cat ${gate}; echo done`
+    if (args.preparedInstanceId !== undefined) {
+      writeFileSync(ctx.path(INSTANCE_FILE), args.preparedInstanceId)
+    }
     const hostA = await ctx.rig.spawnHost({
       label: 'host-a',
       daemonUrl: ctx.daemon.url,
       workspace: ctx.workspace,
-      knobs: { plugins: true },
+      knobs: args.knobs,
       scripts: {
         [ctx.sessionId]: [
+          ...(args.earlierCall === true ? [EARLIER_STEP] : []),
           {
             calls: [
               {
@@ -113,3 +143,19 @@ describeHandoff({
     return ctx.runCount('runs')
   },
 })
+
+describeHandoff(
+  deadlineScenarioOf({
+    name: 'a bash call whose foreground deadline the daemon owns',
+    knobs: { plugins: true },
+  }),
+)
+
+describeHandoff(
+  deadlineScenarioOf({
+    name: 'a bash call taken over by a host that has yet to look up the signing key',
+    knobs: { plugins: true, signingKey: true, instanceIdFile: INSTANCE_FILE },
+    earlierCall: true,
+    preparedInstanceId: INSTANCE,
+  }),
+)

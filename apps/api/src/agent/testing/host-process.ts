@@ -45,6 +45,7 @@ import { mcpControlPort, offlineMacLink } from '../config/mcp-control'
 import { mcpServerPort } from '../config/mcp-servers'
 import { McpTaskPoller } from '../mcp-tasks/poller'
 import { rigPodControlOf } from './rig-pod-control'
+import { rigSigningKeyOf } from './rig-signing-key'
 import type { JobsProjectDispatcher } from '../../_core/ports/job-dispatcher'
 import { podResizeHandlerOf } from '../../_lib/pod-resize/pod-resize-handler'
 import { HopLog } from './rig-hops'
@@ -237,6 +238,7 @@ const main = async (): Promise<void> => {
           config: testSource(),
           tokens: testTokens(),
           github: { read: async () => null },
+          ...rigSigningKeyOf(process.env.RIG_SIGNING_KEY),
           sandbox,
           daemonSecret,
           timers,
