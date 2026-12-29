@@ -113,12 +113,10 @@ describe('PodRouter.invoke', () => {
         ],
       },
     )
-    let calls = 0
-    bus.answer = () => {
-      calls += 1
-      if (calls === 1) throw new Error('invoke timed out after 15000ms')
-      return { state: 'ok', result: STAT_OK }
-    }
+    bus.answer = () =>
+      bus.requests.length === 1
+        ? { state: 'failed', message: 'no answer in time', reason: EPodCallFailure.TimedOut }
+        : { state: 'ok', result: STAT_OK }
     const { router } = makeRouter({ plane, bus, hostId: 1 })
 
     const outcome = await router.invoke({ sessionId: SESSION, op: OP, waitForHolder: true })
@@ -149,6 +147,18 @@ describe('PodRouter.invoke', () => {
     await expect(
       router.invoke({ sessionId: SESSION, op: OP, waitForHolder: true }),
     ).rejects.toThrow('the file is gone')
+    expect(bus.requests).toHaveLength(1)
+  })
+
+  it('does not take the text of a failure for a timeout', async () => {
+    const plane = fakePlaneOf({ holderHostId: 7, wantsHolder: true })
+    const bus = new FakePodCallBus()
+    bus.answer = () => ({ state: 'failed', message: 'the shell says: connection timed out' })
+    const { router } = makeRouter({ plane, bus, hostId: 1 })
+
+    await expect(
+      router.invoke({ sessionId: SESSION, op: OP, waitForHolder: true }),
+    ).rejects.toThrow('the shell says: connection timed out')
     expect(bus.requests).toHaveLength(1)
   })
 

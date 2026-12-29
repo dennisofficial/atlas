@@ -2,17 +2,18 @@
 
 ## Backlog (ranked)
 
-1. Wire modules whose exports no file outside wire imports (name scan 2026-12-23; check use inside wire before deleting): `pod-connect`, `pod-events`, `pod-lease`, `presence`, `published-bundle`, `push-devices`, `sandbox-routes`, `sandbox-self`, `thread-events`, `thread-routes`, `agent-kind`, `composer-draft`. Split over several runs. `threadIdWireSchema` stays for the composer download.
-2. Client v1 channel leftovers: `TurnOutcome` (`channel/turn-outcome.ts`) has no consumer (README line held by #3887 on 2026-12-23). `DeltaChannel`/`ThreadPublisher` are used by TUI specs only. No production code emits `events-appended`, `retry-cleared`, `session-files-changed` or `pending-changed`; check, then drop them with TUI `store/inert-signal.ts`. TUI `rotating` prop and `rotating-line.tsx`: no caller passes it. `transcript/events-from-wire.ts` takes the v1 `WireEvent`.
-3. `core/src/attachments/legacy-send-fields.ts`: `legacySaidFieldsOf` has no caller. Delete with its export.
-4. Web `threads/panel/details/details-model.ts` and `table-parts.tsx`: no production caller found for the labels (spec only). Confirm and delete.
-5. Web new-thread commands (`threads/commands/{use-new-thread-commands,v1-entries}.ts`) adapt core's old command catalogue to `atlas-commands`. Use one command vocabulary; preserve pre-session dispatch and shared skill helpers.
-6. `plugin-sdk/src/slots.ts` takes `TranscriptEntryFold` from client and `AppendHook`/`ControlPlane` from control. Check what each slot actually needs before splitting.
-7. `host/src/holder/command-failure.ts:7` matches `TurnAbortedError` by its name string, though the same package owns the class (`holder/record/append-drafts.ts`). Use `instanceof`; `AbortError` stays a name match.
-8. The daemon writes `/atlas` twice (`atlas-volume.ts:1`, `ops/metrics/cgroup.ts:9`). Use core `SANDBOX_VOLUME_PATH`, but check first whether it changes the daemon bundle version, which restarts daemons.
-9. `apps/prototype` imports `PodStatus`/`EPodState` from `@dltech/atlas-ui/ai/pod-status-chip` (`threads/pod-status.ts:1`); check whether prototype is still live before touching.
-10. `packages/host/__tests__/remote-calls-real.spec.ts:7` imports app `@dltech/atlas-daemon/testing` plus a relative `apps/daemon` entry. Move the spec to `apps/api`, which composes both.
-11. Test-only deep relative imports across package roots: `apps/api` specs → `packages/api-router/src/generated/server`, `apps/tui/scripts`, `apps/mac/scripts/pack-host.ts:4`. Add `exports` subpaths.
+1. Dead v1 wire modules (rescanned 2026-12-29, no consumer outside wire): `thread-routes` + `thread-events`, `pod-events`, `pod-lease`, `sandbox-routes`, `presence`, `published-bundle`, `push-devices`, `agent-kind`, `composer-draft`, with their specs. `sandbox-self` and `pod-connect` are imported inside wire by `session-wire` and `boot-progress-wire`: check those users first. `threadIdWireSchema` stays for the composer download.
+2. `client/src/settings/access/reveal-confirmation.ts:48` finds a reauth refusal by `message.includes('REAUTH_REQUIRED')`. Web already reads `error.code` against wire's `REAUTH_REQUIRED_CODE`; give the client the code through its deps, and check what mobile passes.
+3. Client v1 channel leftovers: `TurnOutcome` (`channel/turn-outcome.ts`) has no consumer (README line held by #3887 on 2026-12-23). `DeltaChannel`/`ThreadPublisher` are used by TUI specs only. No production code emits `events-appended`, `retry-cleared`, `session-files-changed` or `pending-changed`; check, then drop them with TUI `store/inert-signal.ts`. TUI `rotating` prop and `rotating-line.tsx`: no caller passes it. `transcript/events-from-wire.ts` takes the v1 `WireEvent`.
+4. `core/src/attachments/legacy-send-fields.ts`: `legacySaidFieldsOf` has no caller. Delete with its export.
+5. Web `threads/panel/details/details-model.ts` and `table-parts.tsx`: no production caller found for the labels (spec only). Confirm and delete.
+6. Web new-thread commands (`threads/commands/{use-new-thread-commands,v1-entries}.ts`) adapt core's old command catalogue to `atlas-commands`. Use one command vocabulary; preserve pre-session dispatch and shared skill helpers.
+7. `plugin-sdk/src/slots.ts` takes `TranscriptEntryFold` from client and `AppendHook`/`ControlPlane` from control. Check what each slot actually needs before splitting.
+8. `host/src/holder/command-failure.ts:7` matches `TurnAbortedError` by its name string, though the same package owns the class (`holder/record/append-drafts.ts`). Use `instanceof`; `AbortError` stays a name match.
+9. The daemon writes `/atlas` twice (`atlas-volume.ts:1`, `ops/metrics/cgroup.ts:9`). Use core `SANDBOX_VOLUME_PATH`, but check first whether it changes the daemon bundle version, which restarts daemons.
+10. `apps/prototype` imports `PodStatus`/`EPodState` from `@dltech/atlas-ui/ai/pod-status-chip` (`threads/pod-status.ts:1`); check whether prototype is still live before touching.
+11. `packages/host/__tests__/remote-calls-real.spec.ts:7` imports app `@dltech/atlas-daemon/testing` plus a relative `apps/daemon` entry. Move the spec to `apps/api`, which composes both.
+12. Test-only deep relative imports across package roots: `apps/api` specs → `packages/api-router/src/generated/server`, `apps/tui/scripts`, `apps/mac/scripts/pack-host.ts:4`. Add `exports` subpaths.
 
 ## Ruled out
 
@@ -32,6 +33,13 @@
 - `startShell`/`killShell`/`stopService`/`restartService`/`listSubscriptions`/`subscribeTo` outside `packages/client`: own implementations, not client imports (2026-12-04).
 
 ## Log
+
+### 2026-12-29
+
+- `PodRouter` (`packages/host`) decided "the forwarded call timed out, ask the new holder" by matching `timed out` in a message that `apps/api`'s Redis bus writes: a reworded message would have ended the failover silently. The bus and the holder now answer `EPodCallFailure.TimedOut` (protocol), `PodCalls` throws `PodCallTimeoutError`, and the router checks the type. The memory bus now answers a failed outcome like the Redis bus instead of rejecting.
+- A failure whose text only mentions "timed out" no longer retries. No host or daemon code writes such a message.
+- Pinned in new `pod-router-timeout.spec.ts` (router, real bus twin and responder; passed on main's code first), `pod-router-invoke.spec.ts`, `redis-pod-call-bus.spec.ts` and new `pod-call.spec.ts`. The PR lists the mutations.
+- With `ATLAS_TEST_REDIS_URL` set, the full `apps/api` suite runs the fault specs and takes over 10 minutes: start it in the background.
 
 ### 2026-12-28
 

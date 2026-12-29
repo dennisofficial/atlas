@@ -14,7 +14,7 @@ import {
 import type { EventFrame } from '../../calls/remote-calls'
 import { FencedError } from '../../calls/errors'
 import type { HolderDemand } from '../holder-demand'
-import type { PodCalls, PodCallOutcome } from '../pod-calls'
+import { PodCallTimeoutError, type PodCalls, type PodCallOutcome } from '../pod-calls'
 import type { PodCallBus } from '../pod-call-port'
 import type { HostTimers } from '../ports'
 import { podParkedOf } from '../pod-park'
@@ -192,7 +192,7 @@ export class PodRouter {
     const bus = this.args.bus
     if (bus === undefined) return { state: 'unavailable', reason: ELiveOpFailure.Asleep }
     const first = await this.forwardOnce({ ...args, bus }).catch((error: unknown) => {
-      if (!isTimeoutFailure(error)) throw error
+      if (!(error instanceof PodCallTimeoutError)) throw error
       return undefined
     })
     if (first !== undefined && first.state !== 'unavailable') return first
@@ -265,13 +265,22 @@ const outcomeOf = (reply: PodCallReplyOutcome): PodCallOutcome => {
     case 'unavailable':
       return { state: 'unavailable', reason: reply.reason }
     case 'failed':
-      throw reply.reason === EPodCallFailure.Fenced
-        ? new FencedError(reply.message)
-        : new Error(reply.message)
+      throw failedCallError(reply)
     case 'open':
       throw new Error('a pod call answered an invoke with a stream reply')
   }
 }
 
-const isTimeoutFailure = (error: unknown): boolean =>
-  error instanceof Error && error.message.includes('timed out')
+const failedCallError = (args: {
+  message: string
+  reason?: EPodCallFailure | undefined
+}): Error => {
+  switch (args.reason) {
+    case EPodCallFailure.Fenced:
+      return new FencedError(args.message)
+    case EPodCallFailure.TimedOut:
+      return new PodCallTimeoutError(args.message)
+    case undefined:
+      return new Error(args.message)
+  }
+}

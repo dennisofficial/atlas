@@ -1,9 +1,10 @@
-import type {
-  PodCallReply,
-  PodCallReplyOutcome,
-  PodCallRequest,
-  PodReady,
-  PodStreamFrame,
+import {
+  EPodCallFailure,
+  type PodCallReply,
+  type PodCallReplyOutcome,
+  type PodCallRequest,
+  type PodReady,
+  type PodStreamFrame,
 } from '@dltech/atlas-protocol'
 
 import type { PodCallBus } from '../holder/pod-call-port'
@@ -53,7 +54,7 @@ export const createMemoryPodCallHub = (): PodCallHub => {
       return {
         requesterId,
         request: (args) =>
-          new Promise<PodCallReplyOutcome>((resolve, reject) => {
+          new Promise<PodCallReplyOutcome>((resolve) => {
             const { requestId } = args.request
             const key = keyOf({ replyTo: requesterId, requestId })
             const settle = (outcome: PodCallReplyOutcome): void => {
@@ -62,22 +63,22 @@ export const createMemoryPodCallHub = (): PodCallHub => {
               pending.delete(key)
               resolve(outcome)
             }
-            const fail = (message: string): void => {
-              clearTimeout(timer)
-              args.signal?.removeEventListener('abort', abort)
-              pending.delete(key)
-              reject(new Error(message))
-            }
             let timer: ReturnType<typeof setTimeout> | undefined
-            const abort = (): void => fail(`pod call ${requestId} was aborted`)
+            const abort = (): void =>
+              settle({ state: 'failed', message: `pod call ${requestId} was aborted` })
             timer = setTimeout(
-              () => fail(`pod call ${requestId} timed out after ${args.timeoutMs}ms`),
+              () =>
+                settle({
+                  state: 'failed',
+                  message: `pod call ${requestId} timed out after ${args.timeoutMs}ms`,
+                  reason: EPodCallFailure.TimedOut,
+                }),
               args.timeoutMs,
             )
             pending.set(key, settle)
             args.signal?.addEventListener('abort', abort)
             if (args.signal?.aborted === true) {
-              fail(`pod call ${requestId} was aborted`)
+              abort()
               return
             }
             deliver(() => {

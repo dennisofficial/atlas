@@ -12,10 +12,17 @@ export type PodCallOutcome =
   | { state: 'ok'; result: CallResult }
   | { state: 'unavailable'; reason: ELiveOpFailure.Asleep | ELiveOpFailure.Absent }
 
+export class PodCallTimeoutError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'PodCallTimeoutError'
+  }
+}
+
 const withTimeout = <T>(args: { work: Promise<T>; timeoutMs: number; op: string }): Promise<T> =>
   new Promise<T>((resolve, reject) => {
     const timer = setTimeout(
-      () => reject(new Error(`${args.op} timed out after ${args.timeoutMs}ms`)),
+      () => reject(new PodCallTimeoutError(`${args.op} timed out after ${args.timeoutMs}ms`)),
       args.timeoutMs,
     )
     args.work.then(

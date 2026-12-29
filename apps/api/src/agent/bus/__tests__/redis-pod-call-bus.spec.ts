@@ -1,6 +1,7 @@
 import type { PodCallBus } from '@dltech/atlas-host'
 import {
   ELiveOpFailure,
+  EPodCallFailure,
   EPodCallKind,
   type PodCallRequest,
   type PodReady,
@@ -127,7 +128,11 @@ describe.skipIf(process.env.ATLAS_TEST_REDIS_URL === undefined)('redis pod call 
       timeoutMs: 50,
     })
 
-    expect(outcome).toEqual({ state: 'failed', message: 'invoke timed out after 50ms' })
+    expect(outcome).toEqual({
+      state: 'failed',
+      message: 'invoke timed out after 50ms',
+      reason: EPodCallFailure.TimedOut,
+    })
   })
 
   it('fails a request whose signal aborts', async () => {
