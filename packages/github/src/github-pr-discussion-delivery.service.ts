@@ -1,3 +1,4 @@
+import { normalizedPrRepo } from '@dltech/atlas-core'
 import { and, db, or, type Row } from '@dltech/atlas-db'
 import { editExcerptOf } from './github-comment-edit-excerpt'
 import { subscriptionLiveWhere } from './github-delivery-routing'
@@ -113,15 +114,16 @@ export class GithubPrDiscussionDeliveryService {
     payload: GithubPrEventPayload
     wake?: boolean
   }): Promise<void> {
+    const repoFullName = normalizedPrRepo(args.repoFullName)
     const userIds = await this.resolveSubscribers({
-      repoFullName: args.repoFullName,
+      repoFullName,
       prNumber: args.prNumber,
       kind: args.kind,
     })
     if (userIds.length === 0) return
     await this.mailbox.record({
       userIds,
-      repoFullName: args.repoFullName,
+      repoFullName,
       prNumber: args.prNumber,
       kind: args.kind,
       payload: args.payload,
