@@ -22,6 +22,7 @@ const rowOf = (patch: Partial<RoutineRow> = {}): RoutineRow => ({
   prompt: 'post the standup',
   cron: '0 9 * * 1-5',
   timezone: 'Europe/London',
+  once: false,
   enabled: true,
   modelRef: null,
   modelEffort: null,
@@ -75,6 +76,7 @@ const fakePlane = (rows: readonly RoutineRow[] = []) => {
         ...(patch.prompt === undefined ? {} : { prompt: patch.prompt }),
         ...(patch.cron === undefined ? {} : { cron: patch.cron }),
         ...(patch.timezone === undefined ? {} : { timezone: patch.timezone }),
+        ...(patch.once === undefined ? {} : { once: patch.once }),
         ...(patch.enabled === undefined ? {} : { enabled: patch.enabled }),
         ...(patch.modelRef === undefined ? {} : { modelRef: patch.modelRef }),
         ...(patch.modelEffort === undefined ? {} : { modelEffort: patch.modelEffort }),
@@ -132,6 +134,77 @@ describe('routineCreateOf', () => {
     await expect(
       routineCreateOf({ plane, userId: 'u1', input: { ...input, cron: 'every morning' } }),
     ).rejects.toBeInstanceOf(RoutineInvalidError)
+  })
+})
+
+describe('a one-time routine', () => {
+  beforeEach(() => setSystemTime(new Date('2026-11-21T10:00:00.000Z')))
+  afterEach(() => setSystemTime())
+
+  const ran = rowOf({
+    cron: '0 9 20 11 *',
+    once: true,
+    enabled: false,
+    lastRunAt: '2026-11-20T09:00:50.000Z',
+    lastSessionId: 's1',
+  })
+
+  it('is created for the next match, and the frequency floor does not apply', async () => {
+    const { plane } = fakePlane()
+    const routine = await routineCreateOf({
+      plane,
+      userId: 'u1',
+      input: { ...input, cron: '* * * * *', once: true },
+    })
+    expect(routine).toMatchObject({ once: true, enabled: true })
+    expect(routine.nextRunAt).toBe('2026-11-21T10:01:00.000Z')
+  })
+
+  it('cannot become repeating below the frequency floor', async () => {
+    const { plane } = fakePlane([rowOf({ cron: '* * * * *', once: true })])
+    await expect(
+      routineUpdateOf({ plane, userId: 'u1', input: { routineId: 'r1', once: false } }),
+    ).rejects.toThrow('a routine runs at most every 5 minutes')
+  })
+
+  it('stays finished when an edit saves the same schedule', async () => {
+    const { plane } = fakePlane([ran])
+    const routine = await routineUpdateOf({
+      plane,
+      userId: 'u1',
+      input: {
+        routineId: 'r1',
+        name: 'renamed',
+        cron: ran.cron,
+        timezone: ran.timezone,
+        once: true,
+      },
+    })
+    expect(routine).toMatchObject({
+      name: 'renamed',
+      enabled: false,
+      nextRunAt: '2026-11-20T09:00:00.000Z',
+    })
+  })
+
+  it('is armed again by a new schedule', async () => {
+    const { plane } = fakePlane([ran])
+    const routine = await routineUpdateOf({
+      plane,
+      userId: 'u1',
+      input: { routineId: 'r1', cron: '0 9 24 11 *' },
+    })
+    expect(routine).toMatchObject({ enabled: true, nextRunAt: '2026-11-24T09:00:00.000Z' })
+  })
+
+  it('stays paused under a new schedule when it was paused before its run', async () => {
+    const { plane } = fakePlane([rowOf({ once: true, enabled: false })])
+    const routine = await routineUpdateOf({
+      plane,
+      userId: 'u1',
+      input: { routineId: 'r1', cron: '0 9 24 11 *' },
+    })
+    expect(routine).toMatchObject({ enabled: false, nextRunAt: '2026-11-24T09:00:00.000Z' })
   })
 })
 

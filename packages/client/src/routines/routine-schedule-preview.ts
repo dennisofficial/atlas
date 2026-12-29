@@ -12,6 +12,7 @@ export type SchedulePreview =
   | {
       kind: ESchedulePreview.Ready
       summary: string
+      title: string
       occurrences: readonly string[]
       runsPerDay: number
     }
@@ -21,8 +22,8 @@ const PREVIEW_RUN_COUNT = 3
 export const schedulePreviewOf = (args: {
   cron: string
   timezone: string
+  once?: boolean
   from: number
-  count?: number
 }): SchedulePreview => {
   const parsed = cronOf(args.cron)
   if (parsed === null) return { kind: ESchedulePreview.UnknownCron }
@@ -37,13 +38,14 @@ export const schedulePreviewOf = (args: {
   }
   return {
     kind: ESchedulePreview.Ready,
-    summary: `${scheduleSummaryOf(args.cron)}, ${args.timezone}`,
+    summary: `${args.once ? 'One time' : scheduleSummaryOf(args.cron)}, ${args.timezone}`,
+    title: args.once ? 'Runs once' : 'Next three runs',
     occurrences: nextOccurrencesOf({
       cron: args.cron,
       timeZone: args.timezone,
       from: args.from,
-      count: args.count ?? PREVIEW_RUN_COUNT,
+      count: args.once ? 1 : PREVIEW_RUN_COUNT,
     }),
-    runsPerDay: parsed.hours.length * parsed.minutes.length,
+    runsPerDay: args.once ? 1 : parsed.hours.length * parsed.minutes.length,
   }
 }

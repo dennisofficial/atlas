@@ -1,4 +1,4 @@
-import type { Routine } from '@dltech/atlas-protocol'
+import { isRoutineFinished, type Routine } from '@dltech/atlas-protocol'
 
 export interface RoutineGroup {
   key: string
@@ -16,6 +16,11 @@ export const routineGroupOpenOf = ({
   query?: string
 }): boolean => query.trim().length > 0 || !collapsed.has(key)
 
+const finishedLast = (routines: readonly Routine[]): readonly Routine[] => [
+  ...routines.filter((routine) => !isRoutineFinished(routine)),
+  ...routines.filter(isRoutineFinished),
+]
+
 export const routineGroupsOf = (args: {
   routines: readonly Routine[]
   projects: readonly { id: string; name: string }[]
@@ -32,7 +37,11 @@ export const routineGroupsOf = (args: {
     const routines = args.routines.filter((routine) => routine.projectId === projectId)
     if (routines.length === 0) continue
     seen.add(projectId)
-    groups.push({ key: projectId, name: names.get(projectId) ?? projectId, routines })
+    groups.push({
+      key: projectId,
+      name: names.get(projectId) ?? projectId,
+      routines: finishedLast(routines),
+    })
   }
   return groups
 }

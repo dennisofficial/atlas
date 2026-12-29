@@ -12,6 +12,7 @@ const routine = (routineId: string, name: string): Routine => ({
   prompt: 'Build the next mobile feature.',
   cron: '0 7 * * *',
   timezone: 'Europe/London',
+  once: false,
   enabled: true,
   model: null,
   effort: null,

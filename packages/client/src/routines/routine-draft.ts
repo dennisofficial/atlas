@@ -19,6 +19,7 @@ export interface RoutineDraft {
   when: string
   cron: string | null
   timezone: string
+  once: boolean
   model: RoutineModelChoice
 }
 
@@ -29,6 +30,7 @@ export type RoutineSaveBody = {
   prompt: string
   cron: string
   timezone: string
+  once: boolean
   model: string | null
   effort: string | null
   fast: boolean | null
@@ -50,6 +52,7 @@ export const draftOf = (
         when: NEW_ROUTINE_WHEN,
         cron: null,
         timezone: args.defaultTimezone,
+        once: false,
         model: UNSET_ROUTINE_MODEL,
       }
     : {
@@ -59,6 +62,7 @@ export const draftOf = (
         when: scheduleSummaryOf(routine.cron),
         cron: cronOf(routine.cron) === null ? null : routine.cron,
         timezone: routine.timezone,
+        once: routine.once,
         model:
           routine.model === null
             ? UNSET_ROUTINE_MODEL
@@ -99,6 +103,7 @@ export const routineSaveOf = (draft: RoutineDraft): RoutineSave => {
       prompt: draft.prompt,
       cron: schedule.cron,
       timezone,
+      once: draft.once,
       ...modelPatchOf(draft.model),
     },
   }

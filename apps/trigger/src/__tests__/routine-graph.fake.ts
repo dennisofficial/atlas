@@ -1,4 +1,4 @@
-import type { RoutineRow } from '@dltech/atlas-control'
+import type { AdvanceRoutineParams, RoutineRow } from '@dltech/atlas-control'
 import type { RoutineGraph, RoutineTxPort } from '../routine/routine-graph'
 
 export const routineRowOf = (overrides: Partial<RoutineRow> = {}): RoutineRow => ({
@@ -9,6 +9,7 @@ export const routineRowOf = (overrides: Partial<RoutineRow> = {}): RoutineRow =>
   prompt: 'Triage the open pull requests.',
   cron: '0 3 * * *',
   timezone: 'UTC',
+  once: false,
   enabled: true,
   modelRef: null,
   modelEffort: null,
@@ -47,7 +48,7 @@ export const sweepGraphOf = (params: {
 })
 
 export type WriteRecord = {
-  advanced: { routineId: string; expectedNextRunAt: string; nextRunAt: string; at: string }[]
+  advanced: Omit<AdvanceRoutineParams, 'lastSessionId'>[]
   runs: { routineId: string; scheduledFor: string; outcome: string; reason?: string | undefined }[]
   nextRunAt?: string | undefined
 }
@@ -66,12 +67,7 @@ export const runGraphOf = (params: {
         ? undefined
         : { ...params.routine, nextRunAt: writes.nextRunAt ?? params.routine.nextRunAt },
     advanceRoutine: async (advance) => {
-      writes.advanced.push({
-        routineId: advance.routineId,
-        expectedNextRunAt: advance.expectedNextRunAt,
-        nextRunAt: advance.nextRunAt,
-        at: advance.at,
-      })
+      writes.advanced.push({ ...advance })
       const won = params.advanced ?? advance.expectedNextRunAt === writes.nextRunAt
       if (won) writes.nextRunAt = advance.nextRunAt
       return won

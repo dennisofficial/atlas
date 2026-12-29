@@ -10,6 +10,7 @@ export const routineSchema = z.strictObject({
   prompt: z.string().min(1),
   cron: z.string().min(1),
   timezone: z.string().min(1),
+  once: z.boolean(),
   enabled: z.boolean(),
   model: z.string().nullable(),
   effort: z.string().nullable(),
@@ -43,6 +44,7 @@ export const routineCreateInputSchema = z.strictObject({
   prompt: z.string().min(1).max(20_000),
   cron: z.string().min(1).max(120),
   timezone: z.string().min(1).max(80),
+  once: z.boolean().optional(),
   enabled: z.boolean().optional(),
   model: routineModelRefSchema.nullable().optional(),
   effort: z.string().min(1).nullable().optional(),
@@ -55,6 +57,7 @@ export const routineUpdateInputSchema = z.strictObject({
   prompt: z.string().min(1).max(20_000).optional(),
   cron: z.string().min(1).max(120).optional(),
   timezone: z.string().min(1).max(80).optional(),
+  once: z.boolean().optional(),
   enabled: z.boolean().optional(),
   model: routineModelRefSchema.nullable().optional(),
   effort: z.string().min(1).nullable().optional(),
@@ -89,6 +92,15 @@ export const routineRunsInputSchema = z.strictObject({
 export const routineRunsOutputSchema = z.strictObject({ runs: z.array(routineRunRowSchema) })
 
 export type Routine = z.infer<typeof routineSchema>
+
+export const isRoutineFinished = (
+  routine: Pick<Routine, 'once' | 'enabled' | 'lastRunAt' | 'nextRunAt'>,
+): boolean =>
+  routine.once &&
+  !routine.enabled &&
+  routine.lastRunAt !== null &&
+  Date.parse(routine.lastRunAt) >= Date.parse(routine.nextRunAt)
+
 export type RoutineListInput = z.infer<typeof routineListInputSchema>
 export type RoutineListOutput = z.infer<typeof routineListOutputSchema>
 export type RoutineCreateInput = z.infer<typeof routineCreateInputSchema>

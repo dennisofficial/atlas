@@ -12,6 +12,7 @@ const routine: Routine = {
   prompt: 'Triage the inbox.',
   cron: '0 7 * * *',
   timezone: 'Europe/London',
+  once: false,
   enabled: true,
   model: null,
   effort: null,

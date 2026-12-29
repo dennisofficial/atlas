@@ -20,6 +20,7 @@ const routine = (overrides: Partial<Routine> = {}): Routine => ({
   prompt: 'Sweep the workspace.',
   cron: '0 7 * * 1-5',
   timezone: 'Europe/London',
+  once: false,
   enabled: true,
   model: null,
   effort: null,
@@ -121,6 +122,54 @@ describe('isRoutineSessionLive', () => {
     const unsettled = Object.values(ESessionStatus).filter((state) => !settled.includes(state))
     expect(unsettled).toContain(ESessionStatus.WaitingForCredentials)
     for (const state of unsettled) expect(isRoutineSessionLive(state)).toBe(true)
+  })
+})
+
+describe('a one-time routine', () => {
+  const pending = routine({
+    once: true,
+    nextRunAt: '2026-11-10T09:04:00Z',
+    lastRunAt: null,
+    lastSessionId: null,
+  })
+  const ran: Routine = {
+    ...pending,
+    enabled: false,
+    lastRunAt: '2026-11-10T09:04:50Z',
+    lastSessionId: 'ses-1',
+  }
+  const lineOf = (row: Routine): string =>
+    metaLineOf({
+      routine: row,
+      state: routineStateOf({ routine: row, sessionState: undefined }),
+      now: NOW,
+      timeZone: 'UTC',
+    })
+
+  it('waits, works, then is done, although its run turned it off', () => {
+    expect(routineStateOf({ routine: pending, sessionState: undefined })).toBe(ERoutineState.Idle)
+    expect(routineStateOf({ routine: ran, sessionState: ESessionStatus.Thinking })).toBe(
+      ERoutineState.Working,
+    )
+    expect(routineStateOf({ routine: ran, sessionState: ESessionStatus.Idle })).toBe(
+      ERoutineState.Done,
+    )
+  })
+
+  it('is off, not done, when it was paused before its time', () => {
+    const pausedEarly = { ...ran, lastRunAt: '2026-11-10T07:00:00Z' }
+    expect(routineStateOf({ routine: pausedEarly, sessionState: undefined })).toBe(
+      ERoutineState.Off,
+    )
+  })
+
+  it('shows its date instead of a cadence', () => {
+    expect(lineOf(pending)).toMatch(/^Once, Tue,? 10 Nov,? 09:04, in 2h$/)
+    expect(lineOf(ran)).toMatch(/^Once, Tue,? 10 Nov,? 09:04$/)
+  })
+
+  it('says when its run did not start', () => {
+    expect(lineOf({ ...ran, lastSessionId: null })).toEndWith('did not start')
   })
 })
 

@@ -13,10 +13,10 @@ import {
   relativeOf,
   routineCurrentRunOf,
   routineModelLineOf,
+  routineScheduleLineOf,
   routineStateOf,
-  scheduleSummaryOf,
 } from '@dltech/atlas-client/routines'
-import type { Routine } from '@dltech/atlas-protocol'
+import { isRoutineFinished, type Routine } from '@dltech/atlas-protocol'
 import { Button } from '@dltech/atlas-ui/components/button'
 
 import { useClock } from '@/features/shell/use-clock'
@@ -52,6 +52,7 @@ export function RoutineDetail({ routine }: { routine: Routine }) {
   const [editOpen, setEditOpen] = useState(false)
   const modelLine = routineModelLineOf({ routine, models: models.options.models })
   const state = routineStateOf({ routine, sessionState })
+  const finished = isRoutineFinished(routine)
   const currentRun = routineCurrentRunOf({ routine, sessionState, now, timeZone })
 
   const handleEditOpenChange = (open: boolean) => setEditOpen(open)
@@ -81,9 +82,11 @@ export function RoutineDetail({ routine }: { routine: Routine }) {
           <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
             Edit
           </Button>
-          <Button variant="outline" size="sm" onClick={handleToggleEnabled}>
-            {routine.enabled ? 'Pause' : 'Resume'}
-          </Button>
+          {finished ? null : (
+            <Button variant="outline" size="sm" onClick={handleToggleEnabled}>
+              {routine.enabled ? 'Pause' : 'Resume'}
+            </Button>
+          )}
           <Button size="sm" onClick={handleRunNow} disabled={runNow.isPending}>
             <Play data-icon="inline-start" />
             Run now
@@ -94,21 +97,29 @@ export function RoutineDetail({ routine }: { routine: Routine }) {
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-2xl flex-col gap-6 px-6 py-5">
           <p className="text-xs text-muted-foreground">
-            Run now starts immediately, off schedule, and leaves the next run where it is.
+            {finished
+              ? 'This one-time routine is finished. Edit its schedule to run it again.'
+              : 'Run now starts immediately, off schedule, and leaves the next run where it is.'}
           </p>
 
           <dl className="grid grid-cols-2 gap-4">
             <Fact label="Schedule">
-              {scheduleSummaryOf(routine.cron)}
+              {routineScheduleLineOf({ routine, timeZone })}
               <span className="ml-1.5 text-xs text-muted-foreground">{timeZone}</span>
             </Fact>
             <Fact label="Next run">
-              <span className="font-mono tabular-nums">
-                {dateAt({ iso: routine.nextRunAt, timeZone })}
-              </span>
-              <span className="ml-1.5 text-xs text-muted-foreground">
-                {relativeOf({ from: now, to: routine.nextRunAt })}
-              </span>
+              {finished ? (
+                'None'
+              ) : (
+                <>
+                  <span className="font-mono tabular-nums">
+                    {dateAt({ iso: routine.nextRunAt, timeZone })}
+                  </span>
+                  <span className="ml-1.5 text-xs text-muted-foreground">
+                    {relativeOf({ from: now, to: routine.nextRunAt })}
+                  </span>
+                </>
+              )}
             </Fact>
             <Fact label="Project">{routine.projectId}</Fact>
             <Fact label="Model">

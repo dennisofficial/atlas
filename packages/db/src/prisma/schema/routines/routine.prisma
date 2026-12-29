@@ -8,6 +8,7 @@ model Routine {
   cron          String
   timezone      String
   enabled       Boolean               @default(true)
+  once          Boolean               @default(false)
   modelRef      String?
   modelEffort   String?
   modelFast     Boolean?

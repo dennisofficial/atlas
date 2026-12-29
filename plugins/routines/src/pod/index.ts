@@ -13,7 +13,7 @@ class RoutinesFragment extends PromptFragment {
   }
 
   text(): string {
-    return '- Routines: Schedule a saved prompt with `routine`. Each run starts a new session in this project.'
+    return '- Routines: Schedule a saved prompt with `routine`, repeating or one time. Each run starts a new session in this project.'
   }
 }
 

@@ -18,7 +18,12 @@ import {
 } from '@dltech/atlas-client/routines'
 import { parseScheduleText } from '@dltech/atlas-schedule'
 import { Button } from '@dltech/atlas-ui/components/button'
-import { Field, FieldDescription, FieldLabel } from '@dltech/atlas-ui/components/field'
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldLabel,
+} from '@dltech/atlas-ui/components/field'
 import { Input } from '@dltech/atlas-ui/components/input'
 import {
   Select,
@@ -27,6 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@dltech/atlas-ui/components/select'
+import { Switch } from '@dltech/atlas-ui/components/switch'
 
 import { RoutineSchedulePreview } from './routine-schedule-preview'
 import { RoutineTimezoneField } from './routine-timezone-field'
@@ -38,7 +44,7 @@ const MINUTE_ITEMS = scheduleChoiceItems.minuteIntervals
 const HOUR_ITEMS = scheduleChoiceItems.hourIntervals
 
 const EXAMPLES =
-  '“every weekday at 7am”, “every Monday at 9”, “every 15 minutes”, “first of the month at 8”'
+  '“every weekday at 7am”, “every 15 minutes”, “first of the month at 8”, “January 5 at 2pm”'
 
 function ChoiceRow({
   label,
@@ -185,13 +191,17 @@ function SchedulePicker({
 export function RoutineScheduleField({
   when,
   timezone,
+  once,
   onWhenChange,
   onTimezoneChange,
+  onOnceChange,
 }: {
   when: string
   timezone: string
+  once: boolean
   onWhenChange: (next: string) => void
   onTimezoneChange: (next: string) => void
+  onOnceChange: (next: boolean) => void
 }) {
   const [picking, setPicking] = useState(false)
   const parsed = useMemo(() => parseScheduleText(when), [when])
@@ -250,13 +260,21 @@ export function RoutineScheduleField({
         <SchedulePicker fields={fields} onChange={handlePickerChange} />
       ) : null}
 
+      <Field orientation="horizontal">
+        <FieldContent>
+          <FieldLabel htmlFor="routine-once">Run once</FieldLabel>
+          <FieldDescription>Runs at the next matching time, then turns off.</FieldDescription>
+        </FieldContent>
+        <Switch id="routine-once" checked={once} onCheckedChange={onOnceChange} />
+      </Field>
+
       <Field>
         <FieldLabel htmlFor="routine-timezone">Timezone</FieldLabel>
         <RoutineTimezoneField id="routine-timezone" value={timezone} onChange={onTimezoneChange} />
       </Field>
 
       {parsed.ok ? (
-        <RoutineSchedulePreview cron={parsed.cron.expression} timezone={timezone} />
+        <RoutineSchedulePreview cron={parsed.cron.expression} timezone={timezone} once={once} />
       ) : null}
     </div>
   )

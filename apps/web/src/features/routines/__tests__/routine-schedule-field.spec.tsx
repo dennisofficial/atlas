@@ -3,13 +3,15 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { RoutineScheduleField } from '../routine-schedule-field'
 
-const render = (when: string): string =>
+const render = (when: string, once = false): string =>
   renderToStaticMarkup(
     <RoutineScheduleField
       when={when}
       timezone="Europe/London"
+      once={once}
       onWhenChange={() => {}}
       onTimezoneChange={() => {}}
+      onOnceChange={() => {}}
     />,
   )
 
@@ -44,6 +46,13 @@ describe('RoutineScheduleField', () => {
   it('admits when the sentence only approximates the expression', () => {
     expect(render('1-56/5 * * * *')).toContain('only approximates')
     expect(render('every weekday at 7am')).not.toContain('only approximates')
+  })
+
+  it('previews a single run when it runs once', () => {
+    const html = render('January 5 at 2pm', true)
+    expect(html).toContain('One time, Europe/London')
+    expect(html).toContain('Runs once')
+    expect(html).not.toContain('Next three runs')
   })
 
   it('always shows the timezone', () => {

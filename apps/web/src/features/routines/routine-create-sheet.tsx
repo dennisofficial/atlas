@@ -144,8 +144,10 @@ function RoutineForm({
         <RoutineScheduleField
           when={draft.when}
           timezone={draft.timezone}
+          once={draft.once}
           onWhenChange={(when) => patch({ when })}
           onTimezoneChange={(timezone) => patch({ timezone })}
+          onOnceChange={(once) => patch({ once })}
         />
 
         <Field>

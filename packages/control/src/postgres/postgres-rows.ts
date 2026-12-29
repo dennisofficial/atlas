@@ -118,6 +118,7 @@ export const toRoutineRow = (row: {
   prompt: string
   cron: string
   timezone: string
+  once: boolean
   enabled: boolean
   modelRef: string | null
   modelEffort: string | null
@@ -135,6 +136,7 @@ export const toRoutineRow = (row: {
   prompt: row.prompt,
   cron: row.cron,
   timezone: row.timezone,
+  once: row.once,
   enabled: row.enabled,
   modelRef: row.modelRef,
   modelEffort: row.modelEffort,
@@ -154,6 +156,7 @@ export const fromRoutineRow = (row: RoutineRow) => ({
   prompt: row.prompt,
   cron: row.cron,
   timezone: row.timezone,
+  once: row.once,
   enabled: row.enabled,
   modelRef: row.modelRef,
   modelEffort: row.modelEffort,

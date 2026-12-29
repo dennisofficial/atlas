@@ -186,9 +186,10 @@ The headless client library that web, the TUI and the mobile app share.
 ### Show a routine
 
 - `scheduleSummaryOf(cron)`, `scheduleSummaryIsExact(cron)`, `cronOf(cron)`, `isKnownTimezone(zone)`, `nextOccurrencesOf({ cron, timeZone, from, count })`: the plain-words schedule ("Every weekday at 07:00"), whether it reads back to the same cron, and the next fire times.
-- `ERoutineState`, `routineStateOf({ routine, sessionState })`, `pushedSessionStateOf({ sessionId, sessions })`, `isRoutineSessionLive(state)`: working, idle, skipped or off, from the routine and the state of its last session.
+- `ERoutineState`, `routineStateOf({ routine, sessionState })`, `pushedSessionStateOf({ sessionId, sessions })`, `isRoutineSessionLive(state)`: working, idle, skipped, done or off, from the routine and the state of its last session. Only a one-time routine that ran is done.
 - `metaLineOf({ routine, state, now, timeZone })`: the one line under a routine name, such as `Every day at 07:00, next in 3h`.
-- `routineGroupsOf({ routines, projects })`: the routines grouped by project, in project order, as a `RoutineGroup` list. A project needs only `id` and `name`.
+- `routineScheduleLineOf({ routine, timeZone })`: the schedule in plain words, or the date of a one-time routine.
+- `routineGroupsOf({ routines, projects })`: the routines grouped by project, in project order, as a `RoutineGroup` list. Finished one-time routines come last in their group. A project needs only `id` and `name`.
 - `routineGroupOpenOf({ key, collapsed, query? })`: whether a group shows its rows. A non-empty `query` opens every group.
 - `searchRoutineGroupsOf({ groups, query })`: the groups that hold the query in the group name or in a routine name. A group that matches by its name keeps every routine. A blank query keeps every group.
 - `relativeOf({ from, to })`, `dateAt({ iso, timeZone })`, `clockAt({ iso, timeZone })`: the time labels.

@@ -8,6 +8,7 @@ const STATUS_TONES: Record<ERoutineState, ETextTone> = {
   [ERoutineState.Working]: ETextTone.Primary,
   [ERoutineState.Idle]: ETextTone.Muted,
   [ERoutineState.Skipped]: ETextTone.Warning,
+  [ERoutineState.Done]: ETextTone.Muted,
   [ERoutineState.Off]: ETextTone.Muted,
 }
 
@@ -18,7 +19,7 @@ export const clayWordColorOf = (dark: boolean): string => (dark ? clay[400] : cl
 const dotColorOf = ({ state, theme }: { state: ERoutineState; theme: SemanticTheme }): string => {
   if (state === ERoutineState.Working) return clay[500]
   if (state === ERoutineState.Skipped) return theme.warning
-  if (state === ERoutineState.Off) return theme.border
+  if (state === ERoutineState.Off || state === ERoutineState.Done) return theme.border
   return theme.mutedForeground
 }
 

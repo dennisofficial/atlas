@@ -13,6 +13,7 @@ const routine = (routineId: string, projectId: string): Routine => ({
   prompt: 'Run it.',
   cron: '0 7 * * *',
   timezone: 'Europe/London',
+  once: false,
   enabled: true,
   model: null,
   effort: null,
@@ -44,6 +45,21 @@ describe('routineGroupsOf', () => {
 
     expect(groups).toHaveLength(1)
     expect(groups[0]?.key).toBe('p1')
+  })
+
+  it('puts finished one-time routines after the others', () => {
+    const finished: Routine = {
+      ...routine('ran', 'p1'),
+      once: true,
+      enabled: false,
+      lastRunAt: '2026-11-11T07:00:50Z',
+    }
+    const groups = routineGroupsOf({
+      routines: [finished, routine('a', 'p1'), { ...routine('paused', 'p1'), enabled: false }],
+      projects: [project('p1', 'atlas')],
+    })
+
+    expect(groups[0]?.routines.map((entry) => entry.routineId)).toEqual(['a', 'paused', 'ran'])
   })
 
   it('still shows a routine whose project is not in the list', () => {

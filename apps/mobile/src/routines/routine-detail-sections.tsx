@@ -4,9 +4,9 @@ import {
   type RoutineCurrentRun,
   type RoutineModelLine,
   relativeOf,
-  scheduleSummaryOf,
+  routineScheduleLineOf,
 } from '@dltech/atlas-client/routines'
-import type { Routine, RoutineRunRow } from '@dltech/atlas-protocol'
+import { isRoutineFinished, type Routine, type RoutineRunRow } from '@dltech/atlas-protocol'
 import { CardRow, ETextRole, ETextTone, Spinner, Text, useTheme } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { Pressable, StyleSheet, View } from 'react-native'
@@ -20,6 +20,8 @@ import { RoutineStateBadge } from './routine-state-badge'
 
 export const RUN_NOW_NOTE =
   'Run now starts immediately, off schedule, and leaves the next run where it is.'
+
+const FINISHED_NOTE = 'This one-time routine is finished. Edit its schedule to run it again.'
 
 export const RoutineFactsSection = ({
   routine,
@@ -36,13 +38,21 @@ export const RoutineFactsSection = ({
 }) => (
   <Section>
     <FactRow label="Status" trailing={<RoutineStateBadge state={state} />} />
-    <FactRow label="Schedule" value={scheduleSummaryOf(routine.cron)} detail={routine.timezone} />
     <FactRow
-      label="Next run"
-      value={dateAt({ iso: routine.nextRunAt, timeZone: routine.timezone })}
-      detail={relativeOf({ from: now, to: routine.nextRunAt })}
-      mono
+      label="Schedule"
+      value={routineScheduleLineOf({ routine, timeZone: routine.timezone })}
+      detail={routine.timezone}
     />
+    {isRoutineFinished(routine) ? (
+      <FactRow label="Next run" value="None" />
+    ) : (
+      <FactRow
+        label="Next run"
+        value={dateAt({ iso: routine.nextRunAt, timeZone: routine.timezone })}
+        detail={relativeOf({ from: now, to: routine.nextRunAt })}
+        mono
+      />
+    )}
     <FactRow label="Project" value={projectName} />
     <FactRow label="Model" value={modelLine.label} detail={modelLine.details.join(', ')} />
   </Section>
@@ -69,6 +79,7 @@ export const RoutineCurrentRunSection = ({
 
 export const RoutineActionsSection = ({
   enabled,
+  finished,
   running,
   deleting,
   onRunNow,
@@ -77,6 +88,7 @@ export const RoutineActionsSection = ({
   onDelete,
 }: {
   enabled: boolean
+  finished: boolean
   running: boolean
   deleting: boolean
   onRunNow: () => void
@@ -84,9 +96,9 @@ export const RoutineActionsSection = ({
   onEdit: () => void
   onDelete: () => void
 }) => (
-  <Section title="Actions" description={RUN_NOW_NOTE}>
+  <Section title="Actions" description={finished ? FINISHED_NOTE : RUN_NOW_NOTE}>
     <ActionRow label="Run now" loading={running} onPress={onRunNow} />
-    <ActionRow label={enabled ? 'Pause' : 'Resume'} onPress={onToggleEnabled} />
+    {finished ? null : <ActionRow label={enabled ? 'Pause' : 'Resume'} onPress={onToggleEnabled} />}
     <ActionRow label="Edit routine" onPress={onEdit} />
     <ActionRow
       label="Delete routine"

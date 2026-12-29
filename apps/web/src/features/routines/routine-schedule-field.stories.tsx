@@ -13,15 +13,26 @@ const frame = (node: React.ReactNode) => (
   <div className="mx-auto max-w-md bg-background p-10">{node}</div>
 )
 
-function Live({ initial, timezone = 'Europe/London' }: { initial: string; timezone?: string }) {
+function Live({
+  initial,
+  timezone = 'Europe/London',
+  initialOnce = false,
+}: {
+  initial: string
+  timezone?: string
+  initialOnce?: boolean
+}) {
   const [when, setWhen] = useState(initial)
   const [zone, setZone] = useState(timezone)
+  const [once, setOnce] = useState(initialOnce)
   return frame(
     <RoutineScheduleField
       when={when}
       timezone={zone}
+      once={once}
       onWhenChange={setWhen}
       onTimezoneChange={setZone}
+      onOnceChange={setOnce}
     />,
   )
 }
@@ -44,6 +55,10 @@ export const EveryFewMinutes = {
 
 export const CustomExpression = {
   render: () => <Live initial="0 9 * * 0,2,4" />,
+}
+
+export const RunOnce = {
+  render: () => <Live initial="January 5 at 2pm" initialOnce />,
 }
 
 export const Unreadable = {

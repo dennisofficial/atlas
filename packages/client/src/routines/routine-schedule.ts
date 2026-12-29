@@ -12,6 +12,20 @@ const DAYS_PER_MONTH = 31
 const DAYS_PER_WEEK = 7
 const MONTHS_PER_YEAR = 12
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+]
 
 export const cronOf = (expression: string): Cron | null => {
   const parsed = parseCron(expression)
@@ -83,9 +97,19 @@ const weekdaysOf = ({ days, at }: { days: readonly number[]; at: string }): stri
   return null
 }
 
+const isSingle = (values: readonly number[]): boolean => values.length === 1
+
+const dateOfYearOf = (cron: Cron): string | null => {
+  const pinned = [cron.minutes, cron.hours, cron.daysOfMonth, cron.months].every(isSingle)
+  if (!pinned || !covers(cron.daysOfWeek, DAYS_PER_WEEK)) return null
+  const month = MONTHS[(cron.months[0] ?? 1) - 1]
+  const at = `${pad(cron.hours[0] ?? 0)}:${pad(cron.minutes[0] ?? 0)}`
+  return `Every ${month} ${cron.daysOfMonth[0] ?? 1} at ${at}`
+}
+
 const summaryOfCron = (cron: Cron): string => {
   const minute = cron.minutes[0] ?? 0
-  if (!covers(cron.months, MONTHS_PER_YEAR)) return cron.expression
+  if (!covers(cron.months, MONTHS_PER_YEAR)) return dateOfYearOf(cron) ?? cron.expression
   const cadence = minuteCadenceOf(cron) ?? hourCadenceOf(cron)
   if (cadence !== null) return cadence
   if (cron.minutes.length !== 1 || cron.hours.length !== 1) return cron.expression

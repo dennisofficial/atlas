@@ -51,6 +51,29 @@ describe('parseScheduleText reads a daily cadence', () => {
   })
 })
 
+describe('parseScheduleText reads a date of the year', () => {
+  it('accepts the month before or after the day', () => {
+    for (const phrase of [
+      'every january 5 at 14:30',
+      'Every January 5 at 14:30',
+      'on jan 5th at 2:30pm',
+      '5 january at 14:30',
+      'the 5th of january at 14:30',
+    ]) {
+      expect(cronOf(phrase)).toBe('30 14 5 1 *')
+    }
+  })
+
+  it('keeps reading a day of every month as monthly', () => {
+    expect(cronOf('on the 5th of the month at 8')).toBe('0 8 5 * *')
+    expect(cronOf('the 5th of every month at 8')).toBe('0 8 5 * *')
+  })
+
+  it('refuses a day no month has', () => {
+    expect(reasonOf('january 32 at 9am')).toBe('Days of the month run from 1 to 31.')
+  })
+})
+
 describe('parseScheduleText reads a weekday cadence', () => {
   it('accepts every weekday spelling at the default nine oclock', () => {
     for (const phrase of ['every weekday', 'weekdays', 'on weekdays', 'weekday']) {

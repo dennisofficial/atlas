@@ -23,6 +23,7 @@ const routineParams = (params: {
   prompt: `run ${params.routineId}`,
   cron: '0 * * * *',
   timezone: 'UTC',
+  once: false,
   enabled: params.enabled ?? true,
   modelRef: null,
   modelEffort: null,
@@ -55,6 +56,7 @@ export function describeControlPlaneRoutineCrud(params: RoutinesConformanceParam
         prompt: 'run digest',
         cron: '0 * * * *',
         timezone: 'UTC',
+        once: false,
         enabled: true,
         modelRef: null,
         modelEffort: null,
@@ -115,10 +117,11 @@ export function describeControlPlaneRoutineCrud(params: RoutinesConformanceParam
       const kept = await plane.updateRoutine({
         routineId: 'digest',
         userId: 'user-1',
-        patch: { enabled: true },
+        patch: { enabled: true, once: true },
         at: at(7),
       })
-      expect(kept).toMatchObject({ nextRunAt: at(120), updatedAt: at(7) })
+      expect(kept).toMatchObject({ once: true, nextRunAt: at(120), updatedAt: at(7) })
+      expect(await plane.readRoutine({ routineId: 'digest', userId: 'user-1' })).toEqual(kept)
 
       const refused = await plane.updateRoutine({
         routineId: 'digest',

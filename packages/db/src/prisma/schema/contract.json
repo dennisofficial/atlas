@@ -8003,6 +8003,13 @@
                   }
                 }
               },
+              "once": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
               "projectId": {
                 "nullable": false,
                 "type": {
@@ -8077,6 +8084,9 @@
                 },
                 "nextRunAt": {
                   "column": "nextRunAt"
+                },
+                "once": {
+                  "column": "once"
                 },
                 "projectId": {
                   "column": "projectId"
@@ -18093,6 +18103,15 @@
                     "precision": 3
                   }
                 },
+                "once": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
+                },
                 "projectId": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -20541,7 +20560,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "ad748210d1474b56d07b2c4cc6886619cf0e5d8e1d8e6031f4a07407060edce1"
+    "storageHash": "86f6aa76316330b2d0dde7ec45e775327b80227f903dc4de113b19120b12fd33"
   },
   "execution": {
     "executionHash": "1124237bcf45298eece68dafe258a92a511a43333fd13b5b31c1bbd762b8ee25",
