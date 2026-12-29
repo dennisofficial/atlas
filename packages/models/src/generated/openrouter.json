@@ -1223,11 +1223,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 393216,
+    "maxOutputTokens": 384000,
     "cost": {
-      "inputPerMillion": 0.098,
-      "outputPerMillion": 0.294,
-      "cacheReadPerMillion": 0.0029
+      "inputPerMillion": 0.04,
+      "outputPerMillion": 0.3,
+      "cacheReadPerMillion": 0.0111
     },
     "effort": {
       "off": "none",
@@ -1275,11 +1275,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 384000,
+    "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.02,
-      "outputPerMillion": 0.1,
-      "cacheReadPerMillion": 0.018
+      "inputPerMillion": 0.015,
+      "outputPerMillion": 0.06,
+      "cacheReadPerMillion": 0.0003
     },
     "effort": {
       "off": "none",
@@ -1898,9 +1898,9 @@
     ],
     "maxOutputTokens": 16384,
     "cost": {
-      "inputPerMillion": 0.069,
-      "outputPerMillion": 0.116,
-      "cacheReadPerMillion": 0.034
+      "inputPerMillion": 0.063,
+      "outputPerMillion": 0.106,
+      "cacheReadPerMillion": 0.032
     }
   },
   {
@@ -2005,26 +2005,6 @@
       "inputPerMillion": 0.5,
       "outputPerMillion": 1,
       "cacheReadPerMillion": 0.05
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
-      "modelId": "inclusionai/ling-3.2-flash"
-    },
-    "label": "Ling 3.2 Flash",
-    "api": "openai-completions",
-    "contextWindow": 262144,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image"
-    ],
-    "maxOutputTokens": 32768,
-    "cost": {
-      "inputPerMillion": 0.3,
-      "outputPerMillion": 0.9,
-      "cacheReadPerMillion": 0.06
     }
   },
   {
@@ -2272,11 +2252,11 @@
       "image",
       "video"
     ],
-    "maxOutputTokens": 65536,
+    "maxOutputTokens": 1048576,
     "cost": {
-      "inputPerMillion": 0.29,
+      "inputPerMillion": 0.3,
       "outputPerMillion": 1.2,
-      "cacheReadPerMillion": 0.039
+      "cacheReadPerMillion": 0.04
     },
     "effort": {
       "low": "low",
@@ -4842,9 +4822,8 @@
     ],
     "maxOutputTokens": 16384,
     "cost": {
-      "inputPerMillion": 0.14,
-      "outputPerMillion": 0.8,
-      "cacheReadPerMillion": 0.05
+      "inputPerMillion": 0.09,
+      "outputPerMillion": 0.55
     }
   },
   {
@@ -4953,8 +4932,8 @@
     ],
     "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.15,
-      "outputPerMillion": 0.6
+      "inputPerMillion": 0.07,
+      "outputPerMillion": 0.28
     }
   },
   {
@@ -5654,9 +5633,8 @@
     ],
     "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.06,
-      "outputPerMillion": 0.36,
-      "cacheReadPerMillion": 0.003
+      "inputPerMillion": 0.02,
+      "outputPerMillion": 0.15
     },
     "effort": {
       "off": "none",
@@ -6006,7 +5984,7 @@
       "image",
       "video"
     ],
-    "maxOutputTokens": 64000,
+    "maxOutputTokens": 65536,
     "cost": {
       "inputPerMillion": 1,
       "outputPerMillion": 2.7,
@@ -7134,11 +7112,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 943718,
+    "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.02,
-      "outputPerMillion": 0.1,
-      "cacheReadPerMillion": 0.018
+      "inputPerMillion": 0.015,
+      "outputPerMillion": 0.06,
+      "cacheReadPerMillion": 0.0003
     },
     "effort": {
       "off": "none",
