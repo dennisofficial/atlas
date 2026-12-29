@@ -6,7 +6,6 @@ import type { CredentialAvailabilityPort } from './credential-availability.port'
 import type { CredentialPort } from './credential.port'
 import type { DecisionPort } from './decision.port'
 import type { EventLogPort } from './event-log.port'
-import type { ExecutionLocationSinkPort } from './execution-location-sink.port'
 import type { FileSystemPort } from './filesystem.port'
 import type { IdPort } from './id.port'
 import type { JudgePort } from './judge.port'
@@ -66,9 +65,6 @@ export interface PortRegistryEntries {
   readonly ClassifierPort: PortRegistryEntry<ClassifierPort> & { readonly transport: 'none' }
   readonly JudgePort: PortRegistryEntry<JudgePort> & { readonly transport: 'none' }
   readonly NoticePort: PortRegistryEntry<NoticePort> & { readonly transport: 'none' }
-  readonly ExecutionLocationSinkPort: PortRegistryEntry<ExecutionLocationSinkPort> & {
-    readonly transport: 'none'
-  }
   readonly ThreadReadCursorPort: PortRegistryEntry<ThreadReadCursorPort> & {
     readonly transport: 'none'
   }
