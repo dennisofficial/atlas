@@ -65,7 +65,8 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   carries its `streamId` and ends that stream.
 - `podCallReplySchema`, `PodCallReply`, `EPodCallFailure`: the answer. A `failed` answer with
   `EPodCallFailure.Fenced` means the host that answered lost the session, so the caller routes the
-  request again.
+  request again. `EPodCallFailure.TimedOut` means that no answer came in time, from the host or from
+  its pod, and the caller also routes an `invoke` again. `message` is display text only.
 - `podStreamFrameSchema`, `PodStreamFrame`: an event, or a close with its reason, on a followed
   stream. `podReadySchema`, `PodReady`: the message that the host publishes when it holds the pod.
 - `ELiveOpFailure`, `liveOpFailureSchema`, `CP_POD_OPS`, `EPodNotReady`: why the API cannot reach

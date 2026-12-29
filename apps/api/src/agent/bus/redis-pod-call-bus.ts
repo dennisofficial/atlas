@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto'
 
+import { messageOf } from '@dltech/atlas-core'
 import type { PodCallBus } from '@dltech/atlas-host'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 import {
+  EPodCallFailure,
   POD_CALL_REQUEST_CHANNEL,
   POD_READY_CHANNEL,
   podCallReplyChannel,
@@ -21,9 +23,6 @@ import type { Redis } from 'ioredis'
 import { podCallClientsOf, type PodCallClients } from './pod-call-redis'
 
 const STREAM_CHANNEL_PREFIX = podStreamChannel('')
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 export const createRedisPodCallBus = (args: {
   url: string
@@ -182,6 +181,7 @@ export const createRedisPodCallBus = (args: {
             finish({
               state: 'failed',
               message: `${data.kind} timed out after ${timeoutMs}ms`,
+              reason: EPodCallFailure.TimedOut,
             }),
           timeoutMs,
         )

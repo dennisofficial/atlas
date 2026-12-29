@@ -12,7 +12,7 @@ import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
 import { FencedError } from '../../calls/errors'
 import type { HolderDemand } from '../holder-demand'
-import type { PodCalls } from '../pod-calls'
+import { PodCallTimeoutError, type PodCalls } from '../pod-calls'
 import type { PodCallBus } from '../pod-call-port'
 import type { HostTimers } from '../ports'
 
@@ -235,7 +235,17 @@ export class PodCallResponder {
   }
 }
 
-const failureOf = (error: unknown): PodCallReplyOutcome =>
-  error instanceof FencedError
-    ? { state: 'failed', message: error.message, reason: EPodCallFailure.Fenced }
-    : { state: 'failed', message: messageOf(error) }
+const failureReasonOf = (error: unknown): EPodCallFailure | undefined => {
+  if (error instanceof FencedError) return EPodCallFailure.Fenced
+  if (error instanceof PodCallTimeoutError) return EPodCallFailure.TimedOut
+  return undefined
+}
+
+const failureOf = (error: unknown): PodCallReplyOutcome => {
+  const reason = failureReasonOf(error)
+  return {
+    state: 'failed',
+    message: messageOf(error),
+    ...(reason === undefined ? {} : { reason }),
+  }
+}

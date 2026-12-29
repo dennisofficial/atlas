@@ -1,11 +1,12 @@
 import { ECallStatus, type CallResult } from '@dltech/atlas-protocol'
 
 import { HolderDemand } from '../../holder-demand'
+import type { PodCallBus } from '../../pod-call-port'
 import { PodCalls } from '../../pod-calls'
 import type { SessionRuntime } from '../../ports'
 import { FakeBus, FakeClock } from '../../__tests__/rig-fakes'
 import { PodRouter } from '../pod-router'
-import { FakePodCallBus, fakePlaneOf } from './pod-route-fakes'
+import type { fakePlaneOf } from './pod-route-fakes'
 
 export const SESSION = 'ses_route'
 
@@ -26,13 +27,14 @@ export const runtimeOf = (args: { invoke: () => Promise<unknown> }): SessionRunt
 
 export type RouterRigArgs = {
   plane: ReturnType<typeof fakePlaneOf>
-  bus?: FakePodCallBus | undefined
+  bus?: PodCallBus | undefined
   runtime?: SessionRuntime | undefined
   holds?: boolean | undefined
   draining?: boolean | undefined
   hostId?: number | undefined
   clock?: FakeClock | undefined
   holderWaitMs?: number | undefined
+  callTimeoutMs?: number | undefined
 }
 
 export const makeRouter = (
@@ -60,6 +62,7 @@ export const makeRouter = (
     holds: () => args.holds === true,
     timers: clock,
     ...(args.holderWaitMs === undefined ? {} : { holderWaitMs: args.holderWaitMs }),
+    ...(args.callTimeoutMs === undefined ? {} : { callTimeoutMs: args.callTimeoutMs }),
   })
   return { router, demand, clock }
 }

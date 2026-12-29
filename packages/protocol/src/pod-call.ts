@@ -26,6 +26,7 @@ export enum EPodCallKind {
 
 export enum EPodCallFailure {
   Fenced = 'fenced',
+  TimedOut = 'timed-out',
 }
 
 const addressShape = {
@@ -67,7 +68,7 @@ export const podCallReplyOutcomeSchema = z.discriminatedUnion('state', [
   z.strictObject({
     state: z.literal('failed'),
     message: z.string(),
-    reason: z.literal(EPodCallFailure.Fenced).optional(),
+    reason: z.enum(EPodCallFailure).optional(),
   }),
 ])
 
