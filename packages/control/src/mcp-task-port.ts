@@ -18,8 +18,8 @@ export type McpTaskRow = {
   discover: JsonValue | null
   status: EMcpTaskStatus
   statusMessage: string | null
-  link: McpTaskLink | null
-  linkAnswer: McpTaskLinkAnswer | null
+  links: McpTaskLink[]
+  linkAnswers: McpTaskLinkAnswer[]
   startedAt: string
   pollIntervalMs: number
   nextPollAt: string
@@ -34,8 +34,8 @@ export type McpTaskRow = {
 export type McpTaskDraft = Omit<
   McpTaskRow,
   | 'id'
-  | 'link'
-  | 'linkAnswer'
+  | 'links'
+  | 'linkAnswers'
   | 'leaseOwner'
   | 'leaseUntil'
   | 'unknownSince'
@@ -49,8 +49,8 @@ export type McpTaskUpdate = {
   leaseOwner: string
   status?: EMcpTaskStatus | undefined
   statusMessage?: string | null | undefined
-  link?: McpTaskLink | undefined
-  linkAnswer?: McpTaskLinkAnswer | undefined
+  links?: McpTaskLink[] | undefined
+  sentLinkKeys?: readonly string[] | undefined
   pollIntervalMs?: number | undefined
   nextPollAt?: string | undefined
   claimedPollAt?: string | undefined

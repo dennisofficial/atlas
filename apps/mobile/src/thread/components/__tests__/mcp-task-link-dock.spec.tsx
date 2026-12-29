@@ -40,7 +40,7 @@ const task: SessionMcpTask = {
   tool: 'create_node',
   status: EMcpTaskStatus.InputRequired,
   startedAt: '2026-12-28T10:00:00.000Z',
-  link,
+  links: [link],
 }
 const answer = { sessionId: 'ses_1', taskId: task.id, key: link.key }
 const openLabel = 'Open page, PostHog'
@@ -107,11 +107,11 @@ describe('McpTaskLinkDock and useMcpTaskLink', () => {
     await act(async () => browser.resolve(true))
     expect(mutate).toHaveBeenCalledWith({ ...answer, action: EMcpTaskLinkAction.Accept })
     expect(dock.button(openLabel).disabled).toBe(false)
-    await dock.render([{ ...task, link: { ...link, opened: true } }])
+    await dock.render([{ ...task, links: [{ ...link, opened: true }] }])
     expect(dock.host.textContent).toContain(MCP_TASK_LINK_OPENED)
     await dock.press('Open again, PostHog')
     expect(openURL).toHaveBeenCalledTimes(2)
-    await dock.render([{ ...task, link: undefined }])
+    await dock.render([{ ...task, links: undefined }])
     expect(dock.host.childElementCount).toBe(0)
     await dock.unmount()
   })
@@ -164,7 +164,7 @@ describe('McpTaskLinkDock and useMcpTaskLink', () => {
     expect(dock.button('Open page, Linear').disabled).toBe(false)
     await act(async () => pending.resolve({ answered: true }))
     expect(dock.button(openLabel).disabled).toBe(true)
-    await dock.render([{ ...task, link: { ...link, key: 'confirm_2' } }])
+    await dock.render([{ ...task, links: [{ ...link, key: 'confirm_2' }] }])
     expect(dock.button(openLabel).disabled).toBe(false)
     await dock.unmount()
   })

@@ -45,12 +45,15 @@ describe('one check of a task that waits for a page', () => {
           ...task,
           status: EMcpTaskStatus.InputRequired,
           statusMessage: 'Waiting for approval',
-          link: LINK,
+          links: [LINK],
         },
         deps,
       })
 
-      expect(harness.updates[0]).toMatchObject({ status: EMcpTaskStatus.InputRequired, link: LINK })
+      expect(harness.updates[0]).toMatchObject({
+        status: EMcpTaskStatus.InputRequired,
+        links: [LINK],
+      })
       expect(harness.announced).toEqual(['session-1'])
       expect(noticed).toEqual([APPROVAL_KEY])
       expect(harness.finished).toEqual([])
@@ -70,9 +73,10 @@ describe('one check of a task that waits for a page', () => {
   it('never sends an answer twice, nor one that belongs to an earlier link', async () => {
     await withServer(async ({ server, harness, task }) => {
       const accept = { key: APPROVAL_KEY, action: EMcpTaskLinkAction.Accept, sent: true }
-      await checkOf({ task: { ...task, link: LINK, linkAnswer: accept }, deps: harness.deps })
+      const waiting = { ...task, status: EMcpTaskStatus.InputRequired, links: [LINK] }
+      await checkOf({ task: { ...waiting, linkAnswers: [accept] }, deps: harness.deps })
       await checkOf({
-        task: { ...task, link: LINK, linkAnswer: { ...accept, key: 'earlier', sent: false } },
+        task: { ...waiting, linkAnswers: [{ ...accept, key: 'earlier', sent: false }] },
         deps: harness.deps,
       })
       expect(server.sent).toEqual([])

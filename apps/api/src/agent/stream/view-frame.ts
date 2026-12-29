@@ -3,6 +3,7 @@ import {
   type SessionMcpTask,
   type SessionStatusOutput,
   type SessionViewOutput,
+  STREAM_MCP_TASK_LINK_VERSION,
   STREAM_MCP_TASK_LINKS_VERSION,
   STREAM_MCP_TASKS_VERSION,
   STREAM_SESSION_VIEW_VERSION,
@@ -14,10 +15,17 @@ type ViewFrame = Extract<StreamServerMessage, { type: 'view' }>
 const legacyStatusOf = (status: SessionStatusOutput): SessionStatusOutput =>
   status.state === ESessionStatus.StartFailed ? { ...status, state: ESessionStatus.Failed } : status
 
-const linkInWordsOf = ({ link, ...task }: SessionMcpTask): SessionMcpTask => {
-  if (link === undefined) return task
-  const message = link.message.includes(link.url) ? link.message : `${link.message} ${link.url}`
-  return { ...task, statusMessage: message.trim() }
+const oneLinkOf = ({ links = [], ...task }: SessionMcpTask): SessionMcpTask => {
+  const link = links.find((held) => !held.opened) ?? links[0]
+  return link === undefined ? task : { ...task, link }
+}
+
+const linksInWordsOf = ({ links, ...task }: SessionMcpTask): SessionMcpTask => {
+  if (links === undefined) return task
+  const words = links.map(({ message, url }) =>
+    message.includes(url) ? message : `${message} ${url}`.trim(),
+  )
+  return { ...task, statusMessage: words.join('\n') }
 }
 
 const readableViewOf = (args: {
@@ -27,7 +35,8 @@ const readableViewOf = (args: {
   if (args.protocolVersion >= STREAM_MCP_TASK_LINKS_VERSION) return args.view
   const { mcpTasks, ...view } = args.view
   if (args.protocolVersion < STREAM_MCP_TASKS_VERSION || mcpTasks === undefined) return view
-  return { ...view, mcpTasks: mcpTasks.map(linkInWordsOf) }
+  const readable = args.protocolVersion >= STREAM_MCP_TASK_LINK_VERSION ? oneLinkOf : linksInWordsOf
+  return { ...view, mcpTasks: mcpTasks.map(readable) }
 }
 
 export const viewFrameOf = (args: {

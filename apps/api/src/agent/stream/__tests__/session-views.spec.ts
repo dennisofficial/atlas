@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 
-import { EMcpTaskStatus, ESessionStatus } from '@dltech/atlas-core'
+import { EMcpTaskLinkAction, EMcpTaskStatus, ESessionStatus } from '@dltech/atlas-core'
 import { parseServerMessage } from '@dltech/atlas-protocol'
 
 import { VIEW_COALESCE_MS } from '../session-views'
@@ -198,7 +198,7 @@ describe('session view', () => {
     expect(keysOf('installed')).not.toContain('mcpTasks')
   })
 
-  it('puts the link in the message for a client that cannot show it', async () => {
+  it('gives an installed client the links in the form it can read', async () => {
     await rig.seed({ events: 1 })
     const { task } = await rig.plane.startMcpTask({
       sessionId: SESSION,
@@ -217,16 +217,33 @@ describe('session view', () => {
       id: task.id,
       leaseOwner: 'a',
       status: EMcpTaskStatus.InputRequired,
-      link: { key: 'approval', url, message: 'Approve the node' },
+      links: [
+        { key: 'approval', url, message: 'Approve the node' },
+        { key: 'sign-in', url, message: 'Sign in' },
+      ],
     })
-    await rig.subscribe({ session: rig.open('user-a', 6), id: 'new' })
+    await rig.plane.answerMcpTaskLink({
+      sessionId: SESSION,
+      taskId: task.id,
+      key: 'approval',
+      action: EMcpTaskLinkAction.Accept,
+    })
+    await rig.subscribe({ session: rig.open('user-a', 7), id: 'new' })
+    await rig.subscribe({ session: rig.open('user-a', 6), id: 'one-link' })
     await rig.subscribe({ session: rig.open('user-a', 5), id: 'installed' })
     await rig.settled()
     const taskOf = (id: string) => views().findLast((frame) => frame.id === id)?.value.mcpTasks?.[0]
 
-    expect(taskOf('new')?.link).toMatchObject({ url, opened: false })
+    expect(taskOf('new')?.links).toMatchObject([
+      { key: 'approval', opened: true },
+      { key: 'sign-in', opened: false },
+    ])
+    expect(taskOf('new')).not.toHaveProperty('link')
+    expect(taskOf('one-link')?.link).toMatchObject({ key: 'sign-in', url, opened: false })
+    expect(taskOf('one-link')).not.toHaveProperty('links')
     expect(taskOf('installed')).not.toHaveProperty('link')
-    expect(taskOf('installed')?.statusMessage).toBe(`Approve the node ${url}`)
+    expect(taskOf('installed')).not.toHaveProperty('links')
+    expect(taskOf('installed')?.statusMessage).toBe(`Approve the node ${url}\nSign in ${url}`)
   })
 
   const prompts = () =>

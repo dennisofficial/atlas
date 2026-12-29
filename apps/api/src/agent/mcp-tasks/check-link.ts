@@ -3,11 +3,14 @@ import { MCP_TASK_CHECK_TIMEOUT_MS, modernAnswerOf } from '@dltech/atlas-plugin-
 
 import { warnOf, writeOf, type Check } from './check-write'
 
-export const sendLinkAnswerOf = async (check: Check): Promise<void> => {
+export const sendLinkAnswersOf = async (check: Check): Promise<void> => {
   const { task } = check
   if (task.status !== EMcpTaskStatus.InputRequired) return
-  const answer = mcpTaskLinkAnswerOf({ link: task.link, answer: task.linkAnswer })
-  if (answer === undefined || answer.sent) return
+  const answers = task.links.flatMap(({ key }) => {
+    const answer = mcpTaskLinkAnswerOf({ key, answers: task.linkAnswers })
+    return answer === undefined || answer.sent ? [] : [answer]
+  })
+  if (answers.length === 0) return
   try {
     await modernAnswerOf({
       server: task.server,
@@ -16,15 +19,18 @@ export const sendLinkAnswerOf = async (check: Check): Promise<void> => {
       token: check.token,
       discover: task.discover ?? undefined,
       taskId: task.serverTaskId,
-      key: answer.key,
-      action: answer.action,
+      answers,
       timeoutMs: MCP_TASK_CHECK_TIMEOUT_MS,
     })
   } catch (error) {
     warnOf({ check, message: `answering '${task.serverTaskId}' failed: ${messageOf(error)}` })
     return
   }
-  await writeOf({ check, announce: false, update: { linkAnswer: { ...answer, sent: true } } })
+  await writeOf({
+    check,
+    announce: false,
+    update: { sentLinkKeys: answers.map((answer) => answer.key) },
+  })
 }
 
 export const noticeLinkOf = async (args: { check: Check; key: string }): Promise<void> => {

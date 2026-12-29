@@ -5,8 +5,9 @@ import { decideMcpTaskCheck, EMcpTaskEndReason, EMcpTaskOutcome, EMcpTaskStatus 
 import {
   EMcpTaskLinkAction,
   MCP_TASK_LINK_MESSAGE_LIMIT,
-  mcpTaskLinkOf,
-  openMcpTaskLinkOf,
+  MCP_TASK_LINKS_LIMIT,
+  mcpTaskLinksOf,
+  openMcpTaskLinksOf,
   statusWithOpenLink,
 } from '../task-link'
 
@@ -20,9 +21,12 @@ const linkRequest = (over: Record<string, unknown> = {}) => ({
 
 const LINK = { key: 'approval', url: PAGE, message: 'Approve the new node' }
 
-describe('reading the link an MCP task asks for', () => {
-  it('reads the key, the page and the message', () => {
-    expect(mcpTaskLinkOf({ approval: linkRequest() })).toEqual(LINK)
+describe('reading the links an MCP task asks for', () => {
+  it('reads the key, the page and the message of each', () => {
+    expect(mcpTaskLinksOf({ approval: linkRequest() })).toEqual([LINK])
+    expect(
+      mcpTaskLinksOf({ approval: linkRequest(), second: linkRequest({ message: 'Sign in' }) }),
+    ).toEqual([LINK, { ...LINK, key: 'second', message: 'Sign in' }])
   })
 
   it.each([
@@ -34,22 +38,34 @@ describe('reading the link an MCP task asks for', () => {
     ['a page that hides its host', { approval: linkRequest({ url: 'https://bank.com@evil.io/' }) }],
     ['a broken page', { approval: linkRequest({ url: 'not a url' }) }],
     ['a link beside a form', { approval: linkRequest(), form: linkRequest({ mode: 'form' }) }],
-    ['two links at once', { first: linkRequest(), second: linkRequest() }],
+    [
+      'a link beside a page without https',
+      { approval: linkRequest(), second: linkRequest({ url: 'http://hosts.example.com/go' }) },
+    ],
+    [
+      'more links than anyone can answer',
+      Object.fromEntries(
+        Array.from({ length: MCP_TASK_LINKS_LIMIT + 1 }, (_, index) => [
+          `link-${index}`,
+          linkRequest(),
+        ]),
+      ),
+    ],
     ['no request', {}],
     ['nothing', undefined],
   ])('refuses %s', (_name, inputRequests) => {
-    expect(mcpTaskLinkOf(inputRequests)).toBeUndefined()
+    expect(mcpTaskLinksOf(inputRequests)).toBeUndefined()
   })
 
   it('shows a lookalike host in its plain form', () => {
-    expect(mcpTaskLinkOf({ a: linkRequest({ url: 'https://аpple.com/' }) })?.url).toBe(
+    expect(mcpTaskLinksOf({ a: linkRequest({ url: 'https://аpple.com/' }) })?.[0]?.url).toBe(
       'https://xn--pple-43d.com/',
     )
   })
 
   it('cuts a very long message', () => {
     const message = 'x'.repeat(MCP_TASK_LINK_MESSAGE_LIMIT + 1)
-    expect(mcpTaskLinkOf({ a: linkRequest({ message }) })?.message).toHaveLength(
+    expect(mcpTaskLinksOf({ a: linkRequest({ message }) })?.[0]?.message).toHaveLength(
       MCP_TASK_LINK_MESSAGE_LIMIT,
     )
   })
@@ -76,7 +92,7 @@ describe('checking a task that waits for a link', () => {
       kind: 'wait',
       pollIntervalMs: 10_000,
       statusMessage: 'Waiting for approval',
-      link: LINK,
+      links: [LINK],
     })
   })
 
@@ -109,7 +125,20 @@ describe('deciding whether the operator still has a link to answer', () => {
     ],
     ['the task works again', EMcpTaskStatus.Working, null, false],
   ])('when %s', (_name, status, answer, open) => {
-    expect(openMcpTaskLinkOf({ status, link: LINK, answer }) !== undefined).toBe(open)
+    expect(
+      openMcpTaskLinksOf({ status, links: [LINK], linkAnswers: answer === null ? [] : [answer] }),
+    ).toEqual(open ? [LINK] : [])
+  })
+
+  it('keeps the other links open when one is declined', () => {
+    const second = { ...LINK, key: 'second' }
+    expect(
+      openMcpTaskLinksOf({
+        status: EMcpTaskStatus.InputRequired,
+        links: [LINK, second],
+        linkAnswers: [answered(EMcpTaskLinkAction.Decline)],
+      }),
+    ).toEqual([second])
   })
 })
 

@@ -54,10 +54,14 @@ export const modernCancelOf = async (args: TaskRequest): Promise<void> =>
   })
 
 export const modernAnswerOf = async (
-  args: TaskRequest & { key: string; action: EMcpTaskLinkAction },
+  args: TaskRequest & { answers: readonly { key: string; action: EMcpTaskLinkAction }[] },
 ): Promise<void> =>
   await onTaskOf({
     request: args,
     run: async ({ tasks, options }) =>
-      await tasks.update(args.taskId, { [args.key]: { action: args.action } }, options),
+      await tasks.update(
+        args.taskId,
+        Object.fromEntries(args.answers.map(({ key, action }) => [key, { action }])),
+        options,
+      ),
   })

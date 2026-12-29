@@ -75,16 +75,12 @@ export const mcpTaskLinkCardsOf = (
   [...(tasks ?? [])]
     .sort((left, right) => left.startedAt.localeCompare(right.startedAt))
     .flatMap((task) =>
-      task.link === undefined
-        ? []
-        : [
-            {
-              taskId: task.id,
-              server: mcpServerTitleOf(task.server),
-              tool: task.tool,
-              ...task.link,
-            },
-          ],
+      (task.links ?? []).map((link) => ({
+        taskId: task.id,
+        server: mcpServerTitleOf(task.server),
+        tool: task.tool,
+        ...link,
+      })),
     )
 
 export const mcpTaskLinkCardKeyOf = (card: McpTaskLinkCard): string => `${card.taskId}:${card.key}`

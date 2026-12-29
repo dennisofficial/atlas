@@ -7,7 +7,7 @@ import {
   inboxEventPayloadOf,
   jsonValueSchema,
   mcpTaskLinkAnswerOf,
-  openMcpTaskLinkOf,
+  openMcpTaskLinksOf,
   toThreadId,
   type JsonValue,
 } from '@dltech/atlas-core'
@@ -148,8 +148,9 @@ export const answerMcpTaskLinkIn = async (args: {
   await args.tx.lockSession(args.session.sessionId)
   const task = await args.tx.readMcpTask({ id: args.taskId })
   if (task === undefined || task.sessionId !== args.session.sessionId) return { answered: false }
-  if (task.endedAt !== null || openLinkOf(task)?.key !== args.key) return { answered: false }
-  if (mcpTaskLinkAnswerOf({ link: task.link, answer: task.linkAnswer }) !== undefined) {
+  if (task.endedAt !== null || !openMcpTaskLinksOf(task).some((link) => link.key === args.key))
+    return { answered: false }
+  if (mcpTaskLinkAnswerOf({ key: args.key, answers: task.linkAnswers }) !== undefined) {
     if (args.action === EMcpTaskLinkAction.Accept) return { answered: true }
     return { answered: (await stopMcpTaskIn(args)).stopped }
   }
@@ -175,14 +176,13 @@ export const endOpenMcpTasksIn = async (args: {
   return ended.length
 }
 
-const openLinkOf = (row: McpTaskRow) =>
-  openMcpTaskLinkOf({ status: row.status, link: row.link, answer: row.linkAnswer })
-
-const linkViewOf = (row: McpTaskRow): Pick<SessionMcpTask, 'link'> => {
-  const link = openLinkOf(row)
-  if (link === undefined) return {}
-  const opened = mcpTaskLinkAnswerOf({ link, answer: row.linkAnswer }) !== undefined
-  return { link: { ...link, host: new URL(link.url).host, opened } }
+const linksViewOf = (row: McpTaskRow): Pick<SessionMcpTask, 'links'> => {
+  const links = openMcpTaskLinksOf(row).map((link) => ({
+    ...link,
+    host: new URL(link.url).host,
+    opened: mcpTaskLinkAnswerOf({ key: link.key, answers: row.linkAnswers }) !== undefined,
+  }))
+  return links.length === 0 ? {} : { links }
 }
 
 export const mcpTasksOf = async (args: {
@@ -199,6 +199,6 @@ export const mcpTasksOf = async (args: {
     status: row.status,
     ...(row.statusMessage === null ? {} : { statusMessage: row.statusMessage }),
     startedAt: row.startedAt,
-    ...linkViewOf(row),
+    ...linksViewOf(row),
   }))
 }

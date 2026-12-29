@@ -20,7 +20,7 @@ import { EMcpToken } from '@dltech/atlas-plugin-sdk'
 
 import { sameServerUrl } from '../mcp-oauth/seal'
 import { cancelledStoppedOf, cancelOf, serverGoneOf } from './check-cancel'
-import { noticeLinkOf, sendLinkAnswerOf } from './check-link'
+import { noticeLinkOf, sendLinkAnswersOf } from './check-link'
 import {
   deferOf,
   finishOf,
@@ -107,7 +107,7 @@ export const checkMcpTask = async (args: {
     return
   }
 
-  await sendLinkAnswerOf(check)
+  await sendLinkAnswersOf(check)
 
   let answer: McpTaskAnswer | undefined
   try {
@@ -162,8 +162,8 @@ export const checkMcpTask = async (args: {
     statusMessage: decision.statusMessage,
     pollIntervalMs: decision.pollIntervalMs,
     unknownSince,
-    link: decision.link,
+    links: decision.links,
   })
-  if (written && decision.link !== undefined && decision.link.key !== task.link?.key)
-    await noticeLinkOf({ check, key: decision.link.key })
+  const fresh = decision.links?.find((link) => !task.links.some((held) => held.key === link.key))
+  if (written && fresh !== undefined) await noticeLinkOf({ check, key: fresh.key })
 }

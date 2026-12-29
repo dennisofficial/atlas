@@ -70,28 +70,33 @@ The single writer and the replica are in the `docs/architecture.md` §6 table.
 
 ## A task that asks for a page
 
-A server may answer `tasks/get` with `input_required` and a URL elicitation: the operator must open an
-`https` page, for example to approve a change. Atlas shows the link and keeps following the task.
-- **What counts as a link.** `mcpTaskLinkOf` accepts exactly one `elicitation/create` with `mode: 'url'`
-  and an `https` URL without a user name or password. Any other request, or more than one at once, makes
-  the whole task fail as before, because the task cannot finish without it. Forms are not supported.
-- **The row.** `McpTask.link` holds the key, URL and message. `McpTask.linkAnswer` holds the key, the
-  action and whether the server has it. A key is answered once: the server may keep the task on
-  `input_required` with the same key after `accept`, and the poller does not answer or notify again.
-- **The answer.** `sessions.answerMcpTask` is owner-checked, saves the answer and rings the poller,
-  which sends `tasks/update` before its next `tasks/get`. An answer that arrives during a check is
-  sent right after it (`claimedPollAt`). A failed send is tried again at each check.
+A server may answer `tasks/get` with `input_required` and one or more URL elicitations: the operator must
+open `https` pages, for example to approve a change. Atlas shows the links and keeps following the task.
+- **What counts as a link.** `mcpTaskLinksOf` accepts up to 16 (`MCP_TASK_LINKS_LIMIT`)
+  `elicitation/create` requests with `mode: 'url'` and an `https` URL without a user name or password.
+  One request that Atlas cannot serve, or more than the limit, makes the whole task fail as before,
+  because the task cannot finish without it. Forms are not supported.
+- **The row.** `McpTask.link` holds the list of links the server waits for: key, URL and message.
+  `McpTask.linkAnswer` holds every answer of the task: key, action and whether the server has it. The
+  operator adds an answer and the poller marks one as sent, each under the row lock, so neither loses
+  the write of the other. A key is answered once: the server may keep the task on `input_required` with
+  the same key after `accept`, and the poller does not answer or notify again.
+- **The answer.** `sessions.answerMcpTask` is owner-checked, saves the answer to one key and rings the
+  poller, which sends all unsent answers in one `tasks/update` before its next `tasks/get`. An answer
+  that arrives during a check is sent right after it (`claimedPollAt`). A failed send is tried again at
+  each check.
   `accept` means that the operator opened the page. A decline after an `accept` ends the task as
   `stopped` with a `tasks/cancel`, because the key is already answered. No agent tool reaches this.
-- **What the operator sees.** A card above the composer on web, Mac, iOS and the TUI: the server, the
+- **What the operator sees.** One card per link above the composer on web, Mac, iOS and the TUI: the server, the
   tool, the message as plain text, the host, the full URL, Open and Decline. The card stays after a
   click and goes when the task moves on. The operator's own browser opens the page. Atlas never
   fetches it.
 - **Needs you.** An idle session with an open link has the status `waiting-for-operator`
-  (`statusWithOpenLink`), in the list and in the session. The first check that finds a link sends one
+  (`statusWithOpenLink`), in the list and in the session. The first check that finds a new link sends one
   `waiting-for-you` notification.
-- **An installed client older than `STREAM_MCP_TASK_LINKS_VERSION`** gets the message and the URL as
-  the status message of the task in its details panel.
+- **An installed client.** Before `STREAM_MCP_TASK_LINKS_VERSION` a client gets one link at a time in
+  `link`, the first one that was not opened. Before `STREAM_MCP_TASK_LINK_VERSION` it gets the messages
+  and the URLs as the status message of the task in its details panel.
 - **What Atlas declares.** `tools/call` from a main thread and each `tasks/*` request declare
   `elicitation.url`, never `elicitation.form`. A server may then ask inside the call instead of in a
   task (`input_required` on `tools/call`). Atlas cannot follow that, so it calls again without the
