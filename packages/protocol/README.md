@@ -47,8 +47,8 @@ when it has run that long and `outputLimitBytes` caps the combined stdout and st
 `changes.*`, `git.*`, `mcp.*`, `metrics.*`, `oom.*`, `previews.*`, `services.*`, `shells.*`, `terminal.*`, `watch.*`.
 `metrics.sample` events carry `podSampleSchema`: CPU, memory and OOM counters, plus the `/atlas` disk bytes and the optional inode figures `diskUsedInodes` and `diskInodeLimit`, and `diskFullAt` (epoch ms of the daemon's last ENOSPC write).
 
-`fetchToFile` keeps a file that is already at its path and fetches nothing. Otherwise it writes the url
-to a temporary file beside the path, checks the size and renames. A failed fetch leaves no file.
+`fetchToFile` keeps a file that is already at its path and fetches nothing. Otherwise it writes the
+response to a temporary file beside the path, checks the size and renames. A failed fetch leaves no file.
 
 `writeFile` with `atomic: true` stages `.atlas-<hex>.tmp` beside the path, renames it onto the path and
 removes the staged file when the write or the rename fails.

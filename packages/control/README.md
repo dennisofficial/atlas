@@ -92,7 +92,7 @@ a thread's event log.
 - `readTailBase({ sessionId, threadId, tailFrom })`: the `TailBase` of a catch-up frame. It includes each open call and never reads the body of a call that finished before the last resumable turn.
 - `sessionViewKey()`: the `sessionViewKeyOf` of the plugin views that this plane folds. A stored `SessionView` row seeds a fold only when its `foldKey` matches. A null or another key is stale, and the next read catches that one session up. Digest listings can display its last readable core projection while repair runs, but never fold from it. Every plane that reads session views needs the same `pluginViews`, or the planes rewrite each other's rows.
 - `SessionViewRow` has `foldKey: string | null` and no `version`.
-- `readDigestViews({ sessionIds, threadIds })` and the mark-read snapshot serve each view's last readable core projection: `state` with `pluginViews` emptied, which the digest reads and never folds. A row is served that way only while its `digestAt` equals its `updatedAt`; a row an older writer touched, or one written before the columns existed, serves the full `state`.
+- `tx.readDigestViews({ sessionIds, threadIds })` and the mark-read snapshot serve each view's last readable core projection: `state` with `pluginViews` emptied, which the digest reads and never folds. A row is served that way only while its `digestAt` equals its `updatedAt`; a row an older writer touched, or one written before the columns existed, serves the full `state`.
 - `pricedView({ at, value, compute? })`: the priced `SessionViewOutput` of a control session value.
 
 ### Read the operator messages
