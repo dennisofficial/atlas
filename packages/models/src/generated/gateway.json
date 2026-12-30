@@ -3406,12 +3406,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 1048576,
+    "maxOutputTokens": 943718,
     "cost": {
       "inputPerMillion": 0.3,
       "outputPerMillion": 1.2,
-      "cacheReadPerMillion": 0.006,
-      "cacheWritePerMillion": 0.3
+      "cacheReadPerMillion": 0.006
     },
     "effort": {
       "low": "low",
