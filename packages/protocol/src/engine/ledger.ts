@@ -9,7 +9,7 @@ import {
 
 import { EDaemonErrorKind, ERunState } from '../frames'
 import { abortAllOf, cancelOf, ScopeCancels, type ScopeCancelOutcome } from './cancel-ops'
-import type { CallResult, DaemonEvent, OpName } from '../ops'
+import { isReadOnlyOp, type CallResult, type DaemonEvent, type OpName } from '../ops'
 import { type CallRetention } from './call-retention'
 import { ECallJournalState, type CallJournal, type CallStore } from './call-store'
 import { CallAges, evictDue } from './evictions'
@@ -19,6 +19,7 @@ import { LiveCall, answerFor, discardJournal, readJournal } from './live-call'
 import { adoptCall, spawnCall, type CallRunArgs, type LiveCallPort } from './live-calls'
 import { type LedgerOutcome, refused, staleEpoch, unknownKey } from './outcomes'
 import { expiredRecordResult } from './results'
+import { RoutedCallStore } from './routed-call-store'
 import { RunArrivals } from './run-arrivals'
 import { windowOf } from './window'
 
@@ -38,6 +39,7 @@ export type CallLedgerArgs = {
 
 export class CallLedger {
   private readonly bootId: string
+  private readonly store: CallStore
   private readonly states = new Map<string, ECallState>()
   private readonly ages: CallAges
   private readonly lock = new KeyLock()
@@ -50,11 +52,12 @@ export class CallLedger {
 
   constructor(private readonly args: CallLedgerArgs) {
     this.bootId = args.bootId
+    this.store = new RoutedCallStore(args.store)
     this.ages = new CallAges({ retention: args.retention, now: args.now })
   }
 
   async open(): Promise<void> {
-    void this.args.store
+    void this.store
       .prune({ isLive: (key) => this.isLive(key) })
       .catch((error: unknown) => this.args.onFault({ error }))
   }
@@ -91,7 +94,7 @@ export class CallLedger {
         answerFor({
           state: this.window(args.key),
           key: args.key,
-          store: this.args.store,
+          store: this.store,
           onFault: this.args.onFault,
         }),
     })
@@ -173,7 +176,8 @@ export class CallLedger {
       input: { type: 'run', key: args.key, dispatched: true, epoch: args.epoch },
     })
     if (stepped.effects.errors.includes(ECallError.StaleEpoch)) return staleEpoch(args.epoch)
-    if (this.ages.isExpired(args.key)) return this.refuseExpired(args)
+    const readOnly = isReadOnlyOp(args.op.op)
+    if (this.ages.isExpired(args.key) && !readOnly) return this.refuseExpired(args)
     const spawns = stepped.effects.spawned.includes(args.key)
     if (spawns) {
       let stored: CallJournal | undefined
@@ -185,6 +189,7 @@ export class CallLedger {
           message: `the journal of ${args.key} could not be read`,
         })
       }
+      if (readOnly && stored?.state === ECallJournalState.Running) stored = undefined
       if (this.epoch > args.epoch) return staleEpoch(args.epoch)
       if (stored !== undefined) {
         this.commit(stepped, args.key)
@@ -210,7 +215,7 @@ export class CallLedger {
 
   private liveCalls(): LiveCallPort {
     return {
-      store: this.args.store,
+      store: this.store,
       lock: this.lock,
       calls: this.calls,
       ops: this.args.ops,
@@ -249,7 +254,7 @@ export class CallLedger {
       calls: this.calls,
       states: this.states,
       pending: this.pending,
-      store: this.args.store,
+      store: this.store,
       onFault: (args) => this.args.onFault(args),
     })
   }
@@ -283,10 +288,10 @@ export class CallLedger {
   }
 
   private readStored(key: string): Promise<CallJournal | undefined> {
-    return readJournal({ store: this.args.store, key, onFault: this.args.onFault })
+    return readJournal({ store: this.store, key, onFault: this.args.onFault })
   }
 
   private discard(key: string): Promise<void> {
-    return discardJournal({ store: this.args.store, key, onFault: this.args.onFault })
+    return discardJournal({ store: this.store, key, onFault: this.args.onFault })
   }
 }

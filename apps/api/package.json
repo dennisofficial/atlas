@@ -104,6 +104,7 @@
   "devDependencies": {
     "@dltech/atlas-client": "workspace:*",
     "@dltech/atlas-daemon": "workspace:*",
+    "@dltech/atlas-tool-view": "workspace:*",
     "@dltech/bun-test-shims": "workspace:*",
     "@modelcontextprotocol/server": "2.6.0",
     "@nestjs/testing": "^12.2.0",

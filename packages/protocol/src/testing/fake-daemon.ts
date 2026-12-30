@@ -16,6 +16,7 @@ export type InMemoryDaemonOptions = {
   sandboxName: string
   secret: string
   groups?: ((args: { fs: MemoryFileSystem }) => readonly DaemonGroupFactory[]) | undefined
+  capabilities?: readonly string[] | undefined
 }
 
 export type InMemoryDaemon = {
@@ -54,6 +55,7 @@ export const createInMemoryDaemon = async (
       token: daemonToken({ secret: options.secret, sandboxName: options.sandboxName }),
       store,
       groups: groupsOf({ fs }),
+      ...(options.capabilities === undefined ? {} : { capabilities: options.capabilities }),
       health: () => ({ protection: UNSUPPORTED_PROTECTION }),
       onFault: () => {},
     })

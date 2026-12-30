@@ -124,6 +124,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `ModelPort.step` takes an optional `call: ModelCallTag` (`purpose: EModelPurpose`, `threadId?`) that names what the call is for in its trace span, and an optional `onUsage(usage)` that receives usage as soon as the provider reports it, also on a call that fails later. `ClassifierPort.classify` takes an optional `purpose` the same way.
 - `ModelPort.failover?({ failure, tried })` is the optional way a port offers another credential after a failure, and it answers `EFailover.Switched` with the account it left, or `EFailover.None`.
 - `IdPort`, `CredentialPort`, `AccountStorePort`, `DecisionPort`, `AgentFileSystemPort`: the other contracts.
+- `AgentFileSystemPort.readWithStat({ path, threadId? })` returns a `StattedFile`: the stat, and the bytes or `null` when the path is not a regular file. The default asks for the stat first; a port with a slow link can override it.
 
 ### Describe a model, its spend, a secret, and an account
 

@@ -20,7 +20,7 @@ import {
 
 import { walkGlob } from './walk-glob'
 
-export class LocalFileSystemPort implements FileSystemPort {
+export class LocalFileSystemPort extends AgentFileSystemPort implements FileSystemPort {
   stat(args: { path: string }): Promise<FileStat> {
     return nodeStat(args.path)
   }

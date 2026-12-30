@@ -193,8 +193,8 @@ export class ReadTool extends SchemaTool<typeof readInputSchema> {
     if (!resolved.ok) return { ok: false, reason: resolved.reason }
     const path = resolved.path
     const { offset, limit } = input
-    const stats = await this.files.stat({ path, threadId }).catch(nullIfMissing)
-    if (stats === null) {
+    const found = await this.files.readWithStat({ path, threadId }).catch(nullIfMissing)
+    if (found === null) {
       return {
         ok: false,
         reason: await missingPathReason({
@@ -205,38 +205,25 @@ export class ReadTool extends SchemaTool<typeof readInputSchema> {
         }),
       }
     }
+    const { stats, bytes } = found
     if (stats.isDirectory()) {
       return {
         ok: false,
         reason: `${path} is a directory. Use glob or grep to inspect its contents.`,
       }
     }
-    if (!stats.isFile()) return { ok: false, reason: `${path} is not a regular file.` }
+    if (bytes === null) return { ok: false, reason: `${path} is not a regular file.` }
 
-    const bytes = await this.files.readBytes({ path, threadId })
     const head = bytes.subarray(0, BINARY_SNIFF_LENGTH)
 
     const mediaType = imageMediaType(head)
     if (mediaType !== null) {
-      return await readImage({
-        path,
-        mediaType,
-        byteLength: stats.size,
-        head,
-        files: this.files,
-        threadId,
-      })
+      return readImage({ path, mediaType, byteLength: stats.size, head, bytes })
     }
 
     const fileMediaType = nativeFileMediaType(head)
     if (fileMediaType !== null) {
-      return await readFile({
-        path,
-        mediaType: fileMediaType,
-        byteLength: stats.size,
-        files: this.files,
-        threadId,
-      })
+      return readFile({ path, mediaType: fileMediaType, byteLength: stats.size, bytes })
     }
 
     if (head.includes(NUL_BYTE)) {

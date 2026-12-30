@@ -1,5 +1,4 @@
 import {
-  chainEvents,
   rotationProjection,
   type RotationProjection,
   type Event,
@@ -13,8 +12,9 @@ import type { LogPort } from '@dltech/atlas-observability'
 
 import type { RemoteCalls } from '../../calls/remote-calls'
 import type { HostTimers } from '../ports'
+import { AppendLane, type AppendOutcome } from './append-lane'
 import { AppendRetry } from './append-retry'
-import { prepareBatch } from './record-batch'
+import { chainAppends, outcomesOf, type ChainedAppends } from './chain-appends'
 import { LeaseLostError } from './lease-lost-error'
 import { committedLoopEventsOf, postedInputAtsOf, bytesOf } from './record-adapter-parts'
 import { CheckpointWriter, ECheckpointReason } from './checkpoint-writer'
@@ -23,7 +23,12 @@ import { factsOfKindIn } from './record-facts'
 import { type PictureStore } from './record-pictures'
 import type { AttachmentCapture } from './record-captures'
 import { RecordCorruptionError, type AppendBody } from './append-drafts'
-import { ackRecordedDaemonResults, boundDaemonDraftsOf, hasDaemonDispatchOf } from './record-commit'
+import {
+  ackRecordedDaemonResults,
+  boundDaemonDraftsOf,
+  hasDaemonDispatchOf,
+  markRecordedDispatches,
+} from './record-commit'
 import { admitAppend } from './record-admit'
 import { stoppedScopesOf, stopOwedDraftOf } from '../stop-debts'
 
@@ -31,8 +36,6 @@ export { LeaseLostError, RecordCorruptionError }
 export type { AppendBody }
 
 export { BLOB_SPILL_BYTES } from './record-batch'
-
-const noop = (): void => undefined
 
 const STEP_EVENT_TYPES: ReadonlySet<string> = new Set(['assistant-said', 'tool-called'])
 
@@ -67,7 +70,7 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
   private readonly cache: RecordCache
   private readonly retry: AppendRetry
   private readonly writer: CheckpointWriter
-  private tail: Promise<void> = Promise.resolve()
+  private readonly lane = new AppendLane((appends) => this.commit(appends))
   private draining = false
   private fenced = false
   private stepped = false
@@ -146,7 +149,7 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
   }
 
   async hydrate(): Promise<void> {
-    await this.tail
+    await this.lane.flush()
     await this.cache.fullEvents()
   }
 
@@ -203,31 +206,33 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
     if (stillValid === undefined) return this.gatedAppend(append)
     return this.queue(async () => {
       if (!(await stillValid())) return []
-      return (await this.appendSerial(append)) ?? []
+      return (await this.lane.commitOne(append)) ?? []
     })
   }
 
   flush(): Promise<void> {
-    return this.tail
+    return this.lane.flush()
   }
 
   queue<T>(work: () => Promise<T>): Promise<T> {
-    const run = this.tail.then(work)
-    this.tail = run.then(noop, noop)
-    return run
+    return this.lane.queue(work)
   }
 
   oweStoppedTurn(args: { threadId: ThreadId; runId(): RunId }): Promise<void> {
     return this.queue(async () => {
       const scopes = stoppedScopesOf(this.cache.loopState())
       if (scopes.length === 0) return
-      await this.appendSerial({ ...args, runId: args.runId(), drafts: scopes.map(stopOwedDraftOf) })
+      await this.lane.commitOne({
+        ...args,
+        runId: args.runId(),
+        drafts: scopes.map(stopOwedDraftOf),
+      })
     })
   }
 
   private async gatedAppend(args: AppendArgs): Promise<Event[]> {
     if (!hasDaemonDispatchOf({ drafts: args.drafts, daemonTools: this.args.daemonTools })) {
-      return (await this.queue(() => this.appendSerial(args))) ?? []
+      return (await this.appendMarked(args)) ?? []
     }
     for (;;) {
       await this.admit(args.signal)
@@ -238,7 +243,7 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
         signal: args.signal,
       })
       await this.admit(args.signal)
-      const events = await this.queue(() => this.appendSerial({ ...args, drafts }))
+      const events = await this.appendMarked({ ...args, drafts })
       if (events !== undefined) return events
     }
   }
@@ -247,41 +252,38 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
     return admitAppend({ remoteCalls: this.args.remoteCalls, fenced: () => this.fenced, signal })
   }
 
-  private async appendSerial(args: AppendArgs): Promise<Event[] | undefined> {
+  private async appendMarked(args: AppendArgs): Promise<Event[] | undefined> {
+    const committed = await this.lane.append(args)
+    if (committed === undefined) return undefined
+    markRecordedDispatches({
+      drafts: args.drafts,
+      committed,
+      cache: this.cache,
+      daemonTools: this.args.daemonTools,
+    })
+    return committed
+  }
+
+  private async commit(appends: readonly AppendArgs[]): Promise<readonly AppendOutcome[]> {
     if (this.fenced) {
       throw new LeaseLostError('the holder self-fenced; no append is attempted', 'self-fenced')
     }
-    const gated = hasDaemonDispatchOf({ drafts: args.drafts, daemonTools: this.args.daemonTools })
-    if (gated && this.args.remoteCalls.resizeHeld() !== undefined) return undefined
-    const { bodies, blobs, resolved, ackDaemons } = await prepareBatch({
-      drafts: args.drafts,
-      runId: args.runId,
+    const { perAppend, events, ...writes } = await chainAppends({
+      appends,
       cache: this.cache,
       args: this.args,
       draining: this.draining,
     })
-    if (bodies.length === 0) return []
-    if (gated && this.args.remoteCalls.resizeHeld() !== undefined) return undefined
-    const events = chainEvents({
-      threadId: args.threadId,
-      runId: args.runId,
-      epoch: this.args.epoch,
-      bodies,
-      from: this.cache.currentHead(),
-      at: this.args.nowIso(),
-      ...(args.parentRunId === undefined ? {} : { parentRunId: args.parentRunId }),
-    })
-    await this.retry.commit({
-      threadId: args.threadId,
-      events,
-      blobs,
-      resolved,
-      ackDaemons,
-    })
+    const committed = events.length === 0 ? [] : await this.write({ events, ...writes })
+    return outcomesOf({ perAppend, committed })
+  }
+
+  private async write(chained: Omit<ChainedAppends, 'perAppend'>): Promise<Event[]> {
+    const { events } = chained
+    const afterSeq = this.cache.currentHead().seq
+    await this.retry.commit({ threadId: this.args.threadId, ...chained })
     this.writer.onCommitted({ events: events.length, bytes: bytesOf(events) })
-    const first = events[0]
-    if (first === undefined) return []
-    const committed = committedLoopEventsOf({ cache: this.cache, afterSeq: first.seq - 1 })
+    const committed = committedLoopEventsOf({ cache: this.cache, afterSeq })
     this.args.onCommitted?.(committed)
     this.noteStep(committed)
     return committed

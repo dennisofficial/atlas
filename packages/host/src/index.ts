@@ -3,7 +3,6 @@ export {
   OpMismatchError,
   ProtocolViolationError,
   ReadyTimeoutError,
-  isReadOnlyOp,
 } from './calls/errors'
 export {
   POD_RESTART_TIMEOUT_MS,

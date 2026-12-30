@@ -83,6 +83,10 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - `cancel-scope` and `scope-cancelled`: a host aborts every running key of one call scope — the
   `<scope>.<n>` steps, its `read.<id>` and `no-step.<id>` keys — and the daemon answers with the keys
   it stopped. `EDaemonCapability.CancelScope` announces it.
+- `EDaemonCapability.ReadBytesRegularOnly`: `readBytes` refuses a pipe, a device or a socket at once
+  instead of blocking on it, so a host can send it beside the `stat` of the same path.
+- `isReadOnlyOp(op)`: whether an op changes nothing in the pod. The daemon keeps such a call in
+  memory until a changing op of the same scope starts, and a lost one runs again.
 - `DAEMON_PORT`, `DAEMON_PORT_ENV`, `DAEMON_LINK_PROTOCOL_VERSION`,
   `DAEMON_LINK_PROTOCOL_MIN_VERSION`: the link constants. `DAEMON_PORT_ENV` names the variable that
   gives the daemon its port. `DAEMON_LINK_SCHEMA_HASH`, `DAEMON_PROTOCOL_HEADER`, `DAEMON_MIN_PROTOCOL_HEADER`: the
@@ -255,7 +259,7 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   and its `ctx.signal` aborts, so the op stops its process.
 - `invokeOp({handler, op, ctx})`: runs one registered op to a `CallResult`, deadline included.
 - `MemoryCallStore`, `CallStore`, `CallJournal`, `parseCallJournal`, `ECallJournalState`: the journal
-  a restart replays, the port of a stored one, and the parse of a stored one. After a restart the current holder can acknowledge a completed journal without replaying the call. Running journals stay available for recovery.
+  a restart replays, the port of a stored one, and the parse of a stored one. After a restart the current holder can acknowledge a completed journal without replaying the call. Running journals stay available for recovery. A read-only op stays in memory and runs again after a restart or an eviction. The engine writes the finished reads of a call to the `CallStore` only when a changing op of that call starts, so a replay sees what the call saw.
 - `CALL_RETENTION`, `CallRetention`: how long the engine keeps a finished call that no holder
   acknowledged: one hour of pod uptime and 256 MiB in total. The engine evicts older records in the
   background and never evicts a running call.

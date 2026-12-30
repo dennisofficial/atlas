@@ -37,6 +37,7 @@ export {
 } from './format/actions'
 export * from './format-elapsed'
 export * from './notice-barriers'
+export { runsInParallel } from './parallel-tools'
 export * from './tool-runs'
 export * from './tools'
 export * from './turn-fold'

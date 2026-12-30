@@ -27,7 +27,8 @@ One pure tool-call graph shared by Atlas Cloud and `@byatlas/agent-sdk`. It read
 
 ### Read a tool call
 
-- `toolRuns(events)`: pair `tool-called` with `tool-result`/`tool-denied` and split runs at a boundary, such as a reply, a notice or a rotation. A call carries `startedAt` once it runs, and `waiting: true` while an earlier open call holds it back.
+- `toolRuns(events)`: pair `tool-called` with `tool-result`/`tool-denied` and split runs at a boundary, such as a reply, a notice or a rotation. A call carries `startedAt` once it runs, and `waiting: true` while an earlier open call holds it back. Calls that the host runs in parallel never wait for each other.
+- `runsInParallel(toolName)`: whether the host runs neighbouring calls of this tool together. An MCP tool counts as running alone.
 - `liveToolRuns({ calls, cwd })`: the runs of the calls that a stream pushes before the log reaches them.
 - `settled(call)`, `succeeded(call)`: whether a call has finished, and whether it is neither failed nor denied.
 - `classify({ call, cwd })`: one classification per call, memoised.
