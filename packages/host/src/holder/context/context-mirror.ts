@@ -143,6 +143,7 @@ export class ContextMirror {
 
   private async rescanWithin(span: SpanHandle): Promise<void> {
     const scan = await scanContextDir({ processes: this.processes, root: this.args.root })
+    if (scan.missing) return span.set({ files: 0, extra: { 'mirror.missing': true } })
     const rows = await this.args.plane.listContextFiles({ sessionId: this.args.sessionId })
     const byPath = new Map(rows.map((row) => [row.path, row]))
     const scannedPaths = new Set(scan.files.map((file) => file.path))

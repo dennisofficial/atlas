@@ -13,6 +13,7 @@ import { RemoteCalls } from '../../../calls/remote-calls'
 import type { DaemonConnector } from '../../../calls/socket'
 import { FakeClock, SANDBOX, SECRET } from '../../__tests__/rig-fakes'
 import { ContextMirror } from '../context-mirror'
+import { MISSING_FOLDER_EXIT_CODE } from '../daemon-context'
 import {
   bytesOf,
   type FakeFs,
@@ -43,6 +44,11 @@ export {
 
 const relativeOf = (fs: FakeFs, path: string): string => path.slice(fs.root.length + 1)
 
+const scanExitCodeOf = (fs: FakeFs): number => {
+  if (fs.missing) return MISSING_FOLDER_EXIT_CODE
+  return fs.partialScan ? 1 : 0
+}
+
 const filesGroup =
   (args: { fs: FakeFs; order: string[]; digests: Gauge }): DaemonGroupFactory =>
   () => {
@@ -54,11 +60,13 @@ const filesGroup =
           op: 'exec',
           run: async ({ op, ctx }) => {
             fs.scans += 1
-            const output = bytesOf(scanOutputOf({ fs, limit: Number(op.argv.at(-1)) }))
+            const output = bytesOf(
+              fs.missing ? '' : scanOutputOf({ fs, limit: Number(op.argv.at(-1)) }),
+            )
             fs.onScan?.()
             ctx.output(output)
             return {
-              exitCode: fs.partialScan ? 1 : 0,
+              exitCode: scanExitCodeOf(fs),
               signal: null,
               outcome: EExecOutcome.Exited,
               outputBytes: output.byteLength,

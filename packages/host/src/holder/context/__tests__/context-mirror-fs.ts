@@ -15,6 +15,7 @@ export type FakeFs = {
   latencyMs: number
   failDigests: Set<string>
   partialScan: boolean
+  missing: boolean
   onScan: (() => void) | undefined
   watchRoots: string[][]
   armed: string[]
@@ -38,6 +39,7 @@ export const fakeFs = (): FakeFs => ({
   latencyMs: 0,
   failDigests: new Set(),
   partialScan: false,
+  missing: false,
   onScan: undefined,
   watchRoots: [],
   armed: [],

@@ -203,4 +203,23 @@ describe('ContextMirror removing rows', () => {
     expect((await rowsOf({ plane })).map((row) => row.path)).toEqual(['notes.md'])
     expect(announces.at(-1)).toEqual(['locked/kept.md'])
   })
+
+  it('keeps every row and reports no failure when the folder does not exist', async () => {
+    const fs = fakeFs()
+    putFile({ fs, path: 'notes.md', text: 'one' })
+    const trace = new RecordingTracer()
+    const { mirror, plane, announces, errors } = await rig({ fs, trace })
+    await mirror.rescanNow()
+    fs.missing = true
+
+    await mirror.rescanNow()
+
+    expect((await rowsOf({ plane })).map((row) => row.path)).toEqual(['notes.md'])
+    expect(announces).toEqual([['notes.md']])
+    expect(errors).toEqual([])
+    expect(trace.named(ESpan.ContextMirror).at(-1)?.fields).toEqual({
+      files: 0,
+      extra: { 'mirror.missing': true },
+    })
+  })
 })
