@@ -51,11 +51,24 @@ const pushWhenPrepared = (args: { gate: WorkspaceGate; push: () => Promise<void>
   )
 }
 
+type SyncedRecord = CloudSyncPusherArgs['record']
+
+type PushQueue = { pushing: Promise<void>; inFlight: number }
+
+const queues = new WeakMap<SyncedRecord, PushQueue>()
+
+const queueOf = (record: SyncedRecord): PushQueue => {
+  const existing = queues.get(record)
+  if (existing !== undefined) return existing
+  const created: PushQueue = { pushing: Promise.resolve(), inFlight: 0 }
+  queues.set(record, created)
+  return created
+}
+
 const cloudSyncPusherOf = (args: CloudSyncPusherArgs): (() => Promise<void>) => {
-  let pushing: Promise<void> = Promise.resolve()
-  let inFlight = 0
+  const queue = queueOf(args.record)
   const behind = (previous: Promise<void>): Promise<void> =>
-    inFlight === 0
+    queue.inFlight === 0
       ? previous
       : spanWith(args.trace, {
           name: ESpan.CloudSync,
@@ -80,12 +93,12 @@ const cloudSyncPusherOf = (args: CloudSyncPusherArgs): (() => Promise<void>) => 
     }
   }
   return () => {
-    const next = behind(pushing).then(push)
-    inFlight += 1
-    pushing = next.finally(() => {
-      inFlight -= 1
+    const next = behind(queue.pushing).then(push)
+    queue.inFlight += 1
+    queue.pushing = next.finally(() => {
+      queue.inFlight -= 1
     })
-    return pushing
+    return queue.pushing
   }
 }
 

@@ -54,7 +54,7 @@ describe('cloudCheckoutMounterOf', () => {
     expect(acked).toHaveLength(1)
     const [scopeKey] = acked
     expect(scopeKey === undefined ? false : callKeySchema.safeParse(scopeKey).success).toBe(true)
-    expect(scopeKey).toMatch(/^sync:files:checkout:[0-9a-f]+$/)
+    expect(scopeKey).toMatch(/^sync:files:checkout:[0-9a-f]{16}:[0-9a-f]{8}$/)
   })
 
   it('gives each checkout its own protocol-safe scope', async () => {
@@ -97,7 +97,7 @@ describe('cloudFilesMounterOf', () => {
     const { mount, acked } = rigOf({ read: async () => [MOUNT] })
     const outcomes = await mount({ version: '2:20' })
     expect(outcomes).toEqual([{ path: '~/.config/tool.env', state: EProjectFileState.Written }])
-    expect(acked).toEqual(['sync:files:2:20'])
+    expect(acked).toEqual([expect.stringMatching(/^sync:files:2:20:[0-9a-f]{8}$/)])
     expect(callKeySchema.safeParse(acked[0] ?? '').success).toBe(true)
   })
 
