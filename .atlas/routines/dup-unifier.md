@@ -4,28 +4,28 @@
 
 1. Bug, needs a behavior change (report it, do not fold it in silently): whether a skill file `isText` depends on who wrote it. API `skills.service` uses wire `SKILL_TEXT_EXTENSIONS`; agent `config/skill-writes` has its own list. `rb go rs mjs cjs xml svg` are text only by API, `markdown csv sql` only by agent; web and mobile open the editor from `isText`. The agent's `pathProblem` also accepts a segment with surrounding whitespace, which the API refuses. The plugin's `generate-skills` holds a third list.
 2. Bug, needs a behavior change (report it): SDK `isPathInside` refuses every child of a root that ends in `/`. `fileTools({ root: '/etc/' })` refuses each absolute path (`AgentFileSystemAdapter` does not normalize its root), and root `/` refuses them in `LocalFileSystemPort` too. `sandbox/files-adapter` `insideOf` accepts such a root, so it stays separate until this is fixed.
-3. Sandbox run close and reopen by status: api `agent37-webhook.service` and `agent37-status-refresh.service` both write the status, close the run when asleep and reopen it when running, with the same `at`. One pods helper next to `recordSandboxRunCloseForInstance` could take the status.
-4. `mergeWithdrawnIntoDraft`: web `sessions/data/queued-messages` and tui `use-pending-take-back` are the same expression → `client/session`.
-5. Access-grant `list` mapper: api `access-grants/{group,personal,project}-access-grants.service` map rows to one wire shape three times.
-6. Dialog copy (replace pod, pod restart, `No project`) repeated in web, mobile and tui; client already holds `NO_PROJECT_NAME`.
-7. Operator-answer refusal adapter (`answerRefusalOf` over `httpStatusOf` and `detailsOf`) in web, mobile and tui. Needs an owner: neither client nor the plugin depends on api-router.
-8. Use core `messageOf` for remaining exact copies: api (about 20), sdk, tools, sandbox, pods, protocol, classifier, web (`threads/data/message-of` and 5 more), mobile, commands, models, github, trigger, model-runtime, observability, client `device-login`, mac `src/host`. All depend on core. `previews`, `ui` and `bun-test-incremental` do not. `apps/artifacts-host` depends on core now, so recheck its `ai-env` copy and its `isRecord` in `route-object.ts`.
-9. Unknown → record or `undefined`. Same output, arrays refused: plugins mcp `asRecord` and web `recordOf`, sdk `event-policy-nested-values` and `tool-parts/title`, protocol `conformance/mcp-request`; mobile `dismiss-payload` copies the object. Arrays pass in core `rewind-shell-occurrences` and agent `loop-guard` (same expression as each other). Needs one core helper next to `isRecord`; do not merge the two groups without checking inputs.
-10. Array-accepting object checks: client `stable-entries`, `session-log-record`, control `session-view-codec`, mobile `settings-store`, model-runtime `started-usage`, `provider-error`. Do not switch to `isRecord` without checking inputs. Also check `dynamic-tools` (generic) and core `record` specs.
-11. Host `holder/record` `boundedCapture` and `bounded`: both abort on timeout, return failures and clear timers. Keep success payloads, deadlines and synchronous throws intact.
-12. Abortable sleeps: host `holder/timer-sleep`, `archive-stop-read`, agent `loop/retry-ledger`. Preserve timer injection. Check synchronous timers (`let` vs `const`).
-13. `plural`: web `summarise` and tui `rewind-model` match. Compare core `pod-busy`; client `tools/reading` and tui `tool-created-file` localize numbers.
-14. Tui `the request failed` fallback: `accounts-api`, `account/use-sign-in`, `account/browser-sign-in`, `use-github-connect` agree with each other.
-15. Wire `upload-name.ts:15` whitespace fold within a cleaner chain (v1 only).
-16. `parseRepoInput` in web and prototype `new-project-repos` needs a shared home.
-17. PR state → icon/label/tone: web `panel/details/pull-request-row` `STATE_ICON` still maps raw state by hand; web `thread-pr-presentation` and mobile already use `pullRequestDisplayOf`. Differences: labels (`Open` vs `Pull request open`), queued is not in its label, draft tone (`text-pr-draft` vs muted), upper-case state. Web `shell-status-icon` and `EThreadStatus` are a session status, not a PR state.
-18. UTC day `toISOString().slice(0, 10)`: pods `agent37-usage-reconcile` and tui `threads-model`.
-19. Product decisions: client `relativeTime` vs `relativeTimeOf` and web vs mobile `initialsOf` produce different labels.
-20. Plugin refusal wrappers `crewRefusal`, `sessionsRefusal`, `routineRefusal`, `memoryRefusal` (and artifacts inline) are the same `{ ok: false, reason: messageOf(error) }`; a plugin-sdk helper could serve all. Low value.
-21. Product decision: `mergeClean` from GitHub's `mergeable_state`. `packages/github` `mergeCleanOf` (webhook fill) accepts `clean` and `has_hooks`; core `mergeabilitySampleOfPayload` and `mergeabilitySampleOfRest` (poll) accept only `clean`. The same PR in `has_hooks` can read mergeable or not by path. Looks like a bug, but a fix changes behavior.
-22. Containment through `relative` (`..`, `../`, or absolute means outside): SDK `workspace-files` `workspaceEntry` and `prebuilt/bash` `workdirOf`, api `files-checkout` `resolveInside`. Same check, three failure shapes. It accepts a root of `/` and a relative root, so it is not `isPathInside`; fix item 2 first.
-23. Possible bug, needs a behavior change (report it): core `TRANSITIONAL_STATUSES` holds `waking starting stopping`; pods `TRANSIENT_STATUSES` adds `provisioning updating restarting`. If the webhook that ends one of those three is lost, `sandboxStatusIsStale` never asks for a new read.
-24. `FAILED_STATUSES` (`failed`, `error`): core `pod-power` and pods `agent37-provider-failure` hold the same set. Low value.
+3. `mergeWithdrawnIntoDraft`: web `sessions/data/queued-messages` and tui `use-pending-take-back` are the same expression → `client/session`.
+4. Access-grant `list` mapper: api `access-grants/{group,personal,project}-access-grants.service` map rows to one wire shape three times.
+5. Dialog copy (replace pod, pod restart, `No project`) repeated in web, mobile and tui; client already holds `NO_PROJECT_NAME`.
+6. Operator-answer refusal adapter (`answerRefusalOf` over `httpStatusOf` and `detailsOf`) in web, mobile and tui. Needs an owner: neither client nor the plugin depends on api-router.
+7. Use core `messageOf` for remaining exact copies: api (about 20), sdk, tools, sandbox, pods, protocol, classifier, web (`threads/data/message-of` and 5 more), mobile, commands, models, github, trigger, model-runtime, observability, client `device-login`, mac `src/host`. All depend on core. `previews`, `ui` and `bun-test-incremental` do not. `apps/artifacts-host` depends on core now, so recheck its `ai-env` copy and its `isRecord` in `route-object.ts`.
+8. Unknown → record or `undefined`. Same output, arrays refused: plugins mcp `asRecord` and web `recordOf`, sdk `event-policy-nested-values` and `tool-parts/title`, protocol `conformance/mcp-request`; mobile `dismiss-payload` copies the object. Arrays pass in core `rewind-shell-occurrences` and agent `loop-guard` (same expression as each other). Needs one core helper next to `isRecord`; do not merge the two groups without checking inputs.
+9. Array-accepting object checks: client `stable-entries`, `session-log-record`, control `session-view-codec`, mobile `settings-store`, model-runtime `started-usage`, `provider-error`. Do not switch to `isRecord` without checking inputs. Also check `dynamic-tools` (generic) and core `record` specs.
+10. Host `holder/record` `boundedCapture` and `bounded`: both abort on timeout, return failures and clear timers. Keep success payloads, deadlines and synchronous throws intact.
+11. Abortable sleeps: host `holder/timer-sleep`, `archive-stop-read`, agent `loop/retry-ledger`. Preserve timer injection. Check synchronous timers (`let` vs `const`).
+12. `plural`: web `summarise` and tui `rewind-model` match. Compare core `pod-busy`; client `tools/reading` and tui `tool-created-file` localize numbers.
+13. Tui `the request failed` fallback: `accounts-api`, `account/use-sign-in`, `account/browser-sign-in`, `use-github-connect` agree with each other.
+14. Wire `upload-name.ts:15` whitespace fold within a cleaner chain (v1 only).
+15. `parseRepoInput` in web and prototype `new-project-repos` needs a shared home.
+16. PR state → icon/label/tone: web `panel/details/pull-request-row` `STATE_ICON` still maps raw state by hand; web `thread-pr-presentation` and mobile already use `pullRequestDisplayOf`. Differences: labels (`Open` vs `Pull request open`), queued is not in its label, draft tone (`text-pr-draft` vs muted), upper-case state. Web `shell-status-icon` and `EThreadStatus` are a session status, not a PR state.
+17. UTC day `toISOString().slice(0, 10)`: pods `agent37-usage-reconcile` and tui `threads-model`.
+18. Product decisions: client `relativeTime` vs `relativeTimeOf` and web vs mobile `initialsOf` produce different labels.
+19. Plugin refusal wrappers `crewRefusal`, `sessionsRefusal`, `routineRefusal`, `memoryRefusal` (and artifacts inline) are the same `{ ok: false, reason: messageOf(error) }`; a plugin-sdk helper could serve all. Low value.
+20. Product decision: `mergeClean` from GitHub's `mergeable_state`. `packages/github` `mergeCleanOf` (webhook fill) accepts `clean` and `has_hooks`; core `mergeabilitySampleOfPayload` and `mergeabilitySampleOfRest` (poll) accept only `clean`. The same PR in `has_hooks` can read mergeable or not by path. Looks like a bug, but a fix changes behavior.
+21. Containment through `relative` (`..`, `../`, or absolute means outside): SDK `workspace-files` `workspaceEntry` and `prebuilt/bash` `workdirOf`, api `files-checkout` `resolveInside`. Same check, three failure shapes. It accepts a root of `/` and a relative root, so it is not `isPathInside`; fix item 2 first.
+22. Possible bug, needs a behavior change (report it): core `TRANSITIONAL_STATUSES` holds `waking starting stopping`; pods `TRANSIENT_STATUSES` adds `provisioning updating restarting`. If the webhook that ends one of those three is lost, `sandboxStatusIsStale` never asks for a new read.
+23. `FAILED_STATUSES` (`failed`, `error`): core `pod-power` and pods `agent37-provider-failure` hold the same set. Low value.
+24. Possible race, needs a behavior change (report it): trigger `pod-keep-warm-graph` `settled` stores `sleeping`, then closes the run by pod session at `Date.now()` even when the write was refused as older. Pods `applySandboxStatus` closes by instance, only when the write applied. Same job, but it is not a drop-in: a refused write behaves differently.
 
 ## Ruled out (intentional divergence — do not re-investigate)
 
@@ -63,6 +63,7 @@
 - Api `cloud/revisioned-files`: path check, content and hash check, and the `baseRevision` conflict rule for user files and skill files.
 - SDK `path-inside` `isPathInside`: skills, instructions, `AgentFileSystemAdapter`, `LocalFileSystemPort`.
 - Core `sandboxStatusIsAsleep` (`sleeping`, `stopped`, never `deleted`): core, pods and api. Pods `agent37EnteredStatusAtMsOf` is the one reader of `slept_at` as an entry time.
+- Pods `applySandboxStatus`: stores a reported status, then closes or reopens the sandbox run. Api webhook and status refresh.
 
 ## Runs
 
@@ -289,3 +290,11 @@
 - Two checks had no effect and are gone: `sleepAgent37Instance` returns on every status but `running` anyway, and `instanceObservationOf` gated a time that `agent37StartFailureOf` ignores unless the instance is asleep.
 - Pinned first at every site (`stopped` counted, `deleted` refused); green on the old code.
 - Mutation-checked 67 ways (24 on the old copies, 43 on the new code). One survived on the old code: it is the gate with no effect. Restored by SHA-256.
+
+### 2026-12-30
+
+- Open PRs #3991, #3990 touch none of these files. #3992 is this run.
+- Backlog item 3: the webhook and the status refresh each stored the status, then closed or reopened the run → pods `applySandboxStatus`. Truth table: same output for all 12 statuses, applied or refused.
+- Pinned first with one spec that sends every status through both services on Postgres. The refresh had no test for reopening a run, for the run times or for a refused `running`. Green on the old code.
+- Mutation-checked 26 ways (12 on the old copies, 14 on the new code); none survived and every new case fails at least once. Restored by SHA-256.
+- Found the keep-warm race (item 24).

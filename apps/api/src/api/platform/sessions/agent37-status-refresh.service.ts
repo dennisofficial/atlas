@@ -1,13 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common'
 import { ControlPlane, type ControlSessionRow } from '@dltech/atlas-control'
-import {
-  holdActive,
-  sandboxStatusIsAsleep,
-  sandboxStatusIsStale,
-  sandboxStatusReadDue,
-} from '@dltech/atlas-core'
-import { ESandboxStatus } from '@dltech/atlas-protocol'
-import { recordSandboxRunCloseForInstance, recordSandboxRunReopenForInstance } from '../../../agent'
+import { holdActive, sandboxStatusIsStale, sandboxStatusReadDue } from '@dltech/atlas-core'
+import { applySandboxStatus } from '../../../agent'
 import { BackgroundWork } from '../../../_core/ports/background-work'
 import { Agent37InstanceStatus } from './agent37-instance-status'
 
@@ -106,19 +100,12 @@ export class Agent37StatusRefreshService {
     if (observed === undefined) return
     if (observed.status === args.storedStatus && (observed.reason ?? null) === args.storedReason)
       return
-    const applied = await this.plane.setSandboxStatus({
+    await applySandboxStatus({
+      plane: this.plane,
       sandboxInstanceId: args.instanceId,
       status: observed.status,
-      ...(observed.reason === undefined ? {} : { reason: observed.reason }),
+      reason: observed.reason,
       at: observedAt,
     })
-    if (!applied) return
-    const at = Date.parse(observedAt)
-    if (sandboxStatusIsAsleep(observed.status)) {
-      await recordSandboxRunCloseForInstance({ sandboxInstanceId: args.instanceId, at })
-      return
-    }
-    if (observed.status === ESandboxStatus.Running)
-      await recordSandboxRunReopenForInstance({ sandboxInstanceId: args.instanceId, at })
   }
 }

@@ -169,6 +169,10 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
   `recordSandboxRunReopenForInstance` and `recordSandboxRunMeterMany` write the sandbox run rows
   that attribute and bill pod compute; the last one meters many instances from one store read.
   `sandboxComputeFor({ sessionId })` reads the compute of one session.
+- `applySandboxStatus({ plane, sandboxInstanceId, status, reason, at })` stores a status Agent37
+  reported and keeps the sandbox run in step: an asleep status closes the open run at `at`, and
+  `running` reopens one shaped like the last. A report older than the stored status changes nothing
+  and answers `false`. The Agent37 webhook and the status refresh both go through it.
 - `requestPodDiskResize({ deps, podSessionId, diskGb })` is the one way a disk grows. It records the
   desired disk at the pod's current shape, capped at what that shape holds (60 GB on 2 vCPU / 4 GB, 100 GB above), and dispatches a `pod-resize` run, so in-flight calls are
   interrupted with the reason "disk resize" and the agent gets a `pod-resized` notice after the
