@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 
 import { useTestDatabase } from '@dltech/atlas-db/testing'
+import { DRAIN_IN_FLIGHT_CAP_MS } from '@dltech/atlas-host'
 
 import { startRig, type FaultRig, type ReadEvent } from '../../testing/fault-rig'
 import { waitUntil } from '../../testing/handoff-suite'
@@ -14,6 +15,7 @@ const PHRASE = 'the reply a drain must not cut short. '
 const REPEATS = 20
 const STREAMED = PHRASE.repeat(REPEATS)
 const LONG_GRACE_MS = 20_000
+const PAST_THE_DEFAULT_GRACE_MS = 4 * DRAIN_IN_FLIGHT_CAP_MS
 const RESUMED_TEXT = 'the next holder carried the cut reply home'
 
 const sleep = (ms: number): Promise<void> =>
@@ -58,7 +60,7 @@ describe.skipIf(REDIS_URL === undefined)('F48 SIGTERM the holder mid model strea
       daemonUrl: daemon.url,
       firstChunkFile: chunkFile,
       knobs: { drainCapMs: LONG_GRACE_MS },
-      scripts: { [sessionId]: [{ text: STREAMED, streamMs: 15_000 }] },
+      scripts: { [sessionId]: [{ text: STREAMED, streamMs: PAST_THE_DEFAULT_GRACE_MS }] },
     })
     await rig.claim({ sessionId, label: 'host-a', timeoutMs: 30_000 })
     await waitForFile({ path: chunkFile })

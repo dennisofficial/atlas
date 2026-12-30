@@ -1,11 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 
-import { MAX_START_ATTEMPTS } from '@dltech/atlas-core'
+import { MAX_START_ATTEMPTS, retryDelayMs } from '@dltech/atlas-core'
 import { useTestDatabase } from '@dltech/atlas-db/testing'
 
 import { startRig, type FaultRig } from '../../testing/fault-rig'
 import { waitUntil } from './lease-fault-support'
 import { echoScript, postMessage, REDIS_URL, waitAnswers } from './settle-fault-support'
+
+const BACKOFFS_WAITED_OUT = 2
 
 const countOf = (rows: readonly { type: string }[], type: string): number =>
   rows.filter((row) => row.type === type).length
@@ -43,6 +45,11 @@ describe.skipIf(REDIS_URL === undefined)('F37 a session that crashes its holder 
       await rig.waitHeldBy({ sessionId: poison, label: host.label, timeoutMs: 45_000 })
       host.kill('SIGKILL')
       await host.exited
+      if (round > BACKOFFS_WAITED_OUT) {
+        const leftMs = await rig.endStartBackoff(poison)
+        expect(leftMs).toBeGreaterThan(0)
+        expect(leftMs).toBeLessThanOrEqual(retryDelayMs(round))
+      }
     }
     expect((await rig.plane.currentLease({ sessionId: poison })).lease.attempts).toBe(
       MAX_START_ATTEMPTS,

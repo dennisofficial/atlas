@@ -27,6 +27,15 @@ const API: Manifest = {
   scripts: { test: 'bun test' },
   dependencies: { '@fx/core': 'workspace:*' },
 }
+const API_WITH_BUNDLE = {
+  ...API,
+  scripts: {
+    test: 'bun run bundle && bun test',
+    bundle: 'bun run compile && bun bundle.ts',
+    compile: 'tsc',
+    check: 'node --check a.js',
+  },
+}
 const CORE: Manifest = { name: '@fx/core', exports: { '.': './index.ts' }, scripts: { x: 'y' } }
 
 const LOCK = {
@@ -135,9 +144,47 @@ describe.each(WITH_AND_WITHOUT_LOCK)('the global key of a project, $label', ({ l
     ).toBe(true)
   })
 
-  test('changes when the project changes its own test script, which sets the bun test flags', () => {
+  test.each([
+    ['test script, which sets the bun test flags', { test: 'bun test --timeout 30000' }],
+    ['script that its test script runs', { bundle: 'bun other.ts' }],
+    ['script that a script of its test script runs', { compile: 'tsc -b' }],
+    ['hook of its test script', { pretest: 'bun seed.ts' }],
+    ['hook of a script that its test script runs', { postbundle: 'bun x.ts' }],
+  ])('changes when the project changes the %s', (_, edit) => {
     const repo = new Repo({ lock })
-    const content = JSON.stringify({ ...API, scripts: { test: 'bun test --timeout 30000' } })
+    repo.write({ 'apps/api/package.json': JSON.stringify(API_WITH_BUNDLE) })
+    const scripts = { ...API_WITH_BUNDLE.scripts, ...edit }
+    const content = JSON.stringify({ ...API_WITH_BUNDLE, scripts })
+    expect(repo.keyChanges({ project: 'apps/api', path: 'apps/api/package.json', content })).toBe(
+      true,
+    )
+  })
+
+  test.each([
+    ['edits a', { check: 'node --check a.js && node --check b.js' }],
+    ['adds a', { release: 'bun release.ts' }],
+  ])('stays when the project %s script that its test script does not run', (_, edit) => {
+    const repo = new Repo({ lock })
+    repo.write({ 'apps/api/package.json': JSON.stringify(API_WITH_BUNDLE) })
+    const scripts = { ...API_WITH_BUNDLE.scripts, ...edit }
+    const content = JSON.stringify({ ...API_WITH_BUNDLE, scripts })
+    expect(repo.keyChanges({ project: 'apps/api', path: 'apps/api/package.json', content })).toBe(
+      false,
+    )
+  })
+
+  test('changes when a project without a test script changes any script', () => {
+    const repo = new Repo({ lock })
+    repo.write({ 'apps/api/package.json': JSON.stringify({ ...API, scripts: { check: 'a' } }) })
+    const content = JSON.stringify({ ...API, scripts: { check: 'b' } })
+    expect(repo.keyChanges({ project: 'apps/api', path: 'apps/api/package.json', content })).toBe(
+      true,
+    )
+  })
+
+  test('changes when the project changes a field of its own manifest beside the scripts', () => {
+    const repo = new Repo({ lock })
+    const content = JSON.stringify({ ...API, version: '2.0.0' })
     expect(repo.keyChanges({ project: 'apps/api', path: 'apps/api/package.json', content })).toBe(
       true,
     )

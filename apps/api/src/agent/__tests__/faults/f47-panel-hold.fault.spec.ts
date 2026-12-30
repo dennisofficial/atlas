@@ -9,6 +9,8 @@ const RUN = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)
 
 const TTL_MS = 1_500
 const BEAT_MS = 400
+const HELD_PAST_ONE_TTL_MS = TTL_MS + 1_000
+const HELD_PAST_THE_TAKE_OVER_MS = TTL_MS * 2 + 1_000
 const POLL_MS = 100
 
 const heldBy = async (args: { rig: FaultRig; sessionId: string }): Promise<string | undefined> => {
@@ -115,7 +117,7 @@ describe.skipIf(REDIS_URL === undefined)(
           rig,
           sessionId,
           label: 'host-a',
-          ms: TTL_MS * 2 + 1_000,
+          ms: HELD_PAST_ONE_TTL_MS,
           timeoutMs: 15_000,
         })
 
@@ -127,9 +129,13 @@ describe.skipIf(REDIS_URL === undefined)(
         })
         hostA.kill('SIGTERM')
         await hostA.exited
-        await waitHeldBy({ rig, sessionId, label: 'host-b', timeoutMs: 30_000 })
-        await Bun.sleep(TTL_MS * 2)
-        await holdFor({ rig, sessionId, label: 'host-b', ms: TTL_MS + 1_000, timeoutMs: 15_000 })
+        await holdFor({
+          rig,
+          sessionId,
+          label: 'host-b',
+          ms: HELD_PAST_THE_TAKE_OVER_MS,
+          timeoutMs: 30_000,
+        })
 
         await rig.spawnHost({
           label: 'host-c',
@@ -139,21 +145,25 @@ describe.skipIf(REDIS_URL === undefined)(
         })
         hostB.kill('SIGKILL')
         await hostB.exited
-        await waitHeldBy({ rig, sessionId, label: 'host-c', timeoutMs: 30_000 })
-        await Bun.sleep(TTL_MS * 2)
-        await holdFor({ rig, sessionId, label: 'host-c', ms: TTL_MS + 1_000, timeoutMs: 15_000 })
+        await holdFor({
+          rig,
+          sessionId,
+          label: 'host-c',
+          ms: HELD_PAST_THE_TAKE_OVER_MS,
+          timeoutMs: 30_000,
+        })
 
         await daemon.restart({ keepHome: true })
         await holdAnyFor({
           rig,
           sessionId,
-          ms: TTL_MS + 1_000,
+          ms: HELD_PAST_ONE_TTL_MS,
           timeoutMs: 30_000,
         })
 
         await beats.stop()
         await waitReleased({ rig, sessionId, timeoutMs: TTL_MS + 8_000 })
-        expect(heldBy({ rig, sessionId })).resolves.toBeUndefined()
+        expect(await heldBy({ rig, sessionId })).toBeUndefined()
       } finally {
         await beats.stop()
       }

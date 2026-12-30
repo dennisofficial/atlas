@@ -4,7 +4,7 @@ import { globSync } from 'tinyglobby'
 import { envDigest, Hasher, sha256 } from './fingerprint'
 import { traceImports } from './import-graph'
 import { lockfileClosure } from './lockfile-closure'
-import { resolvingManifestDigest } from './manifest-digest'
+import { resolvingManifestDigest, testingManifestDigest } from './manifest-digest'
 
 const ROOT_INPUTS = [
   'package.json',
@@ -96,9 +96,11 @@ export function computeGlobalKey(params: {
     if (!rel.startsWith('..') && !rel.includes('node_modules/')) files.add(rel)
   }
   const hasher = new Hasher(repoRoot)
-  const digestOf = (file: string) =>
-    (foreignManifests.has(file) ? resolvingManifestDigest({ repoRoot, path: file }) : undefined) ??
-    hasher.hash(`f:${file}`)
+  const manifestDigestOf = (path: string) => {
+    if (path === ownManifest) return testingManifestDigest({ repoRoot, path })
+    return foreignManifests.has(path) ? resolvingManifestDigest({ repoRoot, path }) : undefined
+  }
+  const digestOf = (file: string) => manifestDigestOf(file) ?? hasher.hash(`f:${file}`)
   const parts = [
     'schema=1',
     `project=${project}`,

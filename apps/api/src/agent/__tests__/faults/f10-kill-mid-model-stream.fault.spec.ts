@@ -18,11 +18,6 @@ const eventsOf = (rows: readonly ReadEvent[]): RecordEvent[] =>
 const textOfAssistantSaid = (row: ReadEvent): string =>
   JSON.stringify((row.event as { parts?: unknown }).parts ?? [])
 
-const sleep = (ms: number): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, ms)
-  })
-
 const expectEpochsOrdered = (events: readonly ReadEvent[], finalEpoch: number): void => {
   let previous = -1
   for (const row of events) {
@@ -47,7 +42,7 @@ describe.skipIf(REDIS_URL === undefined)(
       await rig.stop()
     })
 
-    it('exit 3a: the second host takes over and finishes the turn', async () => {
+    it('the second host takes over and finishes the turn', async () => {
       const sessionId = 'fault-f10-1'
       const threadId = await rig.newSession({ sessionId, text: 'tell me a story' })
       const daemon = await rig.spawnDaemonFor({ sessionId })
@@ -112,60 +107,6 @@ describe.skipIf(REDIS_URL === undefined)(
       expect(epochOf(said[0] as ReadEvent)).toBeGreaterThan(leaseBefore.lease.epoch)
       expect(await rig.labelOf(lease.lease.holderHostId)).not.toBe('host-a')
       expectEpochsOrdered(events, lease.lease.epoch)
-
-      hostB.kill('SIGKILL')
-      await hostB.exited
-    }, 60_000)
-
-    it('exit 3b: SIGTERM within the configured grace commits the reply whole, without a second answer', async () => {
-      const sessionId = 'fault-f10-3b'
-      const threadId = await rig.newSession({ sessionId, text: 'tell me a story' })
-      const daemon = await rig.spawnDaemonFor({ sessionId })
-      const chunkFile = join(daemon.home, `chunk-${sessionId}`)
-      const streamed = 'while i nodded nearly napping '.repeat(20)
-
-      const hostA = await rig.spawnHost({
-        label: 'host-a',
-        daemonUrl: daemon.url,
-        firstChunkFile: chunkFile,
-        knobs: { drainCapMs: 20_000 },
-        scripts: { [sessionId]: [{ text: streamed, streamMs: 15_000 }] },
-      })
-      await rig.claim({ sessionId, label: 'host-a', timeoutMs: 30_000 })
-      await waitForFile({ path: chunkFile })
-
-      const before = await readEvents({ plane: rig.plane, threadId })
-      expect(before.some((row) => row.type === 'assistant-said')).toBe(false)
-      const leaseBefore = await rig.plane.currentLease({ sessionId })
-      expect(await rig.labelOf(leaseBefore.lease.holderHostId)).toBe('host-a')
-
-      hostA.kill('SIGTERM')
-      await hostA.exited
-
-      const after = await readEvents({ plane: rig.plane, threadId })
-      const said = after.filter((row) => row.type === 'assistant-said')
-      expect(said).toHaveLength(1)
-      const whole = said[0]?.event as { aborted?: string; interrupted?: boolean }
-      expect(whole.aborted).toBeUndefined()
-      expect(whole.interrupted).toBeUndefined()
-      expect(textOfAssistantSaid(said[0] as ReadEvent)).toContain(streamed)
-      expect(after.filter((row) => row.type === 'nudge')).toEqual([])
-
-      const lease = await rig.plane.currentLease({ sessionId })
-      expect(lease.lease.holderHostId).toBeNull()
-      expectEpochsOrdered(after, lease.lease.epoch)
-
-      const hostB = await rig.spawnHost({
-        label: 'host-b',
-        daemonUrl: daemon.url,
-        scripts: { [sessionId]: [{ text: 'host b finished' }] },
-      })
-      await rig.wake(sessionId)
-      await sleep(2_000)
-
-      const later = await readEvents({ plane: rig.plane, threadId })
-      expect(later.filter((row) => row.type === 'assistant-said')).toHaveLength(1)
-      expect(later.filter((row) => row.type === 'nudge')).toEqual([])
 
       hostB.kill('SIGKILL')
       await hostB.exited

@@ -72,7 +72,9 @@ BUN_TEST_INCREMENTAL=1 bun test
   each dependency up its lockfile key path. It also holds the manifests of those workspaces and the
   patches of those packages. In another workspace's manifest, the key reads only the fields that a
   dependency resolution can use, so a change to a `script`, a version or a description does not
-  change the key. A dependency bump in another project therefore reruns nothing here.
+  change the key. In the project's own manifest, the key reads every field, but of the `scripts`
+  only `test`, the scripts it runs and their `pre` and `post` hooks. A dependency bump in another
+  project therefore reruns nothing here.
   An unmodelled `lockfileVersion`, a required dependency with no entry, or a project that is no
   workspace falls back to the whole lockfile and every workspace manifest. A package that imports
   a dependency it does not declare gets the hoisted version, which the key does not see; the
