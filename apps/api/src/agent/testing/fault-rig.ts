@@ -15,6 +15,7 @@ import { waitClaimedBy } from './rig-claim-wait'
 import { seedSession, type NewSessionArgs } from './rig-seed'
 import type { HostKnobs, HostProcess, PanelBeats, ReadEvent } from './rig-types'
 import { killProcessesUnder, startDaemon, type RigDaemon } from './rig-daemon'
+import { endMcpTaskLeases, endStartBackoff } from './rig-deadlines'
 import { hostBundleOf } from './rig-host-bundle'
 import { collectLines, hostCommandOf } from './rig-process'
 import { hostEnv, RIG_SECRET } from './rig-host-env'
@@ -45,6 +46,8 @@ export type FaultRig = {
   }): Promise<ReadEvent[]>
   /** ends the leases a dead host left on the session's MCP tasks, and tells how long each had left */
   endMcpTaskLeases(sessionId: string): Promise<number[]>
+  /** ends the backoff before the session's next start, and tells how long it had left */
+  endStartBackoff(sessionId: string): Promise<number>
   panelBeats(args: { sessionId: string; ttlMs: number; everyMs: number }): PanelBeats
   spawnDaemonFor(args: { sessionId: string }): Promise<RigDaemon>
   spawnHost(args: {
@@ -154,14 +157,12 @@ export const startRig = async (args: {
       )
     },
 
-    async endMcpTaskLeases(sessionId) {
-      const ended = await pool.query<{ until: Date }>(
-        `WITH held AS (SELECT * FROM "public"."McpTask" WHERE "sessionId" = $1 AND "leaseUntil" IS NOT NULL)
-         UPDATE "public"."McpTask" task SET "leaseUntil" = now() - interval '1 second'
-         FROM held WHERE task."id" = held."id" RETURNING held."leaseUntil" AS until`,
-        [sessionId],
-      )
-      return ended.rows.map((row) => row.until.getTime() - Date.now())
+    endMcpTaskLeases(sessionId) {
+      return endMcpTaskLeases({ pool, sessionId })
+    },
+
+    endStartBackoff(sessionId) {
+      return endStartBackoff({ pool, sessionId })
     },
 
     panelBeats({ sessionId, ttlMs, everyMs }) {

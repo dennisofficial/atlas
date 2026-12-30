@@ -22,9 +22,9 @@ A spec earns its place by failing when the behaviour it names breaks. A good uni
 
 ## Backlog
 
-Ordered by value. Rechecked 2026-12-29.
-1. **Restoring the eight shard caches takes 43–88s of every shard**, more than the tests on a cached
-   run (51395546899: 61–88s against 5–10s). Each archive holds the whole record set, so every shard
+Ordered by value. Rechecked 2026-12-30.
+1. **Restoring the eight shard caches takes 76–114s of every shard** and grows (43–88s on 12-24),
+   more than the tests on a cached run (52694023717: 82–103s against 6–35s; 34–51 MB per archive). Each archive holds the whole record set, so every shard
    unpacks eight copies of it, and a record that one shard prunes comes back from the other seven
    (30 → 48 MB per archive on 12-23). Next: let `.github/scripts/incremental-report.sh` save only the
    records of the files its shard loaded (`work/*/decisions*.log` lists them). First check runs that
@@ -38,7 +38,7 @@ Ordered by value. Rechecked 2026-12-29.
    - A take-over while the pod wakes waits 10s before its first step. `readHeldAction`
      (`host/src/holder/held-snapshot.ts:191`) awaits `countRunningShells`, which cannot answer until the
      pod is up and gives up at `SHELL_COUNT_DEADLINE_MS`. It costs ~10s per case in `handoff-wake`,
-     `-long-wake`, `-prepared-reuse`, `-prepared-instance-changed`, `-pod-replaced` and the new
+     `-prepared-reuse`, `-prepared-instance-changed`, `-pod-replaced` and the new
      `-prompt-during-wake` (tried 12-29 with a 500 ms deadline: 63.6 → 30.2s).
 3. **Each model catalogue regeneration reruns ~1,140 specs.** `models/src/generated/*.json` changed in
    24 of 223 main commits from 12-15 to 12-25: 27,336 of the 111,927 spec reruns a static replay counts,
@@ -49,10 +49,10 @@ Ordered by value. Rechecked 2026-12-29.
    seam (Dennis): pass the catalogue in at `composeAgentHost` instead of importing it in both packages.
 4. **`core/src/settings/general-rows.ts` has 1,851 dependent specs** (898 reruns on 51257048114);
    2 commits in two weeks. Find which core module reads the settings catalogue at import.
-5. **A project's own manifest script edit reruns the whole project.** `apps/mac/package.json`
-   `scripts.check` lists every file, so each new mac file reran all ~135 mac specs (`no cached
-   result` on 50904954414 and 50900640996). The own manifest stays whole because `scripts.test`
-   sets flags; try keying only `scripts.test` and the fields `bun test` reads.
+5. **The api shards are uneven.** Files are dealt round-robin, so the api part of one run took 81s on
+   shard 7 and 213s on shard 4 (52657847106; mean 129s), and shard 4 or 3 set the job time on most
+   runs. Deal the files by their last recorded time in `scripts/ci-test-shard.ts` instead. CI
+   sharding is outside this routine's scope, so it needs Dennis.
 6. **A manifest dependency change reruns whole projects.** The project key holds its lockfile
    closure, so a new linked workspace or dependency moves the key: 1,478 `no cached result` on
    50766035913 (new `packages/tool-view`: api 316, web 258, host 195, tui 190, client 139), 1,853 on
@@ -86,11 +86,11 @@ Ordered by value. Rechecked 2026-12-29.
     (`lease-fault-support.ts:23`), `handoff-resume`, the MCP case of `handoff-mcp-call` and
     `agent-host.e2e.spec.ts:193`. For the latter try nesting `e2e-support.ts:25`'s workspace:
     `runtime/git-watch.ts:70` discovers sibling repos in `/tmp`; a peer saw 100+ unrelated branch events.
-11. **Handoff fault specs are the slowest files.** Per file on main before the host bundle:
-    `handoff-long-wake` 90–99s, `handoff-wake` 58–62s, `handoff-prepared-reuse` 56–62s,
-    `handoff-forced-rotate` 45–58s, `handoff-pod-replaced` 55–56s, F37 34–37s. API files sum to ~2,000s.
-    Beside backlog 2: `handoff-long-wake` holds the wake 6s twice per case (`PENDING_HOLD_MS`), and the
-    drain cases of `handoff-pane-command`, `-resume` and `-rotate` wait ~11s because
+11. **Handoff fault specs are the slowest files.** Mean per file on main: `handoff-prepared-reuse`
+    54s, `-pod-replaced` 53s, `-prompt-during-wake` 53s, `-wake` 52s, `-forced-rotate` 43s,
+    `-prepared-instance-changed` 35s, `-pane-command` 29s. API files sum to ~1,825s.
+    Next: look for more fault rows that a `describeHandoff` case repeats, as F21 did (compare F11 and
+    F12 with `handoff-bash`). Beside backlog 2: the drain cases of `handoff-pane-command`, `-resume` and `-rotate` wait ~11s because
     `EHostFault.CommandOutcomeHangs` never settles; only `handoff-drain-wedge` needs that wait.
     Also SDK `runtime-faults` and
     `lifecycle-workers`: 66.1s combined locally under load, including four 3.25s lease waits.
@@ -145,6 +145,10 @@ Ordered by value. Rechecked 2026-12-29.
 
 ## Ruled out — do not re-investigate
 
+- **The 6s wake hold in the pod-restart case of `handoff-wake`** is needed: it is the only case that
+  goes red when the pod gate gets a 5s limit. The two other cases need no hold.
+- **The two real backoffs in F37** (1s, 2s) stay; `holder-claim-loop.spec.ts:112` and the control
+  conformance cover the rest of the schedule.
 - **`apps/api/src/agent/agent-tools/__tests__/*`** are not dead clones; the fork is live
   (`apps/api/src/agent/runtime/tools.ts:18-25`).
 - **No `expect`, but asserts:** `lockstep-stream.spec.ts`, `packages/control/__tests__/memory.spec.ts`,
@@ -207,6 +211,18 @@ Ordered by value. Rechecked 2026-12-29.
 - **51391074521 shard 5 at 635s was a slow network, not tests**: 388s of cache restores at 2–6 MB/s.
 - **Main 51751317864 reran all 4,171 specs** because #3920 swapped the root `typescript`, which every
   project resolves. One root dependency change since 12-01, so narrowing the root closure is not worth it.
+
+## 2026-12-30
+
+- **A script edit in a project's own manifest no longer reruns the project** (former backlog 5). The key
+  holds `scripts.test`, the scripts it runs and their hooks. 16 commits since 12-01 changed only the
+  `scripts` of `apps/mac/package.json`, and each reran every mac spec. `apps/mac` after that edit: before 0/141 reused
+  (29.5s), after 137/141 (0.7s).
+- **Duplicate and idle fault specs, ~150s less per api rerun.** `handoff-long-wake` and F21 repeated
+  `handoff-wake`, which now holds their checks; F10 3b repeated F48. F48 streams 4s, not 15s; F37 ends
+  three of five backoffs; F47 drops two unchecked sleeps and awaits its last assertion. 16 breaks red.
+- Main slowest shards: 52694023717 311s, 52657847106 389s, 52631016916 413s, 52624653972 383s,
+  52527721350 399s, 52525741597 376s, 52525254545 410s. All green. 0 env, 17 never cached.
 
 ## 2026-12-29
 

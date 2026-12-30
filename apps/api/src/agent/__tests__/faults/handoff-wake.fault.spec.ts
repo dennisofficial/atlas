@@ -1,18 +1,21 @@
 import { writeFileSync } from 'node:fs'
 
-import { ESandboxWakeState } from '@dltech/atlas-core'
+import { ESandboxWakeOutcome, ESandboxWakeState, ETurnOutcome } from '@dltech/atlas-core'
 import { expect } from 'bun:test'
 
 import { describeHandoff, waitUntil, type HandoffContext } from '../../testing/handoff-suite'
 import type { HostProcess } from '../../testing/fault-rig'
-import { callIdOf, isDoneResult } from './fault-support'
+import { callIdOf, expectEpochsOrdered, isDoneResult } from './fault-support'
 import {
   modelRequestsOf,
+  ofType,
+  recordOf,
   releaseWake,
   requestsFileOf,
   wakeKnobsOf,
   wakesOf,
   waitForWakeStates,
+  WAKE_GATE,
 } from './sandbox-wake-support'
 
 const CALL_ID = 'c1'
@@ -20,6 +23,8 @@ const REQUESTS = requestsFileOf('wake-call')
 const KNOBS = wakeKnobsOf(REQUESTS)
 const HOST_A_TEXT = 'host a finished'
 const HOST_B_TEXT = 'host b finished'
+const LONG_PENDING_MS = 6_000
+const PENDING_CHECK_MS = 500
 
 const scriptOf = (args: { ctx: HandoffContext; finished: string }) => [
   {
@@ -28,7 +33,7 @@ const scriptOf = (args: { ctx: HandoffContext; finished: string }) => [
         callId: CALL_ID,
         name: 'bash',
         input: {
-          description: 'quick',
+          description: 'needs the pod',
           command: `echo run >> ${args.ctx.path('runs')}; echo done`,
         },
       },
@@ -43,58 +48,30 @@ const modelCalls = (ctx: HandoffContext): number =>
 const callRowsOf = async (ctx: HandoffContext, type: string) =>
   (await ctx.record()).filter((row) => row.type === type && callIdOf(row) === CALL_ID)
 
-const saidRowsOf = async (ctx: HandoffContext, text: string) =>
-  (await ctx.record()).filter(
-    (row) => row.type === 'assistant-said' && JSON.stringify(row).includes(text),
-  )
+const saidCountOf = async (ctx: HandoffContext, text: string): Promise<number> =>
+  ofType(await recordOf(ctx), 'assistant-said').filter((event) =>
+    JSON.stringify(event).includes(text),
+  ).length
 
-const expectTurnRunsWhileTheWakeHolds = async (ctx: HandoffContext): Promise<void> => {
-  expect(modelCalls(ctx)).toBeGreaterThan(0)
+const expectNoFailure = async (ctx: HandoffContext): Promise<void> => {
+  const events = await recordOf(ctx)
+  const failedWakes = ofType(events, 'sandbox-wake-ended').filter(
+    (event) => event.failure !== undefined || event.outcome === ESandboxWakeOutcome.Failed,
+  )
+  expect(failedWakes).toEqual([])
+  const failedTurns = ofType(events, 'turn-ended').filter(
+    (event) => event.outcome === ETurnOutcome.Failed,
+  )
+  expect(failedTurns).toEqual([])
+}
+
+const expectWorkHeldByTheWake = async (ctx: HandoffContext): Promise<void> => {
+  expect(modelCalls(ctx)).toBe(1)
   expect(await callRowsOf(ctx, 'tool-called')).toHaveLength(1)
   expect(await callRowsOf(ctx, 'tool-dispatched')).toHaveLength(0)
   expect(await callRowsOf(ctx, 'tool-result')).toHaveLength(0)
-}
-
-const expectWorkStillHeld = async (ctx: HandoffContext): Promise<void> => {
-  expect(await callRowsOf(ctx, 'tool-dispatched')).toHaveLength(0)
-  expect(await callRowsOf(ctx, 'tool-result')).toHaveLength(0)
-}
-
-const wantCount = (args: { what: string; got: number; want: number }): void => {
-  if (args.got !== args.want) {
-    throw new Error(`${args.what}: the record held ${args.got}, wanted ${args.want}`)
-  }
-}
-
-const expectOneAnswer = async (ctx: HandoffContext): Promise<void> => {
-  await waitUntil({
-    what: 'the bash call to report its end and host B to answer',
-    check: async () =>
-      (await callRowsOf(ctx, 'tool-result')).filter(isDoneResult).length === 1 &&
-      (await saidRowsOf(ctx, HOST_B_TEXT)).length === 1,
-    timeoutMs: 60_000,
-  })
-  wantCount({
-    what: 'tool results',
-    got: (await callRowsOf(ctx, 'tool-result')).length,
-    want: 1,
-  })
-  wantCount({
-    what: 'tool dispatches',
-    got: (await callRowsOf(ctx, 'tool-dispatched')).length,
-    want: 1,
-  })
-  wantCount({
-    what: 'answers from host A',
-    got: (await saidRowsOf(ctx, HOST_A_TEXT)).length,
-    want: 0,
-  })
-  wantCount({
-    what: 'answers from host B',
-    got: (await saidRowsOf(ctx, HOST_B_TEXT)).length,
-    want: 1,
-  })
-  expect((await wakesOf(ctx)).at(-1)?.state).toBe(ESandboxWakeState.Ready)
+  expect(ofType(await recordOf(ctx), 'turn-ended')).toEqual([])
+  await expectNoFailure(ctx)
 }
 
 const waitForRestartedWake = async (ctx: HandoffContext): Promise<void> =>
@@ -105,9 +82,48 @@ const waitForRestartedWake = async (ctx: HandoffContext): Promise<void> =>
     timeoutMs: 60_000,
   })
 
+const expectWorkHeldByTheNewWake = async (ctx: HandoffContext): Promise<void> => {
+  expect((await wakesOf(ctx)).map((wake) => wake.state)).toEqual([
+    ESandboxWakeState.Interrupted,
+    ESandboxWakeState.Waking,
+  ])
+  await expectWorkHeldByTheWake(ctx)
+}
+
+const expectWorkHeldThroughALongWake = async (ctx: HandoffContext): Promise<void> => {
+  const until = Date.now() + LONG_PENDING_MS
+  while (Date.now() < until) {
+    await expectWorkHeldByTheNewWake(ctx)
+    await Bun.sleep(PENDING_CHECK_MS)
+  }
+  await expectWorkHeldByTheNewWake(ctx)
+}
+
+const expectRanOnce = async (ctx: HandoffContext): Promise<void> => {
+  await waitUntil({
+    what: 'the bash call to report its end and host B to answer',
+    check: async () =>
+      (await callRowsOf(ctx, 'tool-result')).filter(isDoneResult).length === 1 &&
+      (await saidCountOf(ctx, HOST_B_TEXT)) === 1,
+    timeoutMs: 60_000,
+  })
+  expect(await callRowsOf(ctx, 'tool-called')).toHaveLength(1)
+  expect(await callRowsOf(ctx, 'tool-dispatched')).toHaveLength(1)
+  expect(await callRowsOf(ctx, 'tool-result')).toHaveLength(1)
+  expect(await saidCountOf(ctx, HOST_A_TEXT)).toBe(0)
+  expect(modelCalls(ctx)).toBe(2)
+  await expectNoFailure(ctx)
+  expect((await wakesOf(ctx)).map((wake) => wake.state)).toEqual([
+    ESandboxWakeState.Interrupted,
+    ESandboxWakeState.Ready,
+  ])
+  const { lease } = await ctx.rig.plane.currentLease({ sessionId: ctx.sessionId })
+  expectEpochsOrdered({ events: await ctx.record(), finalEpoch: lease.epoch })
+}
+
 describeHandoff({
-  name: 'a turn that starts while the sandbox wakes records the wake',
-  prompt: 'run it',
+  name: 'a turn that starts while the sandbox wakes waits through the wake, shows no failure and runs once',
+  prompt: 'run it once the pod is up',
   prepared: true,
   knobs: KNOBS,
 
@@ -117,7 +133,7 @@ describeHandoff({
 
   async start(ctx): Promise<HostProcess> {
     writeFileSync(REQUESTS, '')
-    ctx.path('wake-gate')
+    ctx.path(WAKE_GATE)
     const hostA = await ctx.rig.spawnHost({
       label: 'host-a',
       daemonUrl: ctx.daemon.url,
@@ -131,20 +147,20 @@ describeHandoff({
       what: 'host A to announce the wake it is waiting on',
       states: [ESandboxWakeState.Waking],
     })
-    await expectTurnRunsWhileTheWakeHolds(ctx)
+    await expectWorkHeldByTheWake(ctx)
     return hostA
   },
 
   async inFlight(ctx) {
     await waitForRestartedWake(ctx)
-    await expectWorkStillHeld(ctx)
+    await expectWorkHeldByTheNewWake(ctx)
   },
 
   async release(ctx) {
     releaseWake({ ctx })
   },
 
-  settled: expectOneAnswer,
+  settled: expectRanOnce,
 
   async runs(ctx) {
     return ctx.runCount('runs')
@@ -152,8 +168,8 @@ describeHandoff({
 
   async interrupted(ctx) {
     await waitForRestartedWake(ctx)
-    await expectWorkStillHeld(ctx)
+    await expectWorkHeldThroughALongWake(ctx)
     releaseWake({ ctx })
-    await expectOneAnswer(ctx)
+    await expectRanOnce(ctx)
   },
 })

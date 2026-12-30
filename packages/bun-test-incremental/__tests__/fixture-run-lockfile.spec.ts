@@ -101,6 +101,33 @@ test('child', () => {
   })
 })
 
+describe('the own manifest of a workspace project', () => {
+  const READS_OWN = 'libs/other/__tests__/reads-own.spec.ts'
+  const PLAIN = 'libs/other/__tests__/plain.spec.ts'
+  const ownManifest = (check: string) =>
+    JSON.stringify({ name: 'other', scripts: { test: 'bun test', check } })
+
+  test('a script edit the test script does not reach reruns only the spec that read it', () => {
+    const fixture = workspaceFixture({ linksOther: false })
+    fixture.write({
+      'libs/other/package.json': ownManifest('node --check a.js'),
+      [READS_OWN]: `import { expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
+test('check script', () => {
+  expect(JSON.parse(readFileSync('package.json', 'utf8')).scripts.check).toContain('--check')
+})`,
+      [PLAIN]: `import { expect, test } from 'bun:test'\nimport { x } from '../x'\ntest('x', () => { expect(x).toBe(1) })\n`,
+    })
+    const run = () => fixture.runIn({ project: 'libs/other', mode: '1' })
+    expect(run().recorded).toBe(2)
+    expect(run().reused).toBe(2)
+    fixture.write({ 'libs/other/package.json': ownManifest('node --check a.js b.js') })
+    const after = run()
+    expect(after.executed).toEqual([READS_OWN])
+    expect(after.reused).toBe(1)
+  })
+})
+
 describe('the root manifest of a workspace project', () => {
   const READS_ROOT = 'libs/other/__tests__/reads-root.spec.ts'
   const PLAIN = 'libs/other/__tests__/plain.spec.ts'
