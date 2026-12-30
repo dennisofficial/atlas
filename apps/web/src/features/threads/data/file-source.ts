@@ -4,8 +4,6 @@ import type { SearchWorkspaceFilesReply } from '@dltech/atlas-wire/web'
 
 import { api, cloudCall } from '@/lib/api-client'
 
-import { CloudApiError } from '@/lib/cloud-api'
-import { POD_PARKED_MESSAGE } from '@dltech/atlas-protocol'
 import type { TreeEntry } from './file-tree-source'
 
 export type FileSource = {
@@ -55,6 +53,3 @@ export const fileSource = (args: {
       )
     ).file,
 })
-
-export const isPodParked = (failure: unknown): boolean =>
-  failure instanceof CloudApiError && failure.message === POD_PARKED_MESSAGE

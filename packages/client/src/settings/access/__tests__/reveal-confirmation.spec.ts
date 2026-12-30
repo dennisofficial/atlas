@@ -1,3 +1,4 @@
+import { REAUTH_REQUIRED_CODE } from '@dltech/atlas-wire/web'
 import { describe, expect, it } from 'bun:test'
 
 import type { IdentityConfirmationMethods } from '../../account/identity-confirmation'
@@ -10,7 +11,13 @@ import {
   type RevealConfirmationDeps,
 } from '../reveal-confirmation'
 
-const reauthError = () => new Error('REAUTH_REQUIRED: confirm it is you')
+class Refusal extends Error {
+  constructor(readonly code: string) {
+    super('the server refused')
+  }
+}
+
+const reauthError = () => new Refusal(REAUTH_REQUIRED_CODE)
 
 const methodsOf = (
   overrides: Partial<IdentityConfirmationMethods> = {},
@@ -53,6 +60,7 @@ const harnessOf = (overrides: Partial<RevealConfirmationDeps> = {}) => {
     confirmCode: async (code) => {
       calls.confirmCode.push(code)
     },
+    refusalCodeOf: (error) => (error instanceof Refusal ? error.code : undefined),
     ...overrides,
   }
   return { deps, calls, controller: createRevealConfirmation(deps) }
@@ -230,6 +238,17 @@ describe('createRevealConfirmation', () => {
     expect(calls.confirmCode).toEqual([])
     expect(calls.confirmPassword).toEqual([])
     expect(controller.getState().busy).toBe(false)
+  })
+
+  it('asks for no confirmation when only the message names the code', async () => {
+    const { controller } = harnessOf({
+      reveal: async () => {
+        throw new Error(REAUTH_REQUIRED_CODE)
+      },
+    })
+    await controller.toggle()
+    expect(controller.getState().stage).toBe(ERevealConfirmationStage.Idle)
+    expect(controller.getState().failure).toBe('The value could not be revealed. Try again.')
   })
 
   it('keeps file contents verbatim', async () => {

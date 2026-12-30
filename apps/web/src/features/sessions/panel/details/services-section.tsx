@@ -23,7 +23,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 
 import { messageOf } from '@/features/threads/data/message-of'
-import { isPodParked } from '@/features/threads/data/file-source'
+import { isPodNotReady } from '@/features/threads/data/pod-not-ready-retry'
 
 import { fetchServiceLog, serviceLogKey } from '../../data/service-log'
 import { sessionsApi } from '../../data/sessions-api'
@@ -99,7 +99,7 @@ function ServiceLog(props: { sessionId: string; service: ServiceRow }) {
   if (query.isError)
     return (
       <p className="text-[11px] text-muted-foreground">
-        {isPodParked(query.error)
+        {isPodNotReady(query.error)
           ? 'The pod is asleep. Wake it to read the log.'
           : 'The log is unavailable.'}
       </p>

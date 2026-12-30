@@ -88,7 +88,6 @@ describe('FilesRouter', () => {
     const response = await tree('session-a', { sessionId: 's1', directory: '' })
 
     expect(response.status).toBe(412)
-    expect(JSON.stringify(response.body)).toContain('pod is asleep')
-    expect(JSON.stringify(response.body)).toContain('pod-not-ready')
+    expect(response.body.error.data.details.code).toBe('pod-not-ready')
   })
 })

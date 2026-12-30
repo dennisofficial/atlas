@@ -3,8 +3,9 @@ import { describe, expect, it } from 'bun:test'
 import { EServiceStatus } from '@dltech/atlas-core'
 import type { PreviewItem } from '@dltech/atlas-plugin-services/client'
 import type { ServiceRow } from '@dltech/atlas-plugin-services/core'
-import { POD_PARKED_MESSAGE } from '@dltech/atlas-protocol'
+import { EPodNotReady } from '@dltech/atlas-protocol'
 
+import { apiAnswering, refused } from '../../../auth/__tests__/api-answers-fixture'
 import {
   EServiceDot,
   liveServicesOf,
@@ -81,11 +82,21 @@ describe('liveServicesOf', () => {
   })
 })
 
+const logFailure = (refusal: { status: number; message: string; code?: string }) =>
+  apiAnswering({ 'services.log': () => refused(refusal) })
+    .services.log.query({ sessionId: 'ses-1', serviceId: 'svc-1' })
+    .catch((failure: unknown) => failure)
+
 describe('service log text', () => {
-  it('explains a parked pod and any other failure', () => {
-    expect(serviceLogFailureTextOf(new Error(POD_PARKED_MESSAGE))).toBe(
-      'The pod is asleep. Wake it to read the log.',
-    )
+  it('explains a parked pod and any other failure', async () => {
+    const parked = await logFailure({
+      status: 412,
+      message: 'reworded by the API',
+      code: EPodNotReady.NotReady,
+    })
+    const failed = await logFailure({ status: 400, message: 'pod is asleep', code: 'unreadable' })
+    expect(serviceLogFailureTextOf(parked)).toBe('The pod is asleep. Wake it to read the log.')
+    expect(serviceLogFailureTextOf(failed)).toBe('The log is unavailable.')
     expect(serviceLogFailureTextOf(new Error('boom'))).toBe('The log is unavailable.')
     expect(serviceLogFailureTextOf('boom')).toBe('The log is unavailable.')
   })
