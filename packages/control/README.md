@@ -76,7 +76,8 @@ a thread's event log.
   `blobReferencedBy`. `MAX_READ_LIMIT` and `MAX_SESSION_LIST_LIMIT` cap a read. The store applies
   `onlySeqs` alongside visibility and type filters before paging. An empty list matches nothing.
   `throughSeq` ends the read at that seq: no row past it, no `next` once it is reached, and no
-  commit extension past it, so a caller can read seq ranges in parallel.
+  commit extension past it, so a caller can read seq ranges in parallel. With `maxBytes`, the
+  Postgres store reads one page in one statement, however many summaries split the visible range.
   With `onlySeqs` or `onlyTypes`, a page does not add rows to finish a commit. The page's
   `lastHash` is the stored hash of its last row, for a resume. A `timings: ReadEventsTimings`
   out-param gains the milliseconds the read spent decoding rows into events. With `deferDecode`

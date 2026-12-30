@@ -2,7 +2,7 @@ import type { RecordEvent, RecordEventType, VisibleSegment } from '@dltech/atlas
 import { transcriptSegments, visibleSegments } from '@dltech/atlas-core'
 import type { z } from 'zod'
 
-import type { ControlTx, StoredEvent, ThreadRow } from './port'
+import type { BoundedEventRows, ControlTx, StoredEvent, ThreadRow } from './port'
 import { decodeStoredEvent, decodeVisibility } from './stored-event'
 
 export type EventReading = boolean | 'transcript'
@@ -124,6 +124,35 @@ const segmentsOf = (params: {
   return withHiddenTypes({ visible, fromSeq, throughSeq, types: params.hiddenTypes })
 }
 
+const readSegmentRows = async (params: {
+  tx: ControlTx
+  threadId: string
+  segments: readonly VisibleSegment[]
+  limit: number
+  onlySeqs: readonly number[] | undefined
+  excludeTypes: readonly RecordEventType[] | undefined
+  maxBytes: number | undefined
+}): Promise<BoundedEventRows> => {
+  const { tx, segments, maxBytes, ...read } = params
+  if (segments.length === 0) return { rows: [], stoppedEarly: false }
+  if (maxBytes !== undefined && Number.isFinite(maxBytes) && tx.readEventsByBytes !== undefined) {
+    return tx.readEventsByBytes({ ...read, segments, maxBytes })
+  }
+  const rows: StoredEvent[] = []
+  for (const segment of segments) {
+    if (rows.length >= params.limit) break
+    const batch = await tx.readEvents({
+      ...read,
+      afterSeq: segment.fromSeq - 1,
+      throughSeq: segment.throughSeq,
+      limit: params.limit - rows.length,
+      onlyTypes: segment.onlyTypes,
+    })
+    rows.push(...batch)
+  }
+  return { rows, stoppedEarly: false }
+}
+
 export const readEventsIn = async (params: {
   tx: ControlTx
   row: ThreadRow
@@ -153,38 +182,15 @@ export const readEventsIn = async (params: {
     params.onlyTypes === undefined
       ? whole
       : narrowToTypes({ segments: whole, onlyTypes: params.onlyTypes })
-  const rows: StoredEvent[] = []
-  let stoppedEarly = false
-  let bytes = 0
-  for (const segment of segments) {
-    if (rows.length >= params.limit) break
-    const read = {
-      threadId: row.threadId,
-      afterSeq: segment.fromSeq - 1,
-      throughSeq: segment.throughSeq,
-      limit: params.limit - rows.length,
-      onlyTypes: segment.onlyTypes,
-      onlySeqs: params.onlySeqs,
-      excludeTypes: params.excludeTypes,
-    }
-    const batch =
-      params.maxBytes !== undefined &&
-      Number.isFinite(params.maxBytes) &&
-      tx.readEventsByBytes !== undefined
-        ? await tx.readEventsByBytes({ ...read, maxBytes: params.maxBytes - bytes })
-        : { rows: await tx.readEvents(read), stoppedEarly: false }
-    rows.push(...batch.rows)
-    if (params.maxBytes !== undefined && tx.readEventsByBytes !== undefined) {
-      bytes += batch.rows.reduce(
-        (total, stored) => total + Buffer.byteLength(stored.canonical, 'utf8'),
-        0,
-      )
-    }
-    if (batch.stoppedEarly) {
-      stoppedEarly = true
-      break
-    }
-  }
+  const { rows, stoppedEarly } = await readSegmentRows({
+    tx,
+    threadId: row.threadId,
+    segments,
+    limit: params.limit,
+    onlySeqs: params.onlySeqs,
+    excludeTypes: params.excludeTypes,
+    maxBytes: params.maxBytes,
+  })
   const boundaries =
     params.maxBytes === undefined
       ? { kept: rows, stoppedEarly: false }

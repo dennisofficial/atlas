@@ -4,6 +4,7 @@ import { CALL_CLOSING_TYPES, CALL_TYPES, type Hash } from '@dltech/atlas-core'
 import {
   SeqConflictError,
   type ControlSessionRow,
+  type ReadEventsByBytesParams,
   type ReadEventsParams,
   type StoredEvent,
   type ThreadWithClock,
@@ -121,21 +122,33 @@ export const readThreadWithClockIn = async (params: {
   return { thread: toThreadRow(row), now: iso(row.now) }
 }
 
-export const readEventsByBytesIn = async (
-  params: { tx: Tx; maxBytes: number } & ReadEventsParams,
-) => {
+const segmentRowsJson = (segments: ReadEventsByBytesParams['segments']): string =>
+  JSON.stringify(
+    segments.map(({ fromSeq, throughSeq, onlyTypes }) => ({
+      fromSeq,
+      throughSeq,
+      onlyTypes: onlyTypes ?? null,
+    })),
+  )
+
+export const readEventsByBytesIn = async (params: { tx: Tx } & ReadEventsByBytesParams) => {
   const rows = await params.tx.query(
     params.tx.raw.sql`WITH candidates AS (
-      SELECT * FROM "public"."Event"
-      WHERE "threadId" = ${params.threadId}
-        AND "seq" > ${params.afterSeq} AND "seq" <= ${params.throughSeq}
-        AND (${params.onlyTypes === undefined}::boolean
-          OR "type" IN (SELECT jsonb_array_elements_text(${JSON.stringify(params.onlyTypes ?? [])}::jsonb)))
-        AND (${params.onlySeqs === undefined}::boolean
-          OR "seq" IN (SELECT (jsonb_array_elements_text(${JSON.stringify(params.onlySeqs ?? [])}::jsonb))::int))
-        AND (${params.excludeTypes === undefined}::boolean
-          OR "type" NOT IN (SELECT jsonb_array_elements_text(${JSON.stringify(params.excludeTypes ?? [])}::jsonb)))
-      ORDER BY "seq" LIMIT ${params.limit}
+      SELECT event.*
+      FROM jsonb_to_recordset(${segmentRowsJson(params.segments)}::jsonb)
+        AS segment("fromSeq" int, "throughSeq" int, "onlyTypes" jsonb)
+      CROSS JOIN LATERAL (
+        SELECT * FROM "public"."Event"
+        WHERE "threadId" = ${params.threadId}
+          AND "seq" >= segment."fromSeq" AND "seq" <= segment."throughSeq"
+          AND (segment."onlyTypes" IS NULL OR segment."onlyTypes" ? "type")
+          AND (${params.onlySeqs === undefined}::boolean
+            OR "seq" IN (SELECT (jsonb_array_elements_text(${JSON.stringify(params.onlySeqs ?? [])}::jsonb))::int))
+          AND (${params.excludeTypes === undefined}::boolean
+            OR "type" NOT IN (SELECT jsonb_array_elements_text(${JSON.stringify(params.excludeTypes ?? [])}::jsonb)))
+        ORDER BY "seq" LIMIT ${params.limit}
+      ) event
+      ORDER BY event."seq" LIMIT ${params.limit}
     ), measured AS (
       SELECT *, row_number() OVER (ORDER BY "seq") AS ordinal,
         sum(octet_length("canonical")) OVER (ORDER BY "seq") AS bytes,
