@@ -19,8 +19,6 @@ spans. The core tiers depend on the ports. Only the node tier imports a vendor S
 - The hooks that emit a span, and the code that calls the ports. `@dltech/atlas-agent`,
   `@dltech/atlas-control` and the apps own it.
 - The record of a thread. The thread record is the event log, not telemetry.
-- The registry type. `@dltech/atlas-core` defines `PortRegistryEntries`; importing this package
-  adds its three ports to it.
 
 ## Entry points
 

@@ -1,4 +1,3 @@
-import type { Brief } from '../../ports/judge.port'
 import { untrustedEnvelope } from '../../context/envelope'
 import { benignShapesFor } from './benign'
 import type { CommandReading } from './command/read-command'
@@ -10,6 +9,8 @@ import type { Grant } from './grant'
 import type { RiskSignal } from './signals'
 import type { ClassifierPolicy } from './triage'
 import { namingTargetsOf } from './verdict'
+
+export type Brief = { system: string; prompt: string; targets: readonly string[] }
 
 export const JUDGE_INSTRUCTION = [
   'You are a second pair of eyes on one tool call, on the machine of the single developer who runs this agent.',

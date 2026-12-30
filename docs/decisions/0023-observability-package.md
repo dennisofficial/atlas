@@ -27,9 +27,6 @@ itself that is not the thread record.**
 | `.`     | `TelemetryPort`, `LogPort`, `logFieldsOf`, the telemetry policy, `NullTelemetry`, the reason/feature classes | `core` only       |
 | `/node` | `PosthogTelemetry` and the telemetry distinct-id file                                                        | `node:*`, vendors |
 
-The package registers `TelemetryPort` and `LogPort` in the port registry by declaration merging,
-as `harness` does for its own ports.
-
 Tracing joins as a `TracePort` and span vocabulary on `.`, exporters on `/node`, when its slice is
 specified. Spans never go into the thread's event log.
 
