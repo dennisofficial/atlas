@@ -1,4 +1,5 @@
 import { dropForeignFavicon, loadFavicon, stopFavicon } from './pane-favicon.js'
+import { commitAttempt } from './pane-load.js'
 
 const ERR_ABORTED = -3
 
@@ -39,6 +40,7 @@ export function watchPane({
     publish(entry)
   })
   webContents.on('did-navigate', (_event, url) => {
+    commitAttempt(entry)
     dropForeignFavicon({ entry, url })
     followed(url)
   })
