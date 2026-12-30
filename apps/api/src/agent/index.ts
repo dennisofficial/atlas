@@ -145,12 +145,8 @@ export {
   SandboxNotConfiguredError,
   type SessionRuntimeFactoryArgs,
 } from './runtime/session-runtime-factory'
-export {
-  recordSandboxRunClose,
-  recordSandboxRunCloseForInstance,
-  recordSandboxRunReopenForInstance,
-  sandboxComputeFor,
-} from '@dltech/atlas-pods/sandbox/sandbox-runs'
+export { sandboxComputeFor } from '@dltech/atlas-pods/sandbox/sandbox-runs'
+export { applySandboxStatus } from '@dltech/atlas-pods/sandbox/sandbox-status'
 export { sessionNamerOf, type SessionNamer } from './naming/session-namer'
 export { sessionNameSuggesterOf } from './naming/session-name-suggester'
 export { diagramRepairerOf, type DiagramRepairer } from './diagrams/diagram-repairer'
