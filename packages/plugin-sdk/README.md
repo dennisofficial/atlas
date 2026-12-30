@@ -40,8 +40,8 @@ A plugin is a `definePlugin({...})` value with a `name` and all seven slots. A m
 | `client`    | `ClientSlot`                | Client hooks that say which events a view cares about.  |
 | `transport` | `'none'` or `'stream'`      | Whether the plugin needs a live stream to a surface.    |
 
-A plugin usually splits its slots into tier files (`src/core`, `src/pod`, `src/control`,
-`src/client`), each an export subpath, so a client bundle does not import pod code.
+Split the slots into tier files (`src/core`, `src/pod`, `src/control`, `src/client`), with one export
+subpath for each tier.
 
 ### The events slot
 
@@ -66,7 +66,7 @@ export const probeObservedSchema = z.object({
 ### The pod slot
 
 A `PodSlot` declares:
-- `tools(ctx)` and `hooks(ctx)`: the `ToolDefinition` values and `HookRegistrations` from core. `mergeHooks` combines each phase in plugin order. The agent sets the budget, trace and mishap handler.
+- `tools(ctx)` and `hooks(ctx)`: the `ToolDefinition` values and `HookRegistrations` from core. `mergeHooks` combines each phase in plugin order.
   An `afterTool` hook may key its `additionalContext` with `contextKey: call.callId`.
 - `prompts`: the `PromptFragment` values the plugin adds to the system prompt.
 - `commands(ctx)`: a map from inbox kind to `CommandHandler`, each closing over the pod context; a duplicate kind throws.
@@ -94,7 +94,7 @@ lists: `resources` and `latch`, built by `hostViewsOf({ hostViews, resources })`
 it with the rest of its state, stores it in the checkpoint and keys the checkpoint by the
 state its fold produces (`foldKeyOf`), so a change to a fold moves the key with no number to bump.
 A view that reads an event the core corpus lacks (a plugin's own event type) lists `probes`, short
-logs whose last event the view folds; the host spec for the registered views fails when a view
+logs whose last event the view folds; the API spec for the registered views fails when a view
 changes nothing in the corpus. By default a view sees the events that
 `ctx.events()` lists; `events: EPluginViewEvents.Visible` limits it to the visible ones. Keep each
 state small, JSON-safe and free of `undefined`: it enters the checkpoint.

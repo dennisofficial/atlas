@@ -218,7 +218,7 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 ### Speak the stream protocol
 
 - `parseServerMessage(raw)`, `parseClientMessage(raw)`: parse a frame, or refuse it.
-  `StreamParseResult` returns a `StreamServerMessage` or `StreamClientMessage` on success.
+  `StreamParseResult` holds the `StreamServerMessage` or `StreamClientMessage` in `message` when `ok` is `true`.
   On failure, `unknown: true` identifies an unknown frame type. `issue` gives the schema error for an invalid frame.
 - A session subscribe accepts an optional `cache` (`EStreamCacheOutcome`) that names the state of the
   client's local cache. It accepts the non-negative integer telemetry `hydrateMs`, `writeFailures`,

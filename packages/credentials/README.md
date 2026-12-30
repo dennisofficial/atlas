@@ -35,7 +35,7 @@ and OpenAI sign-in flows. The API, the control plane and the model package read 
 - `parsedAccountsOf(rows)`: parses `AccountRowLike` rows into `ParsedAccount` entries. A row
   that does not parse, such as one with an unknown provider, is dropped.
 - `chosenFor({ provider, parsed, activeAccounts })`: the account that serves a provider, or
-  `undefined`.
+  `undefined` when the provider has no account. It can choose an `expired` account.
 - `reachableOf({ parsed, activeAccounts })`: a `(providerId) => boolean` for "has an account".
 - `authProviderOf(value)`: the `EAuthProvider` of a string, or `undefined`.
 - `providerCredentialOf({ provider, parsed, activeAccounts, unseal })`: the `ProviderCredential`
@@ -51,7 +51,7 @@ and OpenAI sign-in flows. The API, the control plane and the model package read 
 - `checkProviderKey({ provider, apiKey, fetch, timeoutMs })`: the format check, then one free
   authenticated read against the provider. It answers `{ ok: true }` or a `KeyCheck` with
   `EKeyCheckFault.Format`, `EKeyCheckFault.Refused` or `EKeyCheckFault.Unreachable` and the copy
-  to show. The timer defaults to 5000 ms. The caller passes the fetch function.
+  to show. The timer defaults to 5000 ms.
 
 ### Sign a provider account in
 
@@ -77,7 +77,7 @@ write the credential store.
 ### Read plan usage
 
 The readers of `@dltech/atlas-credentials/usage` take a `CredentialPort`, the client version to
-present and the fetch function. A reader answers `null` for any failure: a meter is decoration.
+present and the fetch function. A reader answers `null` for any failure.
 - `AnthropicUsageClient({ credentials, clientVersion, fetch? })`: reads `ANTHROPIC_USAGE_URL`, the
   undocumented endpoint that Claude Code reads. `clientVersion` is the Claude Code version.
 - `CodexUsageClient({ credentials, clientVersion, fetch?, now? })`: reads `CODEX_USAGE_URL`, the
@@ -104,4 +104,3 @@ const credential = providerCredentialOf({
 
 - This package imports `@dltech/atlas-core` and `zod` only. It never imports a model catalogue or
   a classifier; the purity guard and the split guard enforce it.
-- Keep it pure. The caller reads the rows and owns the secrets.

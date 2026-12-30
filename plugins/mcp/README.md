@@ -15,8 +15,8 @@ Connects a session to the MCP servers that the operator configures in Atlas Clou
 - A handoff that is invisible: a token the API could not fetch keeps the last recorded row and tools, marked `retry: true`, instead of showing `needs-auth`.
 - An outage that leaves the tools declared: a reload of a connected server that times out, answers 5xx or cannot be reached keeps the last recorded row and tools with the same `configHash`, marked `retry: true`. The declarations sent to the model stay byte-identical, and a call during the outage answers that the server is unreachable and to retry. Only a real sign-out, a config change or a removal drops the tools.
 - A live `http` connection that answers 401: the client asks `PodMcpControl` for a current token once and retries the request once. A second 401 reports a sign-in. When the API cannot give a token, a legacy connection reports a sign-in without a retry.
-- A 2026-07-28 server: the tools resource probes each non-proxied `http` server once with a pinned `server/discover`, records `protocol: 'modern'` and the discover result in the snapshot, and a call reads that from the snapshot. A server without the revision keeps the exact legacy requests it gets today.
-- A task answer: a main-thread call to a modern server that advertises `io.modelcontextprotocol/tasks` declares the extension and answers the model that the task is followed. `recordTask` writes the row through `PodMcpControl.task`. A sub-agent thread calls without the extension, so a task answer is today's failure.
+- A 2026-07-28 server: the tools resource probes each non-proxied `http` server once with a pinned `server/discover`, records `protocol: 'modern'` and the discover result in the snapshot, and a call reads that from the snapshot. A server without the revision gets the legacy requests.
+- A task answer: a main-thread call to a modern server that advertises `io.modelcontextprotocol/tasks` declares the extension and answers the model that the task is followed. The plugin records the task through `PodMcpControl.task`. A sub-agent thread calls without the extension, so a task answer fails the call.
 - A refused sign-in that stays visible: the API keeps the provider's reason on the server row, so the row reads `failed` with that reason, and a new attempt clears it.
 
 ## Does not own
@@ -103,6 +103,8 @@ These pure `/core` functions give the API its icon rules. The API (`apps/api/src
 | Resource | `mcp-tools`             | The tools of each server, with its status and the reason when it failed. |
 
 Both resources declare the cloud setting `McpServers`. They watch no file. A tool that declares it changed `McpServers` (`mcp-edit`) reloads both in the same turn, so a new server takes `operator_mcp_sign_in` and shows its tools to `tool_search` at once.
+
+After a Cloud change, an `http` or proxied server connects while the sandbox still wakes. A `stdio` server that runs in the sandbox waits for it. `mcp-tools` loads all servers as one value, so one such `stdio` server delays the tools of every server.
 
 ### Core tier (`mcpCoreSlots`)
 

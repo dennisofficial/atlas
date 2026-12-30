@@ -146,11 +146,14 @@
 - `packages/protocol`: `writeFile` runs its remove in a `finally`, but after a rename no staged file is left, so "when the write or the rename fails" stands (`apps/daemon/src/ops/files/write-file.ts:33-38`).
 - `packages/protocol`: a client below stream version 7 gets one MCP task link, and below 6 the words in `statusMessage` (`src/stream-constants.ts:10-13`, `apps/api/src/agent/stream/view-frame.ts:18-39`).
 - `packages/client`: the names under "Read a tool call" and the fold names come from `/transcript`, which re-exports `@dltech/atlas-tool-view` (`src/transcript/index.ts:1`).
-- `packages/host`: "writes the range with `writeSummary` in `summary-write.ts`" is right; `writeAutoSummary` there calls it (`src/holder/summary-write.ts:38,55`).
 - `packages/core`: the automatic summary limits (70% of the window, 5% or 50k growth, batches of eight, one retry) match `src/budget/summary-policy.ts:1-24` and `src/compaction/split-decision.ts:36`.
 - `packages/pods`: `seedStatus` is a method of the exported `Agent37InstanceIds` type (`src/sandbox/agent37/agent37-instances.ts:21-29`).
 - `packages/db`: the importer list omits `plugins/github`; only its spec imports the package.
 - `commands`: `ROTATE_TIMEOUT_MS` covers every attempt; one timeout signal is made before the retry loop (`src/rotate/pod.ts:26,138`).
+- `packages/plugin-sdk`: `sandboxReady` is the refresh round's resolve-only `planned` promise, so "absent" and "settles" are exact (`packages/host/src/holder/plugin-resource-sync.ts:167-203,276`).
+- `packages/protocol`: "the caller also routes an `invoke` again" after `EPodCallFailure.TimedOut` is right (`packages/host/src/holder/pod-route/pod-router.ts:194-204`). `diedWithin` and `branchSetsUntil` are not exported from `/testing`.
+- `packages/client`: "a new store gets a new ID after eviction" means the browser dropped the whole database; a schema upgrade keeps the ID since #3983.
+- `packages/host`: `PodCallTimeoutError` has no importer outside the package; it stays unlisted.
 
 ## Runs
 
@@ -355,3 +358,11 @@
 - Omissions: core `transcriptWithin`, `rotateNow` `windowTokens`, `CommandContext` `visibility()`/`windowTokens()`, client `once` and `rewindPointsOf`, pods names that moved to core (#3951), mcp task deadline, ui `help-tip`, `run-failed-marker`, `notice-scroll`.
 - No drift: agent, api-router, db, github, models, observability, schedule, sdk, ui-native, routines, skills.
 - No new possible bugs.
+
+### 2026-12-30
+
+- 26 h, 15 commits (left out README-only #3980), 8 changed directories. Rotation: `packages/core`, `packages/credentials` (N is 51). Left `core` to #3990 and `pods` to #3992.
+- #3993 corrects 6 READMEs. Wrong claims: host push queue (#3987), prepare `cloud` facts, `newKey`/`systemTimers`, summary on sub-agent threads; protocol `StreamParseResult`; mcp `stdio` wait (#3984); client `toolOutputs` limit.
+- Bloat: host `HeldRotation`, `AutoSummary`, `summarySpan` and `summary-*.ts` names; plugin-sdk hook budget owner; credentials repeated rule.
+- Open for `pods`: `ShapeUnknown` also needs an unknown desired shape (`src/pods/pod-disk-resize-request.ts:54-67`); `agent37EnteredStatusAtMsOf`, `isAgent37Missing`, `agent37DiskOf`, `AGENT37_POD_SESSION_KEY`, `waitForAgent37Instance` are unlisted; the daemon deadline is stated twice.
+- No drift: control, models. No new possible bugs.

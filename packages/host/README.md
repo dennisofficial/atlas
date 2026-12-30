@@ -61,12 +61,13 @@ only what it can rebuild or drop.
   signing key. Each turn start the host hands `syncCloud` the `CloudSynced` versions the record holds and
   whether the pod is ready, and records the `CloudSynced` it answers as `fact-recorded` (`cloud-sync:*`). A
   turn that starts while a wake is in flight pushes once the workspace gate prepares, in the background,
-  without holding the turn. A full prepare answers its mounted versions in `cloud`, which the host records
-  with `workspace-prepared`.
+  without holding the turn. A full prepare answers its mounted versions in `cloud`. The host records them
+  as the same facts, in the same append as `workspace-prepared`.
   The same push runs after a successful tool call that declares `ECloudSetting.Files` or `Signing` through
   `cloudSettingsChangedBy`, before the tool result returns, for the main agent and for a sub-agent alike; a
   sub-agent's facts land on the parent thread, which owns the session's record.
-  Each hook chain serializes its pushes. Only a push that waits for an earlier one records a `cloud.sync` span with phase `queue`.
+  The main thread and its sub-agents share one push queue, so two pushes never run at the same time.
+  Only a push that waits for an earlier one records a `cloud.sync` span with phase `queue`.
 - `SessionRuntime.sandboxWake`: the `SandboxWakeWatch` of the runtime (`provider`, `instanceId()`,
   `sleptForMs()`, `lastWake()` as an `ELastWake`, and `wakeStartedAtMs()`, the wall-clock instant the
   current wake attempt began). The turn reads whether a wake is in flight from
@@ -129,8 +130,8 @@ only what it can rebuild or drop.
   when it never gets that far. A failed or aborted attempt answers the call the way `WorkspaceGate`
   does, and a re-armed attempt closes the gate again. Give it to the host as
   `SessionRuntime.filesReadyGate`; without it, the refresh waits on `workspaceGate`.
-- `newKey()`, `systemTimers`, `CallTimers`, `ScopedToolDispatcher`, `runInCallScope`, `scopeKeyOf`,
-  `dispatchableScopeKey`, `markDispatched`, `scopeDispatchedBootId`, `scopeAttachOnly`, `nextKey`: bind a call to one scope. `scopeKeyOf` keeps a call ID that passes `callKeySchema`.
+- `newKey()`: a fresh call key outside every scope. `systemTimers`: the `CallTimers` over the real clock.
+- `ScopedToolDispatcher`, `runInCallScope`, `scopeKeyOf`, `dispatchableScopeKey`, `markDispatched`, `scopeDispatchedBootId`, `scopeAttachOnly`, `nextKey`: bind a call to one scope. `scopeKeyOf` keeps a call ID that passes `callKeySchema`.
   Otherwise it returns `h` and the first 16 hex digits of the ID's SHA-256 hash.
   The record and the wire use the same step key, `<scopeKey>.<n>`.
 - `outsideCallScope(body)`: runs host work, such as a credential refresh, that a scoped call waits for.
@@ -234,28 +235,26 @@ only what it can rebuild or drop.
 
 ### Keep the context small
 
-- `HeldRotation`: the percent and token thresholds of a main thread, sub-agent or teammate, the
-  `rotation-pending` event while sub-agents run, and the release of a pending rotation. A main
-  thread rotates automatically only while its runtime's `rotation.autoRotateEnabled` is on.
-- `AutoSummary`: the background automatic summary. When `rotation.summary` is on and the request is
-  at or past its threshold (capped at 70% of the window), it picks a split with the core's
-  `decideSplit` (the classifier answers `SummarySplit`, the fallback is the point nearest the middle
-  with the reason it fell back), writes the range with `writeSummary` in `summary-write.ts`,
-  re-checks that the range still ends at the same event, and appends one `history-summarised` with
-  `auto: true` through `append`'s `stillValid` check. The write goes through
-  `writeWithFittingTranscript`, so a range the provider refuses as too long is written again with a
-  smaller transcript (3 attempts, one deadline); a range that never fits fails as any other
-  failure does. One at a time. A failure, an empty answer
-  included, is logged and retried once the context grows 5% of the window past it, at most 50k
-  tokens; a reading back below the threshold clears both gates, so the next summary runs at the
-  threshold again. Sorting out the classifier's answer lives in `summary-split.ts`. It
-  starts at `ContextRelief.beforeStep`, on the projected request the step will send (and waits there
-  only at 90% of the window, then says so through `beforeStep`'s answer), or at a turn end. It never
-  starts twice for the same record head. A summary running when the session would go idle holds the
-  idle release until it lands, and a drain, a fence, a lost lease or an archive abandons it without
-  appending (the archive waits for it at most `DRAIN_STREAM_ABORT_CAP_MS` before releasing).
-- `summarySpan`: the `context.summary` span. `thresholdTokens`, `splitKind`, `percent`,
-  `decidedBy`, the tokens before and `status`; it never carries text.
+The host does this work itself. A consumer sets it through `SessionRuntime.rotation`.
+- Rotation: the host applies the percent and token thresholds of a main thread, sub-agent or teammate.
+  It records `rotation-pending` while sub-agents run, and rotates when they end. A main thread
+  rotates automatically only while `rotation.autoRotateEnabled` is on.
+- Automatic summary: it runs in the background when `rotation.summary` is on and the request is at or
+  past its threshold (capped at 70% of the window). It never runs on a sub-agent thread. One runs at a time.
+  - The classifier picks the split (`SummarySplit`). The fallback is the point nearest the middle.
+  - The host appends one `history-summarised` with `auto: true`, only when the range still ends at the
+    same event.
+  - A range that the provider refuses as too long is written again with a smaller transcript
+    (3 attempts, one deadline).
+  - After a summary or a failure (an empty answer included), the next one waits until the context grows 5%
+    of the window, at most 50k tokens. A reading below the threshold clears that wait. At 90% of the
+    window, an earlier summary holds nothing back, but an earlier failure still does.
+  - It starts before a step, on the projected request that the step will send, or at a turn end. The
+    step waits for it only at 90% of the window. It never summarises the same record head twice.
+  - A summary in progress holds the idle release until it lands. A drain, a fence, a lost lease or an
+    archive abandons it without an append. The archive waits for it at most `DRAIN_STREAM_ABORT_CAP_MS`.
+- Each summary records a `context.summary` span with `thresholdTokens`, `splitKind`, `percent`,
+  `decidedBy`, the tokens before and `status`. The span never carries text.
 
 ### Drain and fail
 
