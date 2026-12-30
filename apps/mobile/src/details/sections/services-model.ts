@@ -1,7 +1,8 @@
+import { detailsOf } from '@dltech/atlas-api-router'
 import { EServiceStatus } from '@dltech/atlas-core'
 import type { ServiceRow } from '@dltech/atlas-plugin-services/core'
 import type { PreviewItem } from '@dltech/atlas-plugin-services/client'
-import { POD_PARKED_MESSAGE } from '@dltech/atlas-protocol'
+import { EPodNotReady } from '@dltech/atlas-protocol'
 import { serviceNameOf, servicePausedOf } from '@dltech/atlas-session-details'
 
 export enum EServiceDot {
@@ -66,7 +67,7 @@ export const liveServicesOf = (args: {
   )
 
 export const serviceLogFailureTextOf = (failure: unknown): string =>
-  failure instanceof Error && failure.message === POD_PARKED_MESSAGE
+  detailsOf(failure)?.code === EPodNotReady.NotReady
     ? 'The pod is asleep. Wake it to read the log.'
     : 'The log is unavailable.'
 

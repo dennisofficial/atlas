@@ -3,7 +3,7 @@
 ## Backlog (ranked)
 
 1. Dead v1 wire modules (rescanned 2026-12-29, no consumer outside wire): `thread-routes` + `thread-events`, `pod-events`, `pod-lease`, `sandbox-routes`, `presence`, `published-bundle`, `push-devices`, `agent-kind`, `composer-draft`, with their specs. `sandbox-self` and `pod-connect` are imported inside wire by `session-wire` and `boot-progress-wire`: check those users first. `threadIdWireSchema` stays for the composer download.
-2. `client/src/settings/access/reveal-confirmation.ts:48` finds a reauth refusal by `message.includes('REAUTH_REQUIRED')`. Web already reads `error.code` against wire's `REAUTH_REQUIRED_CODE`; give the client the code through its deps, and check what mobile passes.
+2. Web decides "awaiting access" by `failure.message === AWAITING_ACCESS` (`apps/web/src/lib/auth-api.ts:150`) and keeps its own copy of the string. `session.middleware.ts:36` sends no `details.code`; add it there first, deploy, then read the code.
 3. Client v1 channel leftovers: `TurnOutcome` (`channel/turn-outcome.ts`) has no consumer (README line held by #3887 on 2026-12-23). `DeltaChannel`/`ThreadPublisher` are used by TUI specs only. No production code emits `events-appended`, `retry-cleared`, `session-files-changed` or `pending-changed`; check, then drop them with TUI `store/inert-signal.ts`. TUI `rotating` prop and `rotating-line.tsx`: no caller passes it. `transcript/events-from-wire.ts` takes the v1 `WireEvent`.
 4. `core/src/attachments/legacy-send-fields.ts`: `legacySaidFieldsOf` has no caller. Delete with its export.
 5. Web `threads/panel/details/details-model.ts` and `table-parts.tsx`: no production caller found for the labels (spec only). Confirm and delete.
@@ -14,6 +14,8 @@
 10. `apps/prototype` imports `PodStatus`/`EPodState` from `@dltech/atlas-ui/ai/pod-status-chip` (`threads/pod-status.ts:1`); check whether prototype is still live before touching.
 11. `packages/host/__tests__/remote-calls-real.spec.ts:7` imports app `@dltech/atlas-daemon/testing` plus a relative `apps/daemon` entry. Move the spec to `apps/api`, which composes both.
 12. Test-only deep relative imports across package roots: `apps/api` specs → `packages/api-router/src/generated/server`, `apps/tui/scripts`, `apps/mac/scripts/pack-host.ts:4`. Add `exports` subpaths.
+13. `POD_PARKED_MESSAGE` (`protocol/src/live-op.ts:41`) is the API's own text now that no client reads it. Move it to `apps/api`; check the daemon bundle hash first, as in item 9.
+14. Bug, so not a behaviour-preserving fix: the TUI service log (`use-service-log.ts:43`) reads a sleeping pod from HTTP 503, but the API answers 412 with `details.code` `pod-not-ready`, so it says "The log is unavailable." Its spec fakes the 503. TUI and web `unavailableOf` in `use-changes` also wait for a 503; check what `changes.service.ts` can answer.
 
 ## Ruled out
 
@@ -33,6 +35,14 @@
 - `startShell`/`killShell`/`stopService`/`restartService`/`listSubscriptions`/`subscribeTo` outside `packages/client`: own implementations, not client imports (2026-12-04).
 
 ## Log
+
+### 2026-12-30
+
+- Clients recognised two API refusals by message text: the reveal controller (`packages/client`, used by mobile) by `REAUTH_REQUIRED`, and the web and mobile service logs by `pod is asleep`. All now read `details.code`, which the API already sent. `RevealConfirmationDeps` gained `refusalCodeOf`; mobile passes it from `detailsOf`.
+- Web had two predicates for one refusal: `isPodParked` in `file-source.ts` is gone, `isPodNotReady` stays and no longer accepts the old message.
+- Mobile's reveal wiring moved out of `secret-reveal.tsx` into `secret-reveal-confirmation.ts`, so a spec drives it through a real `createApiClient`.
+- Pinned in new `secret-reveal-confirmation.spec.ts` and `service-log-refusal.spec.tsx`, plus `services-model.spec.ts` (all passed on the old checks first), and the API's codes in the secrets and files router specs. The PR lists the mutations.
+- A mobile fixture that calls `createApiClient` and sorts before `src/app` breaks `tsc` in `api-router/src/client.ts` (global `fetch` types load in another order). Keep it under a later folder.
 
 ### 2026-12-29
 

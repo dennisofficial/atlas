@@ -1,4 +1,4 @@
-import { EPodNotReady, POD_PARKED_MESSAGE } from '@dltech/atlas-protocol'
+import { EPodNotReady } from '@dltech/atlas-protocol'
 
 import { CloudApiError } from '@/lib/cloud-api'
 
@@ -8,10 +8,8 @@ export const POD_RETRY_TOTAL_MS = 30_000
 
 export type PodRetryNotice = { attempt: number; delayMs: number }
 
-export const isPodNotReady = (failure: unknown): boolean => {
-  if (!(failure instanceof CloudApiError)) return false
-  return failure.code === EPodNotReady.NotReady || failure.message === POD_PARKED_MESSAGE
-}
+export const isPodNotReady = (failure: unknown): boolean =>
+  failure instanceof CloudApiError && failure.code === EPodNotReady.NotReady
 
 export const podRetryDelayMs = (args: { attempt: number }): number =>
   Math.min(POD_RETRY_FIRST_MS * 2 ** args.attempt, POD_RETRY_CAP_MS)

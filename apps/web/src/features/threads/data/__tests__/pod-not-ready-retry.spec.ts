@@ -13,7 +13,7 @@ import {
 } from '../pod-not-ready-retry'
 
 const notReady = (): CloudApiError =>
-  new CloudApiError({ message: 'pod is asleep', status: 412, code: EPodNotReady.NotReady })
+  new CloudApiError({ message: 'reworded', status: 412, code: EPodNotReady.NotReady })
 
 const clockOf = () => {
   let at = 0
@@ -29,9 +29,9 @@ const clockOf = () => {
 }
 
 describe('isPodNotReady', () => {
-  it('recognises the marker and the older message', () => {
+  it('recognises the marker and never the message', () => {
     expect(isPodNotReady(notReady())).toBe(true)
-    expect(isPodNotReady(new CloudApiError({ message: 'pod is asleep', status: 412 }))).toBe(true)
+    expect(isPodNotReady(new CloudApiError({ message: 'pod is asleep', status: 412 }))).toBe(false)
     expect(isPodNotReady(new CloudApiError({ message: 'no', status: 400 }))).toBe(false)
     expect(isPodNotReady(new Error('pod is asleep'))).toBe(false)
   })

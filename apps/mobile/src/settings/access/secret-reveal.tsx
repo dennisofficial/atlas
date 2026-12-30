@@ -1,9 +1,5 @@
 import {
-  createAccessMemberApi,
-  createIdentityConfirmationApi,
-  createRevealConfirmation,
   EAccessMemberKind,
-  EIdentityConfirmationMethod,
   ERevealConfirmationStage,
   identityCodeOf,
   scopeKeyOf,
@@ -16,6 +12,7 @@ import { ScrollView, View } from 'react-native'
 import { useAuth } from '../../auth/auth-provider'
 import { ActionRow } from '../settings-parts'
 import { AccessNote, accessStyles } from './access-parts'
+import { secretRevealConfirmationOf } from './secret-reveal-confirmation'
 
 export const SecretReveal = ({
   scope,
@@ -33,37 +30,10 @@ export const SecretReveal = ({
   const { api } = useAuth()
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
-  const controller = useMemo(() => {
-    const confirmation = api === undefined ? undefined : createIdentityConfirmationApi({ api })
-    return createRevealConfirmation({
-      reveal: async () => {
-        if (api === undefined) throw new Error('')
-        const members = createAccessMemberApi({ api, scope })
-        return kind === EAccessMemberKind.File
-          ? members.revealFile(name)
-          : members.revealSecret(name)
-      },
-      methods: async () => {
-        if (confirmation === undefined) throw new Error('')
-        return confirmation.methods()
-      },
-      sendEmailCode: async () => {
-        if (confirmation === undefined) throw new Error('')
-        await confirmation.sendEmailCode()
-      },
-      confirmPassword: async (value) => {
-        if (confirmation === undefined) throw new Error('')
-        await confirmation.confirm({
-          method: EIdentityConfirmationMethod.Password,
-          password: value,
-        })
-      },
-      confirmCode: async (value) => {
-        if (confirmation === undefined) throw new Error('')
-        await confirmation.confirm({ method: EIdentityConfirmationMethod.EmailCode, code: value })
-      },
-    })
-  }, [api, scopeKeyOf(scope), name, kind])
+  const controller = useMemo(
+    () => secretRevealConfirmationOf({ api, scope, name, kind }),
+    [api, scopeKeyOf(scope), name, kind],
+  )
   const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState)
 
   useEffect(() => {

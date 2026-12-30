@@ -1,5 +1,6 @@
 import { db } from '@dltech/atlas-db'
 import { useTestDatabase } from '@dltech/atlas-db/testing'
+import { REAUTH_REQUIRED_CODE } from '@dltech/atlas-wire/web'
 import type { INestApplication } from '@nestjs/common'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { createPersonalApp, trpcMutate, trpcQuery } from '../personal-resources.router.fixture'
@@ -52,7 +53,7 @@ describe('SecretsRouter', () => {
       token: 'stale:session-a',
       input: { name: 'OPENAI_KEY' },
     }).expect(403)
-    expect(stale.text).toContain('REAUTH_REQUIRED')
+    expect(stale.body.error.data.details.code).toBe(REAUTH_REQUIRED_CODE)
     expect(stale.text).not.toContain('sk-1')
   })
 

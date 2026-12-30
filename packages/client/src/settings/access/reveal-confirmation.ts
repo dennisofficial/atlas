@@ -1,3 +1,5 @@
+import { REAUTH_REQUIRED_CODE } from '@dltech/atlas-wire/web'
+
 import type { IdentityConfirmationMethods } from '../account/identity-confirmation'
 
 import {
@@ -29,6 +31,7 @@ export type RevealConfirmationDeps = {
   sendEmailCode: () => Promise<void>
   confirmPassword: (password: string) => Promise<void>
   confirmCode: (code: string) => Promise<void>
+  refusalCodeOf: (error: unknown) => unknown
 }
 
 const initialState = (): RevealConfirmationState => ({
@@ -43,9 +46,6 @@ const initialState = (): RevealConfirmationState => ({
 export const identityCodeOf = (text: string): string => text.replace(/\D/g, '').slice(0, 6)
 
 export const identityCodeComplete = (code: string): boolean => /^\d{6}$/.test(code)
-
-const reauthRequired = (error: unknown): boolean =>
-  error instanceof Error && error.message.includes('REAUTH_REQUIRED')
 
 const failureTextOf = ({ error, fallback }: { error: unknown; fallback: string }): string =>
   error instanceof Error && error.message.length > 0 ? error.message : fallback
@@ -107,7 +107,7 @@ export const createRevealConfirmation = (deps: RevealConfirmationDeps) => {
       accept({ id, value: revealed })
     } catch (error) {
       if (!pending(id)) return
-      if (reauthRequired(error)) await loadMethods(id)
+      if (deps.refusalCodeOf(error) === REAUTH_REQUIRED_CODE) await loadMethods(id)
       else publish({ failure: 'The value could not be revealed. Try again.' })
     } finally {
       finish(id)
