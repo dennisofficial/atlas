@@ -33,6 +33,7 @@ import {
 } from './notification-clicks.js'
 import { createWindowLayers } from './window-layers.js'
 import { createPageNavigation } from './page-navigation.js'
+import { presentAsChrome } from './pane-user-agent.js'
 import { createBinaryUpdater, createDesktopUpdates } from './updates.js'
 import { createDesktopControls } from './desktop-controls.js'
 import {
@@ -47,6 +48,8 @@ const FULLSCREEN_STATE = 'atlas-desktop:fullscreen'
 const FULLSCREEN_QUERY = 'atlas-desktop:is-fullscreen'
 const WINDOW_WIDTH = 1280
 const WINDOW_HEIGHT = 820
+
+presentAsChrome(app)
 const navigation = createPageNavigation({ ipcMain, log: (line) => console.error(line) })
 
 const { autoUpdater } = electronUpdater
