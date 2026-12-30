@@ -52,6 +52,7 @@ describe('scanContextDir over one command', () => {
       ],
       capped: false,
       complete: true,
+      missing: false,
     })
   })
 
@@ -127,12 +128,16 @@ describe.skipIf(process.platform !== 'linux')('scanContextDir on a real folder',
       files: [],
       capped: false,
       complete: true,
+      missing: false,
     })
   })
 
-  it('throws when the folder does not exist', async () => {
-    await expect(
-      scanContextDir({ processes: realShell, root: join(root, 'missing') }),
-    ).rejects.toThrow('exited 1')
+  it('reports a missing folder instead of a failed or a complete scan', async () => {
+    expect(await scanContextDir({ processes: realShell, root: join(root, 'missing') })).toEqual({
+      files: [],
+      capped: false,
+      complete: false,
+      missing: true,
+    })
   })
 })
