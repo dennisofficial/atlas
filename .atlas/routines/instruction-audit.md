@@ -52,11 +52,11 @@ the Test audit routine; README content to the Package README drift check. Rebuil
 | R42 | One `spec.ts` per native command                                                                         | `docs/architecture.md:276`                 | compare folders with `commands/src/index.ts:23`                                                      |
 | R43 | `tsc` does every typecheck; the SDK emits its published types with `tsc6`                                | `AGENTS.md:124-126`                        | grep `typecheck` in `package.json` files; `packages/sdk/scripts/build-types.ts:16-17`                |
 
-2026-12-29: re-measured R1–4, R6–8, R12, R14–17, R21–23, R25, R28: only R1 has violations. R20, R24, R29, R33, R43 were last checked on 2026-12-28, R38 on 2026-12-21, the others on 2026-12-17. `AGENTS.md:82-86` (pre-push checks) is process, not code.
+2026-12-30: re-measured R1–4, R6–7, R12, R14–17, R20–25, R28, R29, R33, R43: only R1 has violations. R8 was last checked on 2026-12-29, R38 on 2026-12-21, the others on 2026-12-17. `AGENTS.md:82-86` (pre-push checks) is process, not code.
 
 ## Backlog (ranked)
 
-1. R1 — 39 files over 300 lines (excluding vendored `packages/ui/src/components/sidebar.tsx`, `chart.tsx` and `docs/research/**`; the same count gave 40 before this run). Next: `apps/web/src/features/threads/data/transcript-turns.ts:301` (414), pure like the file split on 2026-12-29, or the entry types at `packages/client/src/transcript/transcript-model.ts:50-369` (399), which can leave by group (said, shells, agents, notices). Largest: `packages/control/src/control-plane.ts:301` (1318, 31 commits since 2026-11-29): every method is a thin transaction wrapper on one class, so it needs a facade design first. `apps/api/src/agent/runtime/session-runtime-factory.ts:301` (555, 31 commits) is one closure. `packages/host/src/holder/crew/child-run.ts:301` (572) needs a state design first: the end machine (`ending`, `endedAt`, `pendingEnd`, `closing`, `waiting`, `end`/`endOnce`/`shellsOutliveEnd`), and `failure` is write-only (`:82,472,556`). Split one responsibility per run.
+1. R1 — 38 files over 300 lines (excluding vendored `packages/ui/src/components/sidebar.tsx`, `chart.tsx` and `docs/research/**`; the same count gave 39 before this run). Next: the entry types at `packages/client/src/transcript/transcript-model.ts:50-369` (399), which can leave by group (said, shells, agents, notices), or `apps/mobile/src/thread/rows.ts:301` (341), where `rowsOf` (`:97`) is one long function to break up, not a plain move. Largest: `packages/control/src/control-plane.ts:301` (1318, 31 commits since 2026-11-29): every method is a thin transaction wrapper on one class, so it needs a facade design first. `apps/api/src/agent/runtime/session-runtime-factory.ts:301` (555, 31 commits) is one closure. `packages/host/src/holder/crew/child-run.ts:301` (572) needs a state design first: the end machine (`ending`, `endedAt`, `pendingEnd`, `closing`, `waiting`, `end`/`endOnce`/`shellsOutliveEnd`), and `failure` is write-only (`:82,472,556`). Split one responsibility per run.
 2. R35 — 46 single-line `function` candidates under apps/packages `src` (TS, no destructured first arg). Five positional helpers at `packages/core/src/speech/player-state.ts:45,78,92,119,124`. Check callback and public signatures first.
 3. R5 — 1,333 comment starts in 570 source files across packages, apps, plugins and commands. Check exceptions before counting violations. Multi-line narration at `packages/client/src/transcript/tools/kinds.ts:1,19,84,92` and `packages/agent/src/loop/retry-ledger.ts:120`.
 4. R36 — 22 direct JSX references without `handle` or `on` for click, press, change, submit, select or key up/down (apps/packages). Exclude forwarded callbacks and setters. `apps/web/src/features/settings/parts/reauth-dialog.tsx:73,93,175` also runs from an effect.
@@ -85,6 +85,13 @@ the Test audit routine; README content to the Package README drift check. Rebuil
 - `docs/architecture.md:276-283` per-command handler/UI files are not universal: `commands/src/index.ts:40,47` registers four holder handlers and a control handler. Do not create empty modules.
 
 ## Runs
+
+### 2026-12-30
+
+- Instruction edits since 2026-12-29: one sentence in `docs/slices/07-plugins.md` (#3977): prose. Rule list unchanged.
+- Fixed R1 at `apps/web/src/features/threads/data/transcript-turns.ts:301` (414 → 171). The turn and segment types moved to `transcript-turn-types.ts` (115); the work, message and browser segments moved to `transcript-turn-segments.ts` (167). The code moved without an edit. `transcript-turns.ts` re-exports every old name, so no importer changed.
+- Two new specs (70 cases) passed on main's file (sha256 `383bb218`). 124 mutants, each restored by sha256: 122 failed a test. Two are equivalent: the browser branch of `workStartAfter` is unreachable, because `withRunningTail` returns early on a browser tail, and a copied browser segment has equal content. Every new case failed at least once.
+- Web passes 3395 tests on main and 3465 on the branch. tsc and Biome are clean.
 
 ### 2026-12-29
 
