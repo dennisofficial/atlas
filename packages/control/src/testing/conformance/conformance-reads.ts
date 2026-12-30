@@ -131,6 +131,8 @@ export function describeControlPlaneReads(
               { onlyTypes: ['user-said'] as const },
               { onlyTypes: ['fact-recorded'] as const },
               { onlySeqs: [1, 3] as const },
+              { excludeTypes: ['history-summarised'] as const },
+              { hiddenTypes: ['fact-recorded'] as const },
             ]) {
               let afterSeq = 0
               for (let guard = 0; guard < events.length + 1; guard += 1) {
@@ -267,34 +269,6 @@ export function describeControlPlaneReads(
       })
       expect(page.events).toEqual(events.slice(0, 1))
       expect(page.next).toBeUndefined()
-    })
-
-    it('leaves out the excluded event types, with or without a byte bound', async () => {
-      const fact: RecordEventBody = { type: 'fact-recorded', key: 'k', kind: 'note' }
-      const { events } = await appendBodies({
-        harness,
-        epoch,
-        bodies: [said('first'), fact, said('second'), fact, said('third')],
-      })
-      const kept = events.filter((event) => event.type !== 'fact-recorded')
-      for (const maxBytes of [undefined, 1_000_000, 1]) {
-        const paged: number[] = []
-        let afterSeq = 0
-        for (let guard = 0; guard < events.length + 1; guard += 1) {
-          const page = await harness.plane.readEvents({
-            threadId: THREAD,
-            afterSeq,
-            limit: 2,
-            visible: true,
-            excludeTypes: ['fact-recorded'],
-            maxBytes,
-          })
-          paged.push(...page.events.map((event) => event.seq))
-          if (page.next === undefined) break
-          afterSeq = page.next
-        }
-        expect(paged).toEqual(kept.map((event) => event.seq))
-      }
     })
   })
 }

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'bun:test'
-import { canonicalJson, chainHash } from '@dltech/atlas-core'
+import {
+  canonicalJson,
+  chainHash,
+  ECompactionAnchor,
+  type RecordEventBody,
+} from '@dltech/atlas-core'
 import { countQueries, useTestDatabase } from '@dltech/atlas-db/testing'
 
 import { PostgresControlStore } from '../src/postgres'
@@ -44,8 +49,7 @@ describe('Postgres event page reads', () => {
       if (tx.readEventsByBytes === undefined) throw new Error('missing byte-prefix reader')
       return tx.readEventsByBytes({
         threadId: THREAD,
-        afterSeq: 0,
-        throughSeq: 3,
+        segments: [{ fromSeq: 1, throughSeq: 3 }],
         limit: 3,
         maxBytes: Buffer.byteLength(canonicalJson(events[0])),
       })
@@ -63,9 +67,7 @@ describe('Postgres event page reads', () => {
       if (tx.readEventsByBytes === undefined) throw new Error('missing byte-prefix reader')
       return tx.readEventsByBytes({
         threadId: THREAD,
-        afterSeq: 1,
-        throughSeq: 3,
-        onlyTypes: ['user-said'],
+        segments: [{ fromSeq: 2, throughSeq: 3, onlyTypes: ['user-said'] }],
         limit: 1,
         maxBytes: 100_000,
       })
@@ -76,13 +78,45 @@ describe('Postgres event page reads', () => {
       if (tx.readEventsByBytes === undefined) throw new Error('missing byte-prefix reader')
       return tx.readEventsByBytes({
         threadId: THREAD,
-        afterSeq: 0,
-        throughSeq: 3,
-        onlyTypes: [],
+        segments: [{ fromSeq: 1, throughSeq: 3, onlyTypes: [] }],
         limit: 3,
         maxBytes: 1,
       })
     })
     expect(empty).toEqual({ rows: [], stoppedEarly: false })
+  })
+
+  it('reads a thread with many summaries in one SQL statement', async () => {
+    const harness = makeHarness(new PostgresControlStore(testDb().db))
+    const epoch = await seedGranted(harness)
+    const summaryOf = (fromSeq: number): RecordEventBody => ({
+      type: 'history-summarised',
+      fromSeq,
+      throughSeq: fromSeq + 1,
+      anchor: ECompactionAnchor.Prefix,
+      summary: `summary from ${fromSeq}`,
+    })
+    await appendBodies({
+      harness,
+      epoch,
+      bodies: [1, 4, 7, 10].flatMap((fromSeq) => [
+        said(`ask ${fromSeq}`),
+        said(`more ${fromSeq}`),
+        summaryOf(fromSeq),
+      ]),
+    })
+
+    const counter = countQueries()
+    const page = await harness.plane.readEvents({
+      threadId: THREAD,
+      afterSeq: 0,
+      limit: 100,
+      visible: true,
+      maxBytes: 1_000_000,
+    })
+
+    expect(counter.stop().filter((sql) => sql.includes('"Event"'))).toHaveLength(1)
+    expect(page.events.map((event) => event.seq)).toEqual([3, 6, 9, 12])
+    expect(page.next).toBeUndefined()
   })
 })

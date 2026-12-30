@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import { readPagesOf } from '../record-pages'
-import { readSlicesOf, seqSlicesOf } from '../record-slices'
+import { liveSlicesOf, readSlicesOf, seqSlicesOf } from '../record-slices'
 import { THREAD, appendTo, openThread, transcriptOf } from './resume-fixtures'
 
 describe('seqSlicesOf', () => {
@@ -31,6 +31,74 @@ describe('seqSlicesOf', () => {
     expect(seqSlicesOf({ afterSeq: 7, throughSeq: 7, minSliceSeqs: 250, maxSlices: 4 })).toEqual([
       { afterSeq: 7, throughSeq: 7 },
     ])
+  })
+})
+
+const summaryOver = (args: { createdAt: number; fromSeq: number; throughSeq: number }) => ({
+  ...args,
+  keepSurvivors: true,
+  keepTurns: false,
+})
+
+describe('liveSlicesOf', () => {
+  const limits = { minSliceSeqs: 250, maxSlices: 4 }
+
+  it('cuts the range after the last summary evenly and reads what it replaced as one more slice', () => {
+    const spans = [
+      summaryOver({ createdAt: 3_200, fromSeq: 1, throughSeq: 3_000 }),
+      summaryOver({ createdAt: 7_400, fromSeq: 3_001, throughSeq: 3_199 }),
+      summaryOver({ createdAt: 7_400, fromSeq: 3_201, throughSeq: 7_000 }),
+    ]
+
+    expect(
+      liveSlicesOf({ afterSeq: 0, throughSeq: 8_000, visibility: { spans }, ...limits }),
+    ).toEqual([
+      { afterSeq: 0, throughSeq: 7_000 },
+      { afterSeq: 7_000, throughSeq: 7_250 },
+      { afterSeq: 7_250, throughSeq: 7_500 },
+      { afterSeq: 7_500, throughSeq: 7_750 },
+      { afterSeq: 7_750, throughSeq: 8_000 },
+    ])
+  })
+
+  it('reads a short rest beside the range the summary replaced', () => {
+    const spans = [summaryOver({ createdAt: 7_050, fromSeq: 1, throughSeq: 7_000 })]
+
+    expect(
+      liveSlicesOf({ afterSeq: 0, throughSeq: 7_100, visibility: { spans }, ...limits }),
+    ).toEqual([
+      { afterSeq: 0, throughSeq: 7_000 },
+      { afterSeq: 7_000, throughSeq: 7_100 },
+    ])
+  })
+
+  it('cuts a thread without a summary like any other range', () => {
+    const rewound = {
+      createdAt: 510,
+      fromSeq: 501,
+      throughSeq: 510,
+      keepSurvivors: false,
+      keepTurns: true,
+    }
+    for (const spans of [[], [rewound]]) {
+      expect(
+        liveSlicesOf({ afterSeq: 0, throughSeq: 1_100, visibility: { spans }, ...limits }),
+      ).toEqual(seqSlicesOf({ afterSeq: 0, throughSeq: 1_100, ...limits }))
+    }
+  })
+
+  it('cuts a range without a fully visible event like any other range', () => {
+    const spans = [summaryOver({ createdAt: 700, fromSeq: 1, throughSeq: 600 })]
+
+    expect(
+      liveSlicesOf({ afterSeq: 0, throughSeq: 600, visibility: { spans }, ...limits }),
+    ).toEqual(seqSlicesOf({ afterSeq: 0, throughSeq: 600, ...limits }))
+  })
+
+  it('answers one empty slice for an empty range', () => {
+    expect(
+      liveSlicesOf({ afterSeq: 7, throughSeq: 7, visibility: { spans: [] }, ...limits }),
+    ).toEqual([{ afterSeq: 7, throughSeq: 7 }])
   })
 })
 

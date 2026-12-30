@@ -56,6 +56,17 @@ export type ReadEventsParams = {
 
 export type EventCursor = Pick<StoredEvent, 'seq' | 'hash'>
 
+export type EventSegment = {
+  fromSeq: number
+  throughSeq: number
+  onlyTypes?: readonly string[] | undefined
+}
+
+export type ReadEventsByBytesParams = Pick<
+  ReadEventsParams,
+  'threadId' | 'limit' | 'onlySeqs' | 'excludeTypes'
+> & { segments: readonly EventSegment[]; maxBytes: number }
+
 export type BoundedEventRows = { rows: StoredEvent[]; stoppedEarly: boolean }
 
 export type AppendOpening = {
@@ -119,7 +130,8 @@ export interface ThreadTx {
   readEventCursor(params: { threadId: string; seq: number }): Promise<EventCursor | undefined>
   /** Seqs of tool-call events whose call has no result or denial through `throughSeq`. */
   readOpenCallSeqs(params: { threadId: string; throughSeq: number }): Promise<number[]>
-  readEventsByBytes?(params: ReadEventsParams & { maxBytes: number }): Promise<BoundedEventRows>
+  /** One page across every segment, in seq order; segments must not overlap. */
+  readEventsByBytes?(params: ReadEventsByBytesParams): Promise<BoundedEventRows>
   readSessionView(sessionId: string): Promise<SessionViewRow | undefined>
   readSessionViews(sessionIds: readonly string[]): Promise<SessionViewRow[]>
   readDigestViews(params: {

@@ -106,6 +106,7 @@ const readAll = (args: {
   throughSeq?: number | undefined
   excludeTypes?: readonly RecordEventType[] | undefined
   resolveBlobs?: boolean
+  visibility?: VisibilityState | undefined
 }): Promise<RecordEvent[]> => {
   const read = {
     plane: args.port.plane,
@@ -125,7 +126,12 @@ const readAll = (args: {
   }
   return args.throughSeq === undefined
     ? readPagesOf(read)
-    : readSlicesOf({ ...read, throughSeq: args.throughSeq, minSliceSeqs: CLAIM_PAGE_EVENTS })
+    : readSlicesOf({
+        ...read,
+        throughSeq: args.throughSeq,
+        minSliceSeqs: CLAIM_PAGE_EVENTS,
+        visibility: args.visibility,
+      })
 }
 
 const fullClaim = async (args: { port: ClaimPort; head: LogHead }): Promise<Claimed> => {
@@ -156,7 +162,7 @@ const fullClaim = async (args: { port: ClaimPort; head: LogHead }): Promise<Clai
 const headOf = (event: RecordEvent): LogHead => ({ seq: event.seq, hash: nativeChainHash(event) })
 
 const contextReadOf =
-  (args: { port: ClaimPort; atSeq: number }): ContextRead =>
+  (args: { port: ClaimPort; atSeq: number; state: HostState }): ContextRead =>
   (read) =>
     readAll({
       port: { ...args.port, meter: read.meter },
@@ -166,6 +172,7 @@ const contextReadOf =
       excludeTypes: LOOPLESS_TYPES,
       throughSeq: args.atSeq,
       resolveBlobs: read.resolveBlobs,
+      visibility: args.state.visibility,
     })
 
 const prefetchOf = (args: {

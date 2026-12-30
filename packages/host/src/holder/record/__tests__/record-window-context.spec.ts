@@ -205,6 +205,36 @@ describe('the model context of a claimed record', () => {
     )
   })
 
+  it('reads the events after a long summary in parallel slices and keeps them in order', async () => {
+    const { plane, events } = await seededWith([
+      ...transcript(1_500),
+      {
+        type: 'history-summarised',
+        fromSeq: 1,
+        throughSeq: 1_000,
+        anchor: ECompactionAnchor.Prefix,
+        summary: 'the first thousand',
+      },
+    ])
+    const asked: { afterSeq: number; throughSeq: number | undefined }[] = []
+    const readEvents = plane.readEvents.bind(plane)
+    plane.readEvents = (params) => {
+      asked.push({ afterSeq: params.afterSeq, throughSeq: params.throughSeq })
+      return readEvents(params)
+    }
+    const { cache } = await RecordCache.loadMeasured({ plane, threadId: THREAD })
+
+    await cache.loopsReady()
+
+    expect(asked).toEqual([
+      { afterSeq: 0, throughSeq: 1_000 },
+      { afterSeq: 1_000, throughSeq: 1_167 },
+      { afterSeq: 1_167, throughSeq: 1_334 },
+      { afterSeq: 1_334, throughSeq: 1_501 },
+    ])
+    expect(cache.visibleLoopEvents()).toEqual(visibleLoopEvents(events))
+  })
+
   it('does not read the record-only events the loop would drop', async () => {
     const { plane } = await seededWith([
       said('one'),
