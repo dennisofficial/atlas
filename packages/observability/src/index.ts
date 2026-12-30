@@ -1,4 +1,3 @@
-export type {} from './ports'
 export * from './analytics/product-analytics'
 export * from './errors/error-reporter'
 export * from './log/log.port'

@@ -2,12 +2,13 @@
 
 ## Backlog (ranked)
 
-Items 2 and later come from the 2026-12-23 sweep; recheck callers before you start.
-1. Core port registry (`packages/core/src/ports/registry.ts`, its type-only spec, observability `src/ports.ts`): no composition fills it, nothing takes `PortBindings` and `registeredPortToken` does not exist. `docs/slices/v1-retirement.md` lists it for deletion. With it go `JudgePort`, `NoticePort`, `SecretsPort`, `ThreadReadCursorPort` and `WorkspaceFactsPort`: no user outside their own file, the registry and the core README. Two READMEs and `docs/slices/{06-commands,classifier}.md` name them.
-2. Options no caller passes: core `cacheBreakpoints` options, web pod resize `canWait` (+ dead `useResizeConfirmation`), daemon `scanRepos` `maxDepth`, `mcp-add-dialog.tsx` `defaultOpen`/`initialTransport`, mac `defaultDesktopHome` `platformHome`, mobile `onResponse`.
-3. API: `browser-return/seal.ts` copies `mcp-oauth/seal.ts`; dead `_core/ports/thread-launcher.ts`, `SandboxPrincipal`/`PodPrincipal`, `client-rate-limit.ts`, `PR_STREAM_HEARTBEAT_INTERVAL_MS`.
-4. Dead UI files: mobile `split-panes.tsx`/`use-pane-layout.ts` (`docs/mobile/devices.md` names them), web `changes-memory.ts`. Client `DeltaChannel`/`ThreadPublisher` is spec-only.
-5. Low: TUI `clientVersionHeader`/`versionLabel`, `footerLayoutOf`; `useScheme` (ui-native); `screenOnReturn`; control `podDiskGbOf`.
+Items 3 and later come from the 2026-12-23 sweep; recheck callers before you start.
+1. Core v1 judge (`packages/core/src/policy/classifier`: `adjudicate`, `brief`, `critique`, `corpus`, `benign`, `remedy`, `undoing`, `evidence*`, `facts`, `signals`, `probes/*`, about 2,100 lines plus specs): no caller outside the folder found on 2026-12-30. Keep what events, agent and classifier use: `deed*`, `command/*`, `path-set`, `shapes`, `jev`, `openai-decisions`, `ActLens` and the enums and types in `dimension`, `grant`, `triage` and `verdict`. Stored classifier rows must still decode. Too large for one PR: start at `adjudicate`.
+2. Credentials `RoutedAccountUsage` (`src/usage/routed-account-usage.ts`): spec-only. With it go core `AccountUsagePort` and `AccountStorePort`; check `AccountDraft` and the usage clients' own callers.
+3. Options no caller passes: core `cacheBreakpoints` options, web pod resize `canWait` (+ dead `useResizeConfirmation`), daemon `scanRepos` `maxDepth`, `mcp-add-dialog.tsx` `defaultOpen`/`initialTransport`, mac `defaultDesktopHome` `platformHome`, mobile `onResponse`.
+4. API: `browser-return/seal.ts` copies `mcp-oauth/seal.ts`; dead `_core/ports/thread-launcher.ts`, `SandboxPrincipal`/`PodPrincipal`, `client-rate-limit.ts`, `PR_STREAM_HEARTBEAT_INTERVAL_MS`.
+5. Dead UI files: mobile `split-panes.tsx`/`use-pane-layout.ts` (`docs/mobile/devices.md` names them), web `changes-memory.ts`. Client `DeltaChannel`/`ThreadPublisher` is spec-only.
+6. Low: TUI `clientVersionHeader`/`versionLabel`, `footerLayoutOf`; `useScheme` (ui-native); `screenOnReturn`; control `podDiskGbOf`.
 
 ## Ruled out (earn their keep)
 
@@ -21,7 +22,7 @@ Items 2 and later come from the 2026-12-23 sweep; recheck callers before you sta
 - `apps/tui/src/ui/stop-guard-model.ts`, `use-exit-guard.ts`, `use-container-guard.ts` — real state machine / key handling.
 - `apps/web` `use-is-desktop`, `use-has-native-browser`, `useRouteParam`, sidebar context hooks — own sync-store/decoding/provider logic.
 - Single-impl ports with test fakes: `InProcessRefreshLock`, `MediaRegistry`, `SubscriptionSession`, `SandboxWakeBoot`, `sandbox-provider`, `RandomIds`, `ChangeContentStore`.
-- `packages/core/src/ports/*.port.ts` that a package binds — DI seams with many bindings. The registry and the five ports in backlog item 1 are not covered.
+- `packages/core/src/ports/*.port.ts` that a package binds — DI seams with many bindings. The two account ports in backlog item 2 are not covered.
 - `packages/host/src/holder/record/record-adapter.ts` `SessionRecord` — deep.
 - `packages/control/src/testing/memory/*` — conformance twin.
 - `PromptFragment`, hook base classes — plugin extension points.
@@ -250,3 +251,11 @@ Items 2 and later come from the 2026-12-23 sweep; recheck callers before you sta
 - Mutation-checked 22 breaks plus the registry key (typecheck fails); every changed case fails at least once. Restored byte for byte.
 - Reopened the port registry ruling: its stated reason (many bindings) is no longer true on main.
 - Open PRs #3976/#3971 touched none of these files.
+
+### 2026-12-30
+
+- Deleted the v1 port registry (core `ports/registry.ts`, observability `ports.ts`): no composition filled it. With it went seven ports that only the registry named: `EventLogPort`, `JudgePort`, `NoticePort`, `SecretsPort`, `ThreadReadCursorPort`, `WorkspaceFactsPort`, `WorkspaceIdentityPort`. `Brief` moved into `brief.ts`, its only user.
+- Deleted two specs: one was type-only, the other tested a fake it built itself. `stamping.spec.ts` still pins `stampEvent`; mutation-checked (fixed `seq`: 1 fail), restored byte for byte.
+- Core's runtime exports lose exactly those seven names; the daemon bundle is byte-identical, so no daemon restarts. Every workspace that uses an Atlas package typechecks.
+- `docs/slices` and older decisions still name the registry: they are dated plans that also cite the deleted harness.
+- Open PRs #3991-#3997 claimed none of these files.
