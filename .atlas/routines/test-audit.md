@@ -86,6 +86,8 @@ Ordered by value. Rechecked 2026-12-30.
     (`lease-fault-support.ts:23`), `handoff-resume`, the MCP case of `handoff-mcp-call` and
     `agent-host.e2e.spec.ts:193`. For the latter try nesting `e2e-support.ts:25`'s workspace:
     `runtime/git-watch.ts:70` discovers sibling repos in `/tmp`; a peer saw 100+ unrelated branch events.
+    The fault specs' `afterAll` has the default 5s limit: on a loaded machine F37's `rig.stop()`
+    (0.2s alone) ran past it (12-30). Give the rig teardown one shared 60s limit.
 11. **Handoff fault specs are the slowest files.** Mean per file on main: `handoff-prepared-reuse`
     54s, `-pod-replaced` 53s, `-prompt-during-wake` 53s, `-wake` 52s, `-forced-rotate` 43s,
     `-prepared-instance-changed` 35s, `-pane-command` 29s. API files sum to ~1,825s.
