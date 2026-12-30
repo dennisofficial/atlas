@@ -4,6 +4,7 @@ import {
   httpUrlOf,
   throwIfCancelled,
 } from './browser-action-page.js'
+import { isShownWithoutFinish } from './pane-load.js'
 
 const LOAD_TIMEOUT_MS = 30_000
 
@@ -20,7 +21,12 @@ export const navigateTo = async ({ webContents, input, signal }) => {
     if (started || details.url !== url) replaced = true
     started = true
   }
+  let committed = false
+  const handleCommit = () => {
+    committed = true
+  }
   webContents.on('did-start-navigation', handleStart)
+  webContents.on('did-navigate', handleCommit)
   let timer
   let onAbort
   const timeout = new Promise((resolve, reject) => {
@@ -44,10 +50,13 @@ export const navigateTo = async ({ webContents, input, signal }) => {
       if (!replaced && !destroyedOf(webContents)) webContents.stop()
       throw error
     }
-    throw new BrowserActionError('The page could not be loaded')
+    if (!isShownWithoutFinish({ error, committed })) {
+      throw new BrowserActionError('The page could not be loaded')
+    }
   } finally {
     clearTimeout(timer)
     webContents.removeListener('did-start-navigation', handleStart)
+    webContents.removeListener('did-navigate', handleCommit)
     signal?.removeEventListener?.('abort', onAbort)
   }
   if (destroyedOf(webContents)) {

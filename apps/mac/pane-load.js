@@ -1,6 +1,6 @@
 import { restoreInto } from './pane-history.js'
 
-const generations = new WeakMap()
+const attempts = new WeakMap()
 
 export function errorMessageOf(error) {
   return error instanceof Error ? error.message : String(error)
@@ -12,15 +12,28 @@ function isCancellation(error) {
   return error instanceof Error && error.message.includes('ERR_ABORTED')
 }
 
+// Electron never fires did-finish-load for a top-level video file, so loadURL() and
+// restore() reject with ERR_FAILED although the page is showing:
+// https://github.com/electron/electron/blob/v45.3.2/shell/browser/api/load_url_promises.cc
+export function isShownWithoutFinish({ error, committed }) {
+  return committed && error?.code === 'ERR_FAILED'
+}
+
 function startAttempt(entry) {
-  const generation = (generations.get(entry) ?? 0) + 1
-  generations.set(entry, generation)
-  return { entry, generation }
+  const attempt = { entry, committed: false }
+  attempts.set(entry, attempt)
+  return attempt
+}
+
+export function commitAttempt(entry) {
+  const attempt = attempts.get(entry)
+  if (attempt !== undefined) attempt.committed = true
 }
 
 function isGenuineFailure({ attempt, error, isCurrent }) {
   if (isCancellation(error)) return false
-  if (generations.get(attempt.entry) !== attempt.generation) return false
+  if (isShownWithoutFinish({ error, committed: attempt.committed })) return false
+  if (attempts.get(attempt.entry) !== attempt) return false
   return isCurrent()
 }
 
