@@ -7,6 +7,7 @@ import type { LogPort } from '@dltech/atlas-observability'
 import type { SigningKey, SigningKeyReader } from '../tokens/signing-key-reader'
 import { abortable } from './abortable'
 import type { ShellEnvCell, SigningConfig } from './shell-env'
+import { syncScopeKeyOf } from './sync-scope'
 import { ALLOWED_SIGNERS_FILE, SIGNING_KEY_FILE, exists, stateDirOf } from './workspace-state'
 
 const SIGNING_SCOPE = 'setup:signing'
@@ -86,7 +87,7 @@ export const signingRewriterOf = (args: {
       args.cell.setSigning(null)
       return
     }
-    const scopeKey = `sync:signing:${version}`
+    const scopeKey = syncScopeKeyOf(`signing:${version}`)
     try {
       const written = await runInCallScope({
         scopeKey,

@@ -6,6 +6,7 @@ import type { LogPort } from '@dltech/atlas-observability'
 
 import type { ProjectFilesSource } from '../config/project-files'
 import type { ProjectFileOutcome, ScopedFileMount } from './project-files'
+import { syncScopeKeyOf } from './sync-scope'
 import { mountCheckoutFiles, mountProjectFiles } from './workspace-mounts'
 
 type MounterArgs = {
@@ -20,7 +21,9 @@ type MounterArgs = {
 }
 
 const checkoutScopeKeyOf = (directory: string): string =>
-  `sync:files:checkout:${createHash('sha256').update(directory).digest('hex').slice(0, 16)}`
+  syncScopeKeyOf(
+    `files:checkout:${createHash('sha256').update(directory).digest('hex').slice(0, 16)}`,
+  )
 
 const mountsOf = async (args: MounterArgs): Promise<readonly ScopedFileMount[]> =>
   args.source === undefined
@@ -32,7 +35,7 @@ export const cloudFilesMounterOf = (
 ): ((args: { version: string }) => Promise<readonly ProjectFileOutcome[]>) => {
   return async ({ version }) => {
     const mounts = await mountsOf(args)
-    const scopeKey = `sync:files:${version}`
+    const scopeKey = syncScopeKeyOf(`files:${version}`)
     let outcomes: readonly ProjectFileOutcome[] = []
     try {
       await runInCallScope({
