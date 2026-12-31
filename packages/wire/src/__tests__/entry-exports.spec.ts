@@ -8,6 +8,13 @@ const LIVE_PAYLOAD_EXPORTS = [
   'saidFileWireSchema',
   'threadIdWireSchema',
   'commandSkillWireSchema',
+  'wireThreadSchema',
+  'wireEventSchema',
+  'wireSessionNodeSchema',
+  'MAX_MESSAGE_IMAGES',
+  'BOOT_STEP_EVENT_TYPE',
+  'EBootStep',
+  'EBootStepState',
 ] as const
 
 describe('the wire entries', () => {

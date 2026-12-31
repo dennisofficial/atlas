@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import {
-  createThreadInputSchema,
-  MAX_MESSAGE_IMAGES,
-  MAX_MESSAGE_UPLOADS,
-  threadMessageRequestSchema,
-  threadMessageSendInputSchema,
-} from '../index'
+import { MAX_MESSAGE_IMAGES, MAX_MESSAGE_UPLOADS, threadMessageRequestSchema } from '../index'
 
 const SHOT = {
   path: 'screenshot.png',
@@ -24,23 +18,14 @@ describe('the thread message request', () => {
     })
   })
 
-  it('carries pasted images on a send', () => {
-    const parsed = threadMessageSendInputSchema.parse({
-      threadId: 'brn_1',
+  it('carries pasted images', () => {
+    const parsed = threadMessageRequestSchema.parse({
       sendId: 's1',
       text: 'what is wrong here',
       images: [SHOT],
     })
 
     expect(parsed.images).toEqual([SHOT])
-  })
-
-  it('carries images on a new thread first message', () => {
-    const parsed = createThreadInputSchema.parse({
-      firstMessage: { sendId: 's1', text: 'fix this', images: [SHOT] },
-    })
-
-    expect(parsed.firstMessage?.images).toEqual([SHOT])
   })
 
   it('refuses more images than one message may carry', () => {
@@ -79,6 +64,12 @@ describe('uploads on a thread message', () => {
   it('accepts uploads', () => {
     const parsed = threadMessageRequestSchema.parse({ sendId: 's', text: 'hi', uploads: [upload] })
     expect(parsed.uploads).toEqual([upload])
+  })
+
+  it('carries a size over two gibibytes', () => {
+    const huge = { ...upload, size: 2 ** 31 + 1 }
+    const parsed = threadMessageRequestSchema.parse({ sendId: 's', text: 'hi', uploads: [huge] })
+    expect(parsed.uploads?.[0]?.size).toBe(2 ** 31 + 1)
   })
 
   it('rejects more than the per-message limit', () => {

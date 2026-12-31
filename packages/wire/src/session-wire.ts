@@ -1,7 +1,5 @@
 import { z } from 'zod'
 
-import { sandboxProvisionReplySchema } from './sandbox-self-wire'
-
 export const wireThreadSchema = z.object({
   id: z.string(),
   sessionId: z.string().optional(),
@@ -74,35 +72,3 @@ export const wireEventSchema = z.object({
 })
 
 export type WireEvent = z.infer<typeof wireEventSchema>
-
-export const wireTurnSchema = z.object({
-  runId: z.string(),
-  threadId: z.string(),
-  status: z.string(),
-  providerId: z.string(),
-  modelId: z.string(),
-  steps: z.number().int(),
-  inputTokens: z.number().int(),
-  outputTokens: z.number().int(),
-  cacheReadTokens: z.number().int(),
-  cacheWriteTokens: z.number().int(),
-  startedAt: z.string(),
-  endedAt: z.string(),
-  durationMs: z.number().int(),
-})
-
-export type WireTurn = z.infer<typeof wireTurnSchema>
-
-export type WireDraft = {
-  type: string
-  body: string
-  contextSlot?: string | undefined
-  contextKey?: string | undefined
-  contextDigest?: string | undefined
-}
-
-export const createThreadReplySchema = z.object({
-  thread: wireThreadSchema,
-  provision: sandboxProvisionReplySchema,
-})
-export type CreateThreadReply = z.infer<typeof createThreadReplySchema>

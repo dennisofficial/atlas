@@ -5,7 +5,7 @@
 ## Owns
 
 - The HTTP request and response schemas that the API and its clients share.
-- The type of the pod boot progress event.
+- The type of the boot progress event that recorded v1 threads carry.
 
 ## Does not own
 
@@ -15,10 +15,10 @@
 
 ## Entry points
 
-| Import                   | Use it for                                                                                                                                                                                                                                                |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@dltech/atlas-wire`     | The full contract: every payload schema.                                                                                                                                                                                                                  |
-| `@dltech/atlas-wire/web` | The browser-safe subset. It omits the composer upload, session stream, pod lease and signing key schemas, among others. Only this entry gives the settings registry and its codec, the pinned models, the sandbox sizes and the desktop navigation names. |
+| Import                   | Use it for                                                                                                                                                                                                                                     |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@dltech/atlas-wire`     | The full contract: every payload schema.                                                                                                                                                                                                       |
+| `@dltech/atlas-wire/web` | The browser-safe subset. It omits the composer upload, session stream and signing key schemas, among others. Only this entry gives the settings registry and its codec, the pinned models, the sandbox sizes and the desktop navigation names. |
 
 ## Capabilities
 
@@ -145,7 +145,7 @@ settings, grants, skills and MCP servers apply to each project in it. `projectSc
 - `groupIdInputSchema`, `groupSecretSetSchema`, `groupFileMountSetSchema`,
   `groupSettingsPatchSchema`: the writes of a group's secrets, files and settings.
 
-### Read the boot progress of a pod
+### Read the boot progress in a recorded thread
 
 - `BOOT_STEP_EVENT_TYPE`: the type of the event that carries one boot step.
 - `EBootStep`, `EBootStepState`: the step and its state. `@dltech/atlas-core` owns them, and wire

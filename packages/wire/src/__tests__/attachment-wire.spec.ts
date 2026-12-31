@@ -2,7 +2,6 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   attachmentWireSchema,
-  composerDraftPutInputSchema,
   MAX_ATTACHMENTS,
   MAX_IMAGE_DATA_CHARS,
   threadMessageRequestSchema,
@@ -46,25 +45,6 @@ describe('attachmentWireSchema', () => {
   it('carries a size over two gibibytes', () => {
     const big = { ...upload, size: 2 ** 31 + 1 }
     expect(attachmentWireSchema.parse(big).size).toBe(2 ** 31 + 1)
-  })
-})
-
-describe('a composer draft with an uploaded file', () => {
-  it('carries a size over two gibibytes', () => {
-    const parsed = composerDraftPutInputSchema.parse({
-      scope: 'new',
-      text: 'see file',
-      uploads: [
-        {
-          uploadId: UPLOAD_ID,
-          pathname: 'composer-uploads/u/a/huge.bin',
-          name: 'huge.bin',
-          size: 2 ** 31 + 1,
-          mediaType: 'application/octet-stream',
-        },
-      ],
-    })
-    expect(parsed.uploads[0]?.size).toBe(2 ** 31 + 1)
   })
 })
 
