@@ -34,7 +34,7 @@ const pageInfoOf = async ({ frameState }) => {
   return { title: '', url: frame?.url ?? '', scrollY: 0, scrollMax: 0 }
 }
 
-export const snapshotDataOf = async ({ webContents, scoped }) => {
+export const snapshotDataOf = async ({ webContents, scoped, optionLimit }) => {
   try {
     const frameState = await frameStateOf({ webContents })
     if (frameState.mainFrameId === undefined)
@@ -46,6 +46,7 @@ export const snapshotDataOf = async ({ webContents, scoped }) => {
       frameId,
       scopedBackendNodeId: scoped?.backendNodeId,
       includeScan: scoped === undefined,
+      optionLimit,
     })
     if (built.missing === true) {
       if (scoped === undefined) throw new BrowserActionError('The page could not be read')

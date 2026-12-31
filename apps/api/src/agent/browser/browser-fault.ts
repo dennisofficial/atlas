@@ -27,6 +27,7 @@ const PATTERNS: readonly (readonly [EBrowserFault, RegExp])[] = [
   [EBrowserFault.NoMatch, /^Nothing on the page matches/],
   [EBrowserFault.Ambiguous, /^Several controls match/],
   [EBrowserFault.NotClickable, /^Ref e\d+ (is covered|has no visible area)/],
+  [EBrowserFault.NotClickable, /^That option is in a native select/],
   [EBrowserFault.Timeout, /^Timed out after|not run: the batch ran out of time|answer in time$/],
   [EBrowserFault.Dialog, /^An? \w+ dialog is open/],
   [EBrowserFault.Script, /^Eval threw|could not run the script$/],

@@ -77,29 +77,6 @@ export const controlsIn = ({ node, childrenOf }) => {
   return found
 }
 
-export const collectOptions = ({ node, limit, childrenOf }) => {
-  const found = []
-  const gather = (current) => {
-    for (const child of childrenOf(current)) {
-      const role = roleOf(child)
-      if (role === 'option' || role === 'menulistoption') {
-        found.push(child)
-        continue
-      }
-      if (
-        child.ignored === true ||
-        role === 'none' ||
-        role === 'menulistpopup' ||
-        role === 'generic' ||
-        role === 'listbox'
-      )
-        gather(child)
-    }
-  }
-  gather(node)
-  return { options: found.slice(0, limit), rest: Math.max(0, found.length - limit) }
-}
-
 export const cellNameOf = ({ cell, childrenOf }) => {
   const parts = []
   const gather = (node) => {
@@ -176,14 +153,6 @@ export const lineOf = ({ role, name, ref, states }) => {
 }
 
 export const describeOf = ({ role, name }) => (name === '' ? role : `${role} "${name}"`)
-
-export const optionLineOf = ({ node, name }) => {
-  const props = propsOf(node)
-  const states = []
-  if (props.get('selected') === 'true') states.push('selected')
-  if (props.get('disabled') === 'true') states.push('disabled')
-  return states.length === 0 ? `option "${name}"` : `option "${name}" ${states.join(' ')}`
-}
 
 export const passwordCacheOf = (frameState) => {
   frameState.passwords ??= new Map()

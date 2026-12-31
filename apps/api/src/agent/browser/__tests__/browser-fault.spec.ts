@@ -30,6 +30,10 @@ describe('browserFaultOf', () => {
     ['Several controls match button: e1, e2.', EBrowserFault.Ambiguous],
     ['Ref e12 is covered by another element', EBrowserFault.NotClickable],
     ['Ref e12 has no visible area', EBrowserFault.NotClickable],
+    [
+      'That option is in a native select, so it cannot be clicked. Use select with ref e3 (combobox "Country") and text "Canada".',
+      EBrowserFault.NotClickable,
+    ],
     ['Timed out after 5000 ms waiting for text "Done".', EBrowserFault.Timeout],
     ['A confirm dialog is open: "Delete this?". Answer it with dialog.', EBrowserFault.Dialog],
     ['Eval threw: TypeError: x is null at line 1', EBrowserFault.Script],
