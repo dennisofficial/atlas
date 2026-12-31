@@ -458,7 +458,11 @@ deadline writes it: a call that the daemon cannot answer waits.
    disk and fsyncs, then spawns. On exit it writes `done` with the result, then replies. A `run` for a
    key it already has never spawns again: it attaches (running) or returns the result (done). `run` is
    the only way to ask about a call: sent again, it attaches or returns, so there is no separate
-   collect.
+   collect. A read-only op (`isReadOnlyOp`: `stat`, `readLink`, `readFile`, `readBytes`,
+   `readDirectory`, `glob`, `grep`, `digestFile`) is kept in memory only and costs no disk write. A
+   `run` on the same boot still attaches or returns; after a restart or an eviction it runs again.
+   When a changing op of the same call starts, the daemon first writes the finished reads of that call
+   to disk: a replayed edit must see the file as it was before the edit.
 3. **Record before ack.** The agent host sends `ack(key)` only after the `tool-result` has committed,
    and the daemon deletes the key on `ack`. A call made outside a tool scope has no record to resume,
    so `RemoteCalls.invoke` acks it itself once its caller has the result, failed results included; a
@@ -467,7 +471,7 @@ deadline writes it: a call that the daemon cannot answer waits.
    not age them), then the running daemon
    evicts them from memory and disk in the background, so a long-lived pod does not carry every call
    it has ever served. Eviction never touches a running call, and a re-run of an evicted key answers
-   interrupted rather than running again.
+   interrupted rather than running again, unless its op is read-only.
 4. **The daemon follows the highest epoch.** A connection at a higher epoch closes the older one, and
    `run`, `ack` and `cancel` from an older epoch are refused, so a late `ack` from a zombie cannot
    delete a result the new holder has not recorded yet. Rule 2 makes even a late duplicate harmless.
@@ -478,6 +482,12 @@ the boot the call went to (`dispatchBootOf`, `record/record-commit.ts:89-106`); 
 records the boot of a linked daemon when there is one. A sandbox tool's `tool-dispatched` is
 therefore committed only after the daemon has answered. This is an optional field v1 never writes,
 and the only change to an existing event body.
+
+Parallel calls of one step share the commit of their start markers. `AppendLane`
+(`record/append-lane.ts`) puts the `tool-dispatched` and `fact-recorded` appends that wait for the
+same turn at the record into one control-plane append. No call runs before that append commits, each
+call still gets its own events, error and recorded boot, and a call whose before-tool hook is slow
+commits its marker later without holding the others.
 
 **The interleavings you asked about:**
 

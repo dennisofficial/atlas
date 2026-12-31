@@ -42,6 +42,7 @@ export enum EDaemonCapability {
   ExecOutputLimit = 'exec.output-limit',
   McpRequest = 'mcp.request',
   CancelScope = 'cancel.scope',
+  ReadBytesRegularOnly = 'read-bytes.regular-only',
 }
 
 export const runFrameSchema = z

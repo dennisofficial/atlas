@@ -11,6 +11,7 @@ import {
 
 import { grepBudgetOf } from '../grep-budget'
 import { runPosixGrep, type SearchResult } from '../grep-fallback'
+import { RecordingFileSystemPort } from './support-filesystem'
 
 const streamOf = (text: string): ReadableStream<Uint8Array> =>
   new ReadableStream({
@@ -81,7 +82,7 @@ const searchWith = (args: {
     context: undefined,
     signal: args.signal,
     processes: args.processes,
-    files: args.files,
+    files: new RecordingFileSystemPort(args.files),
     threadId: toThreadId('thread-1'),
     budget: grepBudgetOf(),
   })

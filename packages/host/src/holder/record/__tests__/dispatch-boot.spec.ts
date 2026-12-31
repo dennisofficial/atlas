@@ -195,6 +195,48 @@ describe('the boot a dispatch is recorded under', () => {
 })
 
 describe('the call scope of a recorded dispatch', () => {
+  it('hands each of several dispatches that share a commit its own recorded boot', async () => {
+    const rig = await rigOf({ connected: true })
+    const names = ['bash', 'service', 'bash']
+    const seen = await Promise.all(
+      names.map((name, index) =>
+        runInCallScope({
+          scopeKey: `run-1:shared-${index}`,
+          body: async () => {
+            await dispatch({ record: rig.record, name, callId: `call-shared-${index}` })
+            return scopeDispatchedBootId()
+          },
+        }),
+      ),
+    )
+
+    const boot = rig.remoteCalls.bootId()
+    expect(seen).toEqual([boot, undefined, boot])
+    expect(dispatchOf(rig.record).map((event) => event.bootId)).toEqual([boot, boot, boot])
+
+    rig.remoteCalls.close()
+    await rig.daemon.stop()
+  })
+
+  it('hands a repeated dispatch the boot the first one recorded', async () => {
+    const rig = await rigOf({ connected: true })
+    await dispatch({ record: rig.record, name: 'bash', callId: 'call-again' })
+    const first = rig.remoteCalls.bootId()
+
+    const seen = await runInCallScope({
+      scopeKey: 'run-1:again',
+      body: async () => {
+        await dispatch({ record: rig.record, name: 'bash', callId: 'call-again' })
+        return scopeDispatchedBootId()
+      },
+    })
+
+    expect(seen).toBe(first)
+    expect(dispatchOf(rig.record)).toHaveLength(1)
+
+    rig.remoteCalls.close()
+    await rig.daemon.stop()
+  })
   const scopeOf = async (name: string): Promise<string | undefined> => {
     const rig = await rigOf({ connected: true })
     let seen: string | undefined

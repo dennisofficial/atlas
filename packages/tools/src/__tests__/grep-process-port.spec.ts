@@ -14,6 +14,7 @@ import {
 import { ECallFailure } from '@dltech/atlas-protocol'
 
 import { GrepTool } from '../grep'
+import { RecordingFileSystemPort } from './support-filesystem'
 
 const streamOf = (text: string): ReadableStream<Uint8Array> =>
   new ReadableStream({
@@ -90,7 +91,7 @@ const fakeFiles = (entries: readonly string[]): FileSystemPort => ({
 })
 
 const searchWith = (processes: FakeProcesses, files?: FileSystemPort): Promise<ToolOutcome> =>
-  new GrepTool(processes, files ?? fakeFiles([])).invoke({
+  new GrepTool(processes, new RecordingFileSystemPort(files ?? fakeFiles([]))).invoke({
     input: { pattern: 'needle' },
     signal: new AbortController().signal,
     idempotencyKey: 'grep-process-port',
@@ -111,7 +112,7 @@ describe('GrepTool over a ProcessPort', () => {
   it('spawns ripgrep with the search flags in a fixed order', async () => {
     const processes = new FakeProcesses('/container/bin/rg')
 
-    await new GrepTool(processes, fakeFiles([])).invoke({
+    await new GrepTool(processes, new RecordingFileSystemPort(fakeFiles([]))).invoke({
       input: { pattern: 'needle', glob: '*.ts', caseInsensitive: true, context: 2 },
       signal: new AbortController().signal,
       idempotencyKey: 'grep-process-port-flags',

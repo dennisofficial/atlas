@@ -4,6 +4,7 @@ import {
   recoverCall,
   type RecoverAction,
 } from '@dltech/atlas-core'
+import { isReadOnlyOp } from '@dltech/atlas-protocol'
 
 export class FencedError extends Error {
   constructor(message: string) {
@@ -27,18 +28,6 @@ export class ProtocolViolationError extends Error {
     this.name = 'ProtocolViolationError'
   }
 }
-
-export const isReadOnlyOp = (op: string): boolean => READ_ONLY_OPS.has(op)
-
-const READ_ONLY_OPS = new Set([
-  'stat',
-  'readFile',
-  'readBytes',
-  'readLink',
-  'readDirectory',
-  'glob',
-  'grep',
-])
 
 export const resizeInterruptReason = (args: {
   vcpus: number

@@ -140,6 +140,69 @@ describe('SessionRecord one commit per append', () => {
   })
 })
 
+describe('SessionRecord start markers that queue up together', () => {
+  const marker = (args: { record: SessionRecord; callId: string; runId?: string }) =>
+    args.record.append({
+      threadId: THREAD,
+      runId: toRunId(args.runId ?? 'run-1'),
+      drafts: [{ type: 'tool-dispatched', callId: toCallId(args.callId), name: 'probe' }],
+    })
+
+  it('share one commit, keep their own run and get only their own event back', async () => {
+    const { plane, epoch, calls } = await countedPlane()
+    const record = await openRecord({ plane, epoch })
+
+    const [first, second] = await Promise.all([
+      marker({ record, callId: 'call-1', runId: 'run-1' }),
+      marker({ record, callId: 'call-2', runId: 'run-2' }),
+    ])
+
+    expect(calls.map((call) => call.events.length)).toEqual([2])
+    expect(first).toMatchObject([{ callId: 'call-1', runId: 'run-1', seq: 1 }])
+    expect(second).toMatchObject([{ callId: 'call-2', runId: 'run-2', seq: 2 }])
+  })
+
+  it('stay behind a write that was queued between them', async () => {
+    const { plane, epoch } = await countedPlane()
+    const record = await openRecord({ plane, epoch })
+
+    await Promise.all([
+      marker({ record, callId: 'call-1' }),
+      record.append({
+        threadId: THREAD,
+        runId: toRunId('run-1'),
+        drafts: [{ type: 'assistant-said', parts: [{ type: 'text', text: 'between' }] }],
+      }),
+      marker({ record, callId: 'call-2' }),
+    ])
+
+    expect(
+      record
+        .eventCache()
+        .windowEvents()
+        .map((event) => event.type),
+    ).toEqual(['tool-dispatched', 'assistant-said', 'tool-dispatched'])
+  })
+
+  it('commit without a neighbour that cannot be written, which alone fails', async () => {
+    const { plane, epoch, calls } = await countedPlane()
+    const record = await openRecord({ plane, epoch })
+
+    const settled = await Promise.allSettled([
+      marker({ record, callId: 'call-1' }),
+      record.append({
+        threadId: THREAD,
+        runId: toRunId('run-1'),
+        drafts: [{ type: 'fact-recorded', key: 'k', kind: 'k', value: 1n }],
+      }),
+      marker({ record, callId: 'call-2' }),
+    ])
+
+    expect(settled.map((outcome) => outcome.status)).toEqual(['fulfilled', 'rejected', 'fulfilled'])
+    expect(calls.map((call) => call.events.length)).toEqual([2])
+  })
+})
+
 describe('SessionRecord daemon acks', () => {
   it('commits the next append while the daemon still holds the previous result', async () => {
     const { plane, epoch } = await countedPlane()

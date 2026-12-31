@@ -145,6 +145,7 @@ only what it can rebuild or drop.
 ### Reach the sandbox through a port
 
 - `DaemonFileSystemPort`, `DaemonAgentFileSystemPort`, `DaemonProcessPort`: the daemon-backed ports.
+  `DaemonAgentFileSystemPort.readWithStat` sends the stat and the read together when the daemon declares `EDaemonCapability.ReadBytesRegularOnly`, and one after the other on an older daemon.
   A `foreground` window is the daemon's deadline when it declares `EDaemonCapability.ExecDeadline`.
   If the result does not arrive within 10 seconds of that deadline, the link reconnects and resumes the same command from the last output byte received. When the daemon already reports the command done, the 10 seconds start at that reply and reset on each replayed chunk.
   The daemon enforces `timeoutMs` (exit code 124). If it declares `EDaemonCapability.ExecOutputLimit`, it also enforces `outputLimitBytes` before storing or sending output. The host applies the same byte limit to replays and cancels the command on older daemons when it reaches the limit.
@@ -152,7 +153,7 @@ only what it can rebuild or drop.
 
 ### Keep the record
 
-- `SessionRecord`: the `AgentRecordPort` and `ModelContextPort` over the control plane. After a tool result commits, the host asks the daemon to discard its saved copy. The next write does not wait for the daemon's reply. On takeover the new host retries cleanup from the record.
+- `SessionRecord`: the `AgentRecordPort` and `ModelContextPort` over the control plane. After a tool result commits, the host asks the daemon to discard its saved copy. The next write does not wait for the daemon's reply. On takeover the new host retries cleanup from the record. Start markers and facts that wait for the record at the same time share one commit, so parallel calls of a step pay for one. Each append still gets its own events or its own error.
 - `RecordCache`: claims a thread from its newest usable `ThreadCheckpoint` row (verified against
   the hash chain, its digest and the fold key) and folds only the suffix after it into a
   `HostState`; with no usable row it folds the whole log. It keeps a window of events from
@@ -261,7 +262,6 @@ The host does this work itself. A consumer sets it through `SessionRuntime.rotat
 - `DRAIN_IN_FLIGHT_CAP_MS` (1000), `DRAIN_STREAM_ABORT_CAP_MS` (10000), `LEASE_HAND_BACK_MARGIN_MS` (20000), `DRAIN_HANDOFF_BUDGET_MS` (260000): the drain gives an in-flight model step 1 s, aborts only that model request, and gives it 10 s to settle. `DRAIN_HANDOFF_BUDGET_MS` bounds the whole clean-up of the hand-off, so it does not shrink with the 1 s model grace. It writes nothing about an open tool call, which keeps running and is recorded once by the host that collects it.
 - `ReadyTimeoutError`, `FencedError`, `OpMismatchError`, `ProtocolViolationError`: the failures of a
   slow, fenced or broken daemon link. `SandboxUnavailableError` lives in `@dltech/atlas-core`.
-- `isReadOnlyOp(op)`: whether an op reads only, so a retry is safe.
 
 ### Test a host
 

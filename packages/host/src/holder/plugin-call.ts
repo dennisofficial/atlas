@@ -1,6 +1,12 @@
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 import { CallInterruptedError, planStep } from '@dltech/atlas-core'
-import { ECallFailure, ECallStatus, type CallOp, type CallResult } from '@dltech/atlas-protocol'
+import {
+  ECallFailure,
+  ECallStatus,
+  isReadOnlyOp,
+  type CallOp,
+  type CallResult,
+} from '@dltech/atlas-protocol'
 
 import {
   claimStepSlot,
@@ -14,7 +20,6 @@ import {
   scopeNextSlot,
   scopeRecordedSteps,
 } from '../calls/call-scope'
-import { isReadOnlyOp } from '../calls/errors'
 import type { WorkspaceWait } from '../calls/files-ready-gate'
 import { wasHandedOff } from '../calls/remote-calls-frames'
 import type { StepEvent } from '../calls/step-detach'
@@ -39,7 +44,6 @@ type PlannedCall = {
 const SIDE_EFFECT_FREE_OPS: ReadonlySet<CallOp['op']> = new Set([
   'changes.read',
   'changes.scan',
-  'digestFile',
   'git.read',
   'oom.list',
   'previews.status',

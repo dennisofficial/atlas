@@ -7,6 +7,7 @@ import { digestFile } from './digest-file'
 import { fetchToFile } from './fetch-to-file'
 import { grepRipgrep } from './grep'
 import { putFile } from './put-file'
+import { readRegularFile } from './read-regular-file'
 import { searchFiles } from './search-files'
 import { writeFileOp } from './write-file'
 
@@ -65,7 +66,7 @@ export const filesGroup =
         defineOp({
           op: 'readBytes',
           deadlineMs,
-          run: async ({ op }) => Buffer.from(await readFile(op.path)).toString('base64'),
+          run: async ({ op }) => (await readRegularFile({ path: op.path })).toString('base64'),
         }),
         defineOp({
           op: 'writeFile',

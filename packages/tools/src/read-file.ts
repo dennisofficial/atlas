@@ -1,10 +1,8 @@
 import {
   basenameOf,
   MAX_INLINE_BYTES,
-  type AgentFileSystemPort,
   type ModelPart,
   type NativeFileMediaType,
-  type ThreadId,
   type ToolOutcome,
 } from '@dltech/atlas-core'
 
@@ -39,14 +37,13 @@ const textOnly = (args: {
   modelText: `${describe(args)} It was not sent to you because ${args.because}.`,
 })
 
-export async function readFile(args: {
+export function readFile(args: {
   path: string
   mediaType: NativeFileMediaType
   byteLength: number
-  files: AgentFileSystemPort
-  threadId: ThreadId
-}): Promise<ToolOutcome> {
-  const { path, mediaType, byteLength } = args
+  bytes: Uint8Array
+}): ToolOutcome {
+  const { path, mediaType, byteLength, bytes } = args
 
   if (byteLength > MAX_INLINE_BYTES) {
     return textOnly({
@@ -56,8 +53,6 @@ export async function readFile(args: {
       because: `${humanBytes(byteLength)} is past the ${humanBytes(MAX_INLINE_BYTES)} inline limit`,
     })
   }
-
-  const bytes = await args.files.readBytes({ path, threadId: args.threadId })
 
   const summary = describe(args)
   const parts: readonly ModelPart[] = [

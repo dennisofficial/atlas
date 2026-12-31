@@ -37,13 +37,13 @@ const pair = async () => {
   return { daemon, calls }
 }
 
-const stat = { op: 'stat', path: '/' } as const
+const journaled = { op: 'mkdir', path: '/made' } as const
 
 describe('the host acks an unscoped call once it has the result', () => {
   it('leaves no record for a successful call made outside a tool scope', async () => {
     const { daemon, calls } = await pair()
     try {
-      const result = await calls.invoke({ key: 'loose-ok', op: stat })
+      const result = await calls.invoke({ key: 'loose-ok', op: journaled })
       expect(result.status).toBe(ECallStatus.Ok)
 
       await until(() => daemon.callStore().journalOf('loose-ok') === undefined, 'the ack')
@@ -58,7 +58,10 @@ describe('the host acks an unscoped call once it has the result', () => {
   it('leaves no record for a failed call made outside a tool scope', async () => {
     const { daemon, calls } = await pair()
     try {
-      const result = await calls.invoke({ key: 'loose-bad', op: { op: 'stat', path: '/nope' } })
+      const result = await calls.invoke({
+        key: 'loose-bad',
+        op: { op: 'rename', from: '/nope', to: '/made' },
+      })
       expect(result.status).toBe(ECallStatus.Failed)
 
       await until(() => daemon.callStore().journalOf('loose-bad') === undefined, 'the ack')
@@ -73,7 +76,7 @@ describe('the host acks an unscoped call once it has the result', () => {
     try {
       const result = await runInCallScope({
         scopeKey: 'call-scope',
-        body: () => calls.invoke({ key: 'call-scope.0', op: stat }),
+        body: () => calls.invoke({ key: 'call-scope.0', op: journaled }),
       })
       expect(result.status).toBe(ECallStatus.Ok)
 
@@ -89,7 +92,7 @@ describe('the host acks an unscoped call once it has the result', () => {
   it('keeps the record of a call whose caller acks itself', async () => {
     const { daemon, calls } = await pair()
     try {
-      await calls.invoke({ key: 'owned', op: stat, callerAcks: true })
+      await calls.invoke({ key: 'owned', op: journaled, callerAcks: true })
 
       await sleep(50)
 

@@ -3,11 +3,9 @@ import {
   EImageDelivery,
   imageSize,
   planInlineDelivery,
-  type AgentFileSystemPort,
   type ImageSize,
   type ModelPart,
   type SupportedImageMediaType,
-  type ThreadId,
   type ToolOutcome,
 } from '@dltech/atlas-core'
 
@@ -102,15 +100,14 @@ const inlined = (args: {
   }
 }
 
-export async function readImage(args: {
+export function readImage(args: {
   path: string
   mediaType: SupportedImageMediaType
   byteLength: number
   head: Uint8Array
-  files: AgentFileSystemPort
-  threadId: ThreadId
-}): Promise<ToolOutcome> {
-  const { path, mediaType, byteLength } = args
+  bytes: Uint8Array
+}): ToolOutcome {
+  const { path, mediaType, byteLength, bytes } = args
 
   const size = imageSize({ bytes: args.head, mediaType })
 
@@ -125,8 +122,6 @@ export async function readImage(args: {
       because: plan.reason ?? `${humanBytes(byteLength)} is too large to inline`,
     })
   }
-
-  const bytes = await args.files.readBytes({ path, threadId: args.threadId })
 
   if (!decodesAsImage({ bytes, mediaType })) {
     return textOnly({

@@ -1,4 +1,4 @@
-import type { LogHead, RecordEvent, RecordEventType } from '@dltech/atlas-core'
+import type { Event, LogHead, RecordEvent, RecordEventType } from '@dltech/atlas-core'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
 import { markDispatched, scopeKeyOf } from '../../calls/call-scope'
@@ -74,21 +74,31 @@ export const prepareDraft = async (
 ): Promise<AppendBody | undefined> => {
   if (draft.type !== 'tool-dispatched') return draft
   if (draft.detached === true) return draft
-  const recorded = args.cache.bookkeeping().findDispatched(draft.callId)
-  if (recorded !== undefined) {
-    if (recorded.bootId !== undefined && recorded.bootId !== null) {
-      markDispatched({ bootId: recorded.bootId })
-    }
-    return undefined
-  }
+  if (args.cache.bookkeeping().findDispatched(draft.callId) !== undefined) return undefined
   const bootId = await dispatchBootOf({
     draft,
     daemonTools: args.daemonTools,
     link: args.remoteCalls,
   })
   if (bootId === undefined) return draft
-  if (args.daemonTools.has(draft.name)) markDispatched({ bootId })
   return { ...draft, bootId: draft.bootId ?? bootId }
+}
+
+export const markRecordedDispatches = (args: {
+  drafts: readonly AppendBody[]
+  committed: readonly Event[]
+  cache: RecordCache
+  daemonTools: ReadonlySet<string>
+}): void => {
+  for (const draft of args.drafts) {
+    if (draft.type !== 'tool-dispatched' || draft.detached === true) continue
+    const recordedNow = args.committed.some(
+      (event) => event.type === 'tool-dispatched' && event.callId === draft.callId,
+    )
+    if (recordedNow && !args.daemonTools.has(draft.name)) continue
+    const bootId = args.cache.bookkeeping().findDispatched(draft.callId)?.bootId
+    if (bootId !== undefined && bootId !== null) markDispatched({ bootId })
+  }
 }
 
 export type DispatchBootLink = {
