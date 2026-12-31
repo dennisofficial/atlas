@@ -122,33 +122,42 @@ export const readThreadWithClockIn = async (params: {
   return { thread: toThreadRow(row), now: iso(row.now) }
 }
 
-const segmentRowsJson = (segments: ReadEventsByBytesParams['segments']): string =>
-  JSON.stringify(
-    segments.map(({ fromSeq, throughSeq, onlyTypes }) => ({
-      fromSeq,
-      throughSeq,
-      onlyTypes: onlyTypes ?? null,
-    })),
+const segmentRowsJson = (segments: ReadEventsByBytesParams['segments']) => {
+  const whole = segments
+    .filter(({ onlyTypes }) => onlyTypes === undefined)
+    .map(({ fromSeq, throughSeq }) => ({ fromSeq, throughSeq }))
+  const typed = segments.flatMap(({ fromSeq, throughSeq, onlyTypes }) =>
+    [...new Set(onlyTypes)].map((onlyType) => ({ fromSeq, throughSeq, onlyType })),
   )
+  return { whole: JSON.stringify(whole), typed: JSON.stringify(typed) }
+}
 
 export const readEventsByBytesIn = async (params: { tx: Tx } & ReadEventsByBytesParams) => {
+  const segments = segmentRowsJson(params.segments)
+  const matchesInSegment = params.tx.raw.sql`AND "seq" >= segment."fromSeq"
+    AND "seq" <= segment."throughSeq"
+    AND (${params.onlySeqs === undefined}::boolean
+      OR "seq" IN (SELECT (jsonb_array_elements_text(${JSON.stringify(params.onlySeqs ?? [])}::jsonb))::int))
+    AND (${params.excludeTypes === undefined}::boolean
+      OR "type" NOT IN (SELECT jsonb_array_elements_text(${JSON.stringify(params.excludeTypes ?? [])}::jsonb)))
+    ORDER BY "seq" LIMIT ${params.limit}`.returnsRow({})
   const rows = await params.tx.query(
     params.tx.raw.sql`WITH candidates AS (
       SELECT event.*
-      FROM jsonb_to_recordset(${segmentRowsJson(params.segments)}::jsonb)
-        AS segment("fromSeq" int, "throughSeq" int, "onlyTypes" jsonb)
+      FROM jsonb_to_recordset(${segments.whole}::jsonb) AS segment("fromSeq" int, "throughSeq" int)
       CROSS JOIN LATERAL (
         SELECT * FROM "public"."Event"
-        WHERE "threadId" = ${params.threadId}
-          AND "seq" >= segment."fromSeq" AND "seq" <= segment."throughSeq"
-          AND (segment."onlyTypes" IS NULL OR segment."onlyTypes" ? "type")
-          AND (${params.onlySeqs === undefined}::boolean
-            OR "seq" IN (SELECT (jsonb_array_elements_text(${JSON.stringify(params.onlySeqs ?? [])}::jsonb))::int))
-          AND (${params.excludeTypes === undefined}::boolean
-            OR "type" NOT IN (SELECT jsonb_array_elements_text(${JSON.stringify(params.excludeTypes ?? [])}::jsonb)))
-        ORDER BY "seq" LIMIT ${params.limit}
+        WHERE "threadId" = ${params.threadId} ${matchesInSegment}
       ) event
-      ORDER BY event."seq" LIMIT ${params.limit}
+      UNION ALL
+      SELECT event.*
+      FROM jsonb_to_recordset(${segments.typed}::jsonb)
+        AS segment("fromSeq" int, "throughSeq" int, "onlyType" text)
+      CROSS JOIN LATERAL (
+        SELECT * FROM "public"."Event"
+        WHERE "threadId" = ${params.threadId} AND "type" = segment."onlyType" ${matchesInSegment}
+      ) event
+      ORDER BY "seq" LIMIT ${params.limit}
     ), measured AS (
       SELECT *, row_number() OVER (ORDER BY "seq") AS ordinal,
         sum(octet_length("canonical")) OVER (ORDER BY "seq") AS bytes,
