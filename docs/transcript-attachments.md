@@ -36,6 +36,8 @@ Each capture carries `source`, the semantic Markdown destination used by the ren
 - Web, Mac and iOS play a shown video in place with the native controls. The image viewer does not page through videos.
 - A video in the context folder that has no capture plays from the context mirror.
 - A signed URL expires while a video is on screen. The player asks for a fresh URL once when loading fails and continues from the same time. If the fresh URL does not play either, the message shows "Video could not play". The rule is `packages/client/src/transcript/video-source.ts`.
+- iOS reports no error when storage refuses a loaded video: the player stays in `loading`. The app then asks the URL for one byte (`apps/mobile/src/thread/components/url-refused.ts`) and renews the URL only when that request is refused, so ordinary buffering does not reload the video.
+- On iOS a picture or a video draws as its own block (`picture` in `IMarkdownSources`), because a view inside a selectable text run gets no height. In a list or a table it shows as its label.
 - A new signature for the same stored object does not reload the player, so a turn that ends does not restart a playing video.
 - iOS cannot play `.webm`. An H.264 `.mp4` plays on every client that shows video.
 - The terminal cannot draw video. It shows the label and the path, as it does for an image.

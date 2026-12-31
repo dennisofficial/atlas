@@ -165,7 +165,10 @@ const Pieces = ({
 }) =>
   piecesOf({ blocks, joinProse: selectable }).map((piece, index) => {
     if (piece.kind === EMdPiece.Image) {
-      const rendered = sources?.image?.({ source: piece.source, alt: piece.alt })
+      const args = { source: piece.source, alt: piece.alt }
+      const picture = sources?.picture?.(args)
+      if (picture !== undefined) return <View key={`image-${index}`}>{picture}</View>
+      const rendered = sources?.image?.(args)
       return (
         <Text key={`image-${index}`} size={body.size} tone={body.tone} selectable={selectable}>
           {rendered ?? piece.alt}

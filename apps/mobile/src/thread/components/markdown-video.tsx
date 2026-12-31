@@ -1,20 +1,12 @@
-import {
-  EVideoSource,
-  videoSourceOf,
-  videoSourceOnError,
-  videoSourceOnLoaded,
-  videoSourceOnRenewed,
-  videoSourceOnUrl,
-} from '@dltech/atlas-client/transcript'
 import { ETextRole, ETextTone, Text, useTheme, withAlpha } from '@dltech/atlas-ui-native'
 import { radius } from '@dltech/atlas-ui/tokens'
-import { useEventListener } from 'expo'
-import { useVideoPlayer, VideoView } from 'expo-video'
-import { useRef, useState } from 'react'
+import { VideoView } from 'expo-video'
+import { useState } from 'react'
 import { type LayoutChangeEvent, StyleSheet, View } from 'react-native'
 
 import { useAuth } from '../../auth/auth-provider'
-import { type IImageFrame, imageFrameOf } from './markdown-image-frame'
+import { imageFrameOf } from './markdown-image-frame'
+import { useRenewingPlayer } from './use-renewing-player'
 
 export const VideoNotPlayable = () => (
   <Text size={ETextRole.Sm} tone={ETextTone.Muted} style={styles.failed}>
@@ -32,42 +24,15 @@ export const MarkdownVideo = ({
   renew: () => Promise<string | undefined>
 }) => {
   const theme = useTheme()
-  const [held, setHeld] = useState(() => videoSourceOf(url))
   const [boxWidth, setBoxWidth] = useState(0)
-  const [natural, setNatural] = useState<IImageFrame | null>(null)
-  const resume = useRef<{ at: number; playing: boolean } | null>(null)
-  const source = videoSourceOnUrl({ source: held, url })
-  if (source !== held) setHeld(source)
-  const player = useVideoPlayer(source.url)
-
-  useEventListener(player, 'sourceLoad', ({ availableVideoTracks }) => {
-    const size = availableVideoTracks[0]?.size
-    if (size !== undefined) setNatural({ width: size.width, height: size.height })
-    setHeld(videoSourceOnLoaded)
-    const from = resume.current
-    resume.current = null
-    if (from === null) return
-    player.currentTime = from.at
-    if (from.playing) player.play()
-  })
-
-  useEventListener(player, 'statusChange', ({ status }) => {
-    if (status !== 'error') return
-    const next = videoSourceOnError(source)
-    setHeld(next)
-    if (next.state !== EVideoSource.Renewing) return
-    resume.current = { at: player.currentTime, playing: player.playing }
-    void renew()
-      .catch(() => undefined)
-      .then((fresh) => setHeld((current) => videoSourceOnRenewed({ source: current, url: fresh })))
-  })
+  const { player, natural, failed } = useRenewingPlayer({ url, renew })
 
   const handleLayout = (event: LayoutChangeEvent) => {
     const width = Math.round(event.nativeEvent.layout.width)
     if (width > 0) setBoxWidth(width)
   }
 
-  if (source.state === EVideoSource.Failed) return <VideoNotPlayable />
+  if (failed) return <VideoNotPlayable />
   const frame = imageFrameOf({
     width: natural?.width ?? 0,
     height: natural?.height ?? 0,

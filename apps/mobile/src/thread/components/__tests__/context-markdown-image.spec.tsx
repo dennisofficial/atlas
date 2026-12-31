@@ -1,6 +1,6 @@
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import type { ContextMirrorFile } from '@dltech/atlas-protocol'
-import { afterAll, beforeAll, describe, expect, it, mock } from 'bun:test'
+import { afterAll, afterEach, beforeAll, describe, expect, it, mock, spyOn } from 'bun:test'
 import { act, createElement } from 'react'
 import { reactNativeMock, uiNativeMock } from '../../__tests__/react-native-mock'
 
@@ -173,6 +173,49 @@ describe('ContextMarkdownImage', () => {
     await fire('statusChange', { status: 'error' })
     expect(mounted.host.querySelector('video')).toBeNull()
     expect(mounted.host.textContent).toBe('Video could not play')
+    await mounted.unmount()
+  })
+
+  const LOADED = { availableVideoTracks: [{ size: { width: 640, height: 360 } }] }
+
+  const stall = async (args: { refused: boolean }) => {
+    played.length = 0
+    const status = args.refused ? 403 : 206
+    const probe = spyOn(globalThis, 'fetch').mockImplementation(
+      Object.assign(async () => new Response('x', { status }), { preconnect: () => undefined }),
+    )
+    current = videoOf(1)
+    const mounted = await mount('0:0')
+    await fire('sourceLoad', LOADED)
+    current = videoOf(4)
+    await fire('playingChange', { isPlaying: true })
+    player.currentTime = 42
+    await fire('statusChange', { status: 'loading' })
+    await fire('playingChange', { isPlaying: false })
+    return { mounted, probe }
+  }
+
+  afterEach(() => {
+    mock.restore()
+  })
+
+  it('signs a stalled video again when storage refuses its url, and plays on', async () => {
+    let plays = 0
+    player.play = () => void (plays += 1)
+    const { mounted } = await stall({ refused: true })
+    expect(played).toEqual([signedUrlOf(1), signedUrlOf(4)])
+
+    player.currentTime = 0
+    await fire('sourceLoad', LOADED)
+    expect(player.currentTime).toBe(42)
+    expect(plays).toBe(1)
+    await mounted.unmount()
+  })
+
+  it('leaves a video that is only buffering alone', async () => {
+    const { mounted, probe } = await stall({ refused: false })
+    expect(probe.mock.calls.map(([url]) => url)).toEqual([signedUrlOf(1)])
+    expect(played).toEqual([signedUrlOf(1)])
     await mounted.unmount()
   })
 })

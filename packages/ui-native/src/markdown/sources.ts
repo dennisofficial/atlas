@@ -17,6 +17,7 @@ export interface IMdMathArgs {
 
 export interface IMarkdownSources {
   isCaptured?: (source: string) => boolean
+  picture?: (args: IMdImageArgs) => ReactNode
   image?: (args: IMdImageArgs) => ReactNode
   math?: (args: IMdMathArgs) => ReactNode
   file?: (args: IMdFileArgs) => ReactNode
