@@ -201,6 +201,23 @@ describe('PodRouter.invoke', () => {
     expect(calls).toBe(2)
   })
 
+  it('asks the new holder when the fenced local runtime is still open', async () => {
+    const plane = fakePlaneOf({ holderHostId: 7, wantsHolder: false })
+    const bus = new FakePodCallBus()
+    bus.answer = () => ({ state: 'ok', result: STAT_OK })
+    const runtime = runtimeOf({
+      invoke: async () => {
+        throw new FencedError('session ses_route lost its lease')
+      },
+    })
+    const { router } = makeRouter({ plane, bus, runtime, hostId: 1 })
+
+    const outcome = await router.invoke({ sessionId: SESSION, op: OP, waitForHolder: true })
+
+    expect(outcome).toMatchObject({ state: 'ok', result: STAT_OK })
+    expect(targets(bus)).toEqual([7])
+  })
+
   it('asks the new holder when the forwarded call was fenced', async () => {
     const plane = fakePlaneOf(
       { holderHostId: 7, wantsHolder: true },

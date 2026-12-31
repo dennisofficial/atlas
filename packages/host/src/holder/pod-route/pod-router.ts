@@ -125,10 +125,20 @@ export class PodRouter {
     invoke: PodInvokeArgs
     error: FencedError
   }): Promise<PodCallOutcome> {
+    const otherHolder = await this.otherLiveHolder(args.invoke.sessionId)
+    if (otherHolder !== undefined) {
+      return this.forwardInvoke({ ...args.invoke, hostId: otherHolder })
+    }
     const reach = await this.reach(args.invoke)
     if (reach.kind === EPodReach.Local) return this.invokeLocally(args.invoke)
     if (reach.kind === EPodReach.Unreachable) throw args.error
     return this.forwardInvoke({ ...args.invoke, hostId: reach.hostId })
+  }
+
+  private async otherLiveHolder(sessionId: string): Promise<number | undefined> {
+    const { lease, live } = await this.args.plane.currentLease({ sessionId })
+    if (!live || lease.holderHostId === null) return undefined
+    return lease.holderHostId === this.args.hostId() ? undefined : lease.holderHostId
   }
 
   private awaitReady(args: {

@@ -20,8 +20,12 @@ const requestHolderFor = async (args: {
     await args.plane.wake({ sessionIds: [args.sessionId] })
     return true
   }
-  await args.plane.revoke({ sessionId: args.sessionId, wantsHolder: true })
-  return true
+  const revoked = await args.plane.revoke({
+    sessionId: args.sessionId,
+    wantsHolder: true,
+    epoch: current.lease.epoch,
+  })
+  return revoked.ok ? true : requestHolderFor(args)
 }
 
 export class HolderDemand {
