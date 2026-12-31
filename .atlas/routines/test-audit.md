@@ -218,14 +218,14 @@ Ordered by value. Rechecked 2026-12-31.
 
 ## 2026-12-31
 
-- **The shard caches no longer grow with every run** (former backlog 1): every run keeps two records per spec and
-  two keys per project, in the whole cache. Client on 4 merged shards, 8 edits of `core/src/shells/status.ts`:
-  before 14.2 MB and growing, after 4.7 MB from edit 3 on; the same number of specs ran.
+- **The shard caches no longer grow with every run** (former backlog 1): two records per spec and two keys per
+  project. Client on 4 merged shards, 8 edits: before 14.2 MB and growing, after 4.7 MB from edit 3 on.
 - **The port of a test service is no longer an input.** Docker bound 32769 instead of 32768 on
   52752393153 shard 3, which reran 74 specs. Three daemon specs with a new port: before 0/3 reused, after 3/3.
   16 breaks red (#4010). Screened 14 changed specs: no new skips, tautologies or clock bounds.
-- **`handoff-session-spawn` was flaky** (PR run 52963239122): it read the peer's record before the peer's holder took
-  the brief from the inbox. It now waits for it. Intake slowed by 1.5s: old 3 of 3 red, new green.
+- **Three flaky specs, two of them red on main** (#4010, #4012). `handoff-session-spawn` read the peer's record too early.
+  `reap` (52969340015) read a child's command line before its exec. `handoff-mcp-task-link` (52967955151)
+  waited for a take-over that had already finished. Each cause reproduced; 7 breaks red.
 - Main slowest shards: 52903634234 298s, 52890215049 350s, 52822475202 125s, 52756230702 444s, 52755357102 369s,
   52752770746 422s, 52752393153 373s, 52752137790 387s (red: F36), 52751898054 234s. 74 env, 17 never cached.
 
