@@ -97,8 +97,10 @@ export const stagedRowsOf = (args: {
   staged: readonly { clientId: string; text: string; attachments: readonly Attachment[] }[]
 }): ThreadRow[] => stagedSplitOf(args).transcript.map(stagedRowOf)
 
+export type ThreadLog = Pick<SessionSnapshot, 'events' | 'foldable' | 'pending'>
+
 export const durableThreadOf = (args: {
-  snapshot: Pick<SessionSnapshot, 'events' | 'foldable'>
+  snapshot: ThreadLog
   fold: TranscriptFold
 }): ThreadDurable => {
   const { snapshot } = args
@@ -106,6 +108,7 @@ export const durableThreadOf = (args: {
   const spawns = spawnItemsOf({
     events,
     lifecycle: transcriptEventsOf(snapshot.foldable, eventTypes),
+    inbox: { pending: snapshot.pending, events: snapshot.events },
   })
   return {
     entries: args.fold({ events, pluginEntries: entryFolds }),
@@ -117,32 +120,29 @@ export const durableThreadOf = (args: {
     answerIds: turnAnswerIdsOf(snapshot.events),
     spawns,
     dock: spawnDockOf({ items: spawns }),
-    shells: shellCardsOf({ events: snapshot.events.filter((event) => event.depth === 0) }),
+    shells: shellCardsOf({
+      events: snapshot.events.filter((event) => event.depth === 0),
+      pending: snapshot.pending,
+    }),
   }
 }
 
-export type ThreadDurableOf = (args: {
-  snapshot: Pick<SessionSnapshot, 'events' | 'foldable'>
-}) => ThreadDurable
+export type ThreadDurableOf = (args: { snapshot: ThreadLog }) => ThreadDurable
 
 export const createThreadDurable = (fold: TranscriptFold): ThreadDurableOf => {
-  let last:
-    | {
-        events: SessionSnapshot['events']
-        foldable: SessionSnapshot['foldable']
-        durable: ThreadDurable
-      }
-    | undefined
+  let last: { log: ThreadLog; durable: ThreadDurable } | undefined
   return (args) => {
+    const { events, foldable, pending } = args.snapshot
     if (
       last !== undefined &&
-      last.events === args.snapshot.events &&
-      last.foldable === args.snapshot.foldable
+      last.log.events === events &&
+      last.log.foldable === foldable &&
+      last.log.pending === pending
     ) {
       return last.durable
     }
     const durable = durableThreadOf({ snapshot: args.snapshot, fold })
-    last = { events: args.snapshot.events, foldable: args.snapshot.foldable, durable }
+    last = { log: { events, foldable, pending }, durable }
     return durable
   }
 }

@@ -14,10 +14,12 @@ import {
   transcriptEventsOf,
   type SessionSnapshot,
 } from '@dltech/atlas-client/stream'
+import { cardedInboxIdsOf } from '@dltech/atlas-client/transcript'
 
 import type { SessionNameOf, TranscriptRow } from '@/features/threads/data/transcript-items'
 import { mediaUrls } from '@/features/threads/data/media-urls'
 import { messageOf } from '@/features/threads/data/message-of'
+import { EMPTY_SPAWN_FEED, type SpawnFeed } from '@/features/threads/data/transcript-spawn-feed'
 
 import { sessionEventTypes } from '../registered-plugins'
 import { mergeWithdrawnIntoDraft, type StagedMessage } from './queued-messages'
@@ -32,6 +34,7 @@ export function useQueuedTranscript(args: {
   foldable: SessionSnapshot['foldable']
   staged: readonly StagedMessage[]
   items: readonly TranscriptRow[]
+  spawns?: SpawnFeed | undefined
   sessionNameOf?: SessionNameOf | undefined
   draft: string
   onDraftChange: (draft: string) => void
@@ -44,6 +47,7 @@ export function useQueuedTranscript(args: {
   const { sessionId, pending, events, foldable, staged, items: listed, draft } = args
   const { onDraftChange, onRestoreAttachments, sessionNameOf } = args
   const api = args.api ?? sessionsApi
+  const spawns = args.spawns ?? EMPTY_SPAWN_FEED
   const subscribe = useCallback(
     (listener: () => void) => withdrawStore.subscribe({ sessionId, listener }),
     [sessionId],
@@ -55,8 +59,13 @@ export function useQueuedTranscript(args: {
     [staged, events, pending],
   )
   const hiddenInboxIds = useMemo(
-    () => new Set([...placement.hiddenInboxIds, ...intents.map((intent) => intent.targetInboxId)]),
-    [placement, intents],
+    () =>
+      new Set([
+        ...placement.hiddenInboxIds,
+        ...intents.map((intent) => intent.targetInboxId),
+        ...cardedInboxIdsOf({ agents: spawns.docked, shells: spawns.shells?.docked ?? [] }),
+      ]),
+    [placement, intents, spawns],
   )
   const transcriptEvents = useMemo(() => transcriptEventsOf(events, sessionEventTypes), [events])
   const rows = useMemo(

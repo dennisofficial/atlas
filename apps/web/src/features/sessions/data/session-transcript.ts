@@ -36,11 +36,13 @@ export type SessionTranscript = ThreadTranscriptView & {
 export const sessionDurableOf = (args: {
   events: SessionSnapshot['events']
   foldable: SessionSnapshot['foldable']
+  pending: SessionSnapshot['pending']
   fold?: TranscriptFold | undefined
 }) => {
   const transcript = durableTranscriptOf({
     events: transcriptEventsOf(args.events, sessionEventTypes),
     lifecycle: transcriptEventsOf(args.foldable, sessionEventTypes),
+    inbox: { pending: args.pending, events: args.events },
     pluginEntries: sessionEntryFolds,
     fold: args.fold,
   })
@@ -52,6 +54,7 @@ export const sessionDurableOf = (args: {
       durable: transcript,
       events: args.events,
       foldable: args.foldable,
+      pending: args.pending,
     }),
   }
 }
@@ -64,17 +67,20 @@ const isFeedEvent = (event: SessionSnapshot['events'][number]): boolean =>
     event.type === 'agent-restarted' ||
     event.type === 'agent-ended' ||
     event.type === 'background-shell-started' ||
-    event.type === 'background-shell-ended')
+    event.type === 'background-shell-ended' ||
+    event.type === 'input-posted')
 
 const spawnFeedOfEvents = (args: {
   durable: DurableTranscript
   events: SessionSnapshot['events']
   foldable: SessionSnapshot['foldable']
+  pending: SessionSnapshot['pending']
 }): SpawnFeed =>
   spawnFeedOf({
     spawns: args.durable.spawns,
     events: args.events.filter(isFeedEvent),
     lifecycle: args.foldable.filter(isFeedEvent),
+    pending: args.pending,
   })
 
 export const sessionTranscriptWith = (
@@ -106,7 +112,7 @@ export const sessionTranscriptWith = (
 export const sessionTranscriptOf = (
   snapshot: Pick<
     SessionSnapshot,
-    'events' | 'foldable' | 'overlay' | 'toolOutputs' | 'status' | 'view'
+    'events' | 'foldable' | 'pending' | 'overlay' | 'toolOutputs' | 'status' | 'view'
   > &
     TranscriptExtras,
 ): SessionTranscript =>

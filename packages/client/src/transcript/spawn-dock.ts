@@ -12,13 +12,16 @@ const startTimeOf = (item: SpawnItem): number => {
   return Number.isNaN(time) ? Number.NEGATIVE_INFINITY : time
 }
 
+export const spawnLanded = (item: SpawnItem): boolean =>
+  item.endedAt !== undefined && item.queuedInboxId === undefined
+
 export function spawnDockOf(args: { items: readonly SpawnItem[] }): SpawnDock {
   const docked: SpawnItem[] = []
   const landedIds = new Set<string>()
   for (const item of args.items) {
     if (isTeammateType(item.agentType)) continue
-    if (item.endedAt === undefined) docked.push(item)
-    else landedIds.add(item.agentId)
+    if (spawnLanded(item)) landedIds.add(item.agentId)
+    else docked.push(item)
   }
   docked.sort((left, right) => startTimeOf(left) - startTimeOf(right))
   return { docked, landedIds }

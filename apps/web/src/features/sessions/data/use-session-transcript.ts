@@ -20,15 +20,21 @@ export const useSessionTranscript = ({
 }: {
   snapshot: Pick<
     SessionSnapshot,
-    'events' | 'foldable' | 'overlay' | 'toolOutputs' | 'status' | 'view'
+    'events' | 'foldable' | 'pending' | 'overlay' | 'toolOutputs' | 'status' | 'view'
   >
   reveal?: RevealGate | null | undefined
   sessionNameOf?: SessionNameOf | undefined
 }): SessionTranscript => {
   const [fold] = useState(createTranscriptFold)
   const durable = useMemo(
-    () => sessionDurableOf({ events: snapshot.events, foldable: snapshot.foldable, fold }),
-    [snapshot.events, snapshot.foldable, fold],
+    () =>
+      sessionDurableOf({
+        events: snapshot.events,
+        foldable: snapshot.foldable,
+        pending: snapshot.pending,
+        fold,
+      }),
+    [snapshot.events, snapshot.foldable, snapshot.pending, fold],
   )
   const openTaskCallIds = useMemo(
     () => openTaskCallIdsOf(snapshot.view?.mcpTasks ?? []),

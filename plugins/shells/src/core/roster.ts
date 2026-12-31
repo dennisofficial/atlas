@@ -75,6 +75,15 @@ export const foldShells = (state: ShellsViewState, event: Event | RecordEvent): 
       changedAt: event.at,
     })
   }
+  if (event.type === 'input-posted') {
+    if (event.event?.type !== 'background-shell-ended') return state
+    return upsert(state, {
+      ...carriedOf({ state, event: event.event }),
+      status: event.event.status,
+      awaitingInput: false,
+      changedAt: event.postedAt,
+    })
+  }
   if (event.type === 'background-shell-awaiting-input') {
     const base = carriedOf({ state, event })
     return upsert(state, {

@@ -489,7 +489,7 @@ The headless client library that web, the TUI and the mobile app share.
 - `entryNoticeOf(entry)`, `EntryNotice`, `ENoticeTone`, `noticeToneOfFailed(failed)`: the title, body and tone of a
   notice row, the same words on web and mobile. It returns `null` for an entry that is not a notice, and for the kinds
   a surface words itself: a sandbox wake, a sub-agent ending or report, a recap and an operator request.
-- `spawnItemsOf({ events, lifecycle? })`, `claimSpawn({ call, pool })`, `withInserted({ items, inserted })`,
+- `spawnItemsOf({ events, lifecycle?, inbox? })`, `claimSpawn({ call, pool })`, `withInserted({ items, inserted })`,
   `spanMsOf(args)`, `spawnRunning(item)`, `spawnElapsedOf({ item, now })`, `spawnTitleOf({ item })`,
   `SPAWN_TOOL`, `SpawnItem`: the sub-agent spawns a thread's events record with their status, result
   and files, the `agent_spawn` call each one claims, the insert of unclaimed spawns and reports by
@@ -498,6 +498,8 @@ The headless client library that web, the TUI and the mobile app share.
   first tool call ID) when available. A held ending sets the member's final status and `endedAt` immediately.
   `SpawnItem.files` updates from `agent-files-changed` while the sub-agent runs. The ending supplies the final counts.
   Use `lifecycle` to supply events that compaction hid from the window.
+  Use `inbox` (a `SessionInbox`: the snapshot's `pending` and raw `events`) to settle a member as soon as it ends. An ending waits in the inbox until the parent's next step, and until then the item has its final status and a `queuedInboxId`. The run's `WorkSpan` closes when the member ended, not when the parent read it.
+- `cardedInboxIdsOf({ agents, shells })`: the inbox ids of the queued endings that the docked card already shows. Hide those queued rows. An ending with no loaded card keeps its queued row.
   `SpawnItem.spans` holds one `WorkSpan` (`{ startedAt, endedAt? }`) per run: the spawn opens the first, an ending closes it, and a restart after an ending (a reused sub-agent) opens the next. A restart without an ending, such as a host resume, keeps the open run. `spawnElapsedOf` sums the runs, so the clock leaves out the time a reused sub-agent sat idle.
 - `spawnSpansOf(item)`, `workRunStartOf({ spans, at })`: the runs of a spawn, and the start of the run that a report at `at` belongs to.
   For an item without `spans`, `spawnSpansOf` returns one span from `at` to `endedAt`.
@@ -508,14 +510,15 @@ The headless client library that web, the TUI and the mobile app share.
   The detail shows the first nonempty report line. A live member without a report uses the brief. A failed member shows the error.
 - A single spawn also forms a group. Consecutive spawns share a group, also when separate steps spawned them.
   The summary counts each tone and measures the time at least one member worked, to now while one runs. Idle gaps between runs are not counted.
-- `shellCardsOf({ events })`, `ShellCards`, `ShellCardItem`, `EShellTone`, `NO_SHELL_CARDS`: the
+- `shellCardsOf({ events, pending? })`, `ShellCards`, `ShellCardItem`, `EShellTone`, `NO_SHELL_CARDS`: the
   background shells that draw in the card. It walks the depth-0 events' shell lifecycles, so a
   shell with no ending is `docked` and ticking, including a shell waiting for input; a lost shell
   that the sandbox dropped without an ending stays docked too. Only a shell that failed is
   `landed`, at its ending event's id, where the surface replaces that ending's notice row with the
   card. A shell that finished cleanly is in neither list: it is an ordinary command, so its ending
   folds into the work summary and it is not counted in the card. Services and foreground bash calls
-  leave both lists. Each shell keeps its own position in the expanded transcript.
+  leave both lists. Each shell keeps its own position in the expanded transcript. With `pending`, a shell
+  whose ending waits in the inbox stays docked with its final tone and a `queuedInboxId`.
 - `cardSummaryOf({ members, now })`, `CardMember`, `ECardMemberKind`, `agentMembersOf(items)`,
   `shellMembersOf(items)`, `cardMemberRunning(member)`, `cardMemberFailed(member)`, `CardSummary`:
   one header for sub-agents, shells or both. One member uses its intent or shell description, with the agent type or command as fallback.
@@ -523,7 +526,7 @@ The headless client library that web, the TUI and the mobile app share.
   `stopped` is true only when every member was stopped.
   `spanMs` is the time at least one member worked, as in `spawnGroupSummaryOf`.
 - `backgroundRunsOf({ rows, kindOf, running })` returns `BackgroundRun` groups. Use `EBackgroundRow` to classify the rows and `turnAnswerIdsOf(events)` to identify final replies. The transcript keeps the order of the timeline: a finished sub-agent or shell card, a report and every other boundary is its own run at the point where it happened, so the agent's next output follows it. Classify a settled row that may outlive the reply, such as a clean shell ending, as `EBackgroundRow.Settled`: it joins the run of the reply it follows, and that run folds to hide it. Each group keeps the original `rows` for expansion. A settled row after a boundary belongs to the run that follows.
-- `spawnDockOf({ items })`, `SpawnDock`, `spawnCapOf(args)`, `SPAWN_TILE_CAP`, `SPAWN_LIST_CAP`: the sub-agent dock. Pass the items from `spawnItemsOf`. `docked` keeps only active members, oldest first. `landedIds` includes all finished members, even before a group wakes the parent.
+- `spawnDockOf({ items })`, `spawnLanded(item)`, `SpawnDock`, `spawnCapOf(args)`, `SPAWN_TILE_CAP`, `SPAWN_LIST_CAP`: the sub-agent dock. Pass the items from `spawnItemsOf`. `docked` keeps active members and members whose ending the parent has not read yet, oldest first. `landedIds` includes the finished members whose ending is in the transcript, even before a group wakes the parent.
   Neither list includes teammates. Both caps default to five. `spawnCapOf` keeps every active member and the first `shown` settled members.
 - `redundantEndingIds(events)` identifies nonfailed endings that repeat a report from the same agent. A held fleet member's ending stays where it was recorded, so its card lands when the member finishes.
 - `noticeEntriesOf(event)` preserves `agentType` for reports and endings. An `AgentEnded` row can also show changed files and line counts.

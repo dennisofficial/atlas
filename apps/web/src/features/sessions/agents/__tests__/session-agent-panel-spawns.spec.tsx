@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { ETurnCause } from '@dltech/atlas-core'
+import { EMPTY_PENDING, ETurnCause } from '@dltech/atlas-core'
 import { ESessionConnection } from '@dltech/atlas-client/stream'
 import { mintEvents } from '@dltech/atlas-client/stream-fixture'
 
@@ -30,6 +30,7 @@ const events = mintEvents({
 const snapshot = {
   events,
   foldable: events,
+  pending: EMPTY_PENDING,
   overlay: undefined,
   connection: ESessionConnection.Live,
   error: undefined,

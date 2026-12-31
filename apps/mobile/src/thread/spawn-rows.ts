@@ -2,6 +2,7 @@ import { isTeammateType } from '@dltech/atlas-core'
 import {
   claimSpawn,
   EEntryKind,
+  spawnLanded,
   type SpawnItem,
   type ToolCall,
   type TranscriptEntry,
@@ -54,7 +55,7 @@ export const currentEndingSpawnOf = (args: {
   if (args.entry.kind !== EEntryKind.AgentEnded) return null
   if (args.lastEndingKeys.get(args.entry.agentId) !== args.entry.key) return null
   const spawn = args.pool.get(args.entry.agentId)
-  if (spawn === undefined || spawn.endedAt === undefined) return null
+  if (spawn === undefined || !spawnLanded(spawn)) return null
   if (isTeammateType(spawn.agentType)) return null
   return spawn
 }

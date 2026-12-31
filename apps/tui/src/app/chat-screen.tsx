@@ -115,8 +115,9 @@ export function ChatScreen(props: {
       spawnItemsOf({
         events: transcript.events,
         lifecycle: transcriptEventsOf(transcript.foldable, eventTypes),
+        inbox: { pending: transcript.pending, events: transcript.rawEvents },
       }),
-    [transcript.events, transcript.foldable],
+    [transcript.events, transcript.foldable, transcript.pending, transcript.rawEvents],
   )
   const dock = useMemo(() => spawnDockOf({ items: spawns }), [spawns])
 
@@ -126,8 +127,12 @@ export function ChatScreen(props: {
   )
 
   const shellCards = useMemo(
-    () => shellCardsOf({ events: transcript.rawEvents.filter((event) => event.depth === 0) }),
-    [transcript.rawEvents],
+    () =>
+      shellCardsOf({
+        events: transcript.rawEvents.filter((event) => event.depth === 0),
+        pending: transcript.pending,
+      }),
+    [transcript.rawEvents, transcript.pending],
   )
 
   return (

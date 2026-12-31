@@ -5,6 +5,7 @@ import {
   spawnItemsOf as spawnItemsOfShared,
   spawnSpansOf,
   workRunStartOf,
+  type SessionInbox,
   type SpawnItem as SharedSpawnItem,
   type ToolCall,
   type WorkSpan,
@@ -52,6 +53,7 @@ export const spawnDomId = (agentId: string): string => `agent-spawn-${agentId}`
 export const spawnItemsOf = (args: {
   events: readonly Event[]
   lifecycle?: readonly Event[] | undefined
+  inbox?: SessionInbox | undefined
 }): SpawnItem[] =>
   spawnItemsOfShared(args).map((item) => ({ kind: ETranscriptKind.Spawn, ...item }))
 

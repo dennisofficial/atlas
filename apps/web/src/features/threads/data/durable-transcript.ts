@@ -1,6 +1,7 @@
 import {
   durableEntries,
   summariesAtTarget,
+  type SessionInbox,
   type TranscriptEntry,
   type TranscriptEntryFold,
   type TranscriptFold,
@@ -34,6 +35,7 @@ const fastEventsOf = (events: readonly Event[]): ReadonlySet<string> =>
 export const durableTranscriptOf = (args: {
   events: readonly Event[]
   lifecycle?: readonly Event[] | undefined
+  inbox?: SessionInbox | undefined
   pluginEntries?: readonly TranscriptEntryFold[] | undefined
   fold?: TranscriptFold | undefined
 }): DurableTranscript => ({
@@ -42,7 +44,7 @@ export const durableTranscriptOf = (args: {
     durableEntries({ events: args.events, pluginEntries: args.pluginEntries }),
   directory: projectDirectoryOf({ events: args.events, launchDirectory: '' }),
   stamps: new Map(summariesAtTarget(args.events).map((event) => [event.id as string, event.at])),
-  spawns: spawnItemsOf({ events: args.events, lifecycle: args.lifecycle }),
+  spawns: spawnItemsOf({ events: args.events, lifecycle: args.lifecycle, inbox: args.inbox }),
   reports: [...reportItemsOf(args.events).values()],
   fast: fastEventsOf(args.events),
   repairs: diagramRepairsByMessage(args.events),

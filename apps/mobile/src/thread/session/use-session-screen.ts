@@ -1,5 +1,6 @@
 import { clientOnlyReason } from '@dltech/atlas-commands'
 import { canReconnectOf, startFailureOf, workHintOf } from '@dltech/atlas-client/stream'
+import { cardedInboxIdsOf } from '@dltech/atlas-client/transcript'
 import type { Attachment } from '@dltech/atlas-core'
 import { randomUUID } from 'expo-crypto'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -142,8 +143,26 @@ export function useSessionScreen(args: {
     onNotice: setNotice,
   })
   const queued = useMemo(
-    () => queuedTranscriptOf({ snapshot, staged, now, hiddenInboxIds: withdraw.hiddenInboxIds }),
-    [snapshot.pending, snapshot.events, snapshot.status, staged, now, withdraw.hiddenInboxIds],
+    () =>
+      queuedTranscriptOf({
+        snapshot,
+        staged,
+        now,
+        hiddenInboxIds: new Set([
+          ...withdraw.hiddenInboxIds,
+          ...cardedInboxIdsOf({ agents: view.docked, shells: view.shells }),
+        ]),
+      }),
+    [
+      snapshot.pending,
+      snapshot.events,
+      snapshot.status,
+      staged,
+      now,
+      withdraw.hiddenInboxIds,
+      view.docked,
+      view.shells,
+    ],
   )
   const header = useMemo(
     () => sessionHeaderOf({ summary, fallbackTitle }),

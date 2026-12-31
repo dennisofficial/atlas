@@ -2,7 +2,14 @@ import { describe, expect, it } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import { ECallState, openTaskCallIdsOf } from '@dltech/atlas-client/transcript'
-import { chainEvents, EMcpTaskOutcome, toCallId, toRunId, toThreadId } from '@dltech/atlas-core'
+import {
+  chainEvents,
+  EMcpTaskOutcome,
+  EMPTY_PENDING,
+  toCallId,
+  toRunId,
+  toThreadId,
+} from '@dltech/atlas-core'
 import { sessionTranscriptOf } from '@/features/sessions/data/session-transcript'
 import { ENoticeTone, ETranscriptKind } from '../../data/transcript-kind'
 import { toolCallItemsOf } from '../../data/transcript-tools'
@@ -35,6 +42,7 @@ const taskNotice = ({ outcome, text }: { outcome: EMcpTaskOutcome; text: string 
   const { items } = sessionTranscriptOf({
     events,
     foldable: events,
+    pending: EMPTY_PENDING,
     overlay: undefined,
     toolOutputs: new Map(),
     status: undefined,

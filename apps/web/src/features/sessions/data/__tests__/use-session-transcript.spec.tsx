@@ -4,7 +4,14 @@ import { act } from 'react'
 import type { Root } from 'react-dom/client'
 
 import type { SessionSnapshot } from '@dltech/atlas-client/stream'
-import { chainEvents, EMcpTaskStatus, toCallId, toRunId, toThreadId } from '@dltech/atlas-core'
+import {
+  chainEvents,
+  EMcpTaskStatus,
+  EMPTY_PENDING,
+  toCallId,
+  toRunId,
+  toThreadId,
+} from '@dltech/atlas-core'
 import { EStreamBlockKind } from '@dltech/atlas-protocol'
 import { ETranscriptKind } from '@/features/threads/data/transcript-kind'
 import { STORY_VIEW as sessionViewFixture } from '../../panel/session-file-viewer.story-fixtures'
@@ -41,7 +48,11 @@ const toolOutputs = new Map()
 const mount = async (snapshot: Snapshot) => {
   const views: sessionTranscript.SessionTranscript[] = []
   function Probe({ value }: { value: Snapshot }) {
-    views.push(useSessionTranscript({ snapshot: { status: undefined, toolOutputs, ...value } }))
+    views.push(
+      useSessionTranscript({
+        snapshot: { status: undefined, toolOutputs, pending: EMPTY_PENDING, ...value },
+      }),
+    )
     return null
   }
   const { createRoot } = await import('react-dom/client')
