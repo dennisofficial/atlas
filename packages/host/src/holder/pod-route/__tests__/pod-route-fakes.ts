@@ -1,4 +1,4 @@
-import type { Lease } from '@dltech/atlas-core'
+import type { Lease, RevokeResult } from '@dltech/atlas-core'
 import type { ControlPlane } from '@dltech/atlas-control'
 import type { BranchSet } from '@dltech/atlas-protocol'
 import type {
@@ -76,10 +76,10 @@ export const fakePlaneOf = (
       calls.wakes.push(params)
       hooks.onWake?.(state)
     },
-    async revoke(params: { sessionId: string; wantsHolder: boolean }): Promise<Lease> {
-      calls.revokes.push(params)
+    async revoke(params: { sessionId: string; wantsHolder: boolean }): Promise<RevokeResult> {
+      calls.revokes.push({ sessionId: params.sessionId, wantsHolder: params.wantsHolder })
       state.wantsHolder = params.wantsHolder
-      return leaseOf(params.sessionId)
+      return { ok: true, lease: leaseOf(params.sessionId) }
     },
   } as unknown as ControlPlane
   return { plane, state, calls }

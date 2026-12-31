@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import type { ControlPlane } from '@dltech/atlas-control'
-import type { Lease } from '@dltech/atlas-core'
+import type { Lease, RevokeResult } from '@dltech/atlas-core'
 
 import { HolderDemand } from '../holder-demand'
 import { FakeBus, FakeClock } from './rig-fakes'
@@ -47,10 +47,10 @@ const makeRig = (initial: PlaneState) => {
     async wake(): Promise<void> {
       calls.wakes += 1
     },
-    async revoke(params: { sessionId: string; wantsHolder: boolean }): Promise<Lease> {
+    async revoke(params: { sessionId: string; wantsHolder: boolean }): Promise<RevokeResult> {
       calls.revokes.push({ sessionId: params.sessionId, wantsHolder: params.wantsHolder })
       state.wantsHolder = params.wantsHolder
-      return leaseOf({ sessionId: params.sessionId, state })
+      return { ok: true, lease: leaseOf({ sessionId: params.sessionId, state }) }
     },
   } as unknown as ControlPlane
   const held = new Set<string>()
