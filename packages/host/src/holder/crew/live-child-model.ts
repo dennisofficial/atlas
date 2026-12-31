@@ -29,28 +29,27 @@ class LiveChildModel extends ModelPort {
   }
 
   get identity(): ProviderIdentity {
-    return this.active().identity
+    return this.port.identity
   }
 
   override traits(): ModelTraits {
-    return this.active().traits?.() ?? {}
+    return this.port.traits?.() ?? {}
   }
 
   override async failover(args: FailoverArgs): Promise<FailoverResult> {
-    return (await this.active().failover?.(args)) ?? { type: EFailover.None }
+    return (await this.port.failover?.(args)) ?? { type: EFailover.None }
   }
 
   step(args: Parameters<ModelPort['step']>[0]): Promise<ModelStepResult> {
-    return this.active().step(args)
+    this.adoptChoice()
+    return this.port.step(args)
   }
 
-  private active(): ModelPort {
+  private adoptChoice(): void {
     const choice = this.args.choice()
-    if (choice !== this.choice) {
-      this.choice = choice
-      this.port = this.portOf(choice)
-    }
-    return this.port
+    if (choice === this.choice) return
+    this.choice = choice
+    this.port = this.portOf(choice)
   }
 
   private portOf(model: RoleModelChoice): ModelPort {

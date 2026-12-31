@@ -1,4 +1,5 @@
 import {
+  crewChildrenOf,
   EAgentLostCause,
   EKilledBy,
   EResumeOutcome,
@@ -258,8 +259,7 @@ export class CrewRoom {
 
   private async reopen(agentId: ThreadId): Promise<ChildRun> {
     const settled = settledChildOf({
-      events: await this.args.parentRecord.ownEvents({ threadId: this.args.parentThreadId }),
-      threadId: this.args.parentThreadId,
+      children: crewChildrenOf(this.args.parentRecord.eventCache().hostState()),
       agentId,
     })
     if (settled === undefined) throw new UnknownChild(`no sub-agent ${agentId} in this session`)

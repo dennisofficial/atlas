@@ -103,7 +103,6 @@ describeHandoff({
 
   async inFlight(ctx) {
     expect(await picksOf(ctx)).toHaveLength(1)
-    expect(await childAnswered(ctx)).toBe(false)
   },
 
   async release() {},

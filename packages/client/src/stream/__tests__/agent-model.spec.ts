@@ -62,6 +62,11 @@ describe('the model a client shows for a sub-agent', () => {
     expect(modelsOf([spawned, picked])).toEqual({ card: PICKED, agent: PICKED })
   })
 
+  it('stays the picked one when the main thread is rewound to before the pick', () => {
+    const rewound: RecordEventBody = { type: 'history-rewound', toSeq: 1 }
+    expect(modelsOf([spawned, picked, rewound])).toEqual({ card: PICKED, agent: PICKED })
+  })
+
   it('stays the picked one after the sub-agent ends and restarts', () => {
     expect(modelsOf([spawned, picked, ended])).toEqual({ card: PICKED, agent: PICKED })
     expect(modelsOf([spawned, picked, ended, restarted])).toEqual({ card: PICKED, agent: PICKED })

@@ -5,7 +5,6 @@ import {
   settledStatusOf,
   spawnedChildrenOf,
   type ChildSettlement,
-  agentRoster,
   type AgentModel,
   crewChildrenOf,
   EAgentStatus,
@@ -81,23 +80,12 @@ export { spawnedChildrenOf }
 export type SettledChild = OpenChild & { status: EAgentStatus; endedAt: string }
 
 export const settledChildOf = (args: {
-  events: readonly Event[]
-  threadId: ThreadId
+  children: readonly CrewChild[]
   agentId: ThreadId
 }): SettledChild | undefined => {
-  const spawn = args.events.findLast(
-    (event): event is EventOfType<'agent-spawned'> =>
-      event.type === 'agent-spawned' && event.agentId === args.agentId,
-  )
-  const agent = agentRoster({ events: args.events, threadId: args.threadId }).find(
-    (candidate) => candidate.agentId === args.agentId && candidate.endedAt !== undefined,
-  )
-  if (spawn === undefined || agent?.endedAt === undefined) return undefined
-  return {
-    ...spawnedOf({ events: args.events, spawn }),
-    status: agent.status,
-    endedAt: agent.endedAt,
-  }
+  const child = args.children.find((candidate) => candidate.agentId === args.agentId)
+  if (child?.settled === undefined) return undefined
+  return { ...child, status: child.settled.status, endedAt: child.settled.endedAt }
 }
 
 const pendingSettlementsOf = async (args: {

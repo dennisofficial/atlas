@@ -2,10 +2,12 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   agentModelOf,
+  EAgentStatus,
   EEffort,
   EFinishReason,
   ModelPort,
   refKey,
+  type EventDraft,
   type ModelChoice,
   type ModelStepResult,
   type ProviderIdentity,
@@ -103,6 +105,36 @@ describe('setting the model of a sub-agent', () => {
     expect(ran).toEqual([refKey(PICKED.ref)])
   })
 
+  it('reopens an ended sub-agent on its pick after the parent log was summarised', async () => {
+    const { room, plane, parent, epoch, agentId } = await spawned()
+    await room.setModel({ agentId, choice: PICKED })
+    const ended: EventDraft = {
+      type: 'agent-ended',
+      agentId,
+      agentType: 'general-purpose',
+      intent: 'probe',
+      status: EAgentStatus.Finished,
+      prose: 'done',
+      turns: 1,
+      toolCalls: 0,
+    }
+    await parent.record.append({ drafts: [ended] } as never)
+    const visible = parent.events.filter((event) => !event.type.startsWith('agent-'))
+    const summarised = {
+      ...parent,
+      record: {
+        ...parent.record,
+        ownEvents: async () => visible,
+      } as unknown as typeof parent.record,
+    }
+    const ran: string[] = []
+    const later = roomOf({ plane, parent: summarised, epoch, runtime: trackedRuntime(ran) })
+
+    expect(await later.say({ agentId, text: 'one more thing' })).toBeDefined()
+    await flush()
+    expect(ran).toEqual([refKey(PICKED.ref)])
+  })
+
   it('answers false for an agent this session never spawned', async () => {
     const { room } = await spawned()
     expect(await room.setModel({ agentId: 'ghost', choice: PICKED })).toBe(false)
@@ -134,6 +166,21 @@ describe('the live model of a running sub-agent', () => {
     const first = refKey(base.modelChoice.ref)
     expect(ran).toEqual([first, first, refKey(PICKED.ref)])
     expect(built).toEqual([first, refKey(PICKED.ref)])
+    expect(model.identity.modelId).toBe('gpt-picked')
+  })
+
+  it('keeps naming the model that ran a step when the pick lands during it', async () => {
+    const base = trackedRuntime([])
+    let choice = base.modelChoice
+    const model = liveChildModelOf({ runtime: base, choice: () => choice })
+    const step = { assembled: {} as never, tools: [], signal: new AbortController().signal }
+
+    const running = model.step(step)
+    choice = PICKED
+    await running
+    expect(model.identity.modelId).toBe(base.modelChoice.ref.modelId)
+
+    await model.step(step)
     expect(model.identity.modelId).toBe('gpt-picked')
   })
 })

@@ -59,9 +59,20 @@ const withSpawn = (fold: CrewFold, event: Extract<RecordEvent, { type: 'agent-sp
   return { children, openCalls }
 }
 
+const withModel = (
+  fold: CrewFold,
+  event: Extract<RecordEvent, { type: 'agent-model-set' }>,
+): CrewFold => {
+  const child = fold.children.get(event.agentId)
+  if (child === undefined) return fold
+  const spawn = { ...child.spawn, model: event.model }
+  return { ...fold, children: new Map(fold.children).set(event.agentId, { ...child, spawn }) }
+}
+
 export const step = (fold: CrewFold, input: StepInput): CrewFold => {
-  if (!input.surviving) return fold
   const { event } = input
+  if (event.type === 'agent-model-set') return withModel(fold, event)
+  if (!input.surviving) return fold
   if (event.type === 'agent-spawned') return withSpawn(fold, event)
   if (event.type === 'agent-restarted') {
     const child = fold.children.get(event.agentId)
@@ -71,12 +82,6 @@ export const step = (fold: CrewFold, input: StepInput): CrewFold => {
       lifecycleSeq: event.seq,
     })
     return { ...fold, children }
-  }
-  if (event.type === 'agent-model-set') {
-    const child = fold.children.get(event.agentId)
-    if (child === undefined) return fold
-    const spawn = { ...child.spawn, model: event.model }
-    return { ...fold, children: new Map(fold.children).set(event.agentId, { ...child, spawn }) }
   }
   if (event.type === 'agent-ended') {
     if (!recordsLifecycle(event)) return fold
