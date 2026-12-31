@@ -31,6 +31,7 @@ import type { ShellLauncher } from './shell-launcher'
 
 const DEFAULT_TIMEOUT_MS = 120_000
 const MAXIMUM_TIMEOUT_MS = 600_000
+const BACKGROUND_AFTER_MS = 60_000
 
 export const bashInputSchema = withFallbackShellName(
   z.strictObject({
@@ -43,10 +44,7 @@ export const bashInputSchema = withFallbackShellName(
   }),
 )
 
-const description = bashDescription({
-  defaultTimeoutMs: DEFAULT_TIMEOUT_MS,
-  maximumTimeoutMs: MAXIMUM_TIMEOUT_MS,
-})
+const description = bashDescription({ backgroundAfterMs: BACKGROUND_AFTER_MS })
 
 export class BashTool extends SchemaTool<typeof bashInputSchema> {
   readonly name = 'bash'
@@ -137,12 +135,15 @@ export class BashTool extends SchemaTool<typeof bashInputSchema> {
       return { ok: false, reason: watchRefusal() }
     }
 
+    const longestWaitMs =
+      this.deps.foregroundOnly === true ? MAXIMUM_TIMEOUT_MS : BACKGROUND_AFTER_MS
+
     return runForeground({
       command,
       description: input.description,
       cwd,
-      timeoutMs: timeout,
-      maximumTimeoutMs: MAXIMUM_TIMEOUT_MS,
+      timeoutMs: Math.min(timeout, longestWaitMs),
+      maximumTimeoutMs: longestWaitMs,
       processes: this.deps.processes,
       env: await this.shellEnvOf(),
       threadId,

@@ -2,22 +2,16 @@ import { readIdling } from '@dltech/atlas-core'
 
 import { ATLAS_SESSION_DIR_ENV } from './paths'
 
-export function bashDescription({
-  defaultTimeoutMs,
-  maximumTimeoutMs,
-}: {
-  defaultTimeoutMs: number
-  maximumTimeoutMs: number
-}): string {
+export function bashDescription({ backgroundAfterMs }: { backgroundAfterMs: number }): string {
   return [
     'Run a program: tests, builds, git, package managers. Do not use bash to read, search, create or',
     'change files. Use read, grep, glob, write, edit and multi_edit for that.',
     'Every call starts in the project directory. To run elsewhere, pass workdir rather',
     'than opening with cd. Nothing carries between calls: a shell variable, a background job or a cd dies',
     'with the call. stdout and stderr come back as one string, all of stdout first, and only the tail is kept',
-    'past the cap. A non-zero exit reports its code. A call waits',
-    `${defaultTimeoutMs} ms for the command unless timeoutMs says otherwise, and never past ${maximumTimeoutMs} ms.`,
-    'A command still running at that window is not killed: it continues as a background shell, and the call',
+    'past the cap. A non-zero exit reports its code.',
+    `A call waits at most ${backgroundAfterMs} ms for the command. timeoutMs can shorten that wait, never lengthen it.`,
+    'A command still running after the wait is not killed: it continues as a background shell, and the call',
     'returns at once with the output so far and that shellId. Use shell_output and shell_kill',
     'with it, or wait for its ending.',
     'Every call carries a description: a few imperative words naming the job, which the operator reads in',
