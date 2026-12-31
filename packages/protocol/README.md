@@ -85,8 +85,7 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   it stopped. `EDaemonCapability.CancelScope` announces it.
 - `EDaemonCapability.ReadBytesRegularOnly`: `readBytes` refuses a pipe, a device or a socket at once
   instead of blocking on it, so a host can send it beside the `stat` of the same path.
-- `isReadOnlyOp(op)`: whether an op changes nothing in the pod. The daemon keeps such a call in
-  memory until a changing op of the same scope starts, and a lost one runs again.
+- `isReadOnlyOp(op)`: whether an op changes nothing in the pod, so a host can send a lost one again.
 - `DAEMON_PORT`, `DAEMON_PORT_ENV`, `DAEMON_LINK_PROTOCOL_VERSION`,
   `DAEMON_LINK_PROTOCOL_MIN_VERSION`: the link constants. `DAEMON_PORT_ENV` names the variable that
   gives the daemon its port. `DAEMON_LINK_SCHEMA_HASH`, `DAEMON_PROTOCOL_HEADER`, `DAEMON_MIN_PROTOCOL_HEADER`: the
@@ -98,7 +97,8 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   `EStreamBlockKind.ToolInput` streams a tool call's input and carries the tool name in `tool`.
 - `sessionLiveChannel(sessionId)`, `panelHoldKey(sessionId)`, `PG_WAKE_CHANNEL`, `PG_CHANGE_CHANNEL`: the names.
 - `PG_CLOUD_CHANGED_CHANNEL`, `cloudChangedSchema`, `cloudChangedOfPayload(payload)`: the notice that
-  the Cloud settings of a session changed. `settings` names the changed `ECloudSetting` values.
+  the Cloud settings of a session changed. `settings` names the changed
+  `ECloudSetting` values of `@dltech/atlas-core`.
   `cloudChangedOfPayload` returns `undefined` for a payload that it cannot parse.
 - `PG_PROJECTS_CHANGED_CHANNEL`, `projectsChangedSchema`, `projectsChangedOfPayload(payload)`: the
   notice that a user's own projects changed, which today means their sidebar order. `userId` names
@@ -259,7 +259,7 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   and its `ctx.signal` aborts, so the op stops its process.
 - `invokeOp({handler, op, ctx})`: runs one registered op to a `CallResult`, deadline included.
 - `MemoryCallStore`, `CallStore`, `CallJournal`, `parseCallJournal`, `ECallJournalState`: the journal
-  a restart replays, the port of a stored one, and the parse of a stored one. After a restart the current holder can acknowledge a completed journal without replaying the call. Running journals stay available for recovery. A read-only op stays in memory and runs again after a restart or an eviction. The engine writes the finished reads of a call to the `CallStore` only when a changing op of that call starts, so a replay sees what the call saw.
+  a restart replays, the port of a stored one, and the parse of a stored one. After a restart the current holder can acknowledge a completed journal without replaying the call. Running journals stay available for recovery. A read-only op stays in memory and runs again after a restart or an eviction. The engine writes the finished `<scope>.<n>` reads of a call scope to the `CallStore` only when a changing op of that scope starts, so a replay sees what the scope saw.
 - `CALL_RETENTION`, `CallRetention`: how long the engine keeps a finished call that no holder
   acknowledged: one hour of pod uptime and 256 MiB in total. The engine evicts older records in the
   background and never evicts a running call.
@@ -286,8 +286,8 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 
 ### Test against a fake daemon
 
-- `createInMemoryDaemon({ version, sandboxName, secret, groups? })`: an async factory for a daemon
-  that serves the link from memory. `inMemoryDaemonToken`: the token that its hello frame needs.
+- `createInMemoryDaemon({ version, sandboxName, secret, groups?, capabilities? })`: an async factory
+  for a daemon that serves the link from memory. `capabilities` sets what its hello reply declares. `inMemoryDaemonToken`: the token that its hello frame needs.
 - `FrameQueue`, `sessionOverQueue({ queue, sendText, close, closed })`: a queue of parsed daemon
   frames, and a host session that sends over it.
 - `MemoryFileSystem`, `fakeDaemonGroups({ fs })`: an in-memory filesystem, and the fake op groups

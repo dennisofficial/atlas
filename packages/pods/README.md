@@ -38,6 +38,8 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
   `AGENT37_DISK_GB`, `ATLAS_DAEMON_BUNDLE`, `AGENT_HOST_PUBLIC_URL`.
 - `PodsEnv.agent37` is `null` unless both `AGENT37_API_KEY` and `AGENT37_TEMPLATE_ID` are set.
 - Defaults: 2 vCPUs, 4 GB memory, 20 GB disk, and `https://api.byatlas.io` for the public URL.
+- `agent37Of(env)`, `publicUrlOf(env)` and `daemonBundlePathOf(env)` from `@dltech/atlas-pods/env`
+  each read one part of `PodsEnv`, for an app that validates its own variables.
 
 ### Reach a sandbox
 
@@ -53,10 +55,8 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
   wait on the setup gate.
   Once Agent37 reports `running`, the Atlas daemon in the pod must answer within
   `DAEMON_READY_DEADLINE_MS` (2 minutes). A wake that created or repaired the pod waits for it
-  itself, and a resumed pod's wake returns at `running` with `daemonVersionDeferred`, deferring the
-  version probe to the link hello. The same `DAEMON_READY_DEADLINE_MS` bounds the host's first link
-  readiness after that wake, so a daemon that never answers fails the prepare as
-  `EWakeFailure.Deadline` at stage `daemon`, whichever path the wake took. That deadline pauses only
+  itself. A resumed pod's wake returns at `running` with `daemonVersionDeferred`, and the host's
+  first link readiness after that wake has the same deadline. That deadline pauses only
   while a crash-loop repair waits on a transient Agent37 status such as `updating`. A start call that times
   out or answers `202 starting` is not a failure: the wake reads the instance instead of trusting
   the answer. A start refusal the account cannot change, such as `401` or `capacity_unavailable`,
@@ -65,8 +65,7 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
 - A provider also answers `instanceIdOf({ target })`, `sleepAgeMsOf({ target })`, `podDiskGb()` and
   `resizeState({ target, shape, diskGb })`. `resizeState` reads a disk resize as done only once the
   disk reached `diskGb`. `sleepAgeMsOf` is how long the pod has slept, or `undefined`
-  when it is awake or has never slept, because Agent37 restores a long-slept instance slowly and a
-  caller that shows the age turns a slow wake into an explained wait. The base class answers
+  when it is awake or has never slept. The base class answers
   `undefined`, `undefined`, `undefined` and `EPodResizeProbe.Unknown`.
 - `sandboxSleeperOf({ config, sandbox })` and `sandboxResizerOf({ config, sandbox })` take a
   `SandboxConfigSource`.
@@ -92,18 +91,20 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
   `stages` also carries `settleWaitMs`, `startCallMs` (the start call with its `409 try_again`
   retries), `startRetries`, `runningWaitMs`, `retries` (all retried answers of the wake), for a
   created pod `createCallMs` and `createRunningMs`, and `sleptForMs` for a pod that was asleep:
-  the wake start minus Agent37's `slept_at`, so a slow wake can be charted against the sleep it
-  followed. Agent37 retries a `409 try_again` after 1 s,
+  the wake start minus Agent37's `slept_at`. Agent37 retries a `409 try_again` after 1 s,
   1 s, 2 s and then every 3 s, and polls the running status every 500 ms.
 - A wake that fails throws `WakeFailedError` (`sandbox/wake-failure`), a `SandboxUnavailableError`
   whose `report` names the `reason` (`EWakeFailure`), the `stage` (`EWakeStage`), the instance id,
   the elapsed time, the retry count and the last answer, and whose `wakeFailure` carries that side
   with the provider's own message as `sandboxReason`. A daemon that misses its deadline reports
-  `EWakeFailure.Deadline` at stage `daemon`, with a message that names the daemon. A wake the
+  `EWakeFailure.Deadline` at stage `daemon`, with a message that names the daemon.
+  `daemonDeadlineFailureOf({})` from `@dltech/atlas-pods/sandbox/wake-deadline` builds the same
+  failure for a host whose link never became ready. A wake the
   caller cancelled throws a plain `SandboxUnavailableError`.
 - `agent37StartFailureOf({ status, reason, enteredStatusAtMs })` is the one rule for a failed
   start: a `failed` or `error` status, or an asleep (`sleeping`, `stopped`) status whose
-  `status_reason` Agent37 stamped at or after the instance entered it. Agent37 keeps the most
+  `status_reason` Agent37 stamped at or after the instance entered it.
+  `agent37EnteredStatusAtMsOf({ instance, wakeStartedAtMs })` gives that instant. Agent37 keeps the most
   recent lifecycle failure in `status_reason` after it has moved on and returns an instance whose
   start it gave up on to `sleeping`, so a `waking`, `starting`, `provisioning`, `restarting`,
   `updating` or `running` status never counts, whatever the reason says. The wake fails at once as
@@ -124,6 +125,13 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
   meters usage.
 - `platformCredentialsOf({ env })`: the platform credential, or the gap that names why the env
   gives none.
+- `isAgent37Missing(failure)` from `@dltech/atlas-pods/sandbox/agent37/agent37-client`: says if the
+  failure means that the instance is gone.
+- `waitForAgent37Instance({ client, instanceId, budgetMs?, signal? })`: polls the instance until it
+  is `running`. It throws when the instance settles on another status. Without `budgetMs` it has no
+  deadline.
+- `agent37DiskOf({ client }).runningPods()`: the disk use of each running pod instance.
+- `AGENT37_POD_SESSION_KEY`: the instance metadata key that holds the pod session id.
 - `AGENT37_MAX_DISK_GB`: the largest disk any Agent37 shape holds.
 
 ### Read the sandbox config
@@ -131,6 +139,8 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
 - `readSandboxConfig({ db, platform, sessionId })` returns the platform credentials
   and the vcpus, memory and disk the session asked for.
 - `sandboxConfigSourceOf({ db, env })` gives the read as a `SandboxConfigSource`.
+- `sandboxConfigOf({ credentialSource, project, groupSettings, personalSettings, platform })` gives
+  the same config from layers that the caller already read.
 - `SessionNotFoundError` is what an unknown session raises.
 - A session whose credential source is not the platform reads as `{ configured: false }`.
 
@@ -165,21 +175,20 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
 - `POD_RESIZE_MAX_DURATION_SECONDS` is the pod-resize task budget. It outlasts the slowest
   agent37 resize, so a provider timeout fails the run before trigger.dev kills it.
 - `reconcileAgent37Usage` meters the instances the wallet billed.
-- `recordSandboxRunOpen`, `recordSandboxRunClose`, `recordSandboxRunCloseForInstance`,
-  `recordSandboxRunReopenForInstance` and `recordSandboxRunMeterMany` write the sandbox run rows
+- `recordSandboxRunOpen`, `recordSandboxRunClose` and `recordSandboxRunMeterMany` write the run rows
   that attribute and bill pod compute; the last one meters many instances from one store read.
   `sandboxComputeFor({ sessionId })` reads the compute of one session.
 - `applySandboxStatus({ plane, sandboxInstanceId, status, reason, at })` stores a status Agent37
   reported and keeps the sandbox run in step: an asleep status closes the open run at `at`, and
-  `running` reopens one shaped like the last. A report older than the stored status changes nothing
-  and answers `false`. The Agent37 webhook and the status refresh both go through it.
+  `running` reopens one shaped like the last. It changes nothing and answers `false` when the
+  report is not newer than the stored status, or when no session links the instance.
 - `requestPodDiskResize({ deps, podSessionId, diskGb })` is the one way a disk grows. It records the
   desired disk at the pod's current shape, capped at what that shape holds (60 GB on 2 vCPU / 4 GB, 100 GB above), and dispatches a `pod-resize` run, so in-flight calls are
-  interrupted with the reason "disk resize" and the agent gets a `pod-resized` notice after the
+  interrupted with a reason that names the disk resize, and the agent gets a `pod-resized` notice after the
   restart. It answers `EPodDiskResizeRequest`: `Requested`, `AlreadyRequested` (the disk is already
   asked for, applied, and the last resize did not fail), `Redispatched` (asked for but not applied
-  yet, so the same payload and idempotency key were dispatched again), `NoSession` or `ShapeUnknown` (the pod never
-  reported a shape, and the request never guesses one). `deps.dispatch` starts the run.
+  yet, so the same payload and idempotency key were dispatched again), `NoSession` or `ShapeUnknown` (the pod
+  reported no shape and the session asked for none). `deps.dispatch` starts the run.
   `runPodDiskGrow` calls it through `PodDiskGrowDeps.requestResize` and never calls the sandbox.
 - `POD_DISK_CEILING_LIFETIME_STEPS` and `podDiskCeilingNotice({ usedBytes, limitBytes, percent })`
   are the inbox nudge a pod at its disk ceiling (`PodDisk.maxGb`, from its shape, else the sweep's `maxGb`) leaves for its session at 85% and 95% full.
