@@ -1,10 +1,9 @@
-import { z } from 'zod'
-
 import { ENVELOPE_CONTEXT_TAG } from '../context/envelope'
 import type { Message } from '../message/message'
 import type { MessagePart, ToolResultOutput, UserContentPart } from '../message/parts'
 import type { ToolDeclaration } from '../tools/tool'
 import type { Assembled } from './assembled'
+import { toolSchemaTextOf } from './tool-schema-text'
 
 const MCP_PREFIX = 'mcp__'
 const CONTEXT_SOURCE_PREFIX = `<${ENVELOPE_CONTEXT_TAG} source="`
@@ -69,14 +68,6 @@ const mcpServerOf = (toolName: string): string | undefined => {
   return separator <= 0 ? undefined : rest.slice(0, separator)
 }
 
-const schemaCharsOf = (tool: ToolDeclaration): number => {
-  try {
-    return jsonCharsOf(tool.jsonSchema ?? z.toJSONSchema(tool.inputSchema, { io: 'input' }))
-  } catch {
-    return 0
-  }
-}
-
 const messageSizes = (args: { message: Message; sizes: Sizes }): number => {
   let chars = 0
   for (const part of args.message.content) {
@@ -108,7 +99,7 @@ export function requestSizeOf(args: {
   for (const tool of args.tools) {
     const server = mcpServerOf(tool.name)
     const key = server === undefined ? 'tools.builtin' : `tools.mcp.${server}`
-    const chars = tool.description.length + schemaCharsOf(tool)
+    const chars = tool.description.length + toolSchemaTextOf(tool).length
     add(sizes, key, chars)
     add(sizes, `${key}.count`, 1)
     toolChars += chars

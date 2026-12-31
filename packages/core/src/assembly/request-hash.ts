@@ -1,32 +1,34 @@
-import { z } from 'zod'
-
 import type { MessagePart } from '../message/parts'
 import { FNV_OFFSET, FNV_PRIME } from '../services/port'
 import type { ToolDeclaration } from '../tools/tool'
 import { CACHE_ANCHOR_STRIDE_BLOCKS } from './annotators/cache-breakpoints'
 import { ANTHROPIC_PROVIDER_ID } from './annotators/provider-ids'
 import type { Assembled, AssembledMessage } from './assembled'
+import { toolSchemaTextOf } from './tool-schema-text'
 
 const SEPARATOR = '\u0000'
 const CACHE_CONTROL_KEY = 'cacheControl'
 const ANCHORS_KEPT = 4
+const LAST_SINGLE_UNIT_POINT = 0xffff
 
 const foldInto = (args: { hash: number; text: string }): number => {
-  let hash = args.hash
+  let int32Hash = args.hash | 0
   for (let index = 0; index < args.text.length; index += 1) {
-    hash = Math.imul(hash ^ args.text.charCodeAt(index), FNV_PRIME) >>> 0
+    int32Hash = Math.imul(int32Hash ^ args.text.charCodeAt(index), FNV_PRIME)
   }
-  return hash
+  return int32Hash >>> 0
 }
 
 const hexOf = (hash: number): string => hash.toString(16).padStart(8, '0')
 
 const fnvHexOf = (text: string): string => {
-  let hash = FNV_OFFSET
-  for (const character of text) {
-    hash = Math.imul(hash ^ (character.codePointAt(0) ?? 0), FNV_PRIME) >>> 0
+  let int32Hash = FNV_OFFSET | 0
+  for (let index = 0; index < text.length; index += 1) {
+    const point = text.codePointAt(index) ?? 0
+    if (point > LAST_SINGLE_UNIT_POINT) index += 1
+    int32Hash = Math.imul(int32Hash ^ point, FNV_PRIME)
   }
-  return hash.toString(16).padStart(8, '0')
+  return hexOf(int32Hash >>> 0)
 }
 
 const jsonOf = (value: unknown): string => {
@@ -37,16 +39,8 @@ const jsonOf = (value: unknown): string => {
   }
 }
 
-const schemaOf = (tool: ToolDeclaration): unknown => {
-  try {
-    return tool.jsonSchema ?? z.toJSONSchema(tool.inputSchema, { io: 'input' })
-  } catch {
-    return null
-  }
-}
-
 const toolTextOf = (tool: ToolDeclaration): string =>
-  [tool.name, tool.description, jsonOf(schemaOf(tool))].join(SEPARATOR)
+  [tool.name, tool.description, toolSchemaTextOf(tool)].join(SEPARATOR)
 
 const unmarkedPartOf = (part: MessagePart): unknown => {
   const options = part.providerOptions
