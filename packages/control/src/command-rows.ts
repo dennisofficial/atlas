@@ -1,4 +1,5 @@
 import {
+  COMMAND_LOG_TYPES,
   commandInputName,
   unfinishedCommandIdsOf,
   type RecordEvent,
@@ -18,16 +19,7 @@ import { VIEW_TAIL_LIMIT } from './session-view-ops'
 
 export { unfinishedCommandIdsOf } from '@dltech/atlas-core'
 
-export const COMMAND_TAIL_TYPES: readonly RecordEventType[] = [
-  'input-posted',
-  'input-consumed',
-  'input-refused',
-  'command-applied',
-  'history-rewound',
-  'history-summarised',
-  'rotated',
-  'resume-marked',
-]
+export const COMMAND_TAIL_TYPES: readonly RecordEventType[] = [...COMMAND_LOG_TYPES]
 
 export const runningCommandsIn = async (args: {
   tx: ControlTx

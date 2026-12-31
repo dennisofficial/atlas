@@ -1,4 +1,10 @@
-import { EInputConsumed, ERewindCause, type ConsumedCommand, type RecordEvent } from './event'
+import {
+  EInputConsumed,
+  ERewindCause,
+  type ConsumedCommand,
+  type RecordEvent,
+  type RecordEventType,
+} from './event'
 import { commandInputName } from './input-events'
 import type { PendingInputsState } from './pending-inputs'
 
@@ -10,7 +16,7 @@ export const commandEntriesOf = (state: PendingInputsState): readonly CommandEnt
     return name === undefined ? [] : [{ inboxId: entry.inboxId, name, postedAt: entry.at }]
   })
 
-export const COMMAND_OUTCOMES: Readonly<Record<string, readonly string[]>> = {
+export const COMMAND_OUTCOMES: Readonly<Record<string, readonly RecordEventType[]>> = {
   rewind: ['history-rewound'],
   summarise: ['history-summarised'],
   rotate: ['rotated', 'rotation-pending'],
@@ -93,14 +99,11 @@ export const unfinishedCommandIdsOf = (
   )
 }
 
-export const COMMAND_LOG_TYPES: ReadonlySet<string> = new Set([
+export const COMMAND_LOG_TYPES: ReadonlySet<RecordEventType> = new Set<RecordEventType>([
   'input-posted',
   'input-consumed',
   'input-refused',
-  'history-rewound',
-  'history-summarised',
-  'rotated',
-  'resume-marked',
+  ...Object.values(COMMAND_OUTCOMES).flat(),
 ])
 
 export const isCommandLogEvent = (event: RecordEvent): boolean => COMMAND_LOG_TYPES.has(event.type)

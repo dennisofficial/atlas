@@ -107,6 +107,25 @@ describe('a running command in a derived session view', () => {
   })
 })
 
+describe('a finished sub-agent command in a derived session view', () => {
+  it.each(['agent', 'agent-model-set'])('drops the %s row once it is applied', (name) => {
+    const requested: RecordEvent = {
+      ...envelope(),
+      type: 'input-posted',
+      inboxId: INBOX,
+      kind: `command:${name}`,
+      postedAt: NOW,
+    }
+    const running = [requested, consumed()]
+    expect(statusOf(running).commands?.map((row) => row.name)).toEqual([name])
+
+    const applied: RecordEvent = { ...envelope(), type: 'command-applied', inboxId: INBOX, name }
+    const status = statusOf([...running, applied])
+    expect(status.commands).toBeUndefined()
+    expect(status.state).toBe(ESessionStatus.Idle)
+  })
+})
+
 describe('a message waiting only in the inbox in a derived session view', () => {
   const queuedFrame = {
     ...EMPTY_FRAME_FACTS,
