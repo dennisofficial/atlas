@@ -2,10 +2,11 @@ import { describe, expect, it } from 'bun:test'
 
 import { composeCommands } from '@dltech/atlas-commands'
 import { createRecordEventSchema, type RecordEvent } from '@dltech/atlas-core'
+import { nativeCommandHandlers, nativeCommands } from '@dltech/atlas-native-commands'
 import { ControlPlane } from '@dltech/atlas-control'
 import { InMemoryControlStore } from '@dltech/atlas-control/testing'
 import { ScriptedModel, type ScriptedModelStep } from '@dltech/atlas-agent/testing'
-import { definePlugin, composePlugins } from '@dltech/atlas-plugin-sdk'
+import { definePlugin, composePlugins, hostViewsOf } from '@dltech/atlas-plugin-sdk'
 import { shellsClient } from '@dltech/atlas-plugin-shells/client'
 import { shellsControl } from '@dltech/atlas-plugin-shells/control'
 import { shellsCoreSlots } from '@dltech/atlas-plugin-shells/core'
@@ -36,7 +37,9 @@ const shellsRig = async (script: ScriptedModelStep[]) => {
     plane,
     script,
     plugins: composed,
-    commands: composeCommands(composed.commands),
+    pluginViews: hostViewsOf({ hostViews: composed.hostViews, resources: composed.pod.resources }),
+    commands: composeCommands([...nativeCommands, ...composed.commands]),
+    commandHandlers: nativeCommandHandlers,
     podCommands: [composed.pod.commands],
     model: () => model,
   })
@@ -107,5 +110,57 @@ describe('a session that registers the shells plugin', () => {
     expect(view.value.pluginViews.shells).toMatchObject([
       { shellId, status: 'killed', awaitingInput: false, name: 'ticker' },
     ])
+  })
+
+  it('records the ending of a shell whose start was summarised away', async () => {
+    const script: ScriptedModelStep[] = [
+      {
+        calls: [
+          {
+            callId: 'c1',
+            name: 'bash',
+            input: { command: 'sleep 30', description: 'panel', background: true },
+          },
+        ],
+      },
+      { text: 'started' },
+      { text: 'still going' },
+      { text: 'the notes' },
+    ]
+    const rig = await shellsRig(script)
+    const repliesOf = async () =>
+      (await eventsOf(rig)).filter(
+        (event) => event.type === 'turn-ended' && event.outcome === 'completed',
+      ).length
+    await rig.post('start a shell')
+    await rig.wake()
+    expect(await flushUntil({ check: async () => (await repliesOf()) === 1 })).toBe(true)
+    await rig.post('how is it going')
+    await rig.wake()
+    expect(await flushUntil({ check: async () => (await repliesOf()) === 2 })).toBe(true)
+
+    const before = await eventsOf(rig)
+    const started = before.find((event) => event.type === 'background-shell-started')
+    const shellId = started?.type === 'background-shell-started' ? started.shellId : ''
+    const secondPrompt = before.filter((event) => event.type === 'user-said')[1]
+    await rig.plane.post({
+      sessionId: SESSION,
+      kind: 'command:summarise',
+      payload: JSON.stringify({ throughSeq: (secondPrompt?.seq ?? 0) - 1 }),
+    })
+    await rig.wake()
+    expect(await flushUntil({ check: async () => has('history-summarised')(rig) })).toBe(true)
+
+    script.push(
+      { calls: [{ callId: 'c2', name: 'shell_kill', input: { shellId } }] },
+      { text: 'stopped' },
+    )
+    await rig.post('stop it')
+    await rig.wake()
+    await flushUntil({ check: async () => has('background-shell-ended')(rig) })
+
+    expect(
+      (await eventsOf(rig)).filter((event) => event.type === 'background-shell-ended'),
+    ).toMatchObject([{ shellId, description: 'panel', status: 'killed' }])
   })
 })

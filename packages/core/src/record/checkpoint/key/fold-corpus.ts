@@ -23,6 +23,7 @@ import {
   WAITING,
   WAKING,
 } from './fold-corpus-prefixes'
+import { ASSISTANT_READ, TOOL_READ } from './fold-corpus-usage'
 import { RECORD_SAMPLES } from './record-samples'
 
 type Bodies = readonly RecordEventBody[]
@@ -99,36 +100,6 @@ const consumedCommand: RecordEventBody = {
 
 type Scenario = { name: string; events: Bodies }
 
-const PRICED_READING = {
-  inputTokens: 1200,
-  outputTokens: 300,
-  cacheReadTokens: 700,
-  cacheWriteTokens: 100,
-  contextWindow: 200_000,
-  providerId: 'fold-provider',
-  modelId: 'fold-model',
-  costUsd: 0.25,
-  breakdown: [{ label: 'Conversation', tokens: 1500 }],
-}
-
-const UNPRICED_READING = {
-  inputTokens: 40,
-  outputTokens: 10,
-  providerId: 'fold-provider',
-  modelId: 'fold-model',
-}
-
-const ASSISTANT_READ: RecordEventBody = {
-  type: 'assistant-said',
-  parts: [{ type: 'text', text: 'on it' }],
-  usage: PRICED_READING,
-}
-
-const TOOL_READ: RecordEventBody = {
-  ...CORE_SAMPLES['tool-called'],
-  usage: UNPRICED_READING,
-}
-
 const DISCOVERY_RESULT: RecordEventBody = {
   ...CORE_SAMPLES['tool-result'],
   name: TOOL_SEARCH_NAME,
@@ -184,6 +155,30 @@ const SCENARIOS: readonly Scenario[] = [
         throughSeq: OPEN_TURN.length + 1,
       },
       { type: 'user-said', text: 'continue', inboxId: 2 },
+    ],
+  },
+  {
+    name: 'interaction:summary-keeps-open-shell',
+    events: [
+      ...SHELL_OPEN,
+      {
+        ...RECORD_SAMPLES['history-summarised'],
+        fromSeq: 1,
+        throughSeq: SHELL_OPEN.length,
+      },
+      CORE_SAMPLES['background-shell-ended'],
+    ],
+  },
+  {
+    name: 'interaction:summary-keeps-ended-agent',
+    events: [
+      ...SPAWNED,
+      {
+        ...RECORD_SAMPLES['history-summarised'],
+        fromSeq: 1,
+        throughSeq: SPAWNED.length + 2,
+      },
+      CORE_SAMPLES['agent-ended'],
     ],
   },
   {
