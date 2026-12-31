@@ -4,6 +4,8 @@ import type { MacClientFrame, MacHostFrame, MacRelayFrame } from '@dltech/atlas-
 import { MacOfflineError, type MacChannel, type MacLink, type MacOpenArgs } from './port'
 import { OpenChannel } from './open-channel'
 import type { MacLinkRelay } from './relay'
+import { awaitMacReturn } from './await-return'
+import type { MacReturnWait } from './port'
 
 export { MAC_OPEN_TIMEOUT_MS } from './open-channel'
 
@@ -68,6 +70,7 @@ export class MacLinkRegistry implements MacLink {
     if (previous === undefined) await this.retain(args.userId)
     this.placeholders.set(args.userId, { deviceId: args.deviceId, socket: args.socket })
     args.socket.send({ type: 'ready', deviceId: args.deviceId })
+    await this.args.relay.announce(args.userId).catch((error: unknown) => this.logError(error))
   }
 
   async detach(userId: string, socket: MacSocket): Promise<void> {
@@ -106,8 +109,18 @@ export class MacLinkRegistry implements MacLink {
       this.sendToHolder(userId, { type: 'close', channelId: frame.channelId })
   }
 
-  async online(userId: string): Promise<boolean> {
-    return (await this.args.relay.presence(userId)) !== undefined
+  async online(userId: string, wait?: MacReturnWait): Promise<boolean> {
+    if ((await this.args.relay.presence(userId)) !== undefined) return true
+    if (wait === undefined) return false
+    return await awaitMacReturn({
+      userId,
+      ...wait,
+      relay: this.args.relay,
+      timers: this.timers,
+    }).catch((error: unknown) => {
+      this.logError(error)
+      return false
+    })
   }
 
   async open(args: MacOpenArgs): Promise<MacChannel> {

@@ -10,6 +10,7 @@ import {
 import { BROWSER_CLOSED_MESSAGE, macBrowserControlOf } from '../../browser/mac-browser-control'
 import { MacLinkRegistry } from '../registry'
 import type { MacLinkRelay, MacPresence } from '../relay'
+import { noReturnRelay } from './no-return-relay.fixture'
 
 function pairOf() {
   const listeners = new Map<string, Set<(frame: MacRelayFrame) => void>>()
@@ -34,6 +35,7 @@ function pairOf() {
       for (const listener of listeners.get(id) ?? []) listener(macRelayFrameSchema.parse(frame))
     },
     close: async () => undefined,
+    ...noReturnRelay,
   }
   return {
     agent: new MacLinkRegistry({ relay, instanceId: 'agent' }),

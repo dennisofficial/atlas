@@ -10,7 +10,13 @@ export const macLinkPresenceKey = (userId: string): string => `atlas:mac-link:pr
 
 export const macLinkChannel = (userId: string): string => `atlas:mac-link:frames:${userId}`
 
+export const macLinkSeenKey = (userId: string): string => `atlas:mac-link:seen:${userId}`
+
+export const macLinkReturnChannel = (userId: string): string => `atlas:mac-link:return:${userId}`
+
 export const MAC_LINK_PRESENCE_TTL_SECONDS = 60
+
+export const MAC_LINK_RECENT_TTL_SECONDS = 120
 
 export const MAC_LINK_PING_INTERVAL_MS = 20_000
 

@@ -1,8 +1,11 @@
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 import {
   MAC_LINK_PRESENCE_TTL_SECONDS,
+  MAC_LINK_RECENT_TTL_SECONDS,
   macLinkChannel,
   macLinkPresenceKey,
+  macLinkReturnChannel,
+  macLinkSeenKey,
   macRelayFrameSchema,
   type MacRelayFrame,
 } from '@dltech/atlas-protocol/mac-link'
@@ -16,6 +19,9 @@ export type MacLinkRelay = {
   release(userId: string, instanceId: string): Promise<void>
   publish(userId: string, frame: MacRelayFrame): Promise<void>
   listen(userId: string, listener: (frame: MacRelayFrame) => void): Promise<() => Promise<void>>
+  seenRecently(userId: string): Promise<boolean>
+  announce(userId: string): Promise<void>
+  onReturn(userId: string, listener: () => void): Promise<() => Promise<void>>
   close(): Promise<void>
 }
 
@@ -56,7 +62,7 @@ export const createMacLinkRelay = (args: {
   const subscriber =
     args.clients?.subscriber ??
     (new Redis(args.url, { ...options, autoResubscribe: false }) as unknown as MacRelayRedis)
-  const listeners = new Map<string, Set<(frame: MacRelayFrame) => void>>()
+  const listeners = new Map<string, Set<(raw: string) => void>>()
   let closing: Promise<void> | undefined
 
   const logError = (message: string, error: unknown): void => {
@@ -64,13 +70,41 @@ export const createMacLinkRelay = (args: {
   }
 
   const deliver = (channel: string, raw: string): void => {
-    const parsed = macRelayFrameSchema.safeParse(safeJson(raw))
-    if (!parsed.success) {
-      logError('dropped a malformed mac relay frame', parsed.error)
-      return
+    for (const listener of [...(listeners.get(channel) ?? [])]) listener(raw)
+  }
+
+  const frameListenerOf =
+    (listener: (frame: MacRelayFrame) => void) =>
+    (raw: string): void => {
+      const parsed = macRelayFrameSchema.safeParse(safeJson(raw))
+      if (!parsed.success) {
+        logError('dropped a malformed mac relay frame', parsed.error)
+        return
+      }
+      if (parsed.data.origin !== args.instanceId) listener(parsed.data)
     }
-    if (parsed.data.origin === args.instanceId) return
-    for (const listener of [...(listeners.get(channel) ?? [])]) listener(parsed.data)
+
+  const follow = async (
+    channel: string,
+    listener: (raw: string) => void,
+  ): Promise<() => Promise<void>> => {
+    const existing = listeners.get(channel)
+    if (existing === undefined) {
+      listeners.set(channel, new Set([listener]))
+      await subscriber.subscribe(channel)
+    } else {
+      existing.add(listener)
+    }
+    let released = false
+    return async () => {
+      if (released) return
+      released = true
+      const current = listeners.get(channel)
+      current?.delete(listener)
+      if (current === undefined || current.size > 0) return
+      listeners.delete(channel)
+      await subscriber.unsubscribe(channel)
+    }
   }
 
   subscriber.on('error', (error) => logError('redis mac-link subscriber error', error))
@@ -104,6 +138,12 @@ export const createMacLinkRelay = (args: {
         'EX',
         MAC_LINK_PRESENCE_TTL_SECONDS,
       )
+      await publisher.set(
+        macLinkSeenKey(userId),
+        presence.deviceId,
+        'EX',
+        MAC_LINK_RECENT_TTL_SECONDS,
+      )
     },
     async release(userId, instanceId) {
       const current = presenceOf(await publisher.get(macLinkPresenceKey(userId)))
@@ -114,24 +154,21 @@ export const createMacLinkRelay = (args: {
       await publisher.publish(macLinkChannel(userId), JSON.stringify(frame))
     },
     async listen(userId, listener) {
-      const channel = macLinkChannel(userId)
-      const existing = listeners.get(channel)
-      if (existing === undefined) {
-        listeners.set(channel, new Set([listener]))
-        await subscriber.subscribe(channel)
-      } else {
-        existing.add(listener)
+      return await follow(macLinkChannel(userId), frameListenerOf(listener))
+    },
+    async seenRecently(userId) {
+      try {
+        return (await publisher.get(macLinkSeenKey(userId))) !== null
+      } catch (error) {
+        logError('redis mac-link seen read failed', error)
+        return false
       }
-      let released = false
-      return async () => {
-        if (released) return
-        released = true
-        const current = listeners.get(channel)
-        current?.delete(listener)
-        if (current === undefined || current.size > 0) return
-        listeners.delete(channel)
-        await subscriber.unsubscribe(channel)
-      }
+    },
+    async announce(userId) {
+      await publisher.publish(macLinkReturnChannel(userId), userId)
+    },
+    async onReturn(userId, listener) {
+      return await follow(macLinkReturnChannel(userId), () => listener())
     },
     async close() {
       closing ??= Promise.all([quit(subscriber), quit(publisher)]).then(() => undefined)

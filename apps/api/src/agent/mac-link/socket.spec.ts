@@ -15,6 +15,7 @@ import { WebSocket } from 'ws'
 import type { SessionVerifier } from '../../_core/ports/session-verifier'
 import { MacLinkRegistry } from './registry'
 import type { MacLinkRelay } from './relay'
+import { noReturnRelay } from './__tests__/no-return-relay.fixture'
 import { attachMacLinkSocket, type MacLinkSocket } from './socket'
 
 @Module({})
@@ -34,6 +35,7 @@ const fakeRelay = (): MacLinkRelay => ({
   publish: async () => undefined,
   listen: async () => async () => undefined,
   close: async () => undefined,
+  ...noReturnRelay,
 })
 
 const fakeTimers = () => {
