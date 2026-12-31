@@ -4,13 +4,19 @@ import { describe, expect, it } from 'bun:test'
 import { summariesAtTarget } from '../summary-placement'
 import { log } from './fixture'
 
-const compacted = (args: { fromSeq: number; throughSeq: number; summary: string }) => ({
+const compacted = (args: {
+  fromSeq: number
+  throughSeq: number
+  summary: string
+  auto?: true
+}) => ({
   type: 'history-compacted' as const,
   anchor: ECompactionAnchor.Prefix,
   fromSeq: args.fromSeq,
   throughSeq: args.throughSeq,
   summary: args.summary,
   replaced: args.throughSeq - args.fromSeq + 1,
+  ...(args.auto === undefined ? {} : { auto: args.auto }),
 })
 
 const shape = (events: readonly { type: string; seq: number }[]): [string, number][] =>
@@ -94,6 +100,38 @@ describe('placing a summary where its range ends', () => {
     expect(shape(summariesAtTarget(events))).toEqual([
       ['user-said', 1],
       ['assistant-said', 2],
+    ])
+  })
+})
+
+describe('placing an automatic summary where it ran', () => {
+  it('stays below work that ended after its range and before it landed', () => {
+    const events = log([
+      { type: 'user-said', text: 'first' },
+      { type: 'assistant-said', parts: [{ type: 'text', text: 'one' }] },
+      { type: 'assistant-said', parts: [{ type: 'text', text: 'two' }] },
+      compacted({ fromSeq: 1, throughSeq: 2, summary: 'two rows', auto: true }),
+      { type: 'assistant-said', parts: [{ type: 'text', text: 'three' }] },
+    ])
+
+    expect(summariesAtTarget(events)).toEqual(events)
+  })
+
+  it('keeps its place when a later manual summary moves up to its own target', () => {
+    const events = log([
+      { type: 'user-said', text: 'first' },
+      { type: 'user-said', text: 'second' },
+      compacted({ fromSeq: 1, throughSeq: 1, summary: 'automatic', auto: true }),
+      { type: 'user-said', text: 'fourth' },
+      compacted({ fromSeq: 1, throughSeq: 3, summary: 'manual' }),
+    ])
+
+    expect(shape(summariesAtTarget(events))).toEqual([
+      ['user-said', 1],
+      ['user-said', 2],
+      ['history-compacted', 3],
+      ['history-compacted', 5],
+      ['user-said', 4],
     ])
   })
 })

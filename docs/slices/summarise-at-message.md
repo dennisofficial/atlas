@@ -108,8 +108,10 @@ message a summary covers.
 ### The transcript keeps what the summary covers (2026-12-28, decided by the operator)
 
 A summary changes what the agent reads, not what the operator sees. The transcript shows every row
-that survives a rewind, including the ones a summary covers, and the summary marker keeps its place
-between them and the recent part; several summaries each keep their place. A row a rewind removed
+that survives a rewind, including the ones a summary covers. A manual summary's marker sits between
+them and the recent part, at the message the operator chose. An automatic summary's marker sits where
+the summary was written (2026-12-31), so rows it does not cover can stand above it: drawn at its cut,
+it looked as if the session had been summarized minutes before it was. A row a rewind removed
 stays hidden, even when a summary covers it too. `transcriptWithin` and `transcriptSegments`
 (`visibility.ts`) are the one rule: they read the log with the rewind spans only, while `isVisible`
 and `visibleSegments` remain the agent's view. The context meter, the rewind and summarize points,

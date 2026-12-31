@@ -23,7 +23,7 @@ export function summariesAtTarget(events: readonly Event[]): Event[] {
   const summaries = new Map<number, SummaryEvent[]>()
   const others: Event[] = []
   for (const event of events) {
-    if (event.type !== 'history-compacted') {
+    if (event.type !== 'history-compacted' || event.auto === true) {
       others.push(event)
       continue
     }

@@ -323,6 +323,7 @@ export function rowsOf(args: {
           latest: entry.key === latestWakeKey,
         })
         if (notice === null) continue
+        flush()
         push(isRequestEntry(entry) ? { ...notice, request: true as const } : notice)
         continue
       }
