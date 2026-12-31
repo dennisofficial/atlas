@@ -39,7 +39,45 @@ const IMAGE: ContextMirrorReadOutput = {
   },
 }
 
+const VIDEO: ContextMirrorReadOutput = {
+  file: {
+    type: 'video',
+    path: 'artifacts/a1.png',
+    mime: 'video/mp4',
+    bytes: 4,
+    url: 'https://blob.example/a1.mp4?sig=1',
+    downloadUrl: 'https://blob.example/a1.mp4?download=1',
+  },
+}
+
 describe('TranscriptLocalImage', () => {
+  it('plays a context video from its mirror url', () => {
+    const html = render({ path: '/atlas/home/context/artifacts/a1.png', seeded: VIDEO })
+
+    expect(html).toContain('<video')
+    expect(html).toContain('src="https://blob.example/a1.mp4?sig=1"')
+    expect(html).toContain('aria-label="A1"')
+    expect(html).not.toContain('Not an image')
+  })
+
+  it('names a file that is neither an image nor a video', () => {
+    const html = render({
+      path: '/atlas/home/context/artifacts/a1.png',
+      seeded: {
+        file: {
+          ...VIDEO.file,
+          type: 'binary',
+          mime: 'application/pdf',
+          bytes: 4,
+          url: 'u',
+          downloadUrl: 'd',
+        },
+      },
+    })
+
+    expect(html).toContain('Not an image or a video')
+  })
+
   it('shows a context image from its mirror url', () => {
     for (const path of [
       '/atlas/home/context/artifacts/a1.png',

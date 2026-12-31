@@ -26,6 +26,7 @@ import { ContentBoundary } from './content-boundary'
 import { InboundBubble } from './inbound-bubble'
 import { ImageNotAvailable, ContextMarkdownImage, MarkdownImage } from './markdown-image'
 import { isRemoteImageSource } from './markdown-image-frame'
+import { CapturedMarkdownVideo, VideoNotPlayable } from './markdown-video'
 import { contextImagePathOf } from '../photos/context-image-source'
 import { AttachmentRow } from './message-attachments'
 import { MessageRowFooter } from './message-footer'
@@ -92,17 +93,18 @@ export const MessageRowView = ({
   const markdownSources = useMemo<IMarkdownSources>(
     () => ({
       isCaptured: (source) => bySource.has(source),
-      image: ({ source, alt }) => {
+      picture: ({ source, alt }) => {
         const view = bySource.get(source)
-        if (view?.uri !== undefined) {
+        if (view?.video === true && view.uri !== undefined) {
           return (
-            <TextSpan
-              style={{ color: theme.link }}
-              accessibilityRole="link"
-              onPress={() => openImage(view)}
-            >
-              {alt.trim() === '' ? view.name : alt}
-            </TextSpan>
+            <ContentBoundary fallback={<VideoNotPlayable />}>
+              <CapturedMarkdownVideo
+                url={view.uri}
+                alt={alt.trim() === '' ? view.name : alt}
+                threadId={threadId}
+                pathname={view.pathname}
+              />
+            </ContentBoundary>
           )
         }
         const contextImage = contextImagePathOf({
@@ -123,7 +125,7 @@ export const MessageRowView = ({
             </ContentBoundary>
           )
         }
-        if (!isRemoteImageSource(source)) return undefined
+        if (view !== undefined || !isRemoteImageSource(source)) return undefined
         return (
           <ContentBoundary fallback={<ImageNotAvailable />}>
             <MarkdownImage
@@ -132,6 +134,19 @@ export const MessageRowView = ({
               galleryId={markdownImageKeyOf({ rowId: row.id, source })}
             />
           </ContentBoundary>
+        )
+      },
+      image: ({ source, alt }) => {
+        const view = bySource.get(source)
+        if (view?.uri === undefined) return undefined
+        return (
+          <TextSpan
+            style={{ color: theme.link }}
+            accessibilityRole="link"
+            onPress={() => (view.video ? open(view) : openImage(view))}
+          >
+            {alt.trim() === '' ? view.name : alt}
+          </TextSpan>
         )
       },
       math: ({ source, display }) => (
@@ -154,7 +169,7 @@ export const MessageRowView = ({
         )
       },
     }),
-    [bySource, open, openImage, row.id, row.senderSessionId, sessionId, theme.link],
+    [bySource, open, openImage, row.id, row.senderSessionId, sessionId, theme.link, threadId],
   )
   const linkProps = allowLive && fileLinkPress !== undefined ? { onLinkPress: fileLinkPress } : {}
 

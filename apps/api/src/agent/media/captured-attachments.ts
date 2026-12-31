@@ -2,8 +2,10 @@ import { basename } from 'node:path'
 
 import { contentTypeOf } from '@dltech/atlas-artifacts'
 import {
+  contextMediaKindOf,
   EAttachmentStore,
   ECaptureKind,
+  EContextFileKind,
   MAX_INLINE_BYTES,
   type Attachment,
   type SourceCapture,
@@ -138,7 +140,8 @@ export const capturedAttachmentsOf = (deps: CapturedAttachmentDeps): AttachmentC
     if (args.ref.url !== undefined) return await storeImage({ ref: args.ref, signal: args.signal })
     if (args.ref.path === undefined) return undefined
     const path = expandPath({ path: args.ref.path, variables: args.variables })
-    if (args.ref.kind === ECaptureKind.Image)
+    const isVideoFile = contextMediaKindOf(path) === EContextFileKind.Video
+    if (args.ref.kind === ECaptureKind.Image && !isVideoFile)
       return await captureImage({ ref: args.ref, path, signal: args.signal })
     return await captureFile({ ref: args.ref, path, key: `${args.key}:${args.ref.ordinal}` })
   }

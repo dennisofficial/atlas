@@ -7,6 +7,7 @@ import { type LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-nativ
 import { useContextRefreshKey } from '../../details/sections/use-context-refresh-key'
 import { useContextFile } from '../../details/sections/use-context-file'
 import { type IImageFrame, IMAGE_PLACEHOLDER_RATIO, imageFrameOf } from './markdown-image-frame'
+import { ContextMarkdownVideo } from './markdown-video'
 import { useImageOpener } from './transcript-gallery'
 
 export const ImageNotAvailable = () => (
@@ -42,6 +43,8 @@ export const ContextMarkdownImage = ({
 }) => {
   const refreshKey = useContextRefreshKey(sessionId)
   const { file, failed } = useContextFile({ sessionId, path, refreshKey })
+  if (file?.type === 'video')
+    return <ContextMarkdownVideo url={file.url} alt={alt} sessionId={sessionId} path={path} />
   if (failed) return <ImageNotAvailable />
   if (file === undefined || file.type === 'pending') return <ImagePending />
   if (file.type !== 'image') return <ImageNotAvailable />

@@ -1,5 +1,12 @@
 import { attachmentIsImage } from '@dltech/atlas-client/transcript'
-import { type Attachment, captureSourceOf, ECaptureKind, isTeammateType } from '@dltech/atlas-core'
+import {
+  type Attachment,
+  captureSourceOf,
+  contextMediaKindOf,
+  ECaptureKind,
+  EContextFileKind,
+  isTeammateType,
+} from '@dltech/atlas-core'
 
 import { markdownImagesOf, type MarkdownImage } from './markdown-images'
 import {
@@ -37,8 +44,10 @@ const NO_ATTACHMENTS: readonly Attachment[] = Object.freeze([])
 export const galleryKeyOf = (args: { turnId: string; id: string }): string =>
   `${args.turnId}\n${args.id}`
 
-const isLocalPath = (destination: string): boolean =>
-  captureSourceOf({ kind: ECaptureKind.Image, destination, ordinal: 0 })?.path !== undefined
+const isLocalImagePath = (destination: string): boolean => {
+  const path = captureSourceOf({ kind: ECaptureKind.Image, destination, ordinal: 0 })?.path
+  return path !== undefined && contextMediaKindOf(path) !== EContextFileKind.Video
+}
 
 const attachmentImageOf = (attachment: Attachment): Found => ({
   id: attachment.id,
@@ -66,7 +75,7 @@ const inlineImageOf = (args: {
       },
     ]
   }
-  if (!isLocalPath(image.path)) return []
+  if (!isLocalImagePath(image.path)) return []
   return [
     {
       id: image.path,

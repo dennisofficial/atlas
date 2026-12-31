@@ -1,5 +1,5 @@
 import type { ContextMirrorFile } from '@dltech/atlas-protocol'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useAuth } from '../../auth/auth-provider'
 import { type TFileRead, workspaceFileOf } from './workspace-file'
@@ -23,9 +23,13 @@ export const useContextFile = (args: {
   const [failed, setFailed] = useState(false)
   const [reason, setReason] = useState<string | undefined>(undefined)
   const [reads, setReads] = useState(0)
+  const identity = `${sessionId}\n${checkoutId ?? ''}\n${path}`
+  const shown = useRef(identity)
 
   useEffect(() => {
-    setFile(undefined)
+    const isRefresh = shown.current === identity
+    shown.current = identity
+    setFile((held) => (isRefresh && held?.type === 'video' ? held : undefined))
     setFailed(false)
     setReason(undefined)
     if (api === undefined) {
@@ -54,7 +58,7 @@ export const useContextFile = (args: {
     return () => {
       current = false
     }
-  }, [api, sessionId, path, checkoutId, refreshKey, reads])
+  }, [api, sessionId, path, checkoutId, identity, refreshKey, reads])
 
   const refresh = useCallback(() => {
     setFile(undefined)

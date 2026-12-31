@@ -34,6 +34,9 @@ export type Attachment = {
 export const isImage = (attachment: Attachment): boolean =>
   attachment.mediaType.startsWith('image/')
 
+export const isVideo = (attachment: Attachment): boolean =>
+  attachment.mediaType.startsWith('video/')
+
 export const isModelImage = (attachment: Attachment): boolean =>
   supportedImageMediaTypeOf(attachment.mediaType) !== null
 

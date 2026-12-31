@@ -12,11 +12,13 @@ export type CapturedSource = {
   status: EAttachmentSourceState
   activate: (() => void) | undefined
   retry: () => void
+  renew: () => Promise<string | undefined>
 }
 
 const UNKNOWN_QUERY: AttachmentSourceQuery = {
   statusOf: () => EAttachmentSourceState.Loading,
   retry: () => undefined,
+  renew: async () => undefined,
 }
 
 const NO_SOURCES: ReadonlyMap<string, CapturedSource> = new Map<string, CapturedSource>()
@@ -46,6 +48,7 @@ export function CapturedSourcesProvider({
         status: uri === undefined ? query.statusOf(attachment) : EAttachmentSourceState.Ready,
         activate: view?.onActivate,
         retry: () => query.retry(attachment),
+        renew: () => query.renew(attachment),
       })
     }
     return found

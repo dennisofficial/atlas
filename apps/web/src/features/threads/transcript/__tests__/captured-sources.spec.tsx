@@ -20,17 +20,19 @@ const attachmentOf = (source: string, mediaType = 'image/png'): Attachment => ({
 const queryOf = (status: EAttachmentSourceState): AttachmentSourceQuery => ({
   statusOf: () => status,
   retry: () => undefined,
+  renew: async () => undefined,
 })
 
 const renderImage = (args: {
   path: string
   source?: string
+  mediaType?: string
   view?: { src?: string } | { href?: string }
   query?: AttachmentSourceQuery
 }) =>
   renderToStaticMarkup(
     <CapturedSourcesProvider
-      attachments={[attachmentOf(args.source ?? './shot.png')]}
+      attachments={[attachmentOf(args.source ?? './shot.png', args.mediaType)]}
       views={[{ id: 'a', name: 'shot.png', ...(args.view ?? {}) }]}
       {...(args.query === undefined ? {} : { query: args.query })}
     >
@@ -62,6 +64,19 @@ describe('captured transcript sources', () => {
     const html = renderImage({ path: './shot.png', view: READY })
 
     expect(html).toContain('src="https://blob.example/shot.png"')
+  })
+
+  it('plays a captured video from its stored url', () => {
+    const html = renderImage({
+      path: './demo.mp4',
+      source: './demo.mp4',
+      mediaType: 'video/mp4',
+      view: { href: 'https://blob.example/demo.mp4' },
+    })
+
+    expect(html).toContain('<video')
+    expect(html).toContain('src="https://blob.example/demo.mp4"')
+    expect(html).not.toContain('<img')
   })
 
   it('renders a captured file link by its source identity', () => {

@@ -21,6 +21,8 @@ const known: readonly { path: string; type: string }[] = [
   { path: 'font.ttf', type: 'font/ttf' },
   { path: 'font.otf', type: 'font/otf' },
   { path: 'clip.mp4', type: 'video/mp4' },
+  { path: 'clip.mov', type: 'video/quicktime' },
+  { path: 'clip.m4v', type: 'video/x-m4v' },
   { path: 'clip.webm', type: 'video/webm' },
   { path: 'track.mp3', type: 'audio/mpeg' },
   { path: 'track.wav', type: 'audio/wav' },

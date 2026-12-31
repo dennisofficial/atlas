@@ -19,6 +19,8 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
   otf: 'font/otf',
   mp4: 'video/mp4',
   webm: 'video/webm',
+  mov: 'video/quicktime',
+  m4v: 'video/x-m4v',
   mp3: 'audio/mpeg',
   wav: 'audio/wav',
   pdf: 'application/pdf',
