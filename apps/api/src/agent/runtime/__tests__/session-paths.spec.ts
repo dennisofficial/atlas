@@ -156,7 +156,7 @@ describe('the description the prompt carries', () => {
   })
 
   it('names the same scratch directory the sandbox provides', () => {
-    const description = bashDescription({ defaultTimeoutMs: 120_000, maximumTimeoutMs: 600_000 })
+    const description = bashDescription({ backgroundAfterMs: 60_000 })
     expect(description).toContain(`$${ATLAS_SESSION_DIR_ENV}/scratch`)
   })
 })

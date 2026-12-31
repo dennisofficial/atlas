@@ -36,7 +36,7 @@ A shell lives in the pod. When the pod stops or goes to sleep, its shells stop w
 
 ## Your shell is not the agent's shell
 
-The agent runs its own commands. A long-running command becomes a **background shell** that keeps going after the tool call returns, and the agent reads its output later. Those shells are not your tabs.
+The agent runs its own commands. A command that runs longer than a minute becomes a **background shell**: it keeps going, the agent is free to do other work, and the result reaches the agent when the command ends. Those shells are not your tabs.
 
 Find the agent's background shells in the Details pane under **Background**. Each row opens that shell's output. This matters when you want to know what is still running in the pod before you stop it, or what is holding a port. In the terminal client, `/shells` opens the same list.
 

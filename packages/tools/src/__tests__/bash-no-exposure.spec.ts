@@ -36,7 +36,7 @@ describe('bash no longer publishes ports', () => {
   }, 30_000)
 
   it('sends servers to services and keeps background for finite jobs', () => {
-    const text = bashDescription({ defaultTimeoutMs: 1, maximumTimeoutMs: 2 })
+    const text = bashDescription({ backgroundAfterMs: 1 })
 
     expect(text).toContain('finite jobs')
     expect(text).toContain('`service` action `start`')
