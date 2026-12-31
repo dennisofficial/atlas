@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import { ToolSearchTool } from '@dltech/atlas-agent'
-import { EToolEffect, type ToolDefinition } from '@dltech/atlas-core'
-import { runsInParallel } from '@dltech/atlas-tool-view'
+import { EToolEffect, runsInParallel, type ToolDefinition } from '@dltech/atlas-core'
 import { BashTool } from '@dltech/atlas-tools/bash'
 import { EditTool } from '@dltech/atlas-tools/edit'
 import { GlobTool } from '@dltech/atlas-tools/glob'

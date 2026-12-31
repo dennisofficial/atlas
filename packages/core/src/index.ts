@@ -248,6 +248,7 @@ export * from './prompt/compiled'
 
 export * from './policy/before-tool'
 export * from './policy/concurrency'
+export * from './policy/parallel-tools'
 export * from './policy/service-shape'
 export * from './policy/outside-project'
 export * from './policy/foreign-checkout'

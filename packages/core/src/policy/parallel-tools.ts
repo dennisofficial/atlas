@@ -1,4 +1,5 @@
-import { PLAN_TOOL_NAME, TOOL_SEARCH_NAME } from '@dltech/atlas-core'
+import { PLAN_TOOL_NAME } from '../plan/plan'
+import { TOOL_SEARCH_NAME } from '../tools/deferred'
 
 const PARALLEL_TOOLS: ReadonlySet<string> = new Set([
   'read',

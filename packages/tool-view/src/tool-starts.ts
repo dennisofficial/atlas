@@ -1,6 +1,4 @@
-import type { CallId, Event } from '@dltech/atlas-core'
-
-import { runsInParallel } from './parallel-tools'
+import { runsInParallel, type CallId, type Event } from '@dltech/atlas-core'
 
 export type CallStarts = {
   startedAt: ReadonlyMap<CallId, string>
