@@ -117,11 +117,13 @@ export const ModelSelect = ({
   models,
   selection,
   pinnedRef,
+  fallbackLabel,
   onSelect,
 }: {
   models: readonly IModelOption[]
   selection: IModelSelection | null
   pinnedRef?: string | null | undefined
+  fallbackLabel?: string | undefined
   onSelect: (selection: IModelSelection) => void
 }) => {
   const handleOpen = () => presentModelSheet({ models, selection, onSelect })
@@ -131,6 +133,7 @@ export const ModelSelect = ({
       models={models}
       selection={selection}
       pinnedRef={pinnedRef}
+      fallbackLabel={fallbackLabel}
       onPress={handleOpen}
     />
   )

@@ -3,6 +3,7 @@ import type { KeyEvent } from '@opentui/core'
 import type { StreamSessionRow } from '@dltech/atlas-protocol'
 
 import type { SessionClient } from './session-client'
+import type { AgentModelTarget } from './use-agent-model'
 import type { SettingDefinition, SettingValue, SettingsResolution } from '@dltech/atlas-core'
 
 export type ChatSpeechSettings = {
@@ -25,6 +26,7 @@ export type ChatScreenHostProps = {
   onQuit: () => void
   onKeys: (handler: (key: KeyEvent) => boolean) => void
   choosingModel: boolean
+  onViewedAgent: (target: AgentModelTarget | null) => void
   clientVersion: string
   teammates: readonly StreamSessionRow[]
   row: StreamSessionRow | undefined

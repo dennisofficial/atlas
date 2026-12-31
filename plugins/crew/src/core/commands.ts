@@ -1,4 +1,5 @@
 import { defineCommand, ECommandGroup, ECommandRunsIn, type TextArgs } from '@dltech/atlas-commands'
+import { EEffort, parseRef } from '@dltech/atlas-core'
 import { z } from 'zod'
 
 export enum EAgentAction {
@@ -57,4 +58,27 @@ export const agent = defineCommand({
   },
 })
 
-export const agentCommands = [agent]
+export const REFUSAL_MODEL_REF = 'Name the model as "<provider>/<model>"'
+
+export const agentModelSetArgs = z.strictObject({
+  agentId: z.string().min(1),
+  model: z.string().refine((ref) => parseRef(ref) !== undefined, REFUSAL_MODEL_REF),
+  effort: z.enum(EEffort),
+  fast: z.boolean().optional(),
+})
+
+export type AgentModelSetArgs = z.infer<typeof agentModelSetArgs>
+
+export const agentModelSet = defineCommand({
+  spec: {
+    name: 'agent-model-set',
+    summary: 'Run a sub-agent on another model, effort or fast mode',
+    group: ECommandGroup.Session,
+    args: agentModelSetArgs,
+    runsIn: ECommandRunsIn.Host,
+    listed: false,
+    atStepBoundary: true,
+  },
+})
+
+export const agentCommands = [agent, agentModelSet]

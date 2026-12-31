@@ -20,24 +20,24 @@ import {
 
 export const ComposerControls = ({
   attach,
-  sending,
-  canSend,
+  sending = false,
+  canSend = false,
   onStop,
   onSend,
   trailing,
-  trailingPressable,
+  trailingPressable = true,
   children,
   dictation,
 }: {
-  attach:
+  attach?:
     | { open: boolean; onPick: (source: EAttachSource) => void; onToggle: () => void }
     | undefined
-  sending: boolean
-  canSend: boolean
-  onStop: (() => void) | undefined
-  onSend: () => void
+  sending?: boolean
+  canSend?: boolean
+  onStop?: (() => void) | undefined
+  onSend?: (() => void) | undefined
   trailing?: ReactNode
-  trailingPressable: boolean
+  trailingPressable?: boolean
   children?: ReactNode
   dictation?: IComposerDictation | undefined
 }) => {
@@ -59,15 +59,17 @@ export const ComposerControls = ({
         {children}
       </ScrollView>
     )
-  const sendButton = (
-    <SendButton
-      action={onStop === undefined ? ESendAction.Send : ESendAction.Stop}
-      disabled={onStop === undefined && !canSend}
-      loading={onStop === undefined && sending}
-      besidePressable={trailingPressable}
-      onPress={onStop ?? onSend}
-    />
-  )
+  const press = onStop ?? onSend
+  const sendButton =
+    press === undefined ? null : (
+      <SendButton
+        action={onStop === undefined ? ESendAction.Send : ESendAction.Stop}
+        disabled={onStop === undefined && !canSend}
+        loading={onStop === undefined && sending}
+        besidePressable={trailingPressable}
+        onPress={press}
+      />
+    )
 
   if (dictation === undefined) {
     return (

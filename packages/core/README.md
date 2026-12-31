@@ -198,6 +198,11 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `shellName(shell)`, `quotedShellName(shell)`, `shellLabel(shell)`: the name that a shell or a service shows, from its description or else its command. `fallbackShellName(command)`: the first 80 characters of the command. `withFallbackShellName(schema)`: a schema that fills a missing description from the command.
 - `programNameOf(command)`: the program that a shell command runs, such as `bun test` or `git commit`, and `other` when the command names no program.
 
+### Read the model of a sub-agent
+
+- `AgentModel`, `agentModelSchema`: the `ref`, `label`, `effort` and `fast` that `agent-spawned` and `agent-model-set` record. Older logs lack `effort` and `fast`.
+- `agentModelOf({choice, label})` builds it, `agentChoiceOf(model)` reads the `ModelChoice` back (`undefined` without an effort), and `agentModelSetOf({events, agentId})` gives the latest one of a log. `sameModelChoice(left, right)` compares two choices.
+
 ### Read a diff
 
 - `FileChangeCounter.add(patch)` returns whether the totals changed. `totals()` returns a snapshot of distinct paths and cumulative added and removed lines, or `null` before the first file. `agent-files-changed` carries the running totals for one sub-agent without taking a turn.

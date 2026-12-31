@@ -1,4 +1,4 @@
-import type { Attachment, EAgentStatus, EResumeOutcome } from '@dltech/atlas-core'
+import type { Attachment, EAgentStatus, EResumeOutcome, ModelChoice } from '@dltech/atlas-core'
 
 import type { WorktreeEntryInfo } from './worktrees'
 
@@ -36,6 +36,7 @@ export type PodCrew = {
   }): Promise<SubagentSaid | undefined>
   stop(args: { agentId: string }): Promise<SubagentSnapshot>
   resume(args: { agentId: string }): Promise<EResumeOutcome>
+  setModel(args: { agentId: string; choice: ModelChoice }): Promise<boolean>
   list(): readonly SubagentSnapshot[]
   report(args: {
     text: string

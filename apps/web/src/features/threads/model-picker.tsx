@@ -25,6 +25,7 @@ export function ModelPickerControls({
   onOpenChange,
   follow,
   effortReadOnly = false,
+  effortKnown = true,
   effortNote,
   showEffortLabel = false,
   placeholder = 'Default',
@@ -38,6 +39,7 @@ export function ModelPickerControls({
   onOpenChange?: ((open: boolean) => void) | undefined
   follow?: PickerFollow | undefined
   effortReadOnly?: boolean
+  effortKnown?: boolean
   effortNote?: string | undefined
   showEffortLabel?: boolean
   placeholder?: string | undefined
@@ -61,7 +63,7 @@ export function ModelPickerControls({
       {...(open === undefined ? {} : { open })}
       {...(onOpenChange === undefined ? {} : { onOpenChange })}
       onValueChange={handleValueChange}
-      effort={selection.effort}
+      {...(effortKnown ? { effort: selection.effort } : {})}
       {...(effortReadOnly ? {} : { onEffortChange: handleEffortChange })}
       {...(effortNote === undefined ? {} : { effortNote })}
       showEffortLabel={showEffortLabel}

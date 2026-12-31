@@ -1,4 +1,5 @@
 import {
+  type AgentModel,
   EAgentStatus,
   recordsLifecycle,
   type Event,
@@ -33,7 +34,7 @@ export type SpawnItem = {
   files?: FilesChanged
   result?: string
   errorText?: string
-  model?: { ref: string; label: string }
+  model?: AgentModel
   spans?: readonly WorkSpan[]
 }
 
@@ -43,6 +44,7 @@ type History = {
   lastReported: Map<string, EventOfType<'agent-reported'>>
   lastRestartSeq: Map<string, number>
   files: Map<string, FilesChanged>
+  models: Map<string, AgentModel>
   spans: Map<string, WorkSpan[]>
 }
 
@@ -55,6 +57,7 @@ type AgentEvent = Extract<
       | 'agent-ended'
       | 'agent-reported'
       | 'agent-files-changed'
+      | 'agent-model-set'
   }
 >
 
@@ -63,6 +66,7 @@ const isAgentEvent = (event: Event): event is AgentEvent =>
   event.type === 'agent-restarted' ||
   event.type === 'agent-ended' ||
   event.type === 'agent-files-changed' ||
+  event.type === 'agent-model-set' ||
   event.type === 'agent-reported'
 
 function historyOf(events: readonly AgentEvent[]): History {
@@ -72,6 +76,7 @@ function historyOf(events: readonly AgentEvent[]): History {
     lastReported: new Map(),
     lastRestartSeq: new Map(),
     files: new Map(),
+    models: new Map(),
     spans: new Map(),
   }
   for (const event of events) {
@@ -81,6 +86,7 @@ function historyOf(events: readonly AgentEvent[]): History {
       history.spans.set(event.agentId, [{ startedAt: event.at }])
     }
     trackSpan({ spans: history.spans, event })
+    if (event.type === 'agent-model-set') history.models.set(event.agentId, event.model)
     if (event.type === 'agent-files-changed') history.files.set(event.agentId, event.filesChanged)
     if (event.type === 'agent-ended') {
       history.lastEnded.set(event.agentId, event)
@@ -121,6 +127,7 @@ function spawnItemOf(args: { spawn: EventOfType<'agent-spawned'>; history: Histo
   const ended = currentEnding({ history, agentId: spawn.agentId })
   const files = ended === undefined ? history.files.get(spawn.agentId) : ended.filesChanged
   const status = ended?.status ?? EAgentStatus.Running
+  const model = history.models.get(spawn.agentId) ?? spawn.model
   const failed = status === EAgentStatus.Failed
   const reported = proseOf(history.lastReported.get(spawn.agentId)?.prose)
   const result = ended === undefined ? reported : (proseOf(ended.prose) ?? reported)
@@ -136,7 +143,7 @@ function spawnItemOf(args: { spawn: EventOfType<'agent-spawned'>; history: Histo
     status,
     at: spawn.at,
     ...(spawn.group === undefined ? {} : { group: spawn.group }),
-    ...(spawn.model === undefined ? {} : { model: spawn.model }),
+    ...(model === undefined ? {} : { model }),
     ...(ended === undefined ? {} : { endedAt: ended.at }),
     ...(files === undefined ? {} : { files }),
     ...(result === undefined || failed ? {} : { result }),

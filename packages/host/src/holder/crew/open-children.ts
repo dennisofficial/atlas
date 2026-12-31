@@ -1,10 +1,12 @@
 import {
+  agentModelSetOf,
   answeredCallIdsOf,
   openChildOf,
   settledStatusOf,
   spawnedChildrenOf,
   type ChildSettlement,
   agentRoster,
+  type AgentModel,
   crewChildrenOf,
   EAgentStatus,
   INBOX_KIND_EVENT,
@@ -39,9 +41,28 @@ export type OpenChild = {
   spawnedAt: string
   worktree: WorktreeEntryInfo | undefined
   callId?: string | undefined
+  model?: AgentModel | undefined
   settled?: ChildSettlement | undefined
   keepIdle?: boolean | undefined
 }
+
+export const recordedChildOf = (child: OpenChild) => ({
+  agentId: child.agentId,
+  agentType: child.agentType,
+  intent: child.intent,
+  spawnedAt: child.spawnedAt,
+  ...(child.group === undefined ? {} : { group: child.group }),
+  ...(child.worktree === undefined ? {} : { worktree: child.worktree }),
+  ...(child.model === undefined ? {} : { model: child.model }),
+})
+
+const spawnedOf = (args: {
+  events: readonly Event[]
+  spawn: EventOfType<'agent-spawned'>
+}): OpenChild => ({
+  ...openChildOf(args.spawn),
+  model: agentModelSetOf({ events: args.events, agentId: args.spawn.agentId }),
+})
 
 const waitsOnItsCallOf = (args: { child: OpenChild; answered: ReadonlySet<string> }): boolean =>
   args.child.settled === undefined &&
@@ -51,7 +72,7 @@ const waitsOnItsCallOf = (args: { child: OpenChild; answered: ReadonlySet<string
 export const openChildrenOf = (events: readonly Event[]): readonly OpenChild[] => {
   const answered = answeredCallIdsOf(events)
   return unendedSpawns(events)
-    .map(openChildOf)
+    .map((spawn) => spawnedOf({ events, spawn }))
     .filter((child) => !waitsOnItsCallOf({ child, answered }))
 }
 
@@ -72,7 +93,11 @@ export const settledChildOf = (args: {
     (candidate) => candidate.agentId === args.agentId && candidate.endedAt !== undefined,
   )
   if (spawn === undefined || agent?.endedAt === undefined) return undefined
-  return { ...openChildOf(spawn), status: agent.status, endedAt: agent.endedAt }
+  return {
+    ...spawnedOf({ events: args.events, spawn }),
+    status: agent.status,
+    endedAt: agent.endedAt,
+  }
 }
 
 const pendingSettlementsOf = async (args: {

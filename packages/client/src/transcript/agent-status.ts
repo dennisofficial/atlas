@@ -1,4 +1,4 @@
-import { agentFailureOf, type RecordEvent } from '@dltech/atlas-core'
+import { agentFailureOf, type AgentModel, type RecordEvent } from '@dltech/atlas-core'
 
 export type AgentState = {
   agentId: string
@@ -6,6 +6,7 @@ export type AgentState = {
   intent: string
   running: boolean
   failure: string | undefined
+  model?: AgentModel | undefined
 }
 
 export const agentsOf = (args: {
@@ -14,13 +15,20 @@ export const agentsOf = (args: {
   const agents = new Map<string, AgentState>()
 
   for (const event of args.events) {
+    if (event.type === 'agent-model-set') {
+      const known = agents.get(event.agentId)
+      if (known !== undefined) agents.set(event.agentId, { ...known, model: event.model })
+      continue
+    }
     if (event.type === 'agent-spawned' || event.type === 'agent-restarted') {
+      const model = event.type === 'agent-spawned' ? event.model : agents.get(event.agentId)?.model
       agents.set(event.agentId, {
         agentId: event.agentId,
         agentType: event.agentType,
         intent: event.intent,
         running: true,
         failure: undefined,
+        ...(model === undefined ? {} : { model }),
       })
       continue
     }
@@ -32,6 +40,7 @@ export const agentsOf = (args: {
       intent: known?.intent ?? event.intent,
       running: false,
       failure: agentFailureOf({ status: event.status, failureCause: event.failureCause }),
+      ...(known?.model === undefined ? {} : { model: known.model }),
     })
   }
 

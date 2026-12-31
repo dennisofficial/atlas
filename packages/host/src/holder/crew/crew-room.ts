@@ -9,17 +9,18 @@ import {
   type Attachment,
   type CrewRoomMember,
   type EventDraft,
+  type ModelChoice,
   type RotationPendingAgent,
   type ThreadId,
 } from '@dltech/atlas-core'
 import type { PodCrew, SubagentSaid, SubagentSnapshot } from '@dltech/atlas-plugin-sdk'
 
-import { ChildRun, type ChildRunArgs } from './child-run'
+import { ChildRun, type AdoptedChildArgs, type ChildRunArgs } from './child-run'
 import type { CrewSender } from './child-message'
 import { CHILD_READ_CONCURRENCY } from './child-reads'
 import { endingKeyOf, postNotice, threadLastSeq } from './child-reports'
 import { CrewSpawn, type CrewRoomArgs, type SpawnArgs } from './crew-spawn'
-import { settledChildOf, type OpenChild } from './open-children'
+import { recordedChildOf, settledChildOf, type OpenChild } from './open-children'
 import { pooledMap } from './pooled-map'
 
 export type { CrewRoomArgs } from './crew-spawn'
@@ -90,15 +91,7 @@ export class CrewRoom {
 
   private async openAdopted(child: OpenChild): Promise<ChildRun | undefined> {
     const adopted = await ChildRun.adopt({
-      ...this.childArgs(),
-      agentType: child.agentType,
-      intent: child.intent,
-      agentId: child.agentId,
-      spawnedAt: child.spawnedAt,
-      groupHold: (draft) => this.holdOf(draft),
-      postHold: (post) => this.postInOrder(post),
-      ...(child.group === undefined ? {} : { group: child.group }),
-      ...(child.worktree === undefined ? {} : { worktree: child.worktree }),
+      ...this.adoptedArgsOf(child),
       ...(child.settled === undefined ? {} : { settled: child.settled }),
     })
     if (!adopted.ok) {
@@ -147,6 +140,12 @@ export class CrewRoom {
     return true
   }
 
+  async setModel(args: { agentId: string; choice: ModelChoice }): Promise<boolean> {
+    const run = await this.runOrUndefined(args.agentId)
+    await run?.setModel(args.choice)
+    return run !== undefined
+  }
+
   async stop(args: { agentId: string }): Promise<SubagentSnapshot> {
     return await this.find(args.agentId).stop(EKilledBy.Model)
   }
@@ -191,6 +190,7 @@ export class CrewRoom {
       say: (args) => this.say(args),
       stop: (args) => this.stop(args),
       resume: (args) => this.resume(args),
+      setModel: (args) => this.setModel(args),
       list: () => this.list(),
       report: async () => {
         throw new Error(
@@ -238,6 +238,15 @@ export class CrewRoom {
     return { ...this.args, saySibling: (said) => this.say(said) }
   }
 
+  private adoptedArgsOf(child: OpenChild): AdoptedChildArgs {
+    return {
+      ...this.childArgs(),
+      ...recordedChildOf(child),
+      groupHold: (draft) => this.holdOf(draft),
+      postHold: (post) => this.postInOrder(post),
+    }
+  }
+
   private async runOrUndefined(agentId: string): Promise<ChildRun | undefined> {
     const live = this.runs.get(agentId as ThreadId)
     if (live !== undefined) return live
@@ -255,16 +264,8 @@ export class CrewRoom {
     })
     if (settled === undefined) throw new UnknownChild(`no sub-agent ${agentId} in this session`)
     const adopted = await ChildRun.adopt({
-      ...this.childArgs(),
-      agentType: settled.agentType,
-      intent: settled.intent,
-      agentId,
-      spawnedAt: settled.spawnedAt,
-      groupHold: (draft) => this.holdOf(draft),
-      postHold: (post) => this.postInOrder(post),
-      ...(settled.group === undefined ? {} : { group: settled.group }),
+      ...this.adoptedArgsOf(settled),
       settled: { status: settled.status, endedAt: settled.endedAt },
-      ...(settled.worktree === undefined ? {} : { worktree: settled.worktree }),
     })
     if (adopted.ok) {
       this.runs.set(adopted.run.agentId, adopted.run)

@@ -11,7 +11,14 @@ import {
   resumePendingOf,
 } from '@dltech/atlas-client/session'
 import { agentOf, podStartFactsOf } from '@dltech/atlas-client/transcript'
-import { EAgentStatus, agentFailureOf, resumableOf, resumePointOf } from '@dltech/atlas-core'
+import {
+  EAgentStatus,
+  agentFailureOf,
+  resumableOf,
+  resumePointOf,
+  type AgentModel,
+} from '@dltech/atlas-core'
+import { contextOfView } from '@dltech/atlas-session-details'
 import { Alert, AlertDescription, AlertTitle } from '@dltech/atlas-ui/components/alert'
 import { Button } from '@dltech/atlas-ui/components/button'
 
@@ -33,6 +40,7 @@ import { sessionStateLineOf } from '../data/session-state'
 import { useSessionTranscript } from '../data/use-session-transcript'
 import { useDiagramRepairedTranscript } from '../data/use-session-diagram-transcript'
 import { useSessionPaneValue } from '../panel/pane-value'
+import { AgentComposer } from './agent-composer'
 import { EAgentPanelState, agentPanelStateOf } from './agent-panel-state'
 import { useAgentStream } from './use-agent-stream'
 
@@ -42,6 +50,7 @@ type AgentIdentity = {
   status: string | undefined
   working: boolean
   failure: string | undefined
+  model?: AgentModel | undefined
 }
 
 type BackLabel = { text: string; aria: string }
@@ -124,6 +133,7 @@ function useMainAgentIdentity(agentId: string): AgentIdentity {
       row === undefined
         ? undefined
         : agentFailureOf({ status: row.status, failureCause: row.failureCause }),
+    model: row?.model,
   }
 }
 
@@ -140,6 +150,7 @@ function useNestedAgentIdentity(args: { agentId: string; parentAgentId: string }
     status: agent?.running === true ? crewStatusLabelOf(EAgentStatus.Running) : undefined,
     working: agent?.running ?? false,
     failure: agent?.failure,
+    model: agent?.model,
   }
 }
 
@@ -230,6 +241,14 @@ function AgentPanelBody({
           </ThreadPanelProvider>
         ) : null}
       </div>
+      {readOnly || state !== EAgentPanelState.Ready ? null : (
+        <AgentComposer
+          sessionId={sessionId}
+          agentId={agentId}
+          model={identity.model}
+          context={snapshot.view === undefined ? null : contextOfView(snapshot.view)}
+        />
+      )}
     </div>
   )
 }

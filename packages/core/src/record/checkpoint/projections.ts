@@ -106,6 +106,7 @@ export const crewChildrenOf = (state: HostState): readonly CrewChild[] =>
     spawnedAt: child.spawn.spawnedAt,
     worktree: child.spawn.worktree,
     ...(child.spawn.callId === undefined ? {} : { callId: child.spawn.callId }),
+    ...(child.spawn.model === undefined ? {} : { model: child.spawn.model }),
     ...(child.ending === undefined || child.lifecycleSeq > child.ending.seq
       ? {}
       : { settled: { status: child.ending.status, endedAt: child.ending.endedAt } }),

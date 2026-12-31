@@ -1,9 +1,9 @@
 import type { ApiClient } from '@dltech/atlas-api-router'
-import { useState } from 'react'
 
 import { type IModelOption, type IModelSelection } from '../../composer/model-options'
 import { useModels } from '../../composer/use-models'
 import { choiceOfSessionRows, modelSetArgsOf, selectionOfSessionRows } from './session-commands'
+import { useOptimisticModelPick } from './use-optimistic-model-pick'
 import { useSessionRows } from './use-session-rows'
 
 export type SessionModelChoice = {
@@ -19,29 +19,24 @@ export const useSessionModelChoice = (args: {
 }): SessionModelChoice => {
   const { models } = useModels()
   const rows = useSessionRows()
-  const [chosen, setChosen] = useState<IModelSelection | undefined>(undefined)
-  const pinnedRef = choiceOfSessionRows(rows ?? [], args.sessionId)?.ref ?? null
-
-  const handleSelect = async (selection: IModelSelection): Promise<boolean> => {
-    setChosen(selection)
-    if (args.api === undefined) return false
-    try {
-      await args.api.sessions.command.mutate({
-        sessionId: args.sessionId,
-        name: 'model-set',
-        args: modelSetArgsOf(selection),
-      })
-      return true
-    } catch {
-      setChosen(undefined)
-      return false
-    }
-  }
+  const { api, sessionId } = args
+  const pick = useOptimisticModelPick({
+    send:
+      api === undefined
+        ? undefined
+        : (selection) =>
+            api.sessions.command.mutate({
+              sessionId,
+              name: 'model-set',
+              args: modelSetArgsOf(selection),
+            }),
+  })
+  const pinnedRef = choiceOfSessionRows(rows ?? [], sessionId)?.ref ?? null
 
   return {
     models,
-    selection: chosen ?? selectionOfSessionRows({ models, rows, sessionId: args.sessionId }),
+    selection: pick.chosen ?? selectionOfSessionRows({ models, rows, sessionId }),
     pinnedRef,
-    onSelect: handleSelect,
+    onSelect: pick.onSelect,
   }
 }

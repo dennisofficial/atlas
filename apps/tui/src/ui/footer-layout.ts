@@ -14,6 +14,7 @@ export type FooterContext = {
   percent: number | null
   tone: EContextTone
   tokensUsed?: number
+  canRotate?: boolean
 }
 
 export const UNMEASURED_READING = '—'
@@ -50,8 +51,9 @@ export function readouts(context: FooterContext): readonly FooterReadout[] {
   const head = used === null ? percent : `${used} ${percent}`
 
   if (isContextWarning(context.tone)) {
+    const rotate = { full: false, text: `context ${head} — ${ROTATE_COMMAND} to rotate` }
     return [
-      { full: false, text: `context ${head} — ${ROTATE_COMMAND} to rotate` },
+      ...(context.canRotate === false ? [] : [rotate]),
       { full: false, text: `context ${head}` },
       { full: false, text: head },
       { full: false, text: percent },

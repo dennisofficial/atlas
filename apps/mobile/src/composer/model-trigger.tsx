@@ -9,15 +9,17 @@ export const ModelTrigger = ({
   models,
   selection,
   pinnedRef,
+  fallbackLabel,
   onPress,
 }: {
   models: readonly IModelOption[]
   selection: IModelSelection | null
   pinnedRef?: string | null | undefined
+  fallbackLabel?: string | undefined
   onPress: () => void
 }) => {
   const theme = useTheme()
-  const label = modelTriggerLabelOf({ models, selection, ref: pinnedRef })
+  const label = modelTriggerLabelOf({ models, selection, ref: pinnedRef, fallbackLabel })
 
   return (
     <Pressable

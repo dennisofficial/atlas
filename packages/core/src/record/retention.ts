@@ -38,6 +38,7 @@ export const EVENT_RETENTION = {
   'agent-restarted': ERetention.All,
   'agent-ended': ERetention.All,
   'agent-reported': ERetention.All,
+  'agent-model-set': ERetention.All,
   'agent-files-changed': ERetention.Latest,
   'input-withdrawn': ERetention.All,
   'model-waiting': ERetention.All,

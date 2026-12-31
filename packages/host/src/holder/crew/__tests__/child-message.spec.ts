@@ -79,6 +79,7 @@ describe('a message from one sub-agent to a sibling', () => {
       resume: async () => {
         throw new Error('this rig resumes nothing')
       },
+      setModel: async () => false,
       list: () => [],
       report: async () => {
         throw new Error('a sibling reply is not a report')

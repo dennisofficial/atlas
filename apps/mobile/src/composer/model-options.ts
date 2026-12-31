@@ -210,14 +210,17 @@ export const modelTriggerLabelOf = ({
   models,
   selection,
   ref,
+  fallbackLabel,
 }: {
   models: readonly IModelOption[]
   selection: IModelSelection | null
   ref?: string | null | undefined
+  fallbackLabel?: string | undefined
 }): string =>
   models.find((model) => model.id === selection?.model.id)?.label ??
   selection?.model.label ??
   shippedLabelOf(ref) ??
+  fallbackLabel ??
   NO_MODEL_LABEL
 
 export const effortChoicesOf = (selection: IModelSelection | null): string[] =>

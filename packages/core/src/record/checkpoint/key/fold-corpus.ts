@@ -55,6 +55,7 @@ const PREFIX_BY_TYPE: Readonly<Record<string, Bodies>> = {
   'agent-ended': SPAWNED,
   'agent-restarted': SPAWNED,
   'agent-reported': SPAWNED,
+  'agent-model-set': SPAWNED,
   'background-shell-ended': SHELL_OPEN,
   'background-shell-awaiting-input': SHELL_OPEN,
   'background-shell-matched': SHELL_OPEN,

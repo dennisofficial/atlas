@@ -62,6 +62,10 @@ export const fakeCrew = (args: { queued?: boolean; held?: readonly SubagentSnaps
       calls.push({ method: 'resume', args: resumeArgs })
       return EResumeOutcome.Resumed
     },
+    setModel: async (modelArgs) => {
+      calls.push({ method: 'setModel', args: modelArgs })
+      return true
+    },
     list: () => args.held ?? [],
     report: async (reportArgs) => {
       calls.push({ method: 'report', args: reportArgs })

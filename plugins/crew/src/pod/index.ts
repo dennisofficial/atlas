@@ -1,7 +1,7 @@
 import { EMPTY_POD, type PodSlot } from '@dltech/atlas-plugin-sdk'
 
-import { agent } from '../core/commands'
-import { agentHandlerOf } from './commands'
+import { agent, agentModelSet } from '../core/commands'
+import { agentHandlerOf, agentModelSetHandlerOf } from './commands'
 import { EnterWorktreeTool } from './enter-worktree'
 import { ExitWorktreeTool } from './exit-worktree'
 import { CrewFragment } from './fragment'
@@ -36,7 +36,11 @@ export const CREW_CHILD_DENIED = ['agent_spawn', 'agent_stop', 'agent_list'] as 
 export const crewPod: PodSlot = {
   ...EMPTY_POD,
   childDeny: CREW_CHILD_DENIED,
-  commands: (ctx) => new Map([[agent.inboxKind, agentHandlerOf(ctx)]]),
+  commands: (ctx) =>
+    new Map([
+      [agent.inboxKind, agentHandlerOf(ctx)],
+      [agentModelSet.inboxKind, agentModelSetHandlerOf(ctx)],
+    ]),
   tools: (ctx) => [
     new AgentSpawnTool(ctx),
     new AgentStopTool(ctx),

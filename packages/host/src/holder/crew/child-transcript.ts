@@ -4,13 +4,15 @@ import {
   EAgentStatus,
   EKilledBy,
   EModelFallbackReason,
+  agentModelOf,
+  type AgentModel,
   type Attachment,
   type EventDraft,
+  type ModelChoice,
   type ModelRef,
   type RecordBody,
   type RunFailure,
   type ThreadId,
-  refKey,
 } from '@dltech/atlas-core'
 import type { WorktreeEntryInfo } from '@dltech/atlas-plugin-sdk'
 
@@ -78,10 +80,7 @@ export class ChildTranscript {
         mode: EAgentStart.Fresh,
         ...(this.args.group === undefined ? {} : { group: this.args.group }),
         ...(args.callId === undefined ? {} : { callId: args.callId }),
-        model: {
-          ref: refKey(this.args.model.ref),
-          label: this.args.runtime.modelLabelOf(this.args.model.ref),
-        },
+        model: this.labelled(this.args.model),
         ...(args.worktree === undefined ? {} : { worktree: worktreeDraftOf(args.worktree) }),
       },
       ...this.unavailableDrafts(),
@@ -112,6 +111,16 @@ export class ChildTranscript {
         via: args.via,
       },
     ])
+  }
+
+  async modelSet(choice: ModelChoice): Promise<void> {
+    await this.append([
+      { type: 'agent-model-set', agentId: this.args.agentId, model: this.labelled(choice) },
+    ])
+  }
+
+  private labelled(choice: ModelChoice): AgentModel {
+    return agentModelOf({ choice, label: this.args.runtime.modelLabelOf(choice.ref) })
   }
 
   async fellBack(args: { from: ModelRef; to: ModelRef }): Promise<void> {

@@ -7,8 +7,10 @@ import { NoticeStack } from '../ui/components/notice-stack'
 import { Spans } from '../ui/components/spans'
 import { Transcript } from '../ui/components/transcript'
 import { theme } from '../ui/theme'
+import { AgentFooter } from './agent-footer'
 import type { SessionClient } from './session-client'
 import { eventTypes } from './registered-plugins'
+import type { AgentModelReading } from './use-agent-model'
 import { useSessionTranscript } from './use-session-transcript'
 
 export function AgentTranscriptScreen(props: {
@@ -16,6 +18,7 @@ export function AgentTranscriptScreen(props: {
   sessionId: string
   agentId: string
   name: string
+  model: AgentModelReading | null
   width: number
   cwd: string
   now: () => number
@@ -82,6 +85,7 @@ export function AgentTranscriptScreen(props: {
         {...(props.onOpenAgent === undefined ? {} : { onOpenAgent: props.onOpenAgent })}
       />
       <NoticeStack width={props.width} />
+      <AgentFooter view={transcript.view} model={props.model} width={props.width} />
     </box>
   )
 }

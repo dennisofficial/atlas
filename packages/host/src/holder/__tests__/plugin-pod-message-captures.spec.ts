@@ -44,6 +44,7 @@ const crew: PodCrew = {
   resume: async () => {
     throw new Error('this rig resumes nothing')
   },
+  setModel: async () => false,
   list: () => [],
   report: async () => {
     throw new Error('this rig reports nothing')

@@ -1,9 +1,10 @@
-import { EAgentStatus, isTeammateType } from '@dltech/atlas-core'
+import { EAgentStatus, isTeammateType, parseRef } from '@dltech/atlas-core'
 import { crewActivityOf, subagentStateLabel } from '@dltech/atlas-client/crew'
 import type { CrewMember } from '@dltech/atlas-core'
 import type { CrewRow } from '@dltech/atlas-plugin-crew/client'
 
 import { truncateCells } from '../ui/components/sidebar/cells'
+import { modelLabel } from '../ui/model-label'
 import { oneLineOf, TITLE_CELLS } from '../store/sidebar-text'
 import type { SidebarSubagent } from '../store/subagent-row'
 import type { EShellStatus } from '@dltech/atlas-core'
@@ -41,7 +42,10 @@ export const crewSidebarRowsOf = (args: {
       }),
       agentType: row.agentType,
       state: subagentStateLabel({ subagent: readout, now: args.now, truncate: truncateCells }),
-      model: null,
+      model:
+        row.model === undefined
+          ? null
+          : modelLabel(parseRef(row.model.ref)?.modelId ?? row.model.ref),
       selected: row.agentId === args.viewing,
       activity: crewActivityOf({
         id: row.agentId,

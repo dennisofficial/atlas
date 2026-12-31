@@ -1,4 +1,10 @@
-import { EAgentStatus, type Event, type PluginViewFold, type RecordEvent } from '@dltech/atlas-core'
+import {
+  agentModelSchema,
+  EAgentStatus,
+  type Event,
+  type PluginViewFold,
+  type RecordEvent,
+} from '@dltech/atlas-core'
 import { z } from 'zod'
 
 export const CREW_VIEW = 'crew'
@@ -15,6 +21,7 @@ export const crewRowSchema = z.object({
   prose: z.string().optional(),
   failureCause: z.string().optional(),
   worktree: z.object({ path: z.string(), branch: z.string() }).optional(),
+  model: agentModelSchema.optional(),
 })
 
 export const crewViewSchema = z.array(crewRowSchema).readonly()
@@ -41,7 +48,12 @@ export const foldCrew = (state: CrewViewState, event: Event | RecordEvent): Crew
       toolCalls: 0,
       startedAt: event.at,
       ...(event.worktree === undefined ? {} : { worktree: event.worktree }),
+      ...(event.model === undefined ? {} : { model: event.model }),
     })
+  }
+  if (event.type === 'agent-model-set') {
+    const existing = rowFor(state, event.agentId)
+    return existing === undefined ? state : upsert(state, { ...existing, model: event.model })
   }
   if (event.type === 'agent-restarted') {
     const existing = rowFor(state, event.agentId)
@@ -55,6 +67,7 @@ export const foldCrew = (state: CrewViewState, event: Event | RecordEvent): Crew
       startedAt: existing?.startedAt ?? event.at,
       ...(existing?.prose === undefined ? {} : { prose: existing.prose }),
       ...(existing?.worktree === undefined ? {} : { worktree: existing.worktree }),
+      ...(existing?.model === undefined ? {} : { model: existing.model }),
     })
   }
   if (event.type === 'agent-ended') {

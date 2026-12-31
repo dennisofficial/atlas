@@ -53,6 +53,14 @@ You can send more text to a running sub-agent, or end it, from the message box:
 
 A sub-agent works from its brief alone: it does not see your conversation with the main thread, and a message you send it is the only extra context it gets. If a new fact matters, say it in one sentence.
 
+## See its context and change its model
+
+A bar under a sub-agent's transcript shows the model it runs on and how full its own context window is. In the terminal, the footer shows the same two readings while you view a sub-agent.
+
+Pick another model, effort or fast mode there to move that sub-agent alone. In the terminal, press Ctrl+P while you view it. The change applies from its next model call, so a call that is already running finishes on the old model. The session, the other sub-agents and your defaults in Settings stay as they are. The sub-agent keeps the model you picked if you message it again after it ended.
+
+A large context does not grow without limit: by default Atlas asks a sub-agent to hand over to a fresh context at 300k tokens, and does it by itself at 500k. Change both under **Settings → General → Context window**. See [Rotate the context](/cloud/rewind).
+
 ## Several sub-agents at once
 
 When the agent starts more than one sub-agent in the same step, they form a group. It is not woken for each one: it is woken once, when the last member ends, and reads every ending together. A failure, or a stop you asked for, reaches it at once.
@@ -105,7 +113,7 @@ Open **Settings → Models & Effort** to choose what sub-agents run on.
 - **Background processes → Sub-agent effort** does the same for reasoning effort.
 - **Built-in sub-agents** holds one row per type, so you can give `reviewer` a stronger model than `explore`.
 
-Changes apply to sub-agents started after you save. A sub-agent already running keeps the model it started with.
+Changes apply to sub-agents started after you save. A sub-agent already running keeps its model until you [pick another one for it](#see-its-context-and-change-its-model).
 
 ## Limits worth knowing
 

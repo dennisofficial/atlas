@@ -27,6 +27,7 @@ import { AttachmentChips } from './internal/attachment-chips'
 import { handleLiteralHyphen } from './internal/literal-hyphen'
 import { useCoarsePointer } from './internal/use-coarse-pointer'
 import { EPromptAttachmentStatus, type PromptAttachment } from './prompt-attachment-chip'
+import { PromptControlsRow } from './prompt-controls'
 
 export { EPromptAttachmentStatus, type PromptAttachment } from './prompt-attachment-chip'
 
@@ -262,9 +263,7 @@ export function PromptInput({
           >
             <PlusIcon />
           </InputGroupButton>
-          <div className="flex min-w-0 flex-1 items-center [&>[data-size=sm]]:px-1.5">
-            {children}
-          </div>
+          <PromptControlsRow>{children}</PromptControlsRow>
           {showsStop ? (
             <InputGroupButton
               size="icon-sm"

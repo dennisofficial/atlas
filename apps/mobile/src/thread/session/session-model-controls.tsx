@@ -3,8 +3,17 @@ import { FastToggle } from '../../composer/model-controls'
 import { ModelSelect } from '../../composer/model-picker'
 import type { SessionModelChoice } from './use-session-model-choice'
 
-export const SessionModelControls = ({ model }: { model: SessionModelChoice }) => {
+export const SessionModelControls = ({
+  model,
+  tunable = true,
+  fallbackLabel,
+}: {
+  model: SessionModelChoice
+  tunable?: boolean
+  fallbackLabel?: string | undefined
+}) => {
   const { selection } = model
+  const tuned = tunable ? selection : null
 
   const handleEffort = (effort: string) => {
     if (selection === null) return
@@ -22,12 +31,13 @@ export const SessionModelControls = ({ model }: { model: SessionModelChoice }) =
         models={model.models}
         selection={selection}
         pinnedRef={model.pinnedRef}
+        fallbackLabel={fallbackLabel}
         onSelect={model.onSelect}
       />
-      {selection === null || selection.model.efforts.length === 0 ? null : (
-        <EffortSelect selection={selection} onChange={handleEffort} />
+      {tuned === null || tuned.model.efforts.length === 0 ? null : (
+        <EffortSelect selection={tuned} onChange={handleEffort} />
       )}
-      {selection?.model.fast ? <FastToggle selection={selection} onToggle={handleFast} /> : null}
+      {tuned?.model.fast ? <FastToggle selection={tuned} onToggle={handleFast} /> : null}
     </>
   )
 }

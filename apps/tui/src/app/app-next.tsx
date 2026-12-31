@@ -269,6 +269,7 @@ export function AppNext(props: AppNextProps): React.ReactNode {
             chatKeys.current = handler
           }}
           choosingModel={pick.choice.state !== null}
+          onViewedAgent={pick.handleViewAgent}
           clientVersion={props.clientVersion}
           teammates={list.rows}
           row={list.rowOf(screen.sessionId)}

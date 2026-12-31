@@ -1,12 +1,13 @@
 import { refKey, type SettingDefinition, type SettingValue } from '@dltech/atlas-core'
 import type { SessionModelChoice } from '@dltech/atlas-protocol'
-import { useCallback, useMemo, useRef } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 
 import type { SwitcherChoice } from '../ui/switcher-model'
 import { EScreen, type ScreenState } from './app-screen'
 import { modelOfRef, modelPickOf, problemOf } from './app-next-support'
 import { definitionOfSetting } from './settings-values'
 import type { SessionApi } from './session-api'
+import type { AgentModelTarget } from './use-agent-model'
 import type { SessionModels } from './use-session-models'
 import { useModelChoice, type ModelChoiceControl } from './use-model-choice'
 
@@ -15,6 +16,7 @@ export type AppModelPick = {
   canPickModel: boolean
   currentModel: SessionModelChoice | null
   chooseSetting: (id: string) => void
+  handleViewAgent: (target: AgentModelTarget | null) => void
 }
 
 export const initialModelOf = (ref: string | null): SessionModelChoice | null =>
@@ -30,6 +32,8 @@ export function useAppModelPick(args: {
 }): AppModelPick {
   const { models, screen, initialModel } = args
   const settingTarget = useRef<string | null>(null)
+  const openedFor = useRef<AgentModelTarget | null>(null)
+  const [viewed, setViewed] = useState<AgentModelTarget | null>(null)
   const api = useRef(args.api)
   api.current = args.api
   const onScreen = useRef(args.onScreen)
@@ -51,6 +55,13 @@ export function useAppModelPick(args: {
         return
       }
 
+      const agent = openedFor.current
+      if (agent !== null) {
+        openedFor.current = null
+        agent.pick(picked)
+        return
+      }
+
       const next = modelPickOf({
         screen,
         picked,
@@ -65,9 +76,20 @@ export function useAppModelPick(args: {
   const choice = useModelChoice({
     catalogue: models.providers,
     reachable: models.reachable,
-    active: currentModel,
+    active: viewed === null ? currentModel : viewed.model,
     onPick: handlePick,
   })
+
+  const viewedChoice = useMemo<ModelChoiceControl>(
+    () => ({
+      ...choice,
+      handleOpen: () => {
+        openedFor.current = viewed
+        choice.handleOpen()
+      },
+    }),
+    [choice, viewed],
+  )
 
   const chooseSetting = useCallback(
     (id: string) => {
@@ -78,7 +100,13 @@ export function useAppModelPick(args: {
   )
 
   return useMemo(
-    () => ({ choice, canPickModel, currentModel, chooseSetting }),
-    [canPickModel, choice, chooseSetting, currentModel],
+    () => ({
+      choice: viewedChoice,
+      canPickModel,
+      currentModel,
+      chooseSetting,
+      handleViewAgent: setViewed,
+    }),
+    [canPickModel, chooseSetting, currentModel, viewedChoice],
   )
 }
