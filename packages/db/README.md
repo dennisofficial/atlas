@@ -33,11 +33,12 @@ Atlas Cloud's Postgres contract, migrations and runtime client, on Prisma 8. Ser
 
 - `db`: a lazy proxy over one shared pool. Importing the package does not connect. The first use
   of `db` reads `DATABASE_URL` and connects.
-- `db.orm.public.<Model>`: the native ORM query. There is no Prisma 7 shim.
+- `db.orm.public.<Model>`: the native ORM query.
 - `db.transaction(async (tx) => …)`: one transaction. A helper takes `tx: Tx`.
 - `createDb(pool)`, `sharedPool()`, `closeSharedDb()`.
 - `createPool(url, options?)`: the pool. `PoolOptions` sets the query and transaction deadlines, the
-  idle connections it keeps, and the handler of a transaction timeout.
+  idle connections it keeps, and the handler of a transaction timeout. `DATABASE_POOL_MAX` in the
+  environment sets the maximum number of connections, 10 by default.
 - `configureSharedPool(options)`: gives the shared pool its options. Call it before the first use
   of `db`, `sharedPool()` or better-auth.
 - `contract`, `contractStorageHash`, `Models`, `Row`, `Scalars`, `Shape`, `Db`, `Tx`.
@@ -55,19 +56,19 @@ Atlas Cloud's Postgres contract, migrations and runtime client, on Prisma 8. Ser
 - `isUniqueViolation(error)`: says if the error is the SQLSTATE 23505.
 - `violatedConstraint(error)`: the constraint name of a unique violation.
 - `databaseErrorCode(error)`, `isNoRows(error)`: the other checks.
-- `retryOnConnectionLoss`, `isRetryableConnectionLoss`: retry a lost connection. A transaction that
-  hit its deadline is never retried.
+- `retryOnConnectionLoss(work)`: runs `work` again after a lost connection, at most three times. It
+  does not retry a transaction that hit its deadline or a commit that failed.
+  `isRetryableConnectionLoss(error)` is the check alone.
 - `TransactionDeadlineError`: a transaction stayed open past the whole-transaction deadline. It
-  carries the times and the statements that ran.
-- `DEFAULT_TRANSACTION_TIMEOUT_MS` (30 s), `transactionDeadlineMessage(report)`: the default the
-  pool applies, and the message the error and the default reporter share.
+  carries the times, the number of statements, the last statement and the most frequent one.
+- `DEFAULT_TRANSACTION_TIMEOUT_MS`: the deadline the pool applies by default, 30 s.
 
 ### Take an advisory lock
 
 - `lockAdvisoryXact({ tx, key, waitMs?, attempts?, sleep? })`: takes
-  `pg_advisory_xact_lock(hashtextextended(key, 0))` inside the caller's transaction with a bounded
-  wait (`lock_timeout`, default 5 s), retrying a SQLSTATE 55P03/57014 under a savepoint. It throws
-  `AdvisoryLockTimeoutError` when the lock stays taken, well before the transaction deadline.
+  `pg_advisory_xact_lock(hashtextextended(key, 0))` inside the caller's transaction. By default it
+  makes four attempts of 5 s each. It throws `AdvisoryLockTimeoutError` when the lock stays taken.
+  `waitMs` times `attempts` must not exceed 24 s, or it throws a `RangeError`.
 
 ### Test against Postgres
 
@@ -76,8 +77,10 @@ Atlas Cloud's Postgres contract, migrations and runtime client, on Prisma 8. Ser
 - `truncateAll()`: empties every table in the `public` and `v1_archive` schemas. It skips foreign keys
   and row triggers.
 - `ensureTestDatabase()`, `countQueries()`, `seedUser`.
+- Preload `@dltech/atlas-db/testing/env` in `bunfig.toml`. Without it, `ensureTestDatabase()` throws.
 - The lane is `ATLAS_TEST_DATABASE_URL`, default
-  `postgresql://atlas:atlas@localhost:55441/atlas_test`.
+  `postgresql://atlas:atlas@localhost:55441/atlas_test`. The host must be local, and the database
+  name must start with `atlas_test`.
 
 ## Usage
 
@@ -92,7 +95,7 @@ From `apps/api`, with the local tier env injected:
 
 ```sh
 bun run db:up                # docker Postgres on :5433
-bun run db:migrate           # prisma db migrate, advancing the db ref
+bun run db:migrate           # migrate the database to the committed db ref
 bun run db:seed
 ```
 
@@ -108,7 +111,6 @@ for (const id of ['user-a', 'user-b']) await seedUser({ db, id })
 ## Rules
 
 - Import this package only in server-side code. It needs a database connection.
-- Never make `db` eager. A build and a type-only import must run without a database.
 - Run the specs against a real Postgres. Do not mock the client.
 - Read a unique violation with `isUniqueViolation`. There is no P2002 code under Prisma 8.
 - Pin `pg` 8.22.0 and `@types/pg` 8.20.4. Another version makes `createDb(pool)` fail to typecheck.

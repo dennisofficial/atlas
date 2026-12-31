@@ -21,21 +21,23 @@ Cloud and the SDK compose these classes over the ports that the host supplies.
 
 ## Entry points
 
-| Import                      | Use it for                                          |
-| --------------------------- | --------------------------------------------------- |
-| `@dltech/atlas-tools`       | Every tool class, helper and prose function.        |
-| `@dltech/atlas-tools/*`     | One tool or helper by file name.                    |
-| `@dltech/atlas-tools/bash`  | Only the bash tool and its prose.                   |
-| `@dltech/atlas-tools/paths` | The session path environment shared with the shell. |
+| Import                       | Use it for                                                |
+| ---------------------------- | --------------------------------------------------------- |
+| `@dltech/atlas-tools`        | Every tool class, helper and prose function.              |
+| `@dltech/atlas-tools/*`      | One tool or helper by file name.                          |
+| `@dltech/atlas-tools/bash`   | `BashTool` and its input schema.                          |
+| `@dltech/atlas-tools/inputs` | The input schemas of the file and search tools, no tools. |
+| `@dltech/atlas-tools/paths`  | The session path environment shared with the shell.       |
 
 ## Capabilities
 
 ### Change a file
 
-- `ReadTool`: read text, a range or a whole file, or an image.
+- `ReadTool`: read text, an image or a PDF. A text read can take a line range.
 - `WriteTool`: create or replace a file through the write guard.
 - `EditTool`, `MultiEditTool`: replace one exact string, or a batch of them.
-- `SerializedWrites`, `FileWriteGuardPort`: serialize the writes of one path. `writeFileAtomically({ path, content, files })`: write a file atomically.
+- `SerializedWrites`, `FileWriteGuardPort`: serialize the writes of one path. `withPathLock({ path, run })` is the lock below them, and it covers one process.
+- `writeFileAtomically({ path, content, files })`: write a temporary file and rename it over the path. It follows a symbolic link to its target.
 - `toLf(content)`, `renderUnifiedDiff(args)`: normalise line endings and render a unified diff.
 - `probeFileContent({ path, files, threadId })`: a file's stats, link target and content, with a failed read kept as data.
 
@@ -43,7 +45,6 @@ Cloud and the SDK compose these classes over the ports that the host supplies.
 
 - `GlobTool`: list files by glob, newest first.
 - `GrepTool`: search contents, with a fallback when ripgrep is missing.
-- `withPathLock({ path, run })`: keep a read and a write from interleaving dangerously.
 
 ### Run a command
 

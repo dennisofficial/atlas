@@ -154,6 +154,11 @@
 - `packages/protocol`: "the caller also routes an `invoke` again" after `EPodCallFailure.TimedOut` is right (`packages/host/src/holder/pod-route/pod-router.ts:194-204`). `diedWithin` and `branchSetsUntil` are not exported from `/testing`.
 - `packages/client`: "a new store gets a new ID after eviction" means the browser dropped the whole database; a schema upgrade keeps the ID since #3983.
 - `packages/host`: `PodCallTimeoutError` has no importer outside the package; it stays unlisted.
+- `packages/github`: the reconcile, fold, tally, claim and run-poll helpers have no outside consumer; `buildPrApplyWiring` and `GithubPollSweeperService` run them, so they stay unlisted.
+- `packages/control`: `readEventsByBytes`, `EventSegment`, `ReadEventsByBytesParams` stay unlisted; only the Postgres store implements the hook. "One page in one statement" (#3995) is the store read; `extendPastCommit` can add one.
+- `packages/host`: the shared commit covers only `tool-dispatched` and `fact-recorded` appends (`src/holder/record/append-lane.ts:11-17`), as the README says.
+- `packages/protocol`: the other `STREAM_*` limits, `EChangeFileStatus`, `EChangeSide`, `EWithdrawRefusal` and `ECommandState` stay unlisted (Keep it lean).
+- `packages/tool-view`: "parallel calls never wait for each other" holds; such a call waits only for a call that runs alone (`src/tool-starts.ts:12-24`).
 
 ## Runs
 
@@ -366,3 +371,12 @@
 - Bloat: host `HeldRotation`, `AutoSummary`, `summarySpan` and `summary-*.ts` names; plugin-sdk hook budget owner; credentials repeated rule.
 - Open for `pods`: `ShapeUnknown` also needs an unknown desired shape (`src/pods/pod-disk-resize-request.ts:54-67`); `agent37EnteredStatusAtMsOf`, `isAgent37Missing`, `agent37DiskOf`, `AGENT37_POD_SESSION_KEY`, `waitForAgent37Instance` are unlisted; the daemon deadline is stated twice.
 - No drift: control, models. No new possible bugs.
+
+### 2026-12-31
+
+- 26 h, 12 commits (left out README-only #3993), 12 changed directories. Rotation: `packages/db`, `packages/github` (N is 51). Left `core` to #4004 and `wire` to #4005.
+- #4006 corrects 6 READMEs. Wrong claims: db deadline error and lock budget, github notices and hook writes, pods `ShapeUnknown`, interrupt reason and `applySandboxStatus` `false`, protocol read retention, tools `/bash`, client `refusalCodeOf` (#3994).
+- Omissions: the pods names left open on 2026-12-30, github `handleSupplementaryEvent` and `REQUESTED_SCOPES`, db `DATABASE_POOL_MAX`, tools `/inputs` and PDF reads. Bloat: github helpers with no consumer, reasons in db and pods.
+- Open for `core`: `README.md:188` names `split-moments.ts`, `split-text.ts` and `split-facts.ts`, which a consumer cannot import.
+- No drift: bun-test-incremental, control, host, models, observability, tool-view.
+- Possible bug: `RoutedCallStore` keeps only `<scope>.<n>` reads, so a `read.<id>` plugin read is never saved before a changing op (`packages/protocol/src/engine/routed-call-store.ts:4-6`).

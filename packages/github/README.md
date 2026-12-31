@@ -55,16 +55,16 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 ### Webhooks and delivery
 
 - `verifyGithubSignature` decides whether a delivery is authentic.
-- Every subscriber of a pull request gets every notice for it.
+- `handleSupplementaryEvent({ event, payload, deliveries })` runs a `workflow_run` or
+  `merge_queue_entry` delivery and answers `true`. When it answers `false`, pass the delivery to
+  `GithubDeliveryService.handle`.
 - `GithubDeliveryService` turns a webhook payload into store writes and queued outbox rows. Its
-  `handle` can return a `followUp` promise: work that already sits durable in the outbox, such as
-  the mergeability re-reads after a base-branch push. The webhook controller answers GitHub at once
-  and keeps the follow-up alive in the background, so GitHub's 10 s delivery timeout never trips.
+  `handle` can return a `followUp` promise for work that the outbox already holds. Answer GitHub
+  first, and keep the promise alive in the background.
 - `GithubWebhookInboxService` stores every authentic delivery, keyed by the delivery id, before
   any processing, and retries the ones that never processed.
 - `GithubPrOutboxDispatcher` claims rows, runs them, parks a failure for a retry, and dead-letters
-  one that keeps failing. Rows of kind `wake` or `thread-signal` are never claimed, so they stay in
-  the table unread.
+  one that keeps failing.
 - `GithubPrDiscussionDeliveryService` turns an issue-comment, review or review-comment webhook into one mailbox row for each subscribing user. It skips events without subscribers.
 - `GithubPrEventMailboxService` keeps one delivery row per thread and event. A replay lease holds an unread row, and `acknowledge` ends the lease after a thread journals the event.
 - `GithubPrFanoutService` pushes a state change or an event to the client frames of a stream. It writes through a `PrFrameBus`. `LocalPrFrameBus` carries a frame inside one process only, and `RedisPrFrameBus` carries it to every API instance.
@@ -74,51 +74,39 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 - `GithubPrStore` writes a folded pull-request row and appends its event.
 - `buildPrApplyWiring({ fanout, reads, budget, fillTokenOf })` builds the `store`, `dispatcher`
   and `mailbox` that apply a pull-request event to a thread.
-- `GithubPrReconcile`, `GithubPrMergeabilityRefresh` and `applyObservedPull` decide what the row
-  says next, and `foldStateOfRow` folds a stored row into the fold state.
 - The per-head verdict ledger announces a verdict once per settlement. The outbox holds a green
-  verdict until a read of the head's check suites shows no queued workflow. A running read after an
+  verdict until a read of the head's check suites shows no queued workflow, or until the last retry. A running read after an
   announced verdict sends one `ci-restarted` event.
 - The first failed check of a head whose checks still run sends a `failed` verdict with
   `settled: false`. A user whose `github.prEvents.verdictTiming` setting is `settled` does not get
   it.
-- `readCommitChecks` and `commitChecksTally` read and tally check runs and statuses,
-  `failedChecksOfRows` gives the failed ones, and `pruneCommitChecks({ now })` deletes the rows
-  older than the retention window.
+- `pruneCommitChecks({ now })` deletes the check rows older than 14 days.
 
 ### Tracking, polling and subscriptions
 
 - `readRepoTracking()` gives the `RepoTracking` of the App installations and active hooks.
   Its method `trackingOf(repoFullName)` answers `ERepoTracking.App`, `ERepoTracking.User` or `ERepoTracking.Polled`;
   the last means the repo has no installation and no hook.
-- `refreshGithubQueue` walks the due tracking targets under `GithubRequestCoordinator`.
-- `claimedTargets({ now, limit })` claims the due targets. A pull target whose `liveUntil` ended
-  within `PULL_FINISH_GRACE_MS` is still claimed while its pull is open, so a merge just before
-  that end is recorded. A merged or closed pull is left out.
-- `GithubPollSweeperService` seeds targets, polls them, and expires the ones nobody watches.
-- `pollWorkflowRunSubscriptions({ findToken, reads, tracking, logger })` delivers workflow-run
-  subscriptions on a repo only polling covers (`ERepoTracking.Polled`), where no `workflow_run`
-  webhook ever arrives. It reads the run that the row names, or the completed runs of the row's
-  workflow on its branch. It skips a row whose workflow the repository does not have, and it
-  delivers through the same path the webhook uses, so a run reaches a thread once.
-- `GithubRunReads` implements `WorkflowRunReads`: it reads one run, the failed jobs of a run, the
-  workflows of a repository and the completed runs of one workflow on a branch. Pass it as `reads`
-  to the workflow-run poll.
-- `GithubHookLifecycleService` and `GithubHookRetirement` create, repair and retire a repository
-  hook. `GithubHookSweepService.handleSweep()` runs that work on each hook sweep, after the App
-  sync, and checks the held hooks for liveness.
+- `GithubPollSweeperService.handlePoll()` seeds targets, polls the due ones within the request
+  budget, and expires the ones nobody watches. For 10 minutes after a pull target expires, it still
+  polls the target while the pull is open.
+- The same poll delivers workflow-run subscriptions on a repository that only polling covers. A run
+  reaches a thread once, from the poll or from the webhook. `GithubRunReads` is the REST reader it
+  takes.
+- `GithubHookLifecycleService` creates and repairs a repository hook.
+  `GithubHookSweepService.handleSweep()` syncs the App, retires the hooks that the App now covers,
+  and checks the held hooks for liveness.
 - `GithubSubscriptionsService` subscribes a thread to a pull request or a branch, and writes the
   target's current state.
-- `recordWorkflowRunFinished({ payload })` gives each workflow-run subscription the completed run
-  that matches it, and ends that subscription. The notice carries `subscriptionEnded: true`. A
-  selector takes the first run that is not cancelled and that covers its pinned commit.
-  `deliverFinishedRun({ repoFullName, run })` is the same delivery for a run read over REST.
-- `GithubSubscriptionTargetStates` reads the current state of a subscription target, and
-  `githubAppTargetStatesOf({ appId, appPrivateKey })` builds it from the App credentials.
+- A workflow-run subscription ends with its first matching completed run, and the notice carries
+  `subscriptionEnded: true`. A workflow selector skips a cancelled run and a run older than its
+  pinned commit.
+- `githubAppTargetStatesOf({ appId, appPrivateKey })` builds the reader of a subscription target's
+  current state from the App credentials.
 - `prStreamFrames({ signal, attach, onEnded? })` turns a fan-out attachment into the frames of a
   PR stream. `onEnded` gets how the stream ended: an `EPrStreamEnd` reason, the lifetime and the
   frame count.
-- `GithubPrEventMailboxService.replayUndelivered({ userId })` includes unconsumed events after the replay lease expires. Supply a `GithubThreadReplay` callback to use `replayForThread({ userId, threadId })`.
+- `GithubPrEventMailboxService.replayUndelivered({ userId })` includes unconsumed events after the replay lease expires. Supply a `GithubThreadReplay` callback to use `replayForThread({ userId, threadId })`. The callback leases its events with `claimDeliveries({ threadId, eventIds, leaseUntil })`, and `eventDtoOf(row)` shapes each one.
 - `buildGithubSweeps({ config, cipher, redis })` builds `pollSweeper`, `hookSweep`, `webhookInbox`,
   `deliveries`, `outbox`, `store` and `fanout` over one request coordinator. `dispose` tears the
   fan-out down.
@@ -130,9 +118,11 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 - `GithubDeviceClient.exchangeRedirectToken({clientId, clientSecret, code, redirectUri})` exchanges
   a browser authorization code. Its device methods remain for SSH and headless TUI sessions.
   A spec supplies `fetchFn` for either path.
+- `REQUESTED_SCOPES`: the OAuth scopes Atlas asks for. `hasSigningScope(granted)` tells if a grant
+  can manage SSH signing keys.
 - `GithubRepoReads` lists repositories, branches and trees, and reads a file.
 - `GithubRepoReads.recentCommits({ source, token, owner, repo, ref })` reads up to four commits in one GraphQL call. Pass `ref: null` for the default branch. `RecentCommitsPage` includes the branch's commit list URL, or `url: null` if the read finds no repository. Each `RecentCommit` includes signature data and its authors: the GitHub login and avatar URL of each author with a GitHub account, or the git name with `avatarUrl: null` otherwise. Without a check rollup, `checks` is `null`.
-- `GithubUserReads` reads with the token that the caller passes: a user's OAuth token, or the App installation token of a covered repository. It reads check annotations, head checks, a pull request with its required contexts, and repository hooks.
+- `GithubUserReads` reads with the token that the caller passes: a user's OAuth token, or the App installation token of a covered repository. It reads check annotations, head checks, and a pull request with its required contexts. It also reads, creates, updates and deletes repository hooks.
 - `GithubHeadReads` reads the pulls of a head branch and the parent of a fork. Each instance caches the parent by repository name.
 
 ### Ports
