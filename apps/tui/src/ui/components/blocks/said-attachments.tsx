@@ -4,6 +4,8 @@ import React from 'react'
 import { useClickRegion } from '../../hooks/use-click-region'
 import { attachmentSourceUrlOf, remoteSourceOf } from '../../attachment-download-store'
 import { defaultOpenImage, openTarget } from '../../open-image'
+import { defaultSaveEnvironment, isSavable, type SaveEnvironment } from '../../save-attachment'
+import { requestSave, useIsSaving } from '../../save-attachment-store'
 import { saidImageText } from '../../said-images'
 import { glyph, theme, TRANSCRIPT_INSET } from '../../theme'
 
@@ -16,12 +18,34 @@ const openDefault = (url: string): void => {
   openTarget({ target: url })
 }
 
+function SaveAttachmentControl(props: {
+  attachment: Attachment
+  environment?: SaveEnvironment
+}): React.ReactNode {
+  const { attachment, environment } = props
+  const saving = useIsSaving(attachment)
+  const handleSave = (): void => {
+    void requestSave({ attachment, environment: environment ?? defaultSaveEnvironment() })
+  }
+  const region = useClickRegion(handleSave)
+  return (
+    <box
+      backgroundColor={region.hovered ? theme.hoverBg : theme.selectedBg}
+      flexShrink={0}
+      {...region.handlers}
+    >
+      <text fg={theme.meta}>{` ${saving ? glyph.busy : glyph.download} `}</text>
+    </box>
+  )
+}
+
 function SaidAttachmentChip(props: {
   attachment: Attachment
   allowLive: boolean
   onOpenUrl?: (url: string) => void
+  saveEnvironment?: SaveEnvironment
 }): React.ReactNode {
-  const { attachment, allowLive, onOpenUrl } = props
+  const { attachment, allowLive, onOpenUrl, saveEnvironment } = props
   const data = inlineData(attachment)
   const remote = remoteSourceOf({ attachment, allowLive })
   const open = onOpenUrl ?? openDefault
@@ -37,12 +61,20 @@ function SaidAttachmentChip(props: {
   }
   const region = useClickRegion(data !== undefined || remote !== undefined ? handleOpen : undefined)
   return (
-    <box
-      backgroundColor={region.hovered ? theme.hoverBg : theme.selectedBg}
-      flexShrink={0}
-      {...region.handlers}
-    >
-      <text fg={theme.body}>{` ${iconOf(attachment)} ${labelOf(attachment)} `}</text>
+    <box flexDirection="row" maxWidth="100%">
+      <box
+        backgroundColor={region.hovered ? theme.hoverBg : theme.selectedBg}
+        flexShrink={1}
+        {...region.handlers}
+      >
+        <text fg={theme.body}>{` ${iconOf(attachment)} ${labelOf(attachment)} `}</text>
+      </box>
+      {isSavable(attachment) && (
+        <SaveAttachmentControl
+          attachment={attachment}
+          {...(saveEnvironment === undefined ? {} : { environment: saveEnvironment })}
+        />
+      )}
     </box>
   )
 }
@@ -51,6 +83,7 @@ export function SaidAttachments(props: {
   attachments: readonly Attachment[]
   allowLive?: boolean
   onOpenUrl?: (url: string) => void
+  saveEnvironment?: SaveEnvironment
 }): React.ReactNode {
   if (props.attachments.length === 0) return null
   return (
@@ -68,6 +101,9 @@ export function SaidAttachments(props: {
           attachment={attachment}
           allowLive={props.allowLive ?? false}
           {...(props.onOpenUrl === undefined ? {} : { onOpenUrl: props.onOpenUrl })}
+          {...(props.saveEnvironment === undefined
+            ? {}
+            : { saveEnvironment: props.saveEnvironment })}
         />
       ))}
     </box>

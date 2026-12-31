@@ -128,17 +128,15 @@ describe('SessionFileViewer', () => {
     expect(viewed(container)).toBe('docs/notes.md')
   })
 
-  it('offers a copy of a text file and a download of a media file in the header', async () => {
+  it('offers a download of every file, and a copy of a text file, in the header', async () => {
     const { container, view } = await mountViewer()
     await view('plan.md')
     expect(container.querySelector('header [aria-label="Copy content"]')).not.toBeNull()
-    expect(container.querySelector('header a[download]')).toBeNull()
+    expect(container.querySelector('header [aria-label="Download plan.md"]')).not.toBeNull()
 
     await view('shot.png')
-    const download = container.querySelector('header a[download]')
-    expect(download?.getAttribute('href')).toBe('https://signed.test/shot-download')
-    expect(download?.getAttribute('aria-label')).toBe('Download shot.png')
     expect(container.querySelector('header [aria-label="Copy content"]')).toBeNull()
+    expect(container.querySelector('header [aria-label="Download shot.png"]')).not.toBeNull()
   })
 
   it('stays open over the transcript while the details card is hidden', async () => {

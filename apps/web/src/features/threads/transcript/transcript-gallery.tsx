@@ -20,6 +20,9 @@ import {
   MessageImageOpenProvider,
 } from '@dltech/atlas-ui/ai/message-images'
 
+import { downloadGalleryImage } from '@/features/downloads/download-gallery-image'
+import { useDownload } from '@/features/downloads/use-download'
+
 import { gallerySourceUrlOf } from '../data/gallery-source'
 import { galleryKeyOf, galleryOf, type GalleryEntry } from '../data/transcript-gallery'
 import type { Turn } from '../data/transcript-turns'
@@ -114,6 +117,8 @@ export function TranscriptGallery({
     }))
   }, [entries, loads, shown, index])
 
+  const shownImage = images[Math.max(index, 0)]
+
   const handleIndexChange = (next: number) => {
     const entry = entries[next]
     if (entry === undefined) return
@@ -130,6 +135,10 @@ export function TranscriptGallery({
     })
   }
 
+  const { downloading, start } = useDownload(() =>
+    downloadGalleryImage({ sessionId, source: entries[index]?.source, image: shownImage }),
+  )
+
   return (
     <GalleryContext.Provider value={value}>
       {children}
@@ -140,6 +149,8 @@ export function TranscriptGallery({
         restoreFocus={false}
         onIndexChange={handleIndexChange}
         onOpenChange={handleOpenChange}
+        onDownload={start}
+        downloading={downloading}
       />
     </GalleryContext.Provider>
   )

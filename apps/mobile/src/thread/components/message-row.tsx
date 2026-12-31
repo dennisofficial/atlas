@@ -101,6 +101,7 @@ export const MessageRowView = ({
               <CapturedMarkdownVideo
                 url={view.uri}
                 alt={alt.trim() === '' ? view.name : alt}
+                name={view.name}
                 threadId={threadId}
                 pathname={view.pathname}
               />

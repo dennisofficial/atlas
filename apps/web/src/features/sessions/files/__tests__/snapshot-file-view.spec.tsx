@@ -32,8 +32,7 @@ mock.module('@/lib/api-client', () => ({
 
 const { SnapshotFileView } = await import('../snapshot-file-view')
 
-const openedUrls: string[] = []
-const realOpen = globalThis.open
+const savedUrls = () => [...document.querySelectorAll('iframe')].map((frame) => frame.src)
 
 beforeAll(() => {
   registerDom()
@@ -48,8 +47,7 @@ afterAll(async () => {
 afterEach(() => {
   preview.mockClear()
   download.mockClear()
-  openedUrls.length = 0
-  globalThis.open = realOpen
+  document.body.innerHTML = ''
 })
 
 const mountSnapshot = async (args: {
@@ -110,10 +108,6 @@ describe('SnapshotFileView', () => {
   })
 
   it('downloads the full saved copy through a fresh download call', async () => {
-    globalThis.open = ((url?: string) => {
-      if (url !== undefined && url !== '') openedUrls.push(url)
-      return null
-    }) as typeof globalThis.open
     const { host, unmount } = await mountSnapshot({
       snapshot: { uploadId: 'u-1', name: 'report.md' },
     })
@@ -130,7 +124,7 @@ describe('SnapshotFileView', () => {
       pathname: 'composer-uploads/u-1/report.md',
       forceDownload: true,
     })
-    expect(openedUrls).toEqual(['https://files.example/signed-report.md'])
+    expect(savedUrls()).toEqual(['https://files.example/signed-report.md'])
     await unmount()
   })
 

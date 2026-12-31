@@ -86,7 +86,16 @@ export class ContextMirrorService {
       content: new TextDecoder().decode(head),
       truncated: bytes.length > LIVE_OP_MAX_BYTES,
       bytes: row.size,
+      downloadUrl: await this.downloadUrlOf({ path: row.path, digest }),
     }
+  }
+
+  private downloadUrlOf(args: { path: string; digest: string }): Promise<string> {
+    return this.content.presignGet({
+      hash: args.digest,
+      ttlMs: CONTEXT_MIRROR_URL_TTL_MS,
+      downloadName: fileNameOf(args.path),
+    })
   }
 
   private async referenceOf(args: {
@@ -100,11 +109,7 @@ export class ContextMirrorService {
       ttlMs: CONTEXT_MIRROR_URL_TTL_MS,
       contentType: row.mime,
     })
-    const downloadUrl = await this.content.presignGet({
-      hash: args.digest,
-      ttlMs: CONTEXT_MIRROR_URL_TTL_MS,
-      downloadName: fileNameOf(row.path),
-    })
+    const downloadUrl = await this.downloadUrlOf({ path: row.path, digest: args.digest })
     const build = REFERENCED_FILE_BY_KIND[args.kind]
     return build({
       path: row.path,

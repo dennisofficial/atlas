@@ -1,15 +1,17 @@
 'use client'
 
-import { ArrowLeftIcon, DownloadIcon, XIcon } from 'lucide-react'
+import { ArrowLeftIcon, XIcon } from 'lucide-react'
 import { useState } from 'react'
 
 import { CodeViewer } from '@dltech/atlas-ui/ai/code-viewer'
-import { Button, buttonVariants } from '@dltech/atlas-ui/components/button'
+import { Button } from '@dltech/atlas-ui/components/button'
 import { languageOfPath } from '@dltech/atlas-ui/lib/language-of-path'
 
 import { EContextFileKind } from '@dltech/atlas-core'
 import type { ContextMirrorFile } from '@dltech/atlas-protocol'
 
+import { DownloadButton } from '@/features/downloads/download-button'
+import { downloadContextFile } from '@/features/downloads/downloads'
 import {
   EContextView,
   fileSizeLabelOf,
@@ -62,20 +64,18 @@ function BinaryBody(props: { file: Extract<ContextMirrorFile, { type: 'binary' }
   )
 }
 
-function FileActions(props: { file: ContextMirrorFile | undefined }) {
-  const { file } = props
+function FileActions(props: { sessionId: string; file: ContextMirrorFile | undefined }) {
+  const { file, sessionId } = props
   if (file === undefined || file.type === 'pending') return null
-  if (file.type === 'text') return <CopyButton text={file.content} />
   return (
-    <a
-      href={file.downloadUrl}
-      download
-      aria-label={`Download ${file.path}`}
-      title={`Download, ${fileSizeLabelOf(file.bytes)}`}
-      className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
-    >
-      <DownloadIcon />
-    </a>
+    <>
+      {file.type === 'text' ? <CopyButton text={file.content} /> : null}
+      <DownloadButton
+        label={`Download ${file.path}`}
+        title={`Download, ${fileSizeLabelOf(file.bytes)}`}
+        run={() => downloadContextFile({ sessionId, path: file.path })}
+      />
+    </>
   )
 }
 
@@ -167,7 +167,7 @@ export function ContextFileView(props: {
             onValueChange={handleViewChange}
           />
         )}
-        <FileActions file={file} />
+        <FileActions sessionId={props.sessionId} file={file} />
         {closes ? (
           <Button variant="ghost" size="icon-sm" aria-label="Close file" onClick={props.onBack}>
             <XIcon />

@@ -12,6 +12,8 @@ keywords:
   - upload
   - image
   - video
+  - download
+  - save
   - operator input
   - turn
 ---
@@ -33,6 +35,17 @@ To give the agent a file, use the plus button, **Attach files**, or drag the fil
 Ask the agent to show a picture or a recording and it appears in the answer. A video plays in place on the web, in the Mac app and on iOS. The terminal shows its name and path instead.
 
 Use an H.264 `.mp4` of at most 100 MB. iOS cannot play `.webm`, and a video at a web address does not play in the thread. If the answer says **Video could not play**, ask the agent to convert the file to H.264 `.mp4` and show it again.
+
+## Save an image, a video or a file
+
+| Client | How to save |
+| --- | --- |
+| Web and Mac | Open the image and select **Download image**. Point at a video and select its download button. Open a file link and select **Download**. |
+| Mac | Right-click an image or a video and choose **Save Image…** or **Save Video…**. |
+| iPhone | Open the image and select Share, or select **Save** below a video or on a file page. Then choose Save Image, Save Video or Save to Files. |
+| Terminal | Select `↓` beside the attachment. The file goes to your Downloads folder. |
+
+A file link in an answer saves the copy from that message. To get a file the agent did not link, such as a build output, open it in the [Files](/cloud/files) pane.
 
 ## Queue a message while the agent works
 

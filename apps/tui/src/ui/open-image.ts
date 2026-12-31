@@ -2,6 +2,8 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, extname, join } from 'node:path'
 
+import { extensionForMediaType } from './media-extensions'
+
 export type OpenableImage = {
   path: string
   mediaType: string
@@ -13,18 +15,6 @@ export type OpenImage = (image: OpenableImage) => boolean
 export type Spawner = (command: readonly string[]) => void
 
 const TEMP_DIRECTORY = 'atlas-images'
-
-const EXTENSIONS: Readonly<Record<string, string>> = {
-  'image/png': '.png',
-  'image/jpeg': '.jpg',
-  'image/jpg': '.jpg',
-  'image/gif': '.gif',
-  'image/webp': '.webp',
-  'image/bmp': '.bmp',
-  'image/svg+xml': '.svg',
-  'image/tiff': '.tiff',
-  'image/heic': '.heic',
-}
 
 export function openerCommand(args: {
   platform: NodeJS.Platform
@@ -43,7 +33,7 @@ function tempFileFor(args: { image: OpenableImage; data: string }): string {
   const directory = join(tmpdir(), TEMP_DIRECTORY)
   mkdirSync(directory, { recursive: true })
   const name = basename(args.image.path) || 'image'
-  const extension = extname(name) === '' ? (EXTENSIONS[args.image.mediaType] ?? '') : ''
+  const extension = extname(name) === '' ? extensionForMediaType(args.image.mediaType) : ''
   const target = join(directory, `${name}${extension}`)
   writeFileSync(target, Buffer.from(args.data, 'base64'))
   return target

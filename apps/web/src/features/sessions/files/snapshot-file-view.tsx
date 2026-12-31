@@ -1,16 +1,16 @@
 'use client'
 
-import { DownloadIcon, XIcon } from 'lucide-react'
+import { XIcon } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 
 import type { FileSnapshot } from '@dltech/atlas-client/transcript'
 import { Button } from '@dltech/atlas-ui/components/button'
 
+import { DownloadButton } from '@/features/downloads/download-button'
+import { downloadUpload } from '@/features/downloads/downloads'
 import { EContextView, renderKindOf } from '@/features/threads/context-viewer/context-model'
 import { CopyButton, Notice } from '@/features/threads/context-viewer/context-viewer'
 import { ContextViewToggle } from '@/features/threads/context-viewer/html-view'
-import { openFreshUrl } from '@/features/threads/data/open-fresh-url'
 
 import type { CheckoutChoice } from '../checkouts/checkout-choice-context'
 import { useCheckoutChoiceOptional } from '../checkouts/checkout-choice-context'
@@ -18,7 +18,7 @@ import { ESessionFileKind } from '../panel/context-viewer-state'
 import { sessionFileTargetOf } from '../panel/pane-open'
 import { useSessionPaneValue } from '../panel/pane-value'
 import { ContextFileBody, PathLabel } from './context-file-view'
-import { fetchSnapshotDownloadUrl, useSnapshotPreview } from './snapshot-preview'
+import { useSnapshotPreview } from './snapshot-preview'
 
 const latestTargetOf = (args: {
   snapshot: FileSnapshot
@@ -69,20 +69,8 @@ export function SnapshotFileView(props: {
       fileViewer.open({ ...latest, path })
     }
   }
-  const [downloading, setDownloading] = useState(false)
-  const handleDownload = () => {
-    if (pathname === undefined) return
-    setDownloading(true)
-    openFreshUrl({
-      resolve: async () => {
-        const url = await fetchSnapshotDownloadUrl({ sessionId: props.sessionId, pathname }).catch(
-          () => undefined,
-        )
-        setDownloading(false)
-        if (!url) toast.error('Could not download the saved file')
-        return url
-      },
-    })
+  const handleDownload = async () => {
+    if (pathname !== undefined) await downloadUpload({ sessionId: props.sessionId, pathname })
   }
 
   return (
@@ -110,17 +98,11 @@ export function SnapshotFileView(props: {
             </div>
           )}
           {file?.type === 'text' ? <CopyButton text={file.content} /> : null}
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Download saved version"
-            title="Download saved version"
-            disabled={pathname === undefined || downloading}
-            aria-busy={downloading}
-            onClick={handleDownload}
-          >
-            <DownloadIcon />
-          </Button>
+          <DownloadButton
+            label="Download saved version"
+            disabled={pathname === undefined}
+            run={handleDownload}
+          />
           {latest === undefined ? null : (
             <Button variant="ghost" size="sm" onClick={handleOpenLatest}>
               Open latest

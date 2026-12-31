@@ -129,6 +129,7 @@ describe('ContextMirrorService', () => {
       content: '# Plan\n\nRead the mirror.',
       truncated: false,
       bytes: 24,
+      downloadUrl: expect.stringContaining('downloadName=plan.md'),
     })
   })
 

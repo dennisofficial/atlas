@@ -32,8 +32,11 @@ beforeEach(() => resetFilesTabContextState())
 
 afterEach(async () => {
   await unmountFilesTabContextRoots()
+  document.body.innerHTML = ''
   window.localStorage.clear()
 })
+
+const savedUrls = () => [...document.querySelectorAll('iframe')].map((frame) => frame.src)
 
 describe('FilesTab context files', () => {
   it('opens a context path given relative to the context folder', async () => {
@@ -100,7 +103,7 @@ describe('FilesTab context files', () => {
     expect(again.textContent).toContain('The plan')
   })
 
-  it('plays a video in the viewer and downloads under the real file name', async () => {
+  it('plays a video in the viewer and downloads it', async () => {
     const host = await mount(
       withOpen(runningValue(), '$ATLAS_CONTEXT_DIR/media/walkthrough.mp4', EPaneOpen.Context),
     )
@@ -114,14 +117,13 @@ describe('FilesTab context files', () => {
     expect(stage?.className).toContain('items-center')
     expect(stage?.className).toContain('justify-center')
 
-    const download = host.querySelector('[data-context-file] header a[download]')
-    if (!(download instanceof HTMLAnchorElement)) throw new Error('download link missing')
-    expect(download.getAttribute('href')).toBe('https://signed.test/download')
-    expect(download.getAttribute('title')).toBe('Download, 7.0 KiB')
-    expect(host.querySelectorAll('[data-context-file] a[download]')).toHaveLength(1)
+    const download = host.querySelector('[data-context-file] header [title="Download, 7.0 KiB"]')
+    if (!(download instanceof HTMLButtonElement)) throw new Error('download button missing')
+    await act(async () => download.click())
+    expect(savedUrls()).toEqual(['https://signed.test/download'])
   })
 
-  it('plays audio in the viewer and downloads under the real file name', async () => {
+  it('plays audio in the viewer and downloads it', async () => {
     const host = await mount(
       withOpen(runningValue(), '$ATLAS_CONTEXT_DIR/media/note.m4a', EPaneOpen.Context),
     )
@@ -131,8 +133,9 @@ describe('FilesTab context files', () => {
     expect(audio.getAttribute('src')).toBe('https://signed.test/play')
     expect(audio.hasAttribute('controls')).toBe(true)
 
-    const download = host.querySelector('[data-context-file] header a[download]')
-    if (!(download instanceof HTMLAnchorElement)) throw new Error('download link missing')
-    expect(download.getAttribute('href')).toBe('https://signed.test/download')
+    const download = host.querySelector('[data-context-file] header [title="Download, 2.0 KiB"]')
+    if (!(download instanceof HTMLButtonElement)) throw new Error('download button missing')
+    await act(async () => download.click())
+    expect(savedUrls()).toEqual(['https://signed.test/download'])
   })
 })

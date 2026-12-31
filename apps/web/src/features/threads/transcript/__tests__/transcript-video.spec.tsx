@@ -27,7 +27,11 @@ afterAll(async () => {
   await unregisterDom()
 })
 
-const show = async (args: { url: string; renew?: () => Promise<string | undefined> }) => {
+const show = async (args: {
+  url: string
+  renew?: () => Promise<string | undefined>
+  download?: () => Promise<void>
+}) => {
   const { createRoot } = await import('react-dom/client')
   if (root === null) {
     const container = document.createElement('div')
@@ -37,7 +41,15 @@ const show = async (args: { url: string; renew?: () => Promise<string | undefine
   const mounted = root
   const renew = args.renew ?? (async () => FRESH)
   await act(async () =>
-    mounted.render(<TranscriptVideo url={args.url} path="clip.mp4" label="Clip" renew={renew} />),
+    mounted.render(
+      <TranscriptVideo
+        url={args.url}
+        path="clip.mp4"
+        label="Clip"
+        renew={renew}
+        download={args.download}
+      />,
+    ),
   )
 }
 
@@ -50,6 +62,26 @@ const player = (): HTMLVideoElement => {
 const fire = (type: string) => act(async () => void player().dispatchEvent(new Event(type)))
 
 describe('TranscriptVideo', () => {
+  it('downloads once while a download runs', async () => {
+    const finished = Promise.withResolvers<void>()
+    let downloads = 0
+    await show({
+      url: FIRST,
+      download: () => {
+        downloads += 1
+        return finished.promise
+      },
+    })
+    const button = document.querySelector<HTMLButtonElement>('[aria-label="Download Clip"]')
+    await act(async () => button?.click())
+    await act(async () => button?.click())
+    expect(downloads).toBe(1)
+    expect(button?.disabled).toBe(true)
+
+    await act(async () => finished.resolve())
+    expect(button?.disabled).toBe(false)
+  })
+
   it('keeps playing the same source when the url is only signed again', async () => {
     await show({ url: FIRST })
     const before = player()
@@ -87,6 +119,23 @@ describe('TranscriptVideo', () => {
     expect(document.querySelector('video')).toBeNull()
     expect(document.body.textContent).toContain(VIDEO_NOT_PLAYABLE)
     expect(document.body.textContent).toContain('clip.mp4')
+  })
+
+  it('still downloads a video the browser cannot play', async () => {
+    let downloads = 0
+    await show({
+      url: FIRST,
+      download: async () => {
+        downloads += 1
+      },
+    })
+    await fire('error')
+    await fire('error')
+
+    expect(document.body.textContent).toContain(VIDEO_NOT_PLAYABLE)
+    const button = document.querySelector<HTMLButtonElement>('[aria-label="Download Clip"]')
+    await act(async () => button?.click())
+    expect(downloads).toBe(1)
   })
 
   it('names the file when the renewal itself fails', async () => {

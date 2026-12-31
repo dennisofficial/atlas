@@ -36,6 +36,7 @@ function CarouselDemo({ images }: { images: readonly CarouselImage[] }) {
         open={open}
         onIndexChange={setIndex}
         onOpenChange={setOpen}
+        onDownload={() => undefined}
       />
     </>
   )

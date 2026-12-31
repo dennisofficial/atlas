@@ -6,7 +6,7 @@ import {
   galleryPositionOf,
   PHOTO_STORE_LIMIT,
   putGallery,
-  shareFileNameOf,
+  photoFileNameOf,
   singlePhotoGalleryOf,
   subscribeGalleries,
   updateGalleryPhotos,
@@ -81,9 +81,13 @@ describe('photo store', () => {
     expect(galleryOfId(undefined)).toBeUndefined()
   })
 
-  it('names a shared file safely', () => {
-    expect(shareFileNameOf({ name: 'my shot (1).png', at: 7 })).toBe('7-my_shot_1_.png')
-    expect(shareFileNameOf({ name: '', at: 7 })).toBe('7-photo')
+  it('names a shared photo with an extension iOS can read', () => {
+    const uri = 'https://files.example/shot.webp?sig=1'
+    expect(photoFileNameOf({ name: 'my shot (1).png', uri })).toBe('my shot (1).png')
+    expect(photoFileNameOf({ name: 'Image', uri })).toBe('Image.webp')
+    expect(photoFileNameOf({ name: 'A chart', mediaType: 'image/jpeg', uri })).toBe('A chart.jpg')
+    expect(photoFileNameOf({ name: '', uri: 'data:image/png;base64,AQID' })).toBe('photo.png')
+    expect(photoFileNameOf({ name: 'Image', uri: 'https://files.example/raw' })).toBe('Image')
   })
 
   it('decodes the bytes of a base64 data uri', () => {

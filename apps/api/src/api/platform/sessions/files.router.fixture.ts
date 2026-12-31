@@ -9,7 +9,7 @@ import {
 import { FilesRouter } from './files.router'
 import { FilesService } from './files.service'
 
-export const files = { tree: vi.fn(), search: vi.fn(), read: vi.fn() }
+export const files = { tree: vi.fn(), search: vi.fn(), read: vi.fn(), download: vi.fn() }
 
 export const createFilesApp = (): Promise<NestExpressApplication> =>
   createMiddlewareApp({

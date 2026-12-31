@@ -23,17 +23,3 @@ export function useSnapshotPreview(args: { uploadId: string; name: string }) {
     queryFn: () => fetchSnapshotPreview(args),
   })
 }
-
-export const fetchSnapshotDownloadUrl = async (args: {
-  sessionId: string
-  pathname: string
-}): Promise<string | undefined> => {
-  const reply = await cloudCall(
-    api.composerUploads.download.mutate({
-      threadId: args.sessionId,
-      pathname: args.pathname,
-      forceDownload: true,
-    }),
-  )
-  return reply.found ? reply.downloadUrl : undefined
-}

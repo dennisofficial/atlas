@@ -5,6 +5,7 @@ import { isVideo } from '@dltech/atlas-core'
 import { isRemoteImageSource } from '@dltech/atlas-ui/ai/message-response'
 import { EMessageImageSize, MessageImageThumb } from '@dltech/atlas-ui/ai/message-images'
 
+import { downloadAttachment, downloadContextFile } from '@/features/downloads/downloads'
 import { useContextFile } from '@/features/sessions/data/context-files'
 import { contextPathOf } from '@/features/sessions/panel/pane-open'
 
@@ -42,7 +43,17 @@ function ContextMedia(props: {
       const { file } = (await refetch({ throwOnError: true })).data ?? {}
       return file?.type === 'video' ? file.url : undefined
     }
-    return <TranscriptVideo url={data.file.url} path={props.path} label={label} renew={renew} />
+    const download = () =>
+      downloadContextFile({ sessionId: props.sessionId, path: props.contextPath })
+    return (
+      <TranscriptVideo
+        url={data.file.url}
+        path={props.path}
+        label={label}
+        renew={renew}
+        download={download}
+      />
+    )
   }
   if (isError) return <MediaNotShown path={props.path} reason="Image could not load" />
   if (data === undefined || data.file.type === 'pending') return <MediaPending />
@@ -58,13 +69,25 @@ function ContextMedia(props: {
 
 function CapturedMedia(props: {
   captured: CapturedSource & { uri: string }
+  sessionId: string | null
   path: string
   alt: string
 }) {
   const { attachment, renew, uri } = props.captured
+  const { sessionId } = props
   const label = props.alt || attachment.name || props.path
+  const download =
+    sessionId === null ? undefined : () => downloadAttachment({ sessionId, attachment })
   if (isVideo(attachment))
-    return <TranscriptVideo url={uri} path={props.path} label={label} renew={renew} />
+    return (
+      <TranscriptVideo
+        url={uri}
+        path={props.path}
+        label={label}
+        renew={renew}
+        download={download}
+      />
+    )
   return (
     <MessageImageThumb
       image={{ id: attachment.id, src: uri, alt: label }}
@@ -86,7 +109,14 @@ export function TranscriptLocalImage({ path, alt }: LocalImageProps) {
         />
       )
     if (captured.uri === undefined) return <MediaPending />
-    return <CapturedMedia captured={{ ...captured, uri: captured.uri }} path={path} alt={alt} />
+    return (
+      <CapturedMedia
+        captured={{ ...captured, uri: captured.uri }}
+        sessionId={sessionId}
+        path={path}
+        alt={alt}
+      />
+    )
   }
   if (isRemoteImageSource(path)) return <MediaNotShown path={path} reason={IMAGE_NOT_AVAILABLE} />
   const contextPath = sessionId === null ? undefined : contextPathOf({ path, sessionId })

@@ -5,6 +5,8 @@ import { useMemo, useState } from 'react'
 
 import { Button } from '@dltech/atlas-ui/components/button'
 
+import { DownloadButton } from '@/features/downloads/download-button'
+import { downloadWorkspaceFile } from '@/features/downloads/downloads'
 import { EContextView, renderKindOf } from '@/features/threads/context-viewer/context-model'
 import { CopyButton } from '@/features/threads/context-viewer/context-viewer'
 import { FileBody } from '@/features/threads/context-viewer/file-viewer'
@@ -63,6 +65,17 @@ export function WorkspaceFileView(props: {
           />
         )}
         {text === undefined ? null : <CopyButton text={text} />}
+        <DownloadButton
+          label="Download file"
+          disabled={!ready}
+          run={() =>
+            downloadWorkspaceFile({
+              sessionId: props.sessionId,
+              checkoutId: props.checkoutId,
+              path: props.path,
+            })
+          }
+        />
         <Button variant="ghost" size="icon-sm" aria-label="Close file" onClick={props.onClose}>
           <XIcon />
         </Button>

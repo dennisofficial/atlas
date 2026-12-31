@@ -2,7 +2,11 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import type { ContextMirrorFile } from '@dltech/atlas-protocol'
 import { afterAll, afterEach, beforeAll, describe, expect, it, mock, spyOn } from 'bun:test'
 import { act, createElement } from 'react'
-import { reactNativeMock, uiNativeMock } from '../../__tests__/react-native-mock'
+import {
+  reactNativeMock,
+  uiNativeMock,
+  expoFileSystemMock,
+} from '../../__tests__/react-native-mock'
 
 const PATH = 'artifacts/choose.png'
 const IMAGE_URL = 'https://files.example/choose.png'
@@ -23,6 +27,8 @@ const api = {
 }
 
 mock.module('react-native', reactNativeMock)
+
+mock.module('expo-file-system', expoFileSystemMock)
 
 mock.module('@dltech/atlas-ui-native', uiNativeMock)
 
@@ -172,7 +178,7 @@ describe('ContextMarkdownImage', () => {
     await fire('statusChange', { status: 'error' })
     await fire('statusChange', { status: 'error' })
     expect(mounted.host.querySelector('video')).toBeNull()
-    expect(mounted.host.textContent).toBe('Video could not play')
+    expect(mounted.host.textContent).toBe('Video could not playSave')
     await mounted.unmount()
   })
 

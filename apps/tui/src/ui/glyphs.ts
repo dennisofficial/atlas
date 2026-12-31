@@ -21,6 +21,8 @@ export const glyph = {
   document: '▤',
   external: '↗',
   copy: '⧉',
+  download: '↓',
+  busy: '…',
   retry: '↻',
   home: '⌂',
   worktree: '⑂',

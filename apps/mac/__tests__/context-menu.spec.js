@@ -16,6 +16,7 @@ function templateFor(params) {
     openLink: mock(),
     copyText: mock(),
     copyImage: mock(),
+    saveMedia: mock(),
     replaceMisspelling: mock(),
     learnSpelling: mock(),
   }
@@ -64,23 +65,39 @@ describe('contextMenuTemplate', () => {
     expect(actions.copyText).toHaveBeenCalledWith('https://github.com/a')
   })
 
-  test('copies an image and its web address', () => {
+  test('saves or copies an image, and copies its web address', () => {
     const { items, actions } = templateFor({
       mediaType: 'image',
       srcURL: 'https://example.com/a.png',
+      altText: 'A cube',
       x: 10,
       y: 20,
     })
-    expect(rolesOf(items)).toEqual(['Copy Image', 'Copy Image Address'])
+    expect(rolesOf(items)).toEqual(['Save Image…', 'Copy Image', 'Copy Image Address'])
     items[0]?.click?.()
     items[1]?.click?.()
+    items[2]?.click?.()
+    expect(actions.saveMedia).toHaveBeenCalledWith({
+      url: 'https://example.com/a.png',
+      title: 'A cube',
+    })
     expect(actions.copyImage).toHaveBeenCalledWith({ x: 10, y: 20 })
     expect(actions.copyText).toHaveBeenCalledWith('https://example.com/a.png')
   })
 
-  test('copies an inline image without offering its address', () => {
+  test('saves an inline image without offering its address', () => {
     const { items } = templateFor({ mediaType: 'image', srcURL: 'data:image/png;base64,AA==' })
-    expect(rolesOf(items)).toEqual(['Copy Image'])
+    expect(rolesOf(items)).toEqual(['Save Image…', 'Copy Image'])
+  })
+
+  test('saves a video', () => {
+    const { items, actions } = templateFor({
+      mediaType: 'video',
+      srcURL: 'https://example.com/clip.mp4',
+    })
+    expect(rolesOf(items)).toEqual(['Save Video…'])
+    items[0]?.click?.()
+    expect(actions.saveMedia).toHaveBeenCalledWith({ url: 'https://example.com/clip.mp4' })
   })
 
   test('ignores a link the shell may not open', () => {

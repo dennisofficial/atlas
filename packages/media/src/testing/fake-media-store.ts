@@ -29,8 +29,9 @@ export class FakeMediaStore extends MediaStore {
     delegation: ReadDelegation
     pathname: string
     validUntil: number
+    download?: boolean | undefined
   }): Promise<string> {
-    return `https://blob.fake/${args.pathname}?delegation=${args.delegation.delegationToken}&validUntil=${args.validUntil}`
+    return `https://blob.fake/${args.pathname}?delegation=${args.delegation.delegationToken}&validUntil=${args.validUntil}${args.download === true ? '&download=1' : ''}`
   }
 
   async presignPut(args: {
