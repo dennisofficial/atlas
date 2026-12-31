@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
+import { expectFrictionReport } from './browser-action-friction-expect.js'
 import { expectToolReport } from './browser-action-tools-expect.js'
 import { runElectron } from './run-electron.js'
 
@@ -171,6 +172,8 @@ describe.skipIf(!ENABLED)('native browser actions', () => {
         )
         expect(result.form.businessValue).toBe('v3')
         expect(result.form.clicked.message).toContain('- text: End date must be after 01/01/2019.')
+
+        expectFrictionReport(result.friction)
 
         expectToolReport(result.tools)
 

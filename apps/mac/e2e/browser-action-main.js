@@ -5,6 +5,7 @@ import { runExitChecks } from './browser-action-exit.js'
 import { runFrameChecks } from './browser-action-frames.js'
 import { runLargePageChecks } from './browser-action-large.js'
 import { runFormChecks } from './browser-action-forms.js'
+import { runFrictionChecks } from './browser-action-friction.js'
 import { runScrollDuringClick } from './browser-action-scroll.js'
 import { openBrowserFixture } from './browser-action-pane.js'
 import { startFixtureServers } from './browser-action-server.js'
@@ -227,6 +228,11 @@ const run = async () => {
     webContents.setZoomFactor(1)
     await sleep(120)
     report.form = await runFormChecks({ url: `http://127.0.0.1:${port}/form`, webContents, runOne })
+    report.friction = await runFrictionChecks({
+      url: `http://127.0.0.1:${port}/friction`,
+      webContents,
+      runOne,
+    })
     await runOne({ action: 'navigate', url })
     await sleep(120)
 
