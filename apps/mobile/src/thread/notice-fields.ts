@@ -1,9 +1,11 @@
 import {
   EEntryKind,
-  EMcpTaskEndingTone,
+  ENoticeTone,
   EWakeRowAction,
   EWakeRowTone,
+  entryNoticeOf,
   type FilesChanged,
+  noticeToneOfFailed,
   type PodStartFacts,
   type SandboxWakeEntry,
   type TranscriptEntry,
@@ -11,17 +13,7 @@ import {
 } from '@dltech/atlas-client/transcript'
 import { settledRequestTitleOf } from '@dltech/atlas-plugin-operator/client'
 
-export enum ENoticeTone {
-  Ok = 'ok',
-  Failed = 'failed',
-  Attention = 'attention',
-  Quiet = 'quiet',
-}
-
-const NOTICED_PREFIX = 'Atlas noticed — '
-
-const toneOfFailed = (failed: boolean): ENoticeTone =>
-  failed ? ENoticeTone.Failed : ENoticeTone.Ok
+export { ENoticeTone }
 
 export type NoticeFields = {
   title: string
@@ -41,13 +33,6 @@ const WAKE_TONE: Record<EWakeRowTone, ENoticeTone> = {
   [EWakeRowTone.Ok]: ENoticeTone.Ok,
   [EWakeRowTone.Attention]: ENoticeTone.Attention,
   [EWakeRowTone.Failed]: ENoticeTone.Failed,
-}
-
-const MCP_TASK_TONE: Record<EMcpTaskEndingTone, ENoticeTone> = {
-  [EMcpTaskEndingTone.Ok]: ENoticeTone.Ok,
-  [EMcpTaskEndingTone.Failed]: ENoticeTone.Failed,
-  [EMcpTaskEndingTone.Attention]: ENoticeTone.Attention,
-  [EMcpTaskEndingTone.Quiet]: ENoticeTone.Quiet,
 }
 
 const NO_POD: PodStartFacts = {
@@ -86,28 +71,7 @@ export function noticeFieldsOf(args: {
   latest?: boolean | undefined
 }): NoticeFields | null {
   const { entry } = args
-  const quiet: NoticeFields = { title: entry.text, body: '', tone: ENoticeTone.Quiet }
   switch (entry.kind) {
-    case EEntryKind.SystemNotice:
-      return {
-        title: `${NOTICED_PREFIX}${entry.text}`,
-        body: entry.content,
-        tone: ENoticeTone.Quiet,
-      }
-    case EEntryKind.HistoryCompacted:
-      return {
-        title: entry.automatic
-          ? 'Older context summarized automatically'
-          : 'Older context summarized',
-        body: entry.text,
-        markdown: true,
-        tone: ENoticeTone.Quiet,
-      }
-    case EEntryKind.SystemContext:
-    case EEntryKind.OperatorInput:
-    case EEntryKind.TldrWritten:
-    case EEntryKind.RotationPending:
-      return quiet
     case EEntryKind.SandboxWake:
       return wakeNoticeFieldsOf({
         entry,
@@ -115,47 +79,15 @@ export function noticeFieldsOf(args: {
         pod: args.pod ?? NO_POD,
         latest: args.latest === true,
       })
-    case EEntryKind.SandboxNotice: {
-      const [title = '', ...rest] = entry.text.split('\n\n')
-      return {
-        title,
-        body: rest.join('\n\n'),
-        tone: entry.failed ? ENoticeTone.Attention : ENoticeTone.Quiet,
-      }
-    }
-    case EEntryKind.BackgroundShellEnded:
-      return {
-        title: entry.text,
-        body: entry.output,
-        tone: toneOfFailed(entry.failed),
-        ...(entry.failed ? {} : { shellEnded: true as const }),
-      }
-    case EEntryKind.ServiceEnded:
-      return { title: entry.text, body: entry.output, tone: toneOfFailed(entry.failed) }
-    case EEntryKind.McpTaskEnded:
-      return {
-        title: entry.text,
-        body: entry.opens ? entry.output : '',
-        tone: MCP_TASK_TONE[entry.tone],
-      }
-    case EEntryKind.BackgroundShellAwaitingInput:
-      return { title: entry.text, body: entry.output, tone: ENoticeTone.Failed }
-    case EEntryKind.BackgroundShellMatched:
-    case EEntryKind.BackgroundShellStillRunning:
-      return { title: entry.text, body: entry.output, tone: ENoticeTone.Ok }
     case EEntryKind.AgentEnded:
       return {
         title: entry.text,
         body: entry.report,
-        tone: toneOfFailed(entry.failed),
+        tone: noticeToneOfFailed(entry.failed),
         ...(entry.files === undefined ? {} : { files: entry.files }),
       }
     case EEntryKind.AgentReported:
       return { title: entry.text, body: entry.report, tone: ENoticeTone.Ok }
-    case EEntryKind.ModelFellBack:
-      return { title: entry.text, body: entry.content, tone: ENoticeTone.Attention }
-    case EEntryKind.PrEvent:
-      return { title: entry.text, body: entry.body, tone: toneOfFailed(entry.failed) }
     case EEntryKind.OperatorRequest:
       return entry.state === 'pending'
         ? null
@@ -164,9 +96,7 @@ export function noticeFieldsOf(args: {
             body: entry.reason ?? entry.prompt,
             tone: entry.state === 'failed' ? ENoticeTone.Failed : ENoticeTone.Quiet,
           }
-    case EEntryKind.PodOom:
-      return { title: entry.text, body: entry.command ?? '', tone: ENoticeTone.Failed }
     default:
-      return quiet
+      return entryNoticeOf(entry) ?? { title: entry.text, body: '', tone: ENoticeTone.Quiet }
   }
 }

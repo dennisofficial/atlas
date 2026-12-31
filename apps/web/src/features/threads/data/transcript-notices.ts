@@ -1,12 +1,13 @@
 import {
   EEntryKind,
-  EMcpTaskEndingTone,
+  entryNoticeOf,
+  noticeToneOfFailed,
   type PrEventEntry,
   type SandboxWakeEntry,
   type TranscriptEntry,
 } from '@dltech/atlas-client/transcript'
 
-import { ENoticeAction, ENoticeTone, ETranscriptKind } from './transcript-kind'
+import { ENoticeAction, type ENoticeTone, ETranscriptKind } from './transcript-kind'
 import { wakeNoticeFieldsOf } from './transcript-wake'
 
 export type NoticeContext = {
@@ -38,19 +39,8 @@ export type NoticeItem = {
   wakeLatest?: boolean
 }
 
-const MCP_TASK_TONE: Record<EMcpTaskEndingTone, ENoticeTone> = {
-  [EMcpTaskEndingTone.Ok]: ENoticeTone.Ok,
-  [EMcpTaskEndingTone.Failed]: ENoticeTone.Failed,
-  [EMcpTaskEndingTone.Quiet]: ENoticeTone.Quiet,
-  [EMcpTaskEndingTone.Attention]: ENoticeTone.Attention,
-}
-
 const PRINTED_NOTHING = 'printed nothing'
 const MATCHED_NOTHING = 'matched nothing'
-const NOTICED_PREFIX = 'Atlas noticed — '
-
-const toneOfFailed = (failed: boolean): ENoticeTone =>
-  failed ? ENoticeTone.Failed : ENoticeTone.Ok
 
 type NoticeFields = Omit<NoticeItem, 'kind' | 'id'>
 
@@ -60,99 +50,19 @@ const noticeOf = (args: { id: string; fields: NoticeFields }): NoticeItem => ({
   ...args.fields,
 })
 
-function shellNoticeOf(entry: TranscriptEntry): NoticeFields | null {
+function webExtrasOf(entry: TranscriptEntry): Partial<NoticeFields> {
   switch (entry.kind) {
     case EEntryKind.BackgroundShellEnded:
-      return {
-        title: entry.text,
-        body: entry.output,
-        emptyNote: PRINTED_NOTHING,
-        tone: toneOfFailed(entry.failed),
-        ...(entry.failed ? {} : { shellEnded: true as const }),
-      }
     case EEntryKind.ServiceEnded:
-      return {
-        title: entry.text,
-        body: entry.output,
-        emptyNote: PRINTED_NOTHING,
-        tone: toneOfFailed(entry.failed),
-      }
     case EEntryKind.BackgroundShellAwaitingInput:
-      return {
-        title: entry.text,
-        body: entry.output,
-        emptyNote: PRINTED_NOTHING,
-        tone: ENoticeTone.Failed,
-      }
-    case EEntryKind.BackgroundShellMatched:
-      return {
-        title: entry.text,
-        body: entry.output,
-        emptyNote: MATCHED_NOTHING,
-        tone: ENoticeTone.Ok,
-      }
     case EEntryKind.BackgroundShellStillRunning:
-      return {
-        title: entry.text,
-        body: entry.output,
-        emptyNote: PRINTED_NOTHING,
-        tone: ENoticeTone.Ok,
-      }
-    default:
-      return null
-  }
-}
-
-function fieldsOf(entry: TranscriptEntry): NoticeFields | null {
-  switch (entry.kind) {
-    case EEntryKind.McpTaskEnded:
-      return {
-        title: entry.text,
-        body: entry.opens ? entry.output : '',
-        tone: MCP_TASK_TONE[entry.tone],
-      }
-    case EEntryKind.SystemNotice:
-      return {
-        title: `${NOTICED_PREFIX}${entry.text}`,
-        body: entry.content,
-        tone: ENoticeTone.Quiet,
-      }
+      return { emptyNote: PRINTED_NOTHING }
+    case EEntryKind.BackgroundShellMatched:
+      return { emptyNote: MATCHED_NOTHING }
     case EEntryKind.PodOom:
-      return {
-        title: entry.text,
-        body: entry.command ?? '',
-        tone: ENoticeTone.Failed,
-        action: ENoticeAction.ChangePodSize,
-      }
-    case EEntryKind.ModelFellBack:
-      return { title: entry.text, body: entry.content, tone: ENoticeTone.Attention }
-    case EEntryKind.HistoryCompacted:
-      return {
-        title: entry.automatic
-          ? 'Older context summarized automatically'
-          : 'Older context summarized',
-        body: entry.text,
-        markdown: true,
-        tone: ENoticeTone.Quiet,
-      }
-    case EEntryKind.OperatorInput:
-    case EEntryKind.RotationPending:
-      return { title: entry.text, body: '', tone: ENoticeTone.Quiet }
-    case EEntryKind.SandboxNotice: {
-      const [title = '', ...rest] = entry.text.split('\n\n')
-      return {
-        title,
-        body: rest.join('\n\n'),
-        tone: entry.failed ? ENoticeTone.Attention : ENoticeTone.Quiet,
-      }
-    }
-    case EEntryKind.SandboxWake:
-      return wakeNoticeFieldsOf(entry)
+      return { action: ENoticeAction.ChangePodSize }
     case EEntryKind.SystemContext:
       return {
-        title: entry.text,
-        body: '',
-        tone: ENoticeTone.Quiet,
         contexts: entry.items.map((item) => ({
           id: item.key,
           label: item.label,
@@ -162,8 +72,14 @@ function fieldsOf(entry: TranscriptEntry): NoticeFields | null {
         })),
       }
     default:
-      return shellNoticeOf(entry)
+      return {}
   }
+}
+
+function fieldsOf(entry: TranscriptEntry): NoticeFields | null {
+  if (entry.kind === EEntryKind.SandboxWake) return wakeNoticeFieldsOf(entry)
+  const notice = entryNoticeOf(entry)
+  return notice === null ? null : { ...notice, ...webExtrasOf(entry) }
 }
 
 const FAILED_NOTE = 'failed'
@@ -174,23 +90,14 @@ const attentionOf = (count: number): string =>
 export function prNoticeItemOf(entries: PrEventEntry[]): NoticeItem | null {
   const [first] = entries
   if (first === undefined) return null
-  if (entries.length === 1) {
-    return noticeOf({
-      id: first.key,
-      fields: {
-        title: first.text,
-        body: first.body,
-        tone: toneOfFailed(first.failed),
-      },
-    })
-  }
+  if (entries.length === 1) return noticeItemOf(first)
   const failedCount = entries.filter((entry) => entry.failed).length
   return noticeOf({
     id: first.key,
     fields: {
       title: `PR #${first.prNumber}: ${entries.length} updates${attentionOf(failedCount)}`,
       body: '',
-      tone: toneOfFailed(failedCount > 0),
+      tone: noticeToneOfFailed(failedCount > 0),
       contexts: entries.map((entry) => ({
         id: entry.key,
         label: entry.text,
@@ -204,7 +111,6 @@ export function prNoticeItemOf(entries: PrEventEntry[]): NoticeItem | null {
 }
 
 export function noticeItemOf(entry: TranscriptEntry): NoticeItem | null {
-  if (entry.kind === EEntryKind.PrEvent) return prNoticeItemOf([entry])
   const fields = fieldsOf(entry)
   return fields === null ? null : noticeOf({ id: entry.key, fields })
 }

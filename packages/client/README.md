@@ -486,6 +486,9 @@ The headless client library that web, the TUI and the mobile app share.
   `mcp-task-ended` line. An outcome this client does not know reads as `unknown`, with the `attention` tone.
   Only the `failed` outcome counts as a failure. The entry carries `output` (the server's `text`) and
   `opens`, true only when that text is not blank.
+- `entryNoticeOf(entry)`, `EntryNotice`, `ENoticeTone`, `noticeToneOfFailed(failed)`: the title, body and tone of a
+  notice row, the same words on web and mobile. It returns `null` for an entry that is not a notice, and for the kinds
+  a surface words itself: a sandbox wake, a sub-agent ending or report, a recap and an operator request.
 - `spawnItemsOf({ events, lifecycle? })`, `claimSpawn({ call, pool })`, `withInserted({ items, inserted })`,
   `spanMsOf(args)`, `spawnRunning(item)`, `spawnElapsedOf({ item, now })`, `spawnTitleOf({ item })`,
   `SPAWN_TOOL`, `SpawnItem`: the sub-agent spawns a thread's events record with their status, result
