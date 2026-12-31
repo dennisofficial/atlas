@@ -25,11 +25,7 @@ A spec earns its place by failing when the behaviour it names breaks. A good uni
 Ordered by value. Rechecked 2026-12-31.
 1. **Check that the shard caches stop growing** (fixed 12-31). Restoring them took 62–143s of every
    shard before the cache key changed on 12-30 and 9–28s after it (52–57 MB and 4–9 MB per archive).
-   Expect at most about twice the size of a fresh archive. Each archive still holds the whole record set, so every shard
-   unpacks eight copies. Next: let `.github/scripts/incremental-report.sh` save only the records of the
-   files its shard loaded (`work/*/decisions*.log` lists them). First check runs that restore a mix of
-   two runs' archives: a changed spec count moves files between shards, and a file in neither archive
-   reruns. Outside this routine's scope, so it needs Dennis.
+   Expect at most about twice the size of a fresh archive.
 2. **Two product delays of 10s; both need Dennis.**
    - A drain during a rotation waits out `DRAIN_STREAM_ABORT_CAP_MS`: `reliefOutcomeOf` in
      `agent/src/loop/step-open.ts` gives the rotation only the turn's signal, so `pause.abortModelStep()` never reaches its model call.
@@ -149,6 +145,10 @@ Ordered by value. Rechecked 2026-12-31.
 
 ## Ruled out — do not re-investigate
 
+- **Saving only a shard's own records** (checked 12-31): runs overlap, so 123 of the last 195 CI runs restored archives
+  of different runs, and a new spec moves files between shards. A replay of those restores finds 65 runs
+  that would rerun specs for a lost record (median 43 files, at most 242). Restores now take 7–30s per shard,
+  so it saves too little. Reopen only if restores pass about 60s again.
 - **The 6s wake hold in the pod-restart case of `handoff-wake`** is needed: it is the only case that
   goes red when the pod gate gets a 5s limit. The two other cases need no hold.
 - **The two real backoffs in F37** (1s, 2s) stay; `holder-claim-loop.spec.ts:112` and the control
