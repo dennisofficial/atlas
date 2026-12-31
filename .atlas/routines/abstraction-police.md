@@ -2,7 +2,7 @@
 
 ## Backlog (ranked)
 
-1. Dead v1 wire modules (rescanned 2026-12-29, no consumer outside wire): `thread-routes` + `thread-events`, `pod-events`, `pod-lease`, `sandbox-routes`, `presence`, `published-bundle`, `push-devices`, `agent-kind`, `composer-draft`, with their specs. `sandbox-self` and `pod-connect` are imported inside wire by `session-wire` and `boot-progress-wire`: check those users first. `threadIdWireSchema` stays for the composer download.
+1. Dead v1 wire schemas inside live modules (import scan 2026-12-31: no import outside wire): `thread-live` frames and `ESessionBucket` (web needs only `SessionBucketCounts`), `thread-message` request and reply (web needs only `MAX_MESSAGE_IMAGES`), `attachment-wire`, `memory-wire` `memoryHost*`, `oauth-connection-wire` drafts and token requests, `github-wire` subscription, ack and wake-frame schemas, `account-routes-wire` `oauth*`/`secretInputSchema`. Name greps overcount: parse the import lists.
 2. Web decides "awaiting access" by `failure.message === AWAITING_ACCESS` (`apps/web/src/lib/auth-api.ts:150`) and keeps its own copy of the string. `session.middleware.ts:36` sends no `details.code`; add it there first, deploy, then read the code.
 3. Client v1 channel leftovers: `TurnOutcome` (`channel/turn-outcome.ts`) has no consumer (README line held by #3887 on 2026-12-23). `DeltaChannel`/`ThreadPublisher` are used by TUI specs only. No production code emits `events-appended`, `retry-cleared`, `session-files-changed` or `pending-changed`; check, then drop them with TUI `store/inert-signal.ts`. TUI `rotating` prop and `rotating-line.tsx`: no caller passes it. `transcript/events-from-wire.ts` takes the v1 `WireEvent`.
 4. `core/src/attachments/legacy-send-fields.ts`: `legacySaidFieldsOf` has no caller. Delete with its export.
@@ -35,6 +35,14 @@
 - `startShell`/`killShell`/`stopService`/`restartService`/`listSubscriptions`/`subscribeTo` outside `packages/client`: own implementations, not client imports (2026-12-04).
 
 ## Log
+
+### 2026-12-31
+
+- Deleted 12 v1 wire modules that nothing outside wire imports: thread routes and events, pod events, pod lease, pod connect, sandbox routes and self, presence, published bundle, push devices, agent kind, composer draft. `boot-progress-wire` keeps `BOOT_STEP_EVENT_TYPE`, `EBootStep`, `EBootStepState`; `session-wire` drops `wireTurnSchema`, `WireDraft` and `createThreadReplySchema`. 7 specs went with them.
+- Deleted the API port `_core/ports/thread-launcher.ts`: no implementation and no caller, and it was the last user of `CreateThreadReply`.
+- `generate:trpc` output is unchanged. Typechecked all 7 wire dependents one by one.
+- Pinned in `entry-exports.spec.ts` and new `boot-progress-wire.spec.ts` (passed on main's code first). The PR lists the mutations.
+- `apps/mac` `web-payload.spec.js` needs a built payload and `apps/trigger` needs the `test-postgres` service; both fail locally without them.
 
 ### 2026-12-30
 
