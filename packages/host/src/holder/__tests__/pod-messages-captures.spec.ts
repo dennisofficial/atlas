@@ -47,6 +47,7 @@ const crewOf = (reported: SentCall[]): PodCrew => ({
   resume: async () => {
     throw new Error('this rig resumes nothing')
   },
+  setModel: async () => false,
   list: () => [],
   report: async (said) => {
     reported.push({ text: said.text, attachments: said.attachments })

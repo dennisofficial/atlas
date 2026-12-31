@@ -1,3 +1,4 @@
+import type { AgentModel } from '../agents/agent-model'
 import type { EAgentRestart } from '../agents/restart'
 import type { EAgentStart } from '../agents/start'
 import type { EAgentStatus } from '../agents/status'
@@ -19,8 +20,8 @@ export type AgentEventBody =
       group?: string | undefined
       /** The tool call whose body started this sub-agent, when the holder recorded that call's step. */
       callId?: string | undefined
-      /** The model the sub-agent resolved at spawn, as its ref key and the label the picker shows. */
-      model?: { ref: string; label: string } | undefined
+      /** The model the sub-agent resolved at spawn. Older logs carry no effort or fast mode. */
+      model?: AgentModel | undefined
       worktree?:
         | { path: string; branch: string; base?: string | undefined; adopted?: boolean | undefined }
         | undefined
@@ -53,6 +54,11 @@ export type AgentEventBody =
       agentType: string
       intent: string
       via: EAgentRestart
+    }
+  | {
+      type: 'agent-model-set'
+      agentId: ThreadId
+      model: AgentModel
     }
   | {
       type: 'agent-files-changed'

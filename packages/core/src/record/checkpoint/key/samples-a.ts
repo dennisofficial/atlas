@@ -12,6 +12,7 @@ import { EAgentStart } from '../../../agents/start'
 import { EAgentStatus } from '../../../agents/status'
 import { EExecutionLocation } from '../../../execution/location'
 import { EMcpTaskEndReason, EMcpTaskOutcome } from '../../../mcp/task'
+import { EEffort } from '../../../models/effort-ladder'
 import { EPodResizeNotice } from '../../../pod/pod-resize-notice'
 import { EOomScope } from '../../../pod/pod-oom'
 import { EResumePoint } from '../../resume-point'
@@ -148,6 +149,11 @@ export const SAMPLES_A = {
     agentType: 'explore',
     intent: 'find the callers',
     via: EAgentRestart.Message,
+  },
+  'agent-model-set': {
+    type: 'agent-model-set',
+    agentId: CHILD,
+    model: { ref: 'a/b', label: 'B', effort: EEffort.High, fast: false },
   },
   'agent-files-changed': {
     type: 'agent-files-changed',

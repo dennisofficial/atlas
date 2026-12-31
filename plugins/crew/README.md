@@ -101,11 +101,12 @@ ending is lost. This is accepted behavior. Do not report or fix it.
 | ---- | ------ | ----------------------------------------------- |
 | View | `crew` | The rows that `foldCrew` keeps for the session. |
 
-`crewCoreSlots` declares no events. Its one command is `agent`:
+`crewCoreSlots` declares no events. Its two commands stay out of the menu:
 
-| Command  | Arguments                 | What it does                                                                     |
-| -------- | ------------------------- | -------------------------------------------------------------------------------- |
-| `/agent` | `<say\|stop> <id> [text]` | Message a sub-agent, or stop it. Runs in the host, never in a session catalogue. |
+| Command           | Arguments                           | What it does                                                                                      |
+| ----------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `/agent`          | `<say\|stop> <id> [text]`           | Message a sub-agent, or stop it. Runs in the host, never in a session catalogue.                  |
+| `agent-model-set` | `{ agentId, model, effort, fast? }` | Run one sub-agent on another model, effort or fast mode. A client sends it; it has no typed form. |
 
 `/agent say <id> <text>` queues the text on the child and reopens a child that had ended. The `/agent`
 handler in `crewPod` calls `ctx.crew.say`, and `/agent stop` calls `ctx.crew.stop`, the call that the
@@ -115,6 +116,11 @@ refusal. `/agent` has no `resume` action: resume is its own feature. Once it has
 appends one `command-applied` row naming its inbox id, so a new holder knows it finished; a replay of
 `/agent say` posts the same text with `agent-say:<inboxId>` as its `clientId`, so the child gets it
 once.
+
+`agent-model-set` runs between two steps of a running main turn. The handler calls `ctx.crew.setModel`,
+and the host records `agent-model-set` on the main thread. The sub-agent uses the choice from its next
+model call, and keeps it after it ends, restarts or moves to another host. The `crew` row carries it as
+`model` (`ref`, `label`, `effort`, `fast`). A row from an older log can lack `effort` and `fast`.
 
 ### Client tier (`crewClient`)
 

@@ -83,7 +83,12 @@ describe('ChildTranscript', () => {
           agentType: ROLE,
           intent: 'probe',
           mode: EAgentStart.Fresh,
-          model: { ref: refKey(MAIN.ref), label: label(MAIN.ref) },
+          model: {
+            ref: refKey(MAIN.ref),
+            label: label(MAIN.ref),
+            effort: MAIN.effort,
+            fast: MAIN.fast,
+          },
         },
         {
           type: 'model-fell-back',

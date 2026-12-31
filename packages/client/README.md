@@ -475,7 +475,7 @@ The headless client library that web, the TUI and the mobile app share.
   carries `cwd`, the project directory the agent stood in
   when it made the call (`''` when the log never says), so `targetOf({ call, cwd: call.cwd ?? '' })`
   reads as a path relative to the project. `agentsOf(args)`, `agentOf(args)`, `agentLabelOf(agent)`: a
-  sub-agent's type, intent, state.
+  sub-agent's type, intent, state and `model`, which follows `agent-model-set`.
 - `OperatorSaidEntry`, `PrEventEntry`, `McpTaskEndedEntry`, `OperatorRequestEntry`, `OperatorRequestState`, `SignInEntry`,
   `SystemContextEntry`, `SystemContextItem`, `ServiceEndedEntry`, `SandboxWakeEntry`: the row types a surface
   reads for an operator message, a pull request event, an MCP task ending, an operator request, a sign-in, the system context,
@@ -494,7 +494,7 @@ The headless client library that web, the TUI and the mobile app share.
   `SPAWN_TOOL`, `SpawnItem`: the sub-agent spawns a thread's events record with their status, result
   and files, the `agent_spawn` call each one claims, the insert of unclaimed spawns and reports by
   time, and the card's running state, elapsed clock and title. A `SpawnItem` carries the `model`
-  (`{ ref, label }`) its spawn recorded, when the event had one, and the `group` (the spawn step's
+  (an `AgentModel`) its spawn or its latest `agent-model-set` recorded, when there is one, and the `group` (the spawn step's
   first tool call ID) when available. A held ending sets the member's final status and `endedAt` immediately.
   `SpawnItem.files` updates from `agent-files-changed` while the sub-agent runs. The ending supplies the final counts.
   Use `lifecycle` to supply events that compaction hid from the window.

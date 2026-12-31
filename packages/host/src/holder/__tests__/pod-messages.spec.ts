@@ -56,9 +56,8 @@ const crewOf = (args: {
   stop: async () => {
     throw new Error('this rig stops nothing')
   },
-  resume: async () => {
-    throw new Error('this rig resumes nothing')
-  },
+  resume: () => Promise.reject(new Error('this rig resumes nothing')),
+  setModel: async () => false,
   list: () => [],
   report: async ({ text }) => {
     args.reported.push(text)

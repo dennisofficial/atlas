@@ -9,8 +9,9 @@ const typesWith = (disposition: ERewindDisposition): string[] =>
     .sort()
 
 describe('rewindDisposition', () => {
-  it('keeps the notices of things that happened outside the conversation', () => {
+  it('keeps what happened outside the conversation, and the model picked for a sub-agent', () => {
     expect(typesWith(ERewindDisposition.Keep)).toEqual([
+      'agent-model-set',
       'checkout-observed',
       'location-changed',
       'mcp-sign-in-granted',

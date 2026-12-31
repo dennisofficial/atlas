@@ -1,4 +1,5 @@
 import type {
+  AgentModel,
   ContextPart,
   FilesChanged,
   ModelUsage,
@@ -70,6 +71,9 @@ export const checksTallyOf = (value: { passed: number; failed: number; running: 
 
 export const modelRefOf = (value: { ref: string; label: string }): Obj =>
   scalarOf<{ ref: string; label: string }>(value, ['ref', 'label'])
+
+export const agentModelOf = (value: AgentModel): Obj =>
+  scalarOf<AgentModel>(value, ['ref', 'label', 'effort', 'fast'])
 
 export const worktreeOf = (
   value: { path: string; branch: string },

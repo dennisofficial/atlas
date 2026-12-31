@@ -42,6 +42,7 @@ export const BODY = {
     'notice',
   ],
   'agent-files-changed': ['agentId', 'filesChanged'],
+  'agent-model-set': ['agentId', 'model'],
   'agent-reported': ['agentId', 'agentType', 'prose', 'senderSessionId', 'notice'],
   'agent-restarted': ['agentId', 'agentType', 'intent', 'via'],
   'agent-spawned': [

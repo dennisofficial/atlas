@@ -1,3 +1,4 @@
+import type { AgentModel } from '../../../agents/agent-model'
 import { EAgentStatus } from '../../../agents/status'
 import { recordsLifecycle } from '../../../events/notice-stage'
 import type { RecordEvent } from '../../event'
@@ -11,6 +12,7 @@ export type CrewSpawn = {
   spawnedAt: string
   worktree: Extract<RecordEvent, { type: 'agent-spawned' }>['worktree']
   callId: string | undefined
+  model?: AgentModel | undefined
 }
 
 export type CrewEnding = { status: EAgentStatus; endedAt: string; seq: number }
@@ -41,6 +43,7 @@ const withSpawn = (fold: CrewFold, event: Extract<RecordEvent, { type: 'agent-sp
     spawnedAt: event.at,
     worktree: event.worktree,
     callId: event.callId,
+    ...(event.model === undefined ? {} : { model: event.model }),
   }
   const prior = fold.children.get(event.agentId)
   const children = new Map(fold.children).set(event.agentId, {
@@ -56,9 +59,20 @@ const withSpawn = (fold: CrewFold, event: Extract<RecordEvent, { type: 'agent-sp
   return { children, openCalls }
 }
 
+const withModel = (
+  fold: CrewFold,
+  event: Extract<RecordEvent, { type: 'agent-model-set' }>,
+): CrewFold => {
+  const child = fold.children.get(event.agentId)
+  if (child === undefined) return fold
+  const spawn = { ...child.spawn, model: event.model }
+  return { ...fold, children: new Map(fold.children).set(event.agentId, { ...child, spawn }) }
+}
+
 export const step = (fold: CrewFold, input: StepInput): CrewFold => {
-  if (!input.surviving) return fold
   const { event } = input
+  if (event.type === 'agent-model-set') return withModel(fold, event)
+  if (!input.surviving) return fold
   if (event.type === 'agent-spawned') return withSpawn(fold, event)
   if (event.type === 'agent-restarted') {
     const child = fold.children.get(event.agentId)

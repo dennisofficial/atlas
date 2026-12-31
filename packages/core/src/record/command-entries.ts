@@ -16,6 +16,7 @@ export const COMMAND_OUTCOMES: Readonly<Record<string, readonly string[]>> = {
   rotate: ['rotated', 'rotation-pending'],
   resume: ['resume-marked'],
   agent: ['command-applied'],
+  'agent-model-set': ['command-applied'],
   'shell-kill': ['command-applied'],
   service: ['command-applied'],
 }

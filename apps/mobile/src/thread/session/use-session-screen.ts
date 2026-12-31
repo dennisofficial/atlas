@@ -11,7 +11,7 @@ import { sameAgentLinks, useStable } from './stable-values'
 import { queuedTranscriptOf } from './queued-transcript'
 import { stagedRowsOf } from './rows'
 import { sessionHeaderOf } from './session-header'
-import { ESummaryState, useResolvedSessionSummary } from './use-resolved-session-summary'
+import { useSessionSummary } from './use-session-summary'
 import { sessionStream } from './session-stream'
 import { clientIdOfSend, postStagedSend } from './staged-send'
 import { stagedStore } from './staged-store'
@@ -50,17 +50,11 @@ export function useSessionScreen(args: {
   const { snapshot, loadOlder, loadThrough } = useSession({ sessionId, api })
   const syncStatus = useSessionSyncStatus({ sessionId, snapshot })
   const sessionRows = useSessionRows()
-  const liveSummary = useMemo(
-    () => sessionRows?.find((row) => row.sessionId === sessionId),
-    [sessionRows, sessionId],
-  )
-  const resolved = useResolvedSessionSummary({
-    api,
-    sessionId,
-    needed: liveSummary === undefined,
-  })
-  const summary = liveSummary ?? resolved.summary
-  const summaryState = liveSummary === undefined ? resolved.state : ESummaryState.Known
+  const {
+    summary,
+    state: summaryState,
+    retry: retrySummary,
+  } = useSessionSummary({ api, sessionId, rows: sessionRows })
   const sessionNameOf = useSessionNameOf(sessionRows)
   const [notice, setNotice] = useState<string | undefined>(undefined)
   const reportHidden = useCallback((name: string) => setNotice(clientOnlyReason(name)), [setNotice])
@@ -230,7 +224,7 @@ export function useSessionScreen(args: {
     canReconnect: canReconnectOf(snapshot),
     header,
     summaryState,
-    retrySummary: resolved.retry,
+    retrySummary,
     queued,
     sessionNameOf,
     blocking: requested.blocking,

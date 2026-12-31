@@ -19,6 +19,7 @@ export const EVENT_DURABILITY = {
   'agent-spawned': true,
   'agent-restarted': true,
   'agent-ended': true,
+  'agent-model-set': true,
   'service-started': true,
   'service-ended': true,
   'subscription-created': true,

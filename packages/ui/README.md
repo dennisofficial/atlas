@@ -102,6 +102,7 @@ consume it. The package ships TypeScript source with no build step.
 - `ai/shell-row`: `ShellRow` is one background shell in the card, in one line and an optional second. It leads with a terminal icon, reads the `title` (the command), the `elapsed` clock and a `tone` mark (`EShellRowTone`: spinner running, check done, X failed), with an optional muted `detail` under the command.
 - `ai/prompt-input`, `ai/confirmation`, `ai/diff-viewer`, `ai/code-viewer`, `ai/file-tree`.
 - `ai/diff-viewer` `embedded`: drops the card frame, border and path/counts header, so an outer viewer owns the one header and the rows sit edge to edge. Inline diffs keep the card by default, and a zero total is left out of the header.
+- `ai/prompt-controls`: `PromptControls({ label, children })` is the prompt card with its controls row and no text field, for a thread the operator does not write to. `PromptControlsRow` is the row both cards share.
 - `ai/prompt-input` `onRetryAttachment`: a failed chip shows a visible `Retry` action and an `Upload failed` line beside its name. No retry shows for a ready or uploading chip, without a handler, or while sending. The chip takes the same handler as `onRetry`.
 - `ai/chat`, `ai/plan`, `ai/agents-panel`, `ai/terminal`, `ai/preview-browser`.
 - `ai/preview-new-tab`: `PreviewNewTab({ ports, onOpen })` lists the exposed ports for a new preview tab. `PreviewOffline({ port })` is the notice for a port that is not listening.

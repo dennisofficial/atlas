@@ -1,17 +1,21 @@
 import { ETextRole, ETextTone, Text, useTheme } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { router, Stack, useLocalSearchParams } from 'expo-router'
-import { useCallback } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { useCallback, useState } from 'react'
+import { type LayoutChangeEvent, StyleSheet, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import type { SpawnItem } from '@dltech/atlas-client/transcript'
+import { transcriptInsetOf } from '../../../layout/transcript-inset'
 import { useContentWidth } from '../../../layout/use-content-width'
+import { useKeyboard } from '../../../layout/use-keyboard'
 import { pushedHeaderOptionsOf } from '../../../navigation/header-options'
 import { SessionSkeleton } from '../../../thread/components/session-skeleton'
 import { AgentFailureRow } from '../../../thread/components/agent-failure-row'
 import { McpIconsProvider } from '../../../thread/components/mcp-icons'
 import { Transcript } from '../../../thread/components/transcript'
 import type { ThreadRow } from '../../../thread/rows'
+import { AgentModelDock } from '../../../thread/session/agent-model-dock'
 import { useAgentScreen } from '../../../thread/session/use-agent-screen'
 
 const NO_ROWS: readonly ThreadRow[] = []
@@ -27,6 +31,14 @@ export default function AgentScreen() {
   }>()
   const agent = useAgentScreen({ sessionId, agentId, parentThreadId })
   const barWidth = useContentWidth()
+  const [dockHeight, setDockHeight] = useState(0)
+  const insets = useSafeAreaInsets()
+  const keyboardInset = useKeyboard().inset
+  const bottomInset = transcriptInsetOf({ dockHeight, keyboardInset, safeBottom: insets.bottom })
+
+  const handleDockLayout = useCallback((event: LayoutChangeEvent) => {
+    setDockHeight(event.nativeEvent.layout.height)
+  }, [])
 
   const handleOpenAgent = useCallback(
     (id: string) => {
@@ -67,6 +79,7 @@ export default function AgentScreen() {
           onLoadOlder={agent.loadOlder}
           agentLinks={agent.agentLinks}
           onOpenAgent={handleOpenAgent}
+          bottomInset={bottomInset}
           resume={agent.resume}
           ending={
             agent.agentFailure === undefined ? undefined : (
@@ -74,11 +87,14 @@ export default function AgentScreen() {
             )
           }
         />
-        {agent.notice === undefined ? null : (
-          <Text size={ETextRole.Xs} tone={ETextTone.Destructive} style={styles.notice}>
-            {agent.notice}
-          </Text>
-        )}
+        <AgentModelDock
+          card={agent.loaded && !agent.failedToLoad && agent.writable}
+          model={agent.model}
+          context={agent.context}
+          usage={agent.usage}
+          notice={agent.notice}
+          onLayout={handleDockLayout}
+        />
       </McpIconsProvider>
     </View>
   )
@@ -87,10 +103,6 @@ export default function AgentScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-  },
-  notice: {
-    paddingHorizontal: space(4),
-    paddingVertical: space(2),
   },
   center: {
     alignItems: 'center',

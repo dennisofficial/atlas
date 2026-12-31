@@ -187,7 +187,12 @@ export type FakeSessionClient = SessionClient & {
   refuseSettingReads: (message: string | null) => void
   pushCreated: (created: SessionCreateOutput) => void
   pushRows: (rows: readonly StreamSessionRow[]) => void
-  pushEvents: (args: { sessionId: string; events: readonly RecordEvent[]; live: boolean }) => void
+  pushEvents: (args: {
+    sessionId: string
+    threadId?: string | null | undefined
+    events: readonly RecordEvent[]
+    live: boolean
+  }) => void
   pushView: (args: { sessionId: string; view: SessionViewOutput }) => void
   pushStatus: (args: { sessionId: string; status: SessionStatusOutput }) => void
   pushShellOutput: (args: {
@@ -915,6 +920,8 @@ export const fakeSessionClient = (args: {
       for (const subscription of fake.follows) {
         if (subscription.closed) continue
         if (subscription.input?.sessionId !== input.sessionId) continue
+        const followed = subscription.input.threadId ?? null
+        if (input.threadId !== undefined && followed !== input.threadId) continue
         subscription.handlers.handleFrame(
           eventsMessage({ id: input.sessionId, events: input.events, live: input.live }),
         )

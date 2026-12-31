@@ -11,18 +11,16 @@ import { readingType, space } from '@dltech/atlas-ui/tokens'
 import { ETextRole, ETextTone, Input, Text } from '@dltech/atlas-ui-native'
 import { type PasteEventPayload, TextInputWrapper } from 'expo-paste-input'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet } from 'react-native'
 
 import { mergeIntoDraft } from '../session/staged-send'
-import { GlassSurface } from '../../navigation/glass-surface'
 import { AttachmentChips } from './attachment-chips'
 import {
-  COMPOSER_FIELD_BORDER,
   COMPOSER_INSET,
-  COMPOSER_RADIUS,
   COMPOSER_TEXT_MAX_HEIGHT,
   COMPOSER_TEXT_MIN_HEIGHT,
 } from './composer-shape'
+import { ComposerSurface, composerSurfaceStyles } from './composer-surface'
 import { DictationField } from './dictation/dictation-field'
 import { useComposerDictation } from './dictation/use-composer-dictation'
 import { AttachMenu } from './attach-menu'
@@ -195,82 +193,70 @@ export const Composer = ({
   )
 
   return (
-    <View style={styles.dock}>
-      {menuQueryOf(draft) === null || candidates.length === 0 ? null : (
-        <SlashMenu entries={candidates} onPick={handleCommand} />
+    <ComposerSurface
+      above={
+        <>
+          {menuQueryOf(draft) === null || candidates.length === 0 ? null : (
+            <SlashMenu entries={candidates} onPick={handleCommand} />
+          )}
+          {choosing && attachments !== undefined ? <AttachMenu onPick={handlePick} /> : null}
+        </>
+      }
+    >
+      {status}
+      {attachments === undefined ? null : (
+        <AttachmentChips
+          held={attachments.held}
+          onRemove={attachments.remove}
+          onRetry={attachments.retry}
+          retryDisabled={sending}
+        />
       )}
-      {choosing && attachments !== undefined ? <AttachMenu onPick={handlePick} /> : null}
-      <GlassSurface style={styles.surface}>
-        {status}
-        {attachments === undefined ? null : (
-          <AttachmentChips
-            held={attachments.held}
-            onRemove={attachments.remove}
-            onRetry={attachments.retry}
-            retryDisabled={sending}
-          />
-        )}
-        {notice === null ? null : (
-          <Text size={ETextRole.Xs} tone={ETextTone.Destructive} style={styles.notice}>
-            {notice}
-          </Text>
-        )}
-        <ComposerDropZone
-          style={styles.field}
-          borderColor="transparent"
-          onFiles={attachments?.attachFiles}
-          controls={controls}
-        >
-          <TextInputWrapper onPaste={attachments === undefined ? undefined : handlePaste}>
-            {dictation.active ? (
-              <DictationField
-                before={dictation.before}
-                transcript={dictation.transcript}
-                after={dictation.after}
-                style={styles.dictation}
-              />
-            ) : (
-              <Input
-                bare
-                multiline
-                accessibilityLabel="Message Atlas"
-                autoFocus={autoFocus}
-                editable={!sending}
-                placeholder={placeholder}
-                value={draft}
-                onChangeText={setDraft}
-                selection={dictation.selection ?? undefined}
-                onSelectionChange={(event) =>
-                  dictation.handleSelection(event.nativeEvent.selection)
-                }
-                onFocus={dictation.handleFocus}
-                onBlur={dictation.handleBlur}
-                style={styles.input}
-              />
-            )}
-          </TextInputWrapper>
-        </ComposerDropZone>
-      </GlassSurface>
-    </View>
+      {notice === null ? null : (
+        <Text size={ETextRole.Xs} tone={ETextTone.Destructive} style={styles.notice}>
+          {notice}
+        </Text>
+      )}
+      <ComposerDropZone
+        style={[composerSurfaceStyles.field, styles.field]}
+        borderColor="transparent"
+        onFiles={attachments?.attachFiles}
+        controls={controls}
+      >
+        <TextInputWrapper onPaste={attachments === undefined ? undefined : handlePaste}>
+          {dictation.active ? (
+            <DictationField
+              before={dictation.before}
+              transcript={dictation.transcript}
+              after={dictation.after}
+              style={styles.dictation}
+            />
+          ) : (
+            <Input
+              bare
+              multiline
+              accessibilityLabel="Message Atlas"
+              autoFocus={autoFocus}
+              editable={!sending}
+              placeholder={placeholder}
+              value={draft}
+              onChangeText={setDraft}
+              selection={dictation.selection ?? undefined}
+              onSelectionChange={(event) => dictation.handleSelection(event.nativeEvent.selection)}
+              onFocus={dictation.handleFocus}
+              onBlur={dictation.handleBlur}
+              style={styles.input}
+            />
+          )}
+        </TextInputWrapper>
+      </ComposerDropZone>
+    </ComposerSurface>
   )
 }
 
 const styles = StyleSheet.create({
-  dock: {
-    paddingBottom: space(3),
-    paddingHorizontal: space(4),
-    paddingTop: space(2),
-  },
   field: {
-    borderCurve: 'continuous',
-    borderRadius: COMPOSER_RADIUS,
-    borderWidth: COMPOSER_FIELD_BORDER,
-    paddingHorizontal: COMPOSER_INSET,
     paddingTop: COMPOSER_INSET,
-  },
-  surface: {
-    borderCurve: 'continuous',
-    borderRadius: COMPOSER_RADIUS,
   },
   input: {
     fontFamily: 'Geist_400Regular',

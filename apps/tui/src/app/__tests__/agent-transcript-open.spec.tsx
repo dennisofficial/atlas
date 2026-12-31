@@ -26,6 +26,7 @@ describe('a nested spawn inside a sub-agent transcript', () => {
         sessionId={SESSION_ID}
         agentId={AGENT_ID}
         name="builder"
+        model={null}
         width={100}
         cwd="/repo"
         now={() => Date.now()}

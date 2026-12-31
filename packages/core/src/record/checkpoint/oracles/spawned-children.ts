@@ -1,3 +1,4 @@
+import type { AgentModel } from '../../../agents/agent-model'
 import { agentLifecycleKind } from '../../../agents/roster'
 import { EAgentStatus } from '../../../agents/status'
 import type { Event, EventOfType } from '../../../events/envelope'
@@ -15,8 +16,19 @@ export type SpawnedChild = {
   spawnedAt: string
   worktree: EventOfType<'agent-spawned'>['worktree']
   callId?: string | undefined
+  model?: AgentModel | undefined
   settled?: ChildSettlement | undefined
 }
+
+export const agentModelSetOf = (args: {
+  events: readonly Event[]
+  agentId: string
+}): AgentModel | undefined =>
+  args.events.findLast(
+    (event): event is EventOfType<'agent-spawned'> | EventOfType<'agent-model-set'> =>
+      (event.type === 'agent-spawned' || event.type === 'agent-model-set') &&
+      event.agentId === args.agentId,
+  )?.model
 
 export const openChildOf = (spawn: EventOfType<'agent-spawned'>): SpawnedChild => ({
   agentId: spawn.agentId,
@@ -26,6 +38,7 @@ export const openChildOf = (spawn: EventOfType<'agent-spawned'>): SpawnedChild =
   spawnedAt: spawn.at,
   worktree: spawn.worktree,
   ...(spawn.callId === undefined ? {} : { callId: spawn.callId }),
+  ...(spawn.model === undefined ? {} : { model: spawn.model }),
 })
 
 export const answeredCallIdsOf = (
@@ -87,8 +100,10 @@ export const spawnedChildrenOf = (events: readonly Event[]): readonly SpawnedChi
       ending: endings.get(agentId),
       lifecycleSeq: lifecycleSeqs.get(agentId),
     })
+    const model = agentModelSetOf({ events, agentId })
     byAgent.set(agentId, {
       ...openChildOf(lifecycle.started),
+      ...(model === undefined ? {} : { model }),
       ...(settled === undefined ? {} : { settled }),
     })
   }

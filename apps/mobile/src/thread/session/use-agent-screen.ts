@@ -1,15 +1,21 @@
 import { ESessionConnection } from '@dltech/atlas-client/stream'
 import { agentLabelOf, agentOf } from '@dltech/atlas-client/transcript'
+import type { UsageReportDto } from '@dltech/atlas-protocol'
 import { useEffect, useMemo, useState } from 'react'
 
 import { useAuth } from '../../auth/auth-provider'
+import type { ContextMeter } from '../composer/context-reading'
+import { usePlanUsage } from '../composer/use-plan-usage'
 import { agentLinksOf, type AgentLinks } from './agent-links'
 import { sameAgentLinks, useStable } from './stable-values'
 import type { McpIcons } from '../components/mcp-icons'
 import type { RowResume } from '../stopped-line'
 import type { ThreadView } from './rows'
+import { type AgentModelChoice, useAgentModelChoice } from './use-agent-model-choice'
 import { useSession } from './use-session'
 import { useSessionResume } from './use-session-resume'
+import { useSessionRows } from './use-session-rows'
+import { useSessionSummary } from './use-session-summary'
 import { useMcpIcons } from './use-mcp-icons'
 import { useThreadView } from './use-thread-view'
 
@@ -26,6 +32,10 @@ export type AgentScreen = ThreadView & {
   loaded: boolean
   failedToLoad: boolean
   loadOlder: () => Promise<number>
+  writable: boolean
+  model: AgentModelChoice | undefined
+  context: ContextMeter | null
+  usage: UsageReportDto | null
 }
 
 export function useAgentScreen(args: {
@@ -62,6 +72,16 @@ export function useAgentScreen(args: {
     value: useMemo(() => agentLinksOf({ events: child.snapshot.events }), [child.snapshot.events]),
     same: sameAgentLinks,
   })
+  const sessionRows = useSessionRows()
+  const { summary } = useSessionSummary({ api, sessionId, rows: sessionRows })
+  const model = useAgentModelChoice({
+    api,
+    sessionId,
+    agentId,
+    recorded: agent?.model,
+    onNotice: setNotice,
+  })
+  const usage = usePlanUsage({ api, modelRef: model?.pinnedRef ?? null, working })
 
   useEffect(() => {
     if (!working) return undefined
@@ -86,5 +106,9 @@ export function useAgentScreen(args: {
     loaded,
     failedToLoad: child.snapshot.error !== undefined && child.snapshot.events.length === 0,
     loadOlder: child.loadOlder,
+    writable: summary !== undefined && summary.archivedAt === null,
+    model,
+    context: child.snapshot.view?.context ?? null,
+    usage,
   }
 }

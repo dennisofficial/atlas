@@ -26,6 +26,9 @@ export const childPortOf = (args: {
   resume: async () => {
     throw refusal('a sub-agent cannot resume other agents')
   },
+  setModel: async () => {
+    throw refusal('a sub-agent cannot change the model of other agents')
+  },
   list: () => [],
   report: async (report) => args.report(report),
 })

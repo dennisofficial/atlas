@@ -14,13 +14,14 @@ export type AgentMessageControl = {
  */
 export function useAgentMessage(args: {
   viewing: string | null
+  suspended: boolean
   onSay: (sent: { agentId: string; text: string }) => void
 }): AgentMessageControl {
   const [message, setMessage] = useState<string | null>(null)
 
   const handleKey = useCallback(
     (key: KeyEvent): boolean => {
-      if (args.viewing === null) return false
+      if (args.viewing === null || args.suspended) return false
       if (message === null) {
         if (key.name !== 'm') return false
         setMessage('')

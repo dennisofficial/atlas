@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { agentModelSchema } from '../agents/agent-model'
 import { EAgentRestart } from '../agents/restart'
 import { EAgentStart } from '../agents/start'
 import { EAgentStatus } from '../agents/status'
@@ -20,7 +21,7 @@ export const agentEventSchemas = [
     mode: z.enum(EAgentStart),
     group: z.string().optional(),
     callId: z.string().min(1).optional(),
-    model: z.object({ ref: z.string(), label: z.string() }).optional(),
+    model: agentModelSchema.optional(),
     worktree: z
       .object({
         path: z.string(),
@@ -56,6 +57,11 @@ export const agentEventSchemas = [
     agentType: z.string(),
     intent: z.string(),
     via: z.enum(EAgentRestart),
+  }),
+  z.object({
+    type: z.literal('agent-model-set'),
+    agentId: threadIdSchema,
+    model: agentModelSchema,
   }),
   z.object({
     type: z.literal('agent-files-changed'),

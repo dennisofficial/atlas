@@ -1,6 +1,7 @@
 import {
   EAgentStatus,
   EKilledBy,
+  agentChoiceOf,
   finishedTurnOf,
   type AgentLost,
   type Attachment,
@@ -12,7 +13,9 @@ import {
   messageOf,
   resumeMarkedDraft,
   resumePointOf,
+  sameModelChoice,
   type EventBody,
+  type ModelChoice,
   type RunFailure,
   type ThreadId,
 } from '@dltech/atlas-core'
@@ -92,7 +95,7 @@ export class ChildRun {
   private constructor(
     private readonly args: ChildRunArgs,
     agentId: ThreadId,
-    private readonly model: RoleModelChoice,
+    private model: RoleModelChoice,
     startedAt: string,
   ) {
     this.agentId = agentId
@@ -157,7 +160,8 @@ export class ChildRun {
     const run = new ChildRun(
       args,
       args.agentId,
-      childChoiceOf({ runtime: args.runtime, agentType: args.agentType }),
+      agentChoiceOf(args.model) ??
+        childChoiceOf({ runtime: args.runtime, agentType: args.agentType }),
       args.spawnedAt,
     )
     const adopted = await adoptRecordOf({
@@ -265,6 +269,12 @@ export class ChildRun {
     return EResumeOutcome.Resumed
   }
 
+  async setModel(choice: ModelChoice): Promise<void> {
+    if (sameModelChoice(this.model, choice)) return
+    await this.transcript.modelSet(choice)
+    this.model = choice
+  }
+
   async stop(by: EKilledBy): Promise<SubagentSnapshot> {
     const owed = this.lifecycle.stop(by)
     const snapshot = this.snapshot()
@@ -370,7 +380,7 @@ export class ChildRun {
       parentThreadId: this.args.parentThreadId,
       agentId: this.agentId,
       epoch: this.args.epoch,
-      model: this.model,
+      model: () => this.model,
       signal,
       crew: this.port(),
       parentRecord: this.args.parentRecord,

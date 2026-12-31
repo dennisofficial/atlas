@@ -277,6 +277,17 @@ describe('modelTriggerLabelOf', () => {
     ).toBe('Opus 5')
   })
 
+  it('falls back to a recorded label for a model it cannot name', () => {
+    expect(
+      modelTriggerLabelOf({
+        models: [],
+        selection: null,
+        ref: 'custom/unlisted',
+        fallbackLabel: 'Unlisted',
+      }),
+    ).toBe('Unlisted')
+  })
+
   it('still reads Default for a session with no pinned model', () => {
     expect(modelTriggerLabelOf({ models: [], selection: null, ref: null })).toBe(NO_MODEL_LABEL)
   })

@@ -2,6 +2,7 @@ import {
   EAgentLostCause,
   messageOf,
   type AgentLost,
+  type AgentModel,
   type Attachment,
   type EAgentStatus,
   type EventDraft,
@@ -48,6 +49,7 @@ export type ChildRunArgs = {
 export type AdoptedChildArgs = ChildRunArgs & {
   agentId: ThreadId
   spawnedAt: string
+  model?: AgentModel | undefined
   settled?: { status: EAgentStatus; endedAt: string } | undefined
 }
 

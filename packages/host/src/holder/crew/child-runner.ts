@@ -24,7 +24,7 @@ import type { SessionRecord } from '../record/record-adapter'
 import { RecordOnceLedger } from '../record/record-once-ledger'
 import { HeldRotation } from '../rotation'
 import { retryDepsFromTimers } from '../timer-sleep'
-import { childModelOf } from './child-model'
+import { liveChildModelOf } from './live-child-model'
 import { childToolsOf } from './child-tools'
 
 export const childRunnerOf = (args: {
@@ -34,7 +34,7 @@ export const childRunnerOf = (args: {
   parentThreadId: ThreadId
   agentId: ThreadId
   epoch: number
-  model: RoleModelChoice
+  model: () => RoleModelChoice
   signal: AbortSignal
   crew: PodCrew
   parentRecord: SessionRecord
@@ -92,9 +92,9 @@ export const childRunnerOf = (args: {
     cloudSync,
     ...(sync === undefined ? {} : { sync }),
   })
-  const model = childModelOf({
+  const model = liveChildModelOf({
     runtime,
-    model: args.model,
+    choice: args.model,
     ...(args.onFallback === undefined ? {} : { onFallback: args.onFallback }),
   })
   const rotation = new HeldRotation({

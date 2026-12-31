@@ -105,6 +105,7 @@ read `ctx.events()` after it resolved. `ctx.events()` throws `LogNotHydratedErro
 `viewLogOf`, `foldedViewOf`, `listedByContext`, `visibleOf` to prove a view against its old reader.
 `ctx.crew` is a `PodCrew`: `spawn` with a `group` wakes the parent once, after every member ends,
 `report({text, attachments?})` answers the parent, and `say`, `stop`, `list` and `resume` act on one sub-agent.
+`setModel({agentId, choice})` moves one sub-agent to another model from its next model call, and answers `false` for an unknown id.
 `ctx.messages` is a `PodMessages`: `send({to, text, files?})` delivers a message, and `to` takes an
 agent id or `PARENT_ADDRESS`. `files` names sandbox paths the host uploads before delivery, so the
 receiver keeps them after the sender is gone.

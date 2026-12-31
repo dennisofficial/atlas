@@ -1,7 +1,5 @@
 import React from 'react'
 
-import { AgentTranscriptScreen } from './agent-transcript'
-import { useAgentMessage } from './use-agent-message'
 import { useKeyHandlerStack } from './use-key-handler-stack'
 import type { ChatScreenHostProps } from './chat-screen-host-props'
 import { ChatScreen } from './chat-screen'
@@ -30,6 +28,7 @@ import { useSignInActions } from './mcp-sign-in/use-sign-in-actions'
 import { useCommandRunner } from './use-command-runner'
 import { useReadAloud } from './use-read-aloud'
 import { useChatScreenShell } from './use-chat-screen-shell'
+import { useViewedAgent } from './use-viewed-agent'
 
 export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
   const transcript = useSessionTranscript({
@@ -223,8 +222,12 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
     onStop: send.handleStop,
   })
 
-  const viewing = panes.crew.viewing
-  const agent = useAgentMessage({ viewing, onSay: actions.say })
+  const agent = useViewedAgent({
+    props,
+    crew: panes.crew,
+    records: panes.panes.crew,
+    onSay: actions.say,
+  })
 
   useKeyHandlerStack({
     chat: handleKey,
@@ -233,23 +236,7 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
     onKeys: props.onKeys,
   })
 
-  if (viewing !== null) {
-    return (
-      <AgentTranscriptScreen
-        client={props.client}
-        sessionId={props.sessionId}
-        agentId={viewing}
-        name={panes.crew.rows.find((row) => row.id === viewing)?.name ?? viewing}
-        width={props.width}
-        cwd={props.cwd}
-        now={props.now}
-        backLabel={panes.crew.backLabel}
-        message={agent.message}
-        onBack={props.onBack}
-        onOpenAgent={panes.crew.handleSelect}
-      />
-    )
-  }
+  if (agent.screen !== null) return agent.screen
 
   return (
     <>
