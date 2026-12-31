@@ -283,11 +283,6 @@ export * from './policy/classifier/evidence'
 export * from './policy/classifier/evidence-schema'
 export * from './policy/classifier/corpus'
 export * from './policy/classifier/signals'
-export * from './policy/classifier/from-events'
-export * from './policy/classifier/undoing'
-export * from './policy/classifier/brief'
-export * from './policy/classifier/critique'
-export * from './policy/classifier/adjudicate'
 
 export * from './hooks/hooks'
 

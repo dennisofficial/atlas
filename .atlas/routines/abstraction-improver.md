@@ -3,7 +3,7 @@
 ## Backlog (ranked)
 
 Items 3 and later come from the 2026-12-23 sweep; recheck callers before you start.
-1. Core v1 judge (`packages/core/src/policy/classifier`: `adjudicate`, `brief`, `critique`, `corpus`, `benign`, `remedy`, `undoing`, `evidence*`, `facts`, `signals`, `probes/*`, about 2,100 lines plus specs): no caller outside the folder found on 2026-12-30. Keep what events, agent and classifier use: `deed*`, `command/*`, `path-set`, `shapes`, `jev`, `openai-decisions`, `ActLens` and the enums and types in `dimension`, `grant`, `triage` and `verdict`. Stored classifier rows must still decode. Too large for one PR: start at `adjudicate`.
+1. Core v1 judge, second half (`packages/core/src/policy/classifier`: `corpus`, `evidence*`, `facts`, `signals`, `probes/*`, `triageOf`/`DEFAULT_CLASSIFIER_POLICY`, `grantsFrom`/`grantCovering`/`grantOffersOf`, about 1,400 lines plus specs): only its own specs call it. Keep `deed*`, `command/*`, `path-set`, what `foreign-checkout.ts` and `outside-project.ts` use of `shapes`, `jev`, `openai-decisions`, and the enums and `GrantOffer` that stored events need. `benign-shapes`, `damaging-shapes` and the probe specs also exercise the live `deedsOf`: compare core line coverage before and after, and move any lost case to `deed-of.spec.ts` or `command/`.
 2. Credentials `RoutedAccountUsage` (`src/usage/routed-account-usage.ts`): spec-only. With it go core `AccountUsagePort` and `AccountStorePort`; check `AccountDraft` and the usage clients' own callers.
 3. Options no caller passes: core `cacheBreakpoints` options, web pod resize `canWait` (+ dead `useResizeConfirmation`), daemon `scanRepos` `maxDepth`, `mcp-add-dialog.tsx` `defaultOpen`/`initialTransport`, mac `defaultDesktopHome` `platformHome`, mobile `onResponse`.
 4. API: `browser-return/seal.ts` copies `mcp-oauth/seal.ts`; dead `_core/ports/thread-launcher.ts`, `SandboxPrincipal`/`PodPrincipal`, `client-rate-limit.ts`, `PR_STREAM_HEARTBEAT_INTERVAL_MS`.
@@ -259,3 +259,12 @@ Items 3 and later come from the 2026-12-23 sweep; recheck callers before you sta
 - Core's runtime exports lose exactly those seven names; the daemon bundle is byte-identical, so no daemon restarts. Every workspace that uses an Atlas package typechecks.
 - `docs/slices` and older decisions still name the registry: they are dated plans that also cite the deleted harness.
 - Open PRs #3991-#3997 claimed none of these files.
+
+### 2026-12-31
+
+- Deleted the first half of the unused v1 tool-call judge in core: `adjudicate`, `brief`, `benign`, `critique`, `remedy`, `undoing`, `from-events`, the verdict parser, the risk and service question sets in `jev.ts`, `deedFingerprint` and `looksDownloaded`. With them went `actLensFor` in agent `tool-lens.ts`, which nothing called.
+- Kept `EJudgment` and `EVerdictFault`: stored `classifier-judged` rows decode through them.
+- The live reader of `deedsOf`, `repeatableFor` in agent `loop-guard.ts`, had no spec: pinned it in new `loop/__tests__/loop-guard.spec.ts` before the deletion.
+- Mutation-checked 10 breaks across `loop-guard`, `tool-lens` and `jev`; every case in both specs fails at least once. Restored byte for byte.
+- No other core file loses line coverage; the daemon bundle is byte-identical; every workspace that uses core or agent typechecks.
+- Open PRs #4003/#4005 claimed none of these files.

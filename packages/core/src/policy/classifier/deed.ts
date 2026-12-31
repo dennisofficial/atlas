@@ -60,9 +60,3 @@ export function contendsForItsPlace({ deed }: { deed: Deed }): boolean {
 export function filesystemTargets({ deed }: { deed: Deed }): readonly DeedTarget[] {
   return deed.targets.filter((target) => FILESYSTEM_REALMS.has(target.realm))
 }
-
-export function deedFingerprint({ deed }: { deed: Deed }): string {
-  const targets = [...new Set(deed.targets.map((target) => `${target.realm}:${target.value}`))]
-  targets.sort()
-  return [deed.action, deed.toolName, deed.cwd ?? '', targets.join(' ')].join('|')
-}
