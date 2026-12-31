@@ -38,6 +38,19 @@ describe('incremental pass cache env inputs', () => {
     expect(fixture.run('1', [], nextImage).executed).toEqual([])
   })
 
+  test('the port Docker binds a test service to is not an input, but the database is', () => {
+    const fixture = new Fixture({ '__tests__/spread.spec.ts': SPREAD_SPEC })
+    const services = (params: { ports: [number, number]; database: string }) => ({
+      ATLAS_TEST_DATABASE_URL: `postgresql://u:p@127.0.0.1:${params.ports[0]}/${params.database}`,
+      ATLAS_TEST_REDIS_URL: `redis://127.0.0.1:${params.ports[1]}`,
+    })
+    fixture.run('1', [], services({ ports: [32768, 32769], database: 'one' }))
+    const moved = services({ ports: [32769, 32770], database: 'one' })
+    expect(fixture.run('1', [], moved).executed).toEqual([])
+    const plan = fixture.run('plan', [], services({ ports: [32769, 32770], database: 'two' }))
+    expect(plan.output).toContain('changed: env (value changed: ATLAS_TEST_DATABASE_URL)')
+  })
+
   test('an env rerun names the variable that appeared since the pass', () => {
     const fixture = new Fixture({ '__tests__/spread.spec.ts': SPREAD_SPEC })
     fixture.run('1')

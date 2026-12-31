@@ -9,6 +9,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { sha256 } from './digest'
+import { inputValueOf } from './env-value'
 import { exportSliceDigest, parseSliceKey } from './export-slice'
 import { moduleDigest } from './module-digest'
 
@@ -181,7 +182,8 @@ export function envDigest(keys: readonly string[], env: NodeJS.ProcessEnv) {
     .filter((key) => key !== ENV_NAMES_MARKER)
     .map((key) => {
       const value = env[key]
-      return `${key}=${value === undefined ? '\u0000unset' : sha256(value, 64)}`
+      const input = value === undefined ? undefined : inputValueOf({ name: key, value })
+      return `${key}=${input === undefined ? '\u0000unset' : sha256(input, 64)}`
     })
   if (unique.includes(ENV_NAMES_MARKER)) {
     const names = Object.keys(env)
@@ -202,14 +204,15 @@ export function setEnvNames(keys: readonly string[], env: NodeJS.ProcessEnv) {
 
 const VALUE_TAG_LENGTH = 2
 
-const valueTag = (value: string) => sha256(value, VALUE_TAG_LENGTH)
+const valueTag = (params: { name: string; value: string }) =>
+  sha256(inputValueOf(params), VALUE_TAG_LENGTH)
 
 /** An 8-bit tag per set variable: it names a changed variable and cannot recover a secret. */
 export function envValueTags(keys: readonly string[], env: NodeJS.ProcessEnv) {
   const tags: Record<string, string> = {}
   for (const name of [...new Set(keys)].sort()) {
     const value = env[name]
-    if (value !== undefined) tags[name] = valueTag(value)
+    if (value !== undefined) tags[name] = valueTag({ name, value })
   }
   return tags
 }
@@ -221,7 +224,7 @@ function changedValueNames(params: {
   return Object.entries(params.tagsBefore)
     .filter(([name, tag]) => {
       const value = params.env[name]
-      return value !== undefined && valueTag(value) !== tag
+      return value !== undefined && valueTag({ name, value }) !== tag
     })
     .map(([name]) => name)
     .sort()

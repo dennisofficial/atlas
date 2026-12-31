@@ -11,6 +11,7 @@ import { loaderFor, traceImports } from './import-graph'
 import { foreignInput } from './lockfile-closure'
 import { isPartialRun } from './partial-run'
 import { buildEntry, dependencyKeys, readKeys, snapshotInputs } from './record'
+import { pruneCache } from './record-files'
 import { countMiss, emptyStats, report } from './stats'
 import { ResultStore } from './store'
 import { isTracking, untracked } from './tracking'
@@ -197,6 +198,7 @@ export function startSession(config: IncrementalConfig) {
           const ran = [...records.keys()].some((path) => relative(repoRoot, path) === test)
           if (!ran) stats.failedFiles.push(`${test} (no result reported)`)
         }
+        pruneCache(cacheDir)
       }
       report({
         stats,

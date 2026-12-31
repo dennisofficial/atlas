@@ -22,14 +22,14 @@ A spec earns its place by failing when the behaviour it names breaks. A good uni
 
 ## Backlog
 
-Ordered by value. Rechecked 2026-12-30.
-1. **Restoring the eight shard caches takes 76–114s of every shard** and grows (43–88s on 12-24),
-   more than the tests on a cached run (52694023717: 82–103s against 6–35s; 34–51 MB per archive). Each archive holds the whole record set, so every shard
-   unpacks eight copies of it, and a record that one shard prunes comes back from the other seven
-   (30 → 48 MB per archive on 12-23). Next: let `.github/scripts/incremental-report.sh` save only the
-   records of the files its shard loaded (`work/*/decisions*.log` lists them). First check runs that
-   restore a mix of two runs' archives: a changed spec count moves files between shards, and a file in
-   neither archive reruns. Outside this routine's scope, so it needs Dennis.
+Ordered by value. Rechecked 2026-12-31.
+1. **Check that the shard caches stop growing** (fixed 12-31). Restoring them took 62–143s of every
+   shard before the cache key changed on 12-30 and 9–28s after it (52–57 MB and 4–9 MB per archive).
+   Expect at most about twice the size of a fresh archive. Each archive still holds the whole record set, so every shard
+   unpacks eight copies. Next: let `.github/scripts/incremental-report.sh` save only the records of the
+   files its shard loaded (`work/*/decisions*.log` lists them). First check runs that restore a mix of
+   two runs' archives: a changed spec count moves files between shards, and a file in neither archive
+   reruns. Outside this routine's scope, so it needs Dennis.
 2. **Two product delays of 10s; both need Dennis.**
    - A drain during a rotation waits out `DRAIN_STREAM_ABORT_CAP_MS`: `reliefOutcomeOf` in
      `agent/src/loop/step-open.ts` gives the rotation only the turn's signal, so `pause.abortModelStep()` never reaches its model call.
@@ -81,6 +81,8 @@ Ordered by value. Rechecked 2026-12-30.
     Earlier: 48976449822 shard 4 (same case, same `FencedError … closed
    its daemon link` at `context-restore.ts:45`, timeout at `handoff-suite.ts:270`) and 49113072380
     shard 2 (F36 "answers the late message within a tick", 33.5s, `lease-fault-support.ts:23`).
+    F36 again on main 52752137790 shard 2 (31.5s): the host never logs "posted during revoke", and
+    its holder is asked for a session of `handoff-preview-restart`, which the other worker runs on the same Redis.
     Earlier: the SIGKILL case failed 4 main runs (48010273789, 48405768900,
     48606217724, 48686476195), each ~64s. Likely a product race, not a slow shard. Also F24 stalled pool
     (`lease-fault-support.ts:23`), `handoff-resume`, the MCP case of `handoff-mcp-call` and
@@ -213,6 +215,19 @@ Ordered by value. Rechecked 2026-12-30.
 - **51391074521 shard 5 at 635s was a slow network, not tests**: 388s of cache restores at 2–6 MB/s.
 - **Main 51751317864 reran all 4,171 specs** because #3920 swapped the root `typescript`, which every
   project resolves. One root dependency change since 12-01, so narrowing the root closure is not worth it.
+
+## 2026-12-31
+
+- **The shard caches no longer grow with every run** (former backlog 1): every run keeps two records per spec and
+  two keys per project, in the whole cache. Client on 4 merged shards, 8 edits of `core/src/shells/status.ts`:
+  before 14.2 MB and growing, after 4.7 MB from edit 3 on; the same number of specs ran.
+- **The port of a test service is no longer an input.** Docker bound 32769 instead of 32768 on
+  52752393153 shard 3, which reran 74 specs. Three daemon specs with a new port: before 0/3 reused, after 3/3.
+  16 breaks red (#4010). Screened 14 changed specs: no new skips, tautologies or clock bounds.
+- **`handoff-session-spawn` was flaky** (PR run 52963239122): it read the peer's record before the peer's holder took
+  the brief from the inbox. It now waits for it. Intake slowed by 1.5s: old 3 of 3 red, new green.
+- Main slowest shards: 52903634234 298s, 52890215049 350s, 52822475202 125s, 52756230702 444s, 52755357102 369s,
+  52752770746 422s, 52752393153 373s, 52752137790 387s (red: F36), 52751898054 234s. 74 env, 17 never cached.
 
 ## 2026-12-30
 
