@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'bun:test'
-import type { MacClientFrame, MacHostFrame } from '@dltech/atlas-protocol/mac-link'
+import {
+  MAC_LINK_SILENCE_LIMIT_MS,
+  type MacClientFrame,
+  type MacHostFrame,
+} from '@dltech/atlas-protocol/mac-link'
 
 import { BACKOFF_BASE_MS, createMacLinkClient, type MacFrameSink } from '../client'
 
@@ -19,7 +23,9 @@ const harness = () => {
   const urls: { url: string; headers: Record<string, string> }[] = []
   const delays: number[] = []
   const pending = new Map<number, () => void>()
+  const intervals = new Map<number, () => void>()
   let next = 1
+  let clock = 1_000
   const socketOf = (url: string, init: { headers: Record<string, string> }): WebSocket => {
     urls.push({ url, headers: init.headers })
     const socket: FakeSocket = {
@@ -50,8 +56,22 @@ const harness = () => {
       clearTimeout: ((id: number) => {
         pending.delete(id)
       }) as unknown as typeof clearTimeout,
+      setInterval: ((fn: () => void) => {
+        const id = next++
+        intervals.set(id, fn)
+        return id
+      }) as unknown as typeof setInterval,
+      clearInterval: ((id: number) => {
+        intervals.delete(id)
+      }) as unknown as typeof clearInterval,
     },
+    now: () => clock,
     pending: () => pending.size,
+    watching: () => intervals.size,
+    passes: (ms: number): void => {
+      clock += ms
+      for (const fn of [...intervals.values()]) fn()
+    },
     fire: (): void => {
       const due = [...pending.values()]
       pending.clear()
@@ -79,6 +99,7 @@ const clientOf = (
     appVersion: () => '1.2.3',
     socketOf: fake.socketOf,
     timers: fake.timers,
+    now: fake.now,
     random: () => 0.5,
     ...(args.sink === undefined ? {} : { sink: args.sink }),
   })
@@ -191,6 +212,69 @@ describe('createMacLinkClient', () => {
     expect(fake.pending()).toBe(0)
     fake.fire()
     expect(fake.sockets).toHaveLength(1)
+  })
+
+  test('replaces a socket that went silent without closing', () => {
+    const seen: string[] = []
+    const { client, fake } = clientOf({
+      sink: () => ({
+        open: () => undefined,
+        rpc: () => undefined,
+        close: () => undefined,
+        disconnected: () => seen.push('disconnected'),
+      }),
+    })
+    client.start()
+    fake.sockets[0]?.onmessage?.({ data: host({ type: 'ready', deviceId: 'dev-1' }) })
+
+    fake.passes(MAC_LINK_SILENCE_LIMIT_MS + 1)
+
+    expect(client.status().connected).toBe(false)
+    expect(seen).toEqual(['disconnected'])
+    expect(fake.sockets[0]?.closed).toHaveLength(1)
+    expect(fake.watching()).toBe(0)
+
+    fake.fire()
+    fake.sockets[1]?.onmessage?.({ data: host({ type: 'ready', deviceId: 'dev-1' }) })
+    fake.sockets[0]?.onclose?.({ code: 1006 })
+
+    expect(fake.sockets).toHaveLength(2)
+    expect(client.status()).toEqual({ connected: true, attempts: 0 })
+  })
+
+  test('replaces a socket that never became ready', () => {
+    const { client, fake } = clientOf()
+    client.start()
+
+    fake.passes(MAC_LINK_SILENCE_LIMIT_MS + 1)
+    fake.fire()
+
+    expect(fake.sockets).toHaveLength(2)
+  })
+
+  test('keeps a socket while pings arrive', () => {
+    const { client, fake } = clientOf()
+    client.start()
+    fake.sockets[0]?.onmessage?.({ data: host({ type: 'ready', deviceId: 'dev-1' }) })
+
+    for (let ping = 0; ping < 5; ping += 1) {
+      fake.passes(20_000)
+      fake.sockets[0]?.onmessage?.({ data: host({ type: 'ping' }) })
+    }
+
+    expect(client.status().connected).toBe(true)
+    expect(fake.sockets).toHaveLength(1)
+    expect(fake.watching()).toBe(1)
+  })
+
+  test('stop ends the silence watch', () => {
+    const { client, fake } = clientOf()
+    client.start()
+    expect(fake.watching()).toBe(1)
+
+    client.stop()
+
+    expect(fake.watching()).toBe(0)
   })
 
   test('sends a frame only while a socket is held', () => {

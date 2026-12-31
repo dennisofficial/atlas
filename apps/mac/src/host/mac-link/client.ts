@@ -1,5 +1,6 @@
 import {
   MAC_LINK_PROTOCOL_VERSION,
+  MAC_LINK_SILENCE_LIMIT_MS,
   macHostFrameSchema,
   type JsonRpcMessage,
   type MacClientFrame,
@@ -11,6 +12,8 @@ import { macLinkUrlOf } from './url'
 export const BACKOFF_BASE_MS = 500
 
 export const BACKOFF_MAX_MS = 30_000
+
+export const SILENCE_CHECK_MS = 5_000
 
 const BAD_TOKEN_CLOSE_CODES = new Set([4401, 4409])
 
@@ -28,6 +31,11 @@ export type MacLinkClient = {
   status(): { connected: boolean; attempts: number }
 }
 
+type Timers = Pick<
+  typeof globalThis,
+  'setTimeout' | 'clearTimeout' | 'setInterval' | 'clearInterval'
+>
+
 const NO_SINK: MacFrameSink = {
   open: () => undefined,
   rpc: () => undefined,
@@ -42,11 +50,13 @@ export const createMacLinkClient = (args: {
   appVersion: () => string
   sink?: ((emit: (frame: MacClientFrame) => void) => MacFrameSink) | undefined
   socketOf?: ((url: string, init: { headers: Record<string, string> }) => WebSocket) | undefined
-  timers?: { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout } | undefined
+  timers?: Timers | undefined
+  now?: (() => number) | undefined
   random?: (() => number) | undefined
   log?: ((line: string) => void) | undefined
 }): MacLinkClient => {
-  const timers = args.timers ?? { setTimeout, clearTimeout }
+  const timers = args.timers ?? { setTimeout, clearTimeout, setInterval, clearInterval }
+  const now = args.now ?? Date.now
   const random = args.random ?? Math.random
   const connect =
     args.socketOf ??
@@ -58,6 +68,8 @@ export const createMacLinkClient = (args: {
   let stopped = true
   let attempts = 0
   let reconnect: ReturnType<typeof setTimeout> | undefined
+  let silenceWatch: ReturnType<typeof setInterval> | undefined
+  let lastHeardAt = 0
 
   function send(frame: MacClientFrame): void {
     socket?.send(JSON.stringify(frame))
@@ -78,6 +90,7 @@ export const createMacLinkClient = (args: {
       timers.clearTimeout(reconnect)
       reconnect = undefined
     }
+    unwatchSilence()
     const current = socket
     socket = undefined
     current?.close(1000, 'client stopped')
@@ -107,10 +120,28 @@ export const createMacLinkClient = (args: {
     ws.onmessage = (event) => receive(ws, event)
     ws.onerror = () => drop(ws, undefined)
     ws.onclose = (event) => drop(ws, event.code)
+    watchSilence(ws)
+  }
+
+  function watchSilence(ws: WebSocket): void {
+    lastHeardAt = now()
+    silenceWatch = timers.setInterval(() => {
+      if (now() - lastHeardAt <= MAC_LINK_SILENCE_LIMIT_MS) return
+      args.log?.('replaced a silent mac link socket')
+      drop(ws, undefined)
+      ws.close()
+    }, SILENCE_CHECK_MS)
+  }
+
+  function unwatchSilence(): void {
+    if (silenceWatch === undefined) return
+    timers.clearInterval(silenceWatch)
+    silenceWatch = undefined
   }
 
   function receive(ws: WebSocket, event: MessageEvent): void {
     if (socket !== ws) return
+    lastHeardAt = now()
     const parsed = macHostFrameSchema.safeParse(parseJson(event.data))
     if (!parsed.success) {
       args.log?.('dropped a malformed mac host frame')
@@ -139,6 +170,7 @@ export const createMacLinkClient = (args: {
 
   function drop(ws: WebSocket, code: number | undefined): void {
     if (socket !== ws) return
+    unwatchSilence()
     socket = undefined
     connected = false
     sink.disconnected()

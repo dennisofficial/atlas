@@ -12,6 +12,10 @@ export const macLinkChannel = (userId: string): string => `atlas:mac-link:frames
 
 export const MAC_LINK_PRESENCE_TTL_SECONDS = 60
 
+export const MAC_LINK_PING_INTERVAL_MS = 20_000
+
+export const MAC_LINK_SILENCE_LIMIT_MS = 45_000
+
 export const macServerTransportSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('stdio'),

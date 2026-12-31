@@ -19,7 +19,7 @@ export const BROWSER_OPEN_WAIT_MS = 0
 export const BROWSER_ACTION_TIMEOUT_MS = 60_000
 
 export const BROWSER_OFFLINE_MESSAGE =
-  'the Atlas Mac app is not connected, so the Browser pane is unavailable. Ask the operator to open the Mac app.'
+  'the Atlas Mac app is not connected, so the Browser pane is unavailable. If the app is open, it may be reconnecting after sleep or a network change: try once more. If that fails too, ask the operator to open the Mac app, or to quit it with Cmd+Q and open it again if it is already open.'
 
 export const BROWSER_UNAVAILABLE_MESSAGE =
   'the Atlas Mac app could not open the Browser pane. It may run an older Atlas build, or the pane may be closed.'
