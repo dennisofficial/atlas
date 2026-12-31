@@ -1,3 +1,5 @@
+export { ENoticeTone } from '@dltech/atlas-client/transcript'
+
 export enum ETranscriptKind {
   User = 'user',
   Agent = 'agent',
@@ -10,13 +12,6 @@ export enum ETranscriptKind {
   SignIn = 'sign-in',
   Request = 'request',
   Rotation = 'rotation',
-}
-
-export enum ENoticeTone {
-  Ok = 'ok',
-  Failed = 'failed',
-  Attention = 'attention',
-  Quiet = 'quiet',
 }
 
 export enum ENoticeAction {

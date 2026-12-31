@@ -4,8 +4,9 @@
 
 1. Bug, needs a behavior change (report it, do not fold it in silently): whether a skill file `isText` depends on who wrote it. API `skills.service` uses wire `SKILL_TEXT_EXTENSIONS`; agent `config/skill-writes` has its own list. `rb go rs mjs cjs xml svg` are text only by API, `markdown csv sql` only by agent; web and mobile open the editor from `isText`. The agent's `pathProblem` also accepts a segment with surrounding whitespace, which the API refuses. The plugin's `generate-skills` holds a third list.
 2. Bug, needs a behavior change (report it): SDK `isPathInside` refuses every child of a root that ends in `/`. `fileTools({ root: '/etc/' })` refuses each absolute path (`AgentFileSystemAdapter` does not normalize its root), and root `/` refuses them in `LocalFileSystemPort` too. `sandbox/files-adapter` `insideOf` accepts such a root, so it stays separate until this is fixed.
-3. `mergeWithdrawnIntoDraft`: web `sessions/data/queued-messages` and tui `use-pending-take-back` are the same expression → `client/session`.
-4. Access-grant `list` mapper: api `access-grants/{group,personal,project}-access-grants.service` map rows to one wire shape three times.
+3. `mergeWithdrawnIntoDraft`: web `sessions/data/queued-messages`, tui `use-pending-take-back` and mobile `thread/session/staged-send` (`mergeIntoDraft`) are the same expression → `client/session`.
+4. Access grants: api `access-grants/{group,personal,project}-access-grants.service` `list` maps rows to one wire shape three times (identical bodies; pure mapper is safe). `access-grant-membership` and `_lib/access-grants/grant-of-one` repeat assert, resolve and create per scope; only table, scope column and id prefix differ.
+   - Same write path, larger: the six secret and file-mount CRUD services (personal, project, group). `McpServersService` already serves three scopes from one class. Compile a generic version against Prisma's typed delegates first.
 5. Dialog copy (replace pod, pod restart, `No project`) repeated in web, mobile and tui; client already holds `NO_PROJECT_NAME`.
 6. Operator-answer refusal adapter (`answerRefusalOf` over `httpStatusOf` and `detailsOf`) in web, mobile and tui. Needs an owner: neither client nor the plugin depends on api-router.
 7. Use core `messageOf` for remaining exact copies: api (about 20), sdk, tools, sandbox, pods, protocol, classifier, web (`threads/data/message-of` and 5 more), mobile, commands, models, github, trigger, model-runtime, observability, client `device-login`, mac `src/host`. All depend on core. `previews`, `ui` and `bun-test-incremental` do not. `apps/artifacts-host` depends on core now, so recheck its `ai-env` copy and its `isRecord` in `route-object.ts`.
@@ -26,6 +27,10 @@
 22. Possible bug, needs a behavior change (report it): core `TRANSITIONAL_STATUSES` holds `waking starting stopping`; pods `TRANSIENT_STATUSES` adds `provisioning updating restarting`. If the webhook that ends one of those three is lost, `sandboxStatusIsStale` never asks for a new read.
 23. `FAILED_STATUSES` (`failed`, `error`): core `pod-power` and pods `agent37-provider-failure` hold the same set. Low value.
 24. Possible race, needs a behavior change (report it): trigger `pod-keep-warm-graph` `settled` stores `sleeping`, then closes the run by pod session at `Date.now()` even when the write was refused as older. Pods `applySandboxStatus` closes by instance, only when the write applied. Same job, but it is not a drop-in: a refused write behaves differently.
+25. Pod hooks, web vs mobile: `use-pod-resize-request` (identical but for an optional `timeoutMs`), `use-pod-metrics` (same feed and backoff), `use-pod-power` (error detection differs per surface; keep it a parameter). Home: `packages/session-details`, which has no `react` dependency yet; mobile has no spec for them. Decide on the dependency or extract pure feeds.
+26. Session ownership guard (`session not found`): api `sessions.service`, `session-browser.service`, `session-drafts.service`, `diagram-repair.service`. The readable rule differs (archived or not). From a scan, not checked line by line.
+27. Artifact data rules (key length, 1 MiB value cap): `apps/artifacts-host` `data-store` and api `artifact-data.service`. Status codes and list order differ. From a scan, not checked line by line.
+28. Product decision: `extensionOf` has five copies with three rules for dotfiles and dots in directories (skills plugin ×2 and its script, `packages/artifacts`, mobile `context-model`).
 
 ## Ruled out (intentional divergence — do not re-investigate)
 
@@ -50,12 +55,14 @@
 - Agent `config/skill-writes` `storeFile` vs api `revisioned-files`: same guarded write, but the agent returns `{ ok: false, reason, current }` with its own wording and `src/agent` must not import `src/api`.
 - SDK `sandbox/ports/uid-worker` `insideOf`, `nearestExisting` and `symlinkChain`: the script is a string run by a separate unprivileged process, so it cannot import the shared code.
 - `nearestExisting` in daemon `ops/git/discover` starts at the parent and never returns the path itself; SDK `local-files` starts at the path.
+- Transcript notices each surface words itself: sandbox wake (web keeps the entry and decides at render; mobile resolves `wakeRowViewOf` in the mapper), and `AgentEnded`, `AgentReported`, `TldrWritten` and `OperatorRequest` (web has other rows for them; mobile shows a notice). `emptyNote`, `contexts` and the pod-size action are web only. The tui draws from the entry, with its own blocks.
+- `ENoticeTone` in core (`Info`, `Success`, `Warn`, `Done`: tui toasts) and in `packages/ui` (no Atlas imports) are not the client enum.
 - Agent37 status checks that are not the asleep pair: pods `pod-keep-warm`, `pod-keep-warm-run` and trigger `pod-keep-warm-graph` want `sleeping` only (specs refuse `stopped`); pods `ENDED_STATUSES` (`stopped`, `failed`, `deleting`, `deleted`) ends a daemon wait; `PHASE_OF_SANDBOX_STATUS` counts `deleted` as asleep for display; `session-details` `podAsleepOf` reads the power phase.
 
 ## Unified (caller details in runs)
 
 - Core: `clipText`, `clipCodePoints`, `oneLine`, `shellName`, `quotedShellName`, `contextWindowLabel`, effort ladder and labels, `repoFullNameOf`, `normalizedPrRepo`, `isRecord`.
-- Client: crew `formatTokens`, account `relativeTime` for mobile, settings `relativeTimeOf` for web.
+- Client: crew `formatTokens`, account `relativeTime` for mobile, settings `relativeTimeOf` for web, transcript `entryNoticeOf` and `ENoticeTone` for web and mobile.
 - Skills plugin: listing, spec, parser, validation, roots, name and budget constants, trimmed `clipped`.
 - API router testing: `trpcBodyOf`, `unwrappedBodyOf` for web, Mac and mobile.
 - Core `messageOf`: assembly, find, host (all of `packages/host/src`), agent (all of `packages/agent/src`), daemon (all of `apps/daemon/src`), all plugins, TUI via re-export.
@@ -298,3 +305,11 @@
 - Pinned first with one spec that sends every status through both services on Postgres. The refresh had no test for reopening a run, for the run times or for a refused `running`. Green on the old code.
 - Mutation-checked 26 ways (12 on the old copies, 14 on the new code); none survived and every new case fails at least once. Restored by SHA-256.
 - Found the keep-warm race (item 24).
+
+### 2026-12-31
+
+- Open PRs #4003–#4008. #4003 claims client `transcript-model` and #4006 the client README; this PR (#4009) adds one README bullet and told that session.
+- New item: web `transcript-notices` and mobile `notice-fields` each held the words and tones of 13 notice kinds → client `entryNoticeOf`. Truth table: same title, body, tone, `markdown` and `shellEnded` for every input.
+- Pinned first with one table spec per surface (exact output, plus the kinds each surface words itself); green on the old code. Then a client table spec.
+- Mutation-checked 39 ways; none survived and every new case fails at least once. Restored by SHA-256.
+- An explore pass extended items 3 and 4 and added items 25–28.
