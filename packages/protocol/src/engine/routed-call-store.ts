@@ -8,6 +8,7 @@ const scopeOf = (key: string): string | undefined => STEP_KEY.exec(key)?.[1]
 export class RoutedCallStore implements CallStore {
   private readonly memory = new MemoryCallStore()
   private readonly readsByScope = new Map<string, Set<string>>()
+  private readonly keeping = new Map<string, Promise<void>>()
 
   constructor(private readonly durable: CallStore) {}
 
@@ -46,7 +47,15 @@ export class RoutedCallStore implements CallStore {
     const scope = scopeOf(key)
     if (scope === undefined) return
     const reads = [...(this.readsByScope.get(scope) ?? [])]
-    await Promise.all(reads.map((read) => this.keep(read)))
+    await Promise.all(reads.map((read) => this.keepOnce(read)))
+  }
+
+  private keepOnce(key: string): Promise<void> {
+    const underway = this.keeping.get(key)
+    if (underway !== undefined) return underway
+    const kept = this.keep(key).finally(() => this.keeping.delete(key))
+    this.keeping.set(key, kept)
+    return kept
   }
 
   private async keep(key: string): Promise<void> {

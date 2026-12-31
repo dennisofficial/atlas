@@ -219,6 +219,36 @@ describe('the reads a changing op builds on', () => {
     ])
   })
 
+  it('are written once, before either starts, when two changing ops start together', async () => {
+    const { store, writes } = countedStore()
+    const kept = hold()
+    const slow: CallStore = {
+      prune: () => store.prune(),
+      readState: (args) => store.readState(args),
+      writeState: async (args) => {
+        await store.writeState(args)
+        if (args.key === 'clone.0') await kept.opened
+      },
+      appendOutput: (args) => store.appendOutput(args),
+      readOutput: (args) => store.readOutput(args),
+      remove: (args) => store.remove(args),
+    }
+    const { run, started } = ledgerOver({ store: slow })
+    await run({ key: 'clone.0', op: STAT })
+
+    const changes = [run({ key: 'clone.1', op: MKDIR }), run({ key: 'clone.2', op: MKDIR })]
+    await until(() => writes.length > 0, 'the read to be written')
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    expect(writes).toEqual(['clone.0:done'])
+    expect(started).toEqual(['clone.0'])
+    kept.open()
+    expect((await Promise.all(changes)).map((result) => result.status)).toEqual([
+      ECallStatus.Ok,
+      ECallStatus.Ok,
+    ])
+  })
+
   it('answer a replay on the next boot with what they saw before the change', async () => {
     const store = new MemoryCallStore()
     const { run } = ledgerOver({ store })

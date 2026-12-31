@@ -17,7 +17,7 @@ import {
 import { EditTool } from '@dltech/atlas-tools/edit'
 import { SerializedWrites } from '@dltech/atlas-tools/write-guard'
 
-const SANDBOX = 'atlas-v2-edit-replay'
+const SANDBOX = 'edit-replay'
 const SECRET = 'edit-replay-secret'
 const PATH = '/work/a.txt'
 
