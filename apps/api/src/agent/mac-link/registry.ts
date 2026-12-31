@@ -2,10 +2,11 @@ import type { LogPort } from '@dltech/atlas-observability'
 import type { MacClientFrame, MacHostFrame, MacRelayFrame } from '@dltech/atlas-protocol/mac-link'
 
 import { MacOfflineError, type MacChannel, type MacLink, type MacOpenArgs } from './port'
+import type { MacReturnWait } from './port'
 import { OpenChannel } from './open-channel'
 import type { MacLinkRelay } from './relay'
-import { awaitMacReturn } from './await-return'
-import type { MacReturnWait } from './port'
+import { macOnline } from './await-return'
+import { settles, type RelayedFrame, type SettledFrame } from './frames'
 
 export { MAC_OPEN_TIMEOUT_MS } from './open-channel'
 
@@ -34,16 +35,6 @@ type MacLinkRegistryArgs = {
   now?: (() => number) | undefined
   timers?: { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout } | undefined
 }
-
-type SettledFrame = Extract<MacClientFrame, { type: 'opened' | 'open-failed' | 'rpc' | 'closed' }>
-
-type RelayedFrame = Extract<MacHostFrame, { type: 'open' | 'rpc' | 'close' }>
-
-const settles = (frame: MacHostFrame | MacClientFrame): frame is SettledFrame =>
-  frame.type === 'opened' ||
-  frame.type === 'open-failed' ||
-  frame.type === 'rpc' ||
-  frame.type === 'closed'
 
 export class MacLinkRegistry implements MacLink {
   private readonly args: MacLinkRegistryArgs
@@ -109,17 +100,13 @@ export class MacLinkRegistry implements MacLink {
       this.sendToHolder(userId, { type: 'close', channelId: frame.channelId })
   }
 
-  async online(userId: string, wait?: MacReturnWait): Promise<boolean> {
-    if ((await this.args.relay.presence(userId)) !== undefined) return true
-    if (wait === undefined) return false
-    return await awaitMacReturn({
+  online(userId: string, wait?: MacReturnWait): Promise<boolean> {
+    return macOnline({
       userId,
-      ...wait,
+      wait,
       relay: this.args.relay,
       timers: this.timers,
-    }).catch((error: unknown) => {
-      this.logError(error)
-      return false
+      handleError: (error) => this.logError(error),
     })
   }
 
