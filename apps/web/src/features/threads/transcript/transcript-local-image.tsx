@@ -5,7 +5,7 @@ import { isVideo } from '@dltech/atlas-core'
 import { isRemoteImageSource } from '@dltech/atlas-ui/ai/message-response'
 import { EMessageImageSize, MessageImageThumb } from '@dltech/atlas-ui/ai/message-images'
 
-import { downloadAttachment, downloadContextFile } from '@/features/downloads/downloads'
+import { downloadAttachment, downloadContextFile } from '@/features/sessions/downloads/downloads'
 import { useContextFile } from '@/features/sessions/data/context-files'
 import { contextPathOf } from '@/features/sessions/panel/pane-open'
 

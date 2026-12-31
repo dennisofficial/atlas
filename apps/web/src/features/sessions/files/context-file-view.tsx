@@ -10,8 +10,8 @@ import { languageOfPath } from '@dltech/atlas-ui/lib/language-of-path'
 import { EContextFileKind } from '@dltech/atlas-core'
 import type { ContextMirrorFile } from '@dltech/atlas-protocol'
 
-import { DownloadButton } from '@/features/downloads/download-button'
-import { downloadContextFile } from '@/features/downloads/downloads'
+import { DownloadButton } from '@/features/sessions/downloads/download-button'
+import { downloadContextFile } from '@/features/sessions/downloads/downloads'
 import {
   EContextView,
   fileSizeLabelOf,

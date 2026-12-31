@@ -5,8 +5,8 @@ import { XIcon } from 'lucide-react'
 import { Button } from '@dltech/atlas-ui/components/button'
 import type { ChangedFile as ChangedFileEntry } from '@dltech/atlas-protocol'
 
-import { DownloadButton } from '@/features/downloads/download-button'
-import { downloadChangedFile } from '@/features/downloads/downloads'
+import { DownloadButton } from '@/features/sessions/downloads/download-button'
+import { downloadChangedFile } from '@/features/sessions/downloads/downloads'
 
 import { DiffBody } from './diff-body'
 import { useLiveChangedFile } from './live-changed-file'

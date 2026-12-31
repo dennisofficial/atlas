@@ -5,8 +5,8 @@ import { useMemo, useState } from 'react'
 
 import { Button } from '@dltech/atlas-ui/components/button'
 
-import { DownloadButton } from '@/features/downloads/download-button'
-import { downloadWorkspaceFile } from '@/features/downloads/downloads'
+import { DownloadButton } from '@/features/sessions/downloads/download-button'
+import { downloadWorkspaceFile } from '@/features/sessions/downloads/downloads'
 import { EContextView, renderKindOf } from '@/features/threads/context-viewer/context-model'
 import { CopyButton } from '@/features/threads/context-viewer/context-viewer'
 import { FileBody } from '@/features/threads/context-viewer/file-viewer'

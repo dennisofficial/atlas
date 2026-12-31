@@ -20,8 +20,8 @@ import {
   MessageImageOpenProvider,
 } from '@dltech/atlas-ui/ai/message-images'
 
-import { downloadGalleryImage } from '@/features/downloads/download-gallery-image'
-import { useDownload } from '@/features/downloads/use-download'
+import { downloadGalleryImage } from '@/features/sessions/downloads/download-gallery-image'
+import { useDownload } from '@/features/sessions/downloads/use-download'
 
 import { gallerySourceUrlOf } from '../data/gallery-source'
 import { galleryKeyOf, galleryOf, type GalleryEntry } from '../data/transcript-gallery'

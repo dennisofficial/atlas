@@ -11,7 +11,7 @@ import {
 import { cn } from '@dltech/atlas-ui/lib/utils'
 import { useRef, useState } from 'react'
 
-import { DownloadButton } from '@/features/downloads/download-button'
+import { DownloadButton } from '@/features/sessions/downloads/download-button'
 
 import { MediaNotShown } from './media-not-shown'
 
