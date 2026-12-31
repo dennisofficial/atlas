@@ -14,23 +14,21 @@ import {
   envDigest,
   type Hasher,
   labelOf,
-  sha256,
 } from './fingerprint'
+import { RECORDS_PER_TEST, recordName, removeQuietly, stemOf } from './record-files'
 
 /**
- * Layout: <cacheRoot>/<project>/<globalKey>/<sha256(test path)>.<sha256(record)>.json
+ * Layout: <cacheRoot>/<project>/<globalKey>/<sha256(test path)>.<pass time>.<sha256(record)>.json
  *
  * One passing record per file, named by its content, so every copy of a name
  * holds the same bytes. CI restores eight shard caches into one directory, and
  * each later archive replaces the files an earlier one holds; a name per record
  * means no archive can replace a newer record with its stale copy. A write
- * keeps the newest MAX_ENTRIES records of its test file, so results from
- * several branches or PR revisions coexist. A global input change moves to a
- * new <globalKey> directory instead of rewriting anything.
+ * keeps the newest RECORDS_PER_TEST records of its test file, so the results of
+ * main and of a PR coexist. A global input change moves to a new <globalKey>
+ * directory instead of rewriting anything.
  */
 export const SCHEMA = 2
-const MAX_ENTRIES = 4
-const STEM_LENGTH = 24
 
 export interface CacheEntry {
   /** Dependency key -> content hash at the time the test passed. */
@@ -107,19 +105,22 @@ export class ResultStore {
    * be written only costs a rerun later. Returns whether the record was stored.
    */
   write(test: string, entry: CacheEntry): boolean {
-    const name = `${stemOf(test)}.${sha256(JSON.stringify(entry))}.json`
+    const content = JSON.stringify({ schema: SCHEMA, test, entry } satisfies CacheFile)
+    const name = recordName({ test, passedAt: entry.passedAt, content })
     const target = join(this.directory, name)
     const temporary = `${target}.${process.pid}.tmp`
     try {
       const { stored } = this.readAll(test)
       mkdirSync(this.directory, { recursive: true })
-      writeFileSync(temporary, JSON.stringify({ schema: SCHEMA, test, entry } satisfies CacheFile))
+      writeFileSync(temporary, content)
       renameSync(temporary, target)
       const sameInputs = (other: CacheEntry) =>
         other.envDigest === entry.envDigest &&
         JSON.stringify(other.deps) === JSON.stringify(entry.deps)
       const older = stored.filter((record) => record.name !== name)
-      const kept = older.filter((record) => !sameInputs(record.entry)).slice(0, MAX_ENTRIES - 1)
+      const kept = older
+        .filter((record) => !sameInputs(record.entry))
+        .slice(0, RECORDS_PER_TEST - 1)
       for (const record of older) {
         if (!kept.includes(record)) removeQuietly(join(this.directory, record.name))
       }
@@ -187,8 +188,6 @@ function firstChangedInput(entry: CacheEntry, hasher: Hasher, env: NodeJS.Proces
   return `env (${change})`
 }
 
-const stemOf = (test: string) => sha256(test, STEM_LENGTH)
-
 function indexByTest(directory: string) {
   const index = new Map<string, string[]>()
   let names: string[]
@@ -198,8 +197,8 @@ function indexByTest(directory: string) {
     return index
   }
   for (const name of names) {
-    if (!name.endsWith('.json') || name[STEM_LENGTH] !== '.') continue
-    const stem = name.slice(0, STEM_LENGTH)
+    if (!name.endsWith('.json')) continue
+    const stem = name.slice(0, name.indexOf('.'))
     index.set(stem, [...(index.get(stem) ?? []), name])
   }
   return index
@@ -217,14 +216,6 @@ function readCacheFile(params: { path: string; test: string }): CacheFile | 'mis
     return isCacheFile(parsed, params.test) ? parsed : 'corrupt'
   } catch {
     return 'corrupt'
-  }
-}
-
-function removeQuietly(path: string) {
-  try {
-    rmSync(path, { force: true })
-  } catch {
-    // An unremovable file only costs disk; a later write prunes it again.
   }
 }
 

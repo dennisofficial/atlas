@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { envDigest, Hasher, sha256 } from '../src/fingerprint'
+import { recordName } from '../src/record-files'
 import { type CacheEntry, type Lookup, ResultStore, SCHEMA } from '../src/store'
 
 const TEST_PATH = 'src/example.test.ts'
@@ -34,7 +35,12 @@ function validEntry(): CacheEntry {
 }
 
 const STEM = sha256(TEST_PATH, 24)
-const recordName = (entry: CacheEntry) => `${STEM}.${sha256(JSON.stringify(entry))}.json`
+const nameOf = (entry: CacheEntry) =>
+  recordName({
+    test: TEST_PATH,
+    passedAt: entry.passedAt,
+    content: JSON.stringify({ schema: SCHEMA, test: TEST_PATH, entry }),
+  })
 
 /** Writes a raw cache file where the store looks for the records of TEST_PATH. */
 function writeRaw(content: string) {
@@ -152,25 +158,24 @@ describe('ResultStore.write', () => {
 
   test('returns false and removes the temp file when the rename fails', () => {
     // The target path is a non-empty directory, so the rename cannot replace it.
-    mkdirSync(join(storeDir, recordName(validEntry()), 'blocker'), { recursive: true })
+    mkdirSync(join(storeDir, nameOf(validEntry()), 'blocker'), { recursive: true })
     expect(new ResultStore(storeDir).write(TEST_PATH, validEntry())).toBe(false)
     expect(readdirSync(storeDir).filter((name) => name.endsWith('.tmp'))).toEqual([])
   })
 
-  test('keeps the newest 4 records across runs, dropping older ones with identical inputs', () => {
+  test('keeps the newest 2 records across runs, dropping older ones with identical inputs', () => {
     const base = validEntry()
     for (let i = 0; i < 6; i++) {
       const entry = { ...base, envDigest: `digest-${i}`, passedAt: passedAt(i) }
       expect(new ResultStore(storeDir).write(TEST_PATH, entry)).toBe(true)
     }
-    const rerun = { ...base, envDigest: 'digest-4', passedAt: passedAt(6), tests: 99 }
+    expect(entriesOnDisk().map((e) => e.envDigest)).toEqual(['digest-5', 'digest-4'])
+    const rerun = { ...base, envDigest: 'digest-5', passedAt: passedAt(6), tests: 99 }
     const store = new ResultStore(storeDir)
     expect(store.write(TEST_PATH, rerun)).toBe(true)
     expect(entriesOnDisk().map((e) => [e.envDigest, e.tests])).toEqual([
-      ['digest-4', 99],
-      ['digest-5', 3],
-      ['digest-3', 3],
-      ['digest-2', 3],
+      ['digest-5', 99],
+      ['digest-4', 3],
     ])
     expect(store.size()).toBe(1)
   })
