@@ -160,6 +160,29 @@ describe('capturedAttachmentsOf', () => {
     expect(attachments).toEqual([])
   })
 
+  it('stores a video shown as a Markdown image as an upload, past the picture size limit', async () => {
+    const path = join(spare, 'demo.mov')
+    const { capture, reads, puts } = captureOf({
+      files: new Map([[path, new Uint8Array(MAX_INLINE_BYTES + 1)]]),
+    })
+    const [attachment] = await capture.capture({
+      refs: [refOf({ kind: ECaptureKind.Image, destination: './demo.mov', path })],
+      key: 'thread-1:video',
+      threadId: toThreadId('thread-1'),
+      signal: new AbortController().signal,
+    })
+
+    expect(attachment).toMatchObject({
+      name: 'demo.mov',
+      mediaType: 'video/quicktime',
+      source: './demo.mov',
+      reference: true,
+      content: { store: EAttachmentStore.Upload },
+    })
+    expect(puts).toEqual([path])
+    expect(reads).toEqual([])
+  })
+
   it('stores a file as a stable upload attachment', async () => {
     const path = join(spare, 'report.md')
     const files: Files = new Map([[path, Buffer.from('# report')]])

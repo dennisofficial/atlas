@@ -1,8 +1,12 @@
-import { EAttachmentStore, type Attachment } from '@dltech/atlas-core'
+import { EAttachmentStore, isVideo, type Attachment } from '@dltech/atlas-core'
 
 import { type AttachmentView, viewsOf } from './attachment-views'
 
-type CapturedView = AttachmentView & { saved: boolean }
+type CapturedView = AttachmentView & {
+  saved: boolean
+  video: boolean
+  pathname: string | undefined
+}
 
 export type CapturedReferences = {
   bySource: ReadonlyMap<string, CapturedView>
@@ -20,9 +24,13 @@ export const capturedReferencesOf = (args: {
     const view = views[index]
     if (view === undefined) return
     if (attachment.reference === true && attachment.source !== undefined) {
+      const { content } = attachment
+      const pathname = content.store === EAttachmentStore.Upload ? content.pathname : undefined
       bySource.set(attachment.source, {
         ...view,
-        saved: attachment.content.store === EAttachmentStore.Upload,
+        saved: content.store === EAttachmentStore.Upload,
+        video: isVideo(attachment),
+        pathname,
       })
       if (view.image && view.uri !== undefined) standalone.push(view)
       return

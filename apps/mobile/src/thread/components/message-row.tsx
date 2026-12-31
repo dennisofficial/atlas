@@ -26,6 +26,7 @@ import { ContentBoundary } from './content-boundary'
 import { InboundBubble } from './inbound-bubble'
 import { ImageNotAvailable, ContextMarkdownImage, MarkdownImage } from './markdown-image'
 import { isRemoteImageSource } from './markdown-image-frame'
+import { CapturedMarkdownVideo, VideoNotPlayable } from './markdown-video'
 import { contextImagePathOf } from '../photos/context-image-source'
 import { AttachmentRow } from './message-attachments'
 import { MessageRowFooter } from './message-footer'
@@ -94,6 +95,18 @@ export const MessageRowView = ({
       isCaptured: (source) => bySource.has(source),
       image: ({ source, alt }) => {
         const view = bySource.get(source)
+        if (view?.video === true && view.uri !== undefined) {
+          return (
+            <ContentBoundary fallback={<VideoNotPlayable />}>
+              <CapturedMarkdownVideo
+                url={view.uri}
+                alt={alt.trim() === '' ? view.name : alt}
+                threadId={threadId}
+                pathname={view.pathname}
+              />
+            </ContentBoundary>
+          )
+        }
         if (view?.uri !== undefined) {
           return (
             <TextSpan
@@ -154,7 +167,7 @@ export const MessageRowView = ({
         )
       },
     }),
-    [bySource, open, openImage, row.id, row.senderSessionId, sessionId, theme.link],
+    [bySource, open, openImage, row.id, row.senderSessionId, sessionId, theme.link, threadId],
   )
   const linkProps = allowLive && fileLinkPress !== undefined ? { onLinkPress: fileLinkPress } : {}
 

@@ -61,14 +61,14 @@ const items: TranscriptItem[] = [
   {
     kind: ETranscriptKind.Agent,
     id: 'a1',
-    text: 'Here ![plot](/work/plot.png) and ![diagram](docs/diagram.png) and ![web](https://x.test/a.png)\n\n```\n![skipped](in-code.png)\n```',
+    text: 'Here ![plot](/work/plot.png) and ![diagram](docs/diagram.png) and ![web](https://x.test/a.png) and ![clip](/atlas/home/context/x/awake.mp4)\n\n```\n![skipped](in-code.png)\n```',
     streaming: false,
     attachments: [captured],
   },
 ]
 
 describe('galleryOf', () => {
-  it('lists every shown image in transcript order and skips files and tool pictures', () => {
+  it('lists every shown image in transcript order and skips videos, files and tool pictures', () => {
     const gallery = galleryOf(turnsOf({ items, working: false }))
 
     expect(gallery.map((entry) => [entry.turnId, entry.id, entry.alt])).toEqual([

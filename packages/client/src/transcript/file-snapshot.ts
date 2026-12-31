@@ -1,4 +1,10 @@
-import { EAttachmentStore, isImage, isSafeFileName, type Attachment } from '@dltech/atlas-core'
+import {
+  EAttachmentStore,
+  isImage,
+  isSafeFileName,
+  isVideo,
+  type Attachment,
+} from '@dltech/atlas-core'
 import { z } from 'zod'
 
 export type FileSnapshot = { uploadId: string; name: string; source?: string | undefined }
@@ -16,6 +22,7 @@ export function fileSnapshotOf(args: {
 export const needsTranscriptUrl = (attachment: Attachment): boolean =>
   !attachment.reference ||
   isImage(attachment) ||
+  isVideo(attachment) ||
   fileSnapshotOf({ attachment, allowLive: false }) === undefined
 
 export function snapshotHrefOf(args: { sessionId: string; snapshot: FileSnapshot }): string {

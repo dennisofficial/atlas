@@ -31,6 +31,7 @@ const attachment: Attachment = {
 const queryOf = (status: EAttachmentSourceState): AttachmentSourceQuery => ({
   statusOf: () => status,
   retry: () => undefined,
+  renew: async () => undefined,
 })
 
 const paneWith = (open: (target: SessionFileTarget) => void) =>

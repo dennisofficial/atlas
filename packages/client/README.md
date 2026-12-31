@@ -54,7 +54,8 @@ The headless client library that web, the TUI and the mobile app share.
 - `AgentSaidEntry`, `AgentReportedEntry` and `AgentEndedEntry` retain canonical `attachments`, with an empty list for messages without files.
 - `ModelSaidEntry.attachments` holds the files an assistant message carries, when it has any.
 - `attachmentSourceOf`, `attachmentFetchesOf`, `attachmentUriOf` and `attachmentIsImage` describe inline, stored-upload and media attachments. Surfaces provide authenticated URL transport and platform opening behavior.
-- `needsTranscriptUrl` skips pre-signing inline file references when the viewer can open a snapshot directly. `fileSnapshotOf` identifies a stored file by upload ID and name. Pass `allowLive` only for a link from the same session. `snapshotHrefOf` and `snapshotFromSearch` round-trip this `FileSnapshot` through an Atlas session link, without a signed storage URL.
+- `videoSourceOf`, `videoSourceOnUrl`, `videoSourceOnError`, `videoSourceOnRenewed` and `videoSourceOnLoaded` decide which signed URL a shown video plays, as a `VideoSource`. A new signature for the same stored object keeps the current URL. A load error asks for one fresh URL (`EVideoSource.Renewing`) and a second error gives up (`EVideoSource.Failed`).
+- `needsTranscriptUrl` skips pre-signing inline file references when the viewer can open a snapshot directly. It still signs images and videos, which show in place. `fileSnapshotOf` identifies a stored file by upload ID and name. Pass `allowLive` only for a link from the same session. `snapshotHrefOf` and `snapshotFromSearch` round-trip this `FileSnapshot` through an Atlas session link, without a signed storage URL.
 - `Attachment.reference` marks a source the host captured on its own from the message Markdown. A surface draws it inline where the Markdown names it and skips its standalone attachment card. An explicit upload carries no `reference` and keeps its card.
 
 ### Follow a session

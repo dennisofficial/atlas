@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 import type { Attachment } from '@dltech/atlas-core'
-import { fileSnapshotOf, snapshotFromSearch, snapshotHrefOf } from '../file-snapshot'
+import {
+  fileSnapshotOf,
+  needsTranscriptUrl,
+  snapshotFromSearch,
+  snapshotHrefOf,
+} from '../file-snapshot'
 
 const uploadId = 'e5c4cb77-a0e6-59f1-a85b-2dcbf9bf02ea'
 const name = 'plan + résumé #2.md'
@@ -40,6 +45,11 @@ describe('transcript file snapshots', () => {
     expect(
       fileSnapshotOf({ attachment: { ...attachment, source: undefined }, allowLive: true }),
     ).toBeUndefined()
+  })
+
+  it('signs a url for a captured video, which plays in place, and not for a file link', () => {
+    expect(needsTranscriptUrl({ ...attachment, mediaType: 'video/mp4' })).toBe(true)
+    expect(needsTranscriptUrl(attachment)).toBe(false)
   })
 
   it('ignores incomplete or malformed snapshot links', () => {

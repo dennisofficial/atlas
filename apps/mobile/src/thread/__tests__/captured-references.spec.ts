@@ -69,6 +69,27 @@ describe('capturedReferencesOf', () => {
     expect(rows).toEqual([])
   })
 
+  it('plays a captured video in the prose, with the stored object to sign again', () => {
+    const { bySource, standalone: rows } = capturedReferencesOf({
+      attachments: [
+        {
+          ...standalone,
+          name: 'demo.mp4',
+          mediaType: 'video/mp4',
+          reference: true,
+          source: 'demo.mp4',
+        },
+      ],
+      sources: new Map([['upload:composer-uploads/notes.pdf', 'https://blob/demo.mp4']]),
+    })
+    expect(bySource.get('demo.mp4')).toMatchObject({
+      video: true,
+      uri: 'https://blob/demo.mp4',
+      pathname: 'composer-uploads/notes.pdf',
+    })
+    expect(rows).toEqual([])
+  })
+
   it('opens a saved document without waiting for a signed download', () => {
     const { bySource, standalone: rows } = capturedReferencesOf({
       attachments: [{ ...standalone, reference: true, source: 'notes.pdf' }],

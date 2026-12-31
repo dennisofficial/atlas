@@ -1,4 +1,5 @@
 import {
+  type AttachmentSource,
   attachmentFetchesOf,
   attachmentSourceOf,
   needsTranscriptUrl,
@@ -24,6 +25,7 @@ export enum EAttachmentSourceState {
 export type AttachmentSourceQuery = {
   statusOf: (attachment: Attachment) => EAttachmentSourceState
   retry: (attachment: Attachment) => void
+  renew: (attachment: Attachment) => Promise<string | undefined>
 }
 
 export type AttachmentSources = {
@@ -32,6 +34,20 @@ export type AttachmentSources = {
 }
 
 type SourceState = { uri?: string | undefined; status: EAttachmentSourceState }
+
+const freshUrlOf = async (args: {
+  sessionId: string | undefined
+  source: AttachmentSource
+}): Promise<string | undefined> => {
+  const { sessionId, source } = args
+  if (source.kind === 'ready') return source.uri
+  if (sessionId === undefined) return undefined
+  if (source.kind === 'media') return await mediaUrls.urlOf({ sessionId, hash: source.hash })
+  const reply = await cloudCall(
+    api.composerUploads.download.mutate({ threadId: sessionId, pathname: source.pathname }),
+  )
+  return reply.found ? reply.downloadUrl : undefined
+}
 
 const urlsOf = (states: ReadonlyMap<string, SourceState>): ReadonlyMap<string, string> => {
   const urls = new Map<string, string>()
@@ -61,16 +77,7 @@ export function useAttachmentSources(args: {
       if (!cancelled) setStates((previous) => new Map(previous).set(fetchKey, state))
     }
     for (const fetch of fetches) {
-      const resolved =
-        fetch.kind === 'upload'
-          ? cloudCall(
-              api.composerUploads.download.mutate({
-                threadId: sessionId,
-                pathname: fetch.pathname,
-              }),
-            ).then((reply) => (reply.found ? reply.downloadUrl : undefined))
-          : mediaUrls.urlOf({ sessionId, hash: fetch.hash })
-      resolved
+      freshUrlOf({ sessionId, source: fetch })
         .then((uri) =>
           settle(
             fetch.key,
@@ -116,20 +123,19 @@ export function useAttachmentSources(args: {
         if (attachment === undefined || view.href === undefined) return view
         const onActivate = attachmentActivationOf({
           attachment,
-          resolve: async (pathname) => {
-            if (sessionId === undefined) return undefined
-            const reply = await cloudCall(
-              api.composerUploads.download.mutate({ threadId: sessionId, pathname }),
-            )
-            return reply.found ? reply.downloadUrl : undefined
-          },
+          resolve: () => freshUrlOf({ sessionId, source: attachmentSourceOf(attachment) }),
         })
         return onActivate === undefined ? view : { ...view, onActivate }
       }),
     [attachments, views, sessionId],
   )
 
-  const query = useMemo(() => ({ statusOf, retry }), [statusOf, retry])
+  const renew = useCallback(
+    (attachment: Attachment) => freshUrlOf({ sessionId, source: attachmentSourceOf(attachment) }),
+    [sessionId],
+  )
+
+  const query = useMemo(() => ({ statusOf, retry, renew }), [statusOf, retry, renew])
 
   return { views: decorated, query }
 }

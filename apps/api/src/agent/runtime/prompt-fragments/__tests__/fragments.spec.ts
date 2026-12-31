@@ -102,8 +102,9 @@ describe('context and discretion', () => {
 
   it('tells the agent that only a Markdown image reaches the operator', () => {
     const text = new OutputShapeFragment().text()
-    expect(text).toContain('The operator does not see an image you read or generate')
+    expect(text).toContain('The operator does not see an image or a video you read or generate')
     expect(text).toContain('To show one, write ![alt](path) in your reply')
+    expect(text).toContain('A video plays in place')
   })
 
   it('keeps images out of sentences and puts compared images in a table', () => {
