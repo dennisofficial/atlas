@@ -3,6 +3,8 @@ import type { Duplex } from 'node:stream'
 import type { LogPort } from '@dltech/atlas-observability'
 import {
   MAC_LINK_PATH,
+  MAC_LINK_PING_INTERVAL_MS,
+  MAC_LINK_SILENCE_LIMIT_MS,
   macClientFrameSchema,
   type MacClientFrame,
   type MacHostFrame,
@@ -15,10 +17,6 @@ import type { MacSocket, MacLinkRegistry } from './registry'
 export const MAC_LINK_MAX_FRAME_BYTES = 8 * 1024 * 1024
 
 export const HELLO_TIMEOUT_MS = 5_000
-
-export const PING_INTERVAL_MS = 20_000
-
-export const PONG_DEADLINE_MS = 45_000
 
 const UNAUTHORIZED = 'HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n'
 
@@ -105,12 +103,12 @@ export const attachMacLinkSocket = (args: {
 
     const startKeepalive = (): void => {
       keepalive = timers.setInterval(() => {
-        if (now() - lastPongAt > PONG_DEADLINE_MS) {
+        if (now() - lastPongAt > MAC_LINK_SILENCE_LIMIT_MS) {
           ws.terminate()
           return
         }
         macSocket?.send({ type: 'ping' })
-      }, PING_INTERVAL_MS)
+      }, MAC_LINK_PING_INTERVAL_MS)
     }
 
     const hello = async (frame: MacClientFrame): Promise<boolean> => {
