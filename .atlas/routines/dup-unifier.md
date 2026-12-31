@@ -31,6 +31,7 @@
 26. Session ownership guard (`session not found`): api `sessions.service`, `session-browser.service`, `session-drafts.service`, `diagram-repair.service`. The readable rule differs (archived or not). From a scan, not checked line by line.
 27. Artifact data rules (key length, 1 MiB value cap): `apps/artifacts-host` `data-store` and api `artifact-data.service`. Status codes and list order differ. From a scan, not checked line by line.
 28. Product decision: `extensionOf` has five copies with three rules for dotfiles and dots in directories (skills plugin ×2 and its script, `packages/artifacts`, mobile `context-model`).
+29. Tui `entry-view` and its blocks word the same notices as client `entryNoticeOf` (`Atlas noticed — ` is an exact copy; compare the summary title before reuse).
 
 ## Ruled out (intentional divergence — do not re-investigate)
 
@@ -309,7 +310,8 @@
 ### 2026-12-31
 
 - Open PRs #4003–#4008. #4003 claims client `transcript-model` and #4006 the client README; this PR (#4009) adds one README bullet and told that session.
-- New item: web `transcript-notices` and mobile `notice-fields` each held the words and tones of 13 notice kinds → client `entryNoticeOf`. Truth table: same title, body, tone, `markdown` and `shellEnded` for every input.
+- New item: web `transcript-notices` and mobile `notice-fields` each held the words and tones of 15 notice kinds → client `entryNoticeOf`. Truth table: same title, body, tone, `markdown` and `shellEnded` for every input.
 - Pinned first with one table spec per surface (exact output, plus the kinds each surface words itself); green on the old code. Then a client table spec.
 - Mutation-checked 39 ways; none survived and every new case fails at least once. Restored by SHA-256.
-- An explore pass extended items 3 and 4 and added items 25–28.
+- An explore pass extended items 3 and 4 and added items 25–29.
+- Web `service-log-refusal.spec` (2 cases) fails in a full local web run, also on clean main; it passes alone and in CI. Another spec file probably leaks state into it.
