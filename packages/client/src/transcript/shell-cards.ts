@@ -4,9 +4,12 @@ import {
   type EventOfType,
   shellKey,
   shellsLifecycle,
+  EMPTY_PENDING,
+  type PendingInputsState,
   type RecordEvent,
 } from '@dltech/atlas-core'
 
+import { queuedShellEndingsOf, shellFinishesOf, type QueuedShellEnding } from './inbox-endings'
 import { shellEndingFailed } from './shell-ended-line'
 import { ESpawnTone, spawnCountsOf, spawnToneOf } from './spawn-rows'
 import { coveredMsOf, workIntervalsOf, type WorkInterval } from './spawn-work'
@@ -25,6 +28,7 @@ export type ShellCardItem = {
   tone: EShellTone
   at?: string | undefined
   endedAt?: string | undefined
+  queuedInboxId?: number | undefined
 }
 
 export type ShellCards = {
@@ -34,8 +38,16 @@ export type ShellCards = {
 
 export const NO_SHELL_CARDS: ShellCards = { docked: [], landed: new Map() }
 
-const shellToneOf = (ending: EventOfType<'background-shell-ended'>): EShellTone =>
-  shellEndingFailed(ending) ? EShellTone.Failed : EShellTone.Done
+const shellToneOf = (
+  ending: EventOfType<'background-shell-ended'> | QueuedShellEnding['ending'],
+): EShellTone => (shellEndingFailed(ending) ? EShellTone.Failed : EShellTone.Done)
+
+const settledByQueue = (
+  queued: QueuedShellEnding | undefined,
+): Pick<ShellCardItem, 'tone' | 'endedAt' | 'queuedInboxId'> =>
+  queued === undefined
+    ? { tone: EShellTone.Running }
+    : { tone: shellToneOf(queued.ending), endedAt: queued.at, queuedInboxId: queued.inboxId }
 
 const timeOf = (at: string | undefined): number | undefined => {
   if (at === undefined) return undefined
@@ -43,16 +55,22 @@ const timeOf = (at: string | undefined): number | undefined => {
   return Number.isNaN(time) ? undefined : time
 }
 
-export function shellCardsOf(args: { events: readonly RecordEvent[] }): ShellCards {
+export function shellCardsOf(args: {
+  events: readonly RecordEvent[]
+  pending?: PendingInputsState | undefined
+}): ShellCards {
+  const queued = queuedShellEndingsOf(args.pending ?? EMPTY_PENDING)
+  const finishes = shellFinishesOf(args.events)
   const landed = new Map<string, ShellCardItem>()
   const docked: ShellCardItem[] = []
   for (const lifecycle of shellsLifecycle(args.events as readonly Event[])) {
     const ended = lifecycle.ending
+    const key = shellKey(lifecycle.started)
     if (ended === undefined) {
       docked.push({
-        id: shellKey(lifecycle.started),
+        id: key,
         command: lifecycle.command,
-        tone: EShellTone.Running,
+        ...settledByQueue(queued.get(key)),
         ...(lifecycle.description === undefined ? {} : { description: lifecycle.description }),
         at: lifecycle.started.at,
       })
@@ -61,12 +79,12 @@ export function shellCardsOf(args: { events: readonly RecordEvent[] }): ShellCar
     const tone = shellToneOf(ended)
     if (tone !== EShellTone.Failed) continue
     landed.set(ended.id as string, {
-      id: shellKey(lifecycle.started),
+      id: key,
       command: lifecycle.command,
       tone,
       ...(lifecycle.description === undefined ? {} : { description: lifecycle.description }),
       at: lifecycle.started.at,
-      endedAt: ended.at,
+      endedAt: finishes.get(key) ?? ended.at,
     })
   }
   docked.sort((left, right) => (timeOf(left.at) ?? 0) - (timeOf(right.at) ?? 0))

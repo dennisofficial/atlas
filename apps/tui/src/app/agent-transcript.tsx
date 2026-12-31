@@ -39,14 +39,19 @@ export function AgentTranscriptScreen(props: {
       spawnItemsOf({
         events: transcript.events,
         lifecycle: transcriptEventsOf(transcript.foldable, eventTypes),
+        inbox: { pending: transcript.pending, events: transcript.rawEvents },
       }),
-    [transcript.events, transcript.foldable],
+    [transcript.events, transcript.foldable, transcript.pending, transcript.rawEvents],
   )
   const dock = React.useMemo(() => spawnDockOf({ items: spawns }), [spawns])
 
   const shells = React.useMemo(
-    () => shellCardsOf({ events: transcript.rawEvents.filter((event) => event.depth === 0) }),
-    [transcript.rawEvents],
+    () =>
+      shellCardsOf({
+        events: transcript.rawEvents.filter((event) => event.depth === 0),
+        pending: transcript.pending,
+      }),
+    [transcript.rawEvents, transcript.pending],
   )
 
   return (

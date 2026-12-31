@@ -276,6 +276,7 @@ function ActiveSessionView({
     foldable: snapshot.foldable,
     staged: stagedRun.staged,
     items: transcriptItems,
+    spawns: view.spawns,
     sessionNameOf,
     draft: composer.draft,
     onDraftChange: composer.setDraft,

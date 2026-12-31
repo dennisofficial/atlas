@@ -1,4 +1,9 @@
-import { agentFailureOf, type AgentModel, type RecordEvent } from '@dltech/atlas-core'
+import {
+  agentFailureOf,
+  type AgentModel,
+  type EventBody,
+  type RecordEvent,
+} from '@dltech/atlas-core'
 
 export type AgentState = {
   agentId: string
@@ -7,6 +12,11 @@ export type AgentState = {
   running: boolean
   failure: string | undefined
   model?: AgentModel | undefined
+}
+
+const endingOf = (event: RecordEvent): Extract<EventBody, { type: 'agent-ended' }> | undefined => {
+  const body = event.type === 'input-posted' ? event.event : event
+  return body?.type === 'agent-ended' ? body : undefined
 }
 
 export const agentsOf = (args: {
@@ -32,14 +42,15 @@ export const agentsOf = (args: {
       })
       continue
     }
-    if (event.type !== 'agent-ended') continue
-    const known = agents.get(event.agentId)
-    agents.set(event.agentId, {
-      agentId: event.agentId,
-      agentType: known?.agentType ?? event.agentType,
-      intent: known?.intent ?? event.intent,
+    const ending = endingOf(event)
+    if (ending === undefined) continue
+    const known = agents.get(ending.agentId)
+    agents.set(ending.agentId, {
+      agentId: ending.agentId,
+      agentType: known?.agentType ?? ending.agentType,
+      intent: known?.intent ?? ending.intent,
       running: false,
-      failure: agentFailureOf({ status: event.status, failureCause: event.failureCause }),
+      failure: agentFailureOf({ status: ending.status, failureCause: ending.failureCause }),
       ...(known?.model === undefined ? {} : { model: known.model }),
     })
   }

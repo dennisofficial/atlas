@@ -2,6 +2,7 @@ import {
   agentModelSchema,
   EAgentStatus,
   type Event,
+  type EventBody,
   type PluginViewFold,
   type RecordEvent,
 } from '@dltech/atlas-core'
@@ -37,6 +38,31 @@ const upsert = (state: CrewViewState, row: CrewRow): CrewViewState =>
 const rowFor = (state: CrewViewState, agentId: string): CrewRow | undefined =>
   state.find((kept) => kept.agentId === agentId)
 
+type AgentEnding = Extract<EventBody, { type: 'agent-ended' }>
+
+const withEnding = (args: {
+  state: CrewViewState
+  ending: AgentEnding
+  at: string
+}): CrewViewState => {
+  const { state, ending, at } = args
+  const existing = rowFor(state, ending.agentId)
+  return upsert(state, {
+    ...(existing ?? {
+      agentId: ending.agentId,
+      agentType: ending.agentType,
+      intent: ending.intent,
+      startedAt: at,
+    }),
+    status: ending.status,
+    turns: ending.turns,
+    toolCalls: ending.toolCalls,
+    prose: ending.prose,
+    endedAt: existing?.endedAt ?? at,
+    ...(ending.failureCause === undefined ? {} : { failureCause: ending.failureCause }),
+  })
+}
+
 export const foldCrew = (state: CrewViewState, event: Event | RecordEvent): CrewViewState => {
   if (event.type === 'agent-spawned') {
     return upsert(state, {
@@ -70,22 +96,11 @@ export const foldCrew = (state: CrewViewState, event: Event | RecordEvent): Crew
       ...(existing?.model === undefined ? {} : { model: existing.model }),
     })
   }
-  if (event.type === 'agent-ended') {
-    const existing = rowFor(state, event.agentId)
-    return upsert(state, {
-      ...(existing ?? {
-        agentId: event.agentId,
-        agentType: event.agentType,
-        intent: event.intent,
-        startedAt: event.at,
-      }),
-      status: event.status,
-      turns: event.turns,
-      toolCalls: event.toolCalls,
-      prose: event.prose,
-      endedAt: event.at,
-      ...(event.failureCause === undefined ? {} : { failureCause: event.failureCause }),
-    })
+  if (event.type === 'agent-ended') return withEnding({ state, ending: event, at: event.at })
+  if (event.type === 'input-posted') {
+    return event.event?.type === 'agent-ended'
+      ? withEnding({ state, ending: event.event, at: event.postedAt })
+      : state
   }
   if (event.type === 'agent-reported') {
     const existing = rowFor(state, event.agentId)

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   chainEvents,
+  EMPTY_PENDING,
   EAgentStart,
   EAgentStatus,
   ECompactionAnchor,
@@ -41,6 +42,7 @@ describe('a message from another session', () => {
     const view = sessionTranscriptOf({
       events: mint(peerSaid('ses_2')),
       foldable: mint(peerSaid('ses_2')),
+      pending: EMPTY_PENDING,
       overlay: undefined,
       sessionNameOf: (id) => (id === 'ses_2' ? 'Fix login' : undefined),
     })
@@ -55,6 +57,7 @@ describe('a message from another session', () => {
     const view = sessionTranscriptOf({
       events: mint(peerSaid('ses_2')),
       foldable: mint(peerSaid('ses_2')),
+      pending: EMPTY_PENDING,
       overlay: undefined,
       sessionNameOf: () => undefined,
     })
@@ -95,6 +98,7 @@ describe('a rewind that landed inside an earlier turn', () => {
     const stopped = sessionTranscriptOf({
       events,
       foldable: events,
+      pending: EMPTY_PENDING,
       overlay: undefined,
     }).items.filter((item) => item.kind === ETranscriptKind.Agent && item.stopped === true)
 
@@ -121,6 +125,7 @@ const snapshotOf = (params: Partial<SessionSnapshot>): SessionSnapshot => ({
   foldable: params.events ?? [],
   cursor: undefined,
   status: undefined,
+  pending: EMPTY_PENDING,
   overlay: undefined,
   connection: ESessionConnection.Live,
   error: undefined,
@@ -213,6 +218,7 @@ describe('a browser call whose turn is running', () => {
     const view = sessionTranscriptOf({
       events,
       foldable: events,
+      pending: EMPTY_PENDING,
       overlay: undefined,
       status,
       toolOutputs: new Map(),

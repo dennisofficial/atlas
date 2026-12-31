@@ -7,6 +7,7 @@ import {
   spawnDockOf,
   spawnRunsOf,
   type CardMember,
+  type SessionInbox,
   type ShellCards,
   type ShellCardItem,
 } from '@dltech/atlas-client/transcript'
@@ -44,6 +45,7 @@ export const spawnFeedOf = (args: {
   spawns: readonly SpawnItem[]
   events: readonly RecordEvent[]
   lifecycle?: readonly RecordEvent[] | undefined
+  pending?: SessionInbox['pending'] | undefined
 }): SpawnFeed => {
   const merged = mergedOf({ events: args.events, lifecycle: args.lifecycle ?? [] })
   const dock = spawnDockOf({ items: args.spawns })
@@ -56,7 +58,10 @@ export const spawnFeedOf = (args: {
     docked,
     landedIds: dock.landedIds,
     spawns: args.spawns.filter((spawn) => !isTeammateType(spawn.agentType)),
-    shells: shellCardsOf({ events: merged.filter((event) => event.depth === 0) }),
+    shells: shellCardsOf({
+      events: merged.filter((event) => event.depth === 0),
+      pending: args.pending,
+    }),
   }
 }
 

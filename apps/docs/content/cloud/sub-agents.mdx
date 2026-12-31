@@ -65,6 +65,8 @@ A large context does not grow without limit: by default Atlas asks a sub-agent t
 
 When the agent starts more than one sub-agent in the same step, they form a group. It is not woken for each one: it is woken once, when the last member ends, and reads every ending together. A failure, or a stop you asked for, reaches it at once.
 
+The sub-agent card shows each member as done, stopped or failed as soon as it ends, even when the main agent is busy and has not read the result yet.
+
 That timing is what makes parallel work worth asking for. A prompt like this starts three of them in one step:
 
 ```text

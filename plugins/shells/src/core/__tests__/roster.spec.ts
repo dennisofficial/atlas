@@ -78,6 +78,22 @@ describe('the shells view', () => {
     })
   })
 
+  it('settles the row while the ending waits for the parent, and counts its output once', () => {
+    const posted = stamp(
+      {
+        type: 'input-posted',
+        inboxId: 7,
+        kind: 'event',
+        postedAt: at(2),
+        event: { ...ended(2, 'tick\n', EShellStatus.Exited) },
+      },
+      3,
+    )
+    const waiting = shellsOfEvents([started(1), posted])
+    expect(waiting[0]).toMatchObject({ status: EShellStatus.Exited, changedAt: at(2) })
+    expect(foldShells(waiting, ended(4, 'tick\n', EShellStatus.Exited))[0]?.characters).toBe(5)
+  })
+
   it('adds a row for an ending whose start it never saw', () => {
     const rows = shellsOfEvents([ended(1, 'late\n', EShellStatus.Exited)])
     expect(rows).toHaveLength(1)

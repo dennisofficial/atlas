@@ -5,6 +5,7 @@ import {
   ESpawnRunKind,
   eventIdOfEntryKey,
   NO_SHELL_CARDS,
+  spawnLanded,
   spawnRunsOf,
   type CardMember,
   type ShellCards,
@@ -244,7 +245,7 @@ function landingOf(args: {
     return { absorb: false, spawn: false }
   }
   const landed = args.landedIds.has(agentId)
-  if (!landed && args.item.endedAt === undefined) return { absorb: false, spawn: false }
+  if (!landed && !spawnLanded(args.item)) return { absorb: false, spawn: false }
   return { absorb: true, spawn: landed }
 }
 

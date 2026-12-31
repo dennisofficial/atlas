@@ -10,7 +10,11 @@ export const useThreadView = (args: { snapshot: SessionSnapshot }): ThreadView =
   const { snapshot } = args
   const [durableOf] = useState(() => createThreadDurable(createTranscriptFold()))
   const durable = durableOf({
-    snapshot: { events: snapshot.events, foldable: snapshot.foldable },
+    snapshot: {
+      events: snapshot.events,
+      foldable: snapshot.foldable,
+      pending: snapshot.pending,
+    },
   })
   const model = useMemo(
     () =>

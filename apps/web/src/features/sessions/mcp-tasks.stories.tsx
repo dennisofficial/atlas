@@ -4,6 +4,7 @@ import {
   chainEvents,
   EMcpTaskOutcome,
   EMcpTaskStatus,
+  EMPTY_PENDING,
   toCallId,
   toRunId,
   toThreadId,
@@ -122,6 +123,7 @@ function Transcript({ outcome }: { outcome: EMcpTaskOutcome | undefined }) {
   } = sessionTranscriptOf({
     events,
     foldable: events,
+    pending: EMPTY_PENDING,
     overlay: undefined,
     toolOutputs: new Map(),
     status: undefined,

@@ -76,6 +76,25 @@ describe('the crew view', () => {
     expect(row?.toolCalls).toBe(7)
   })
 
+  it('settles the row while the ending waits for the parent, and keeps that time', () => {
+    const { type, agentId, agentType, intent, status, prose, turns, toolCalls } = ended(
+      2,
+    ) as Extract<RecordEvent, { type: 'agent-ended' }>
+    const posted = stamp(
+      {
+        type: 'input-posted',
+        inboxId: 7,
+        kind: 'event',
+        postedAt: at(2),
+        event: { type, agentId, agentType, intent, status, prose, turns, toolCalls },
+      },
+      3,
+    )
+    const waiting = crewOfEvents([spawned(1), posted])
+    expect(waiting[0]).toMatchObject({ status: EAgentStatus.Finished, endedAt: at(2), turns: 3 })
+    expect(foldCrew(waiting, ended(5))[0]?.endedAt).toBe(at(2))
+  })
+
   it('keeps the cause a failed agent recorded', () => {
     const [row] = crewOfEvents([
       spawned(1),

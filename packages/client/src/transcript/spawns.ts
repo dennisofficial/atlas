@@ -16,6 +16,8 @@ import {
   type ToolCall,
 } from '@dltech/atlas-tool-view'
 
+import { agentFinishesOf, queuedAgentEndingsOf, type SessionInbox } from './inbox-endings'
+import { mergedLifecycleOf, type AgentEvent, type AgentStep } from './spawn-lifecycle'
 import { coveredMsOf, spawnSpansOf, workIntervalsOf, type WorkSpan } from './spawn-work'
 
 export const SPAWN_TOOL = 'agent_spawn'
@@ -31,6 +33,7 @@ export type SpawnItem = {
   group?: string
   at?: string | undefined
   endedAt?: string
+  queuedInboxId?: number
   files?: FilesChanged
   result?: string
   errorText?: string
@@ -46,30 +49,10 @@ type History = {
   files: Map<string, FilesChanged>
   models: Map<string, AgentModel>
   spans: Map<string, WorkSpan[]>
+  finishedAt: Map<string, string>
 }
 
-type AgentEvent = Extract<
-  Event,
-  {
-    type:
-      | 'agent-spawned'
-      | 'agent-restarted'
-      | 'agent-ended'
-      | 'agent-reported'
-      | 'agent-files-changed'
-      | 'agent-model-set'
-  }
->
-
-const isAgentEvent = (event: Event): event is AgentEvent =>
-  event.type === 'agent-spawned' ||
-  event.type === 'agent-restarted' ||
-  event.type === 'agent-ended' ||
-  event.type === 'agent-files-changed' ||
-  event.type === 'agent-model-set' ||
-  event.type === 'agent-reported'
-
-function historyOf(events: readonly AgentEvent[]): History {
+function historyOf(events: readonly AgentStep[]): History {
   const history: History = {
     firstSpawn: new Map(),
     lastEnded: new Map(),
@@ -78,14 +61,19 @@ function historyOf(events: readonly AgentEvent[]): History {
     files: new Map(),
     models: new Map(),
     spans: new Map(),
+    finishedAt: new Map(),
   }
   for (const event of events) {
+    if (event.type === 'agent-finished') {
+      history.finishedAt.set(event.agentId, event.at)
+      continue
+    }
     if (!recordsLifecycle(event)) continue
     if (event.type === 'agent-spawned' && !history.firstSpawn.has(event.agentId)) {
       history.firstSpawn.set(event.agentId, event)
       history.spans.set(event.agentId, [{ startedAt: event.at }])
     }
-    trackSpan({ spans: history.spans, event })
+    trackSpan({ history, event })
     if (event.type === 'agent-model-set') history.models.set(event.agentId, event.model)
     if (event.type === 'agent-files-changed') history.files.set(event.agentId, event.filesChanged)
     if (event.type === 'agent-ended') {
@@ -93,19 +81,25 @@ function historyOf(events: readonly AgentEvent[]): History {
       if (event.filesChanged !== undefined) history.files.set(event.agentId, event.filesChanged)
     }
     if (event.type === 'agent-reported') history.lastReported.set(event.agentId, event)
-    if (event.type === 'agent-restarted') history.lastRestartSeq.set(event.agentId, event.seq)
+    if (event.type === 'agent-restarted') {
+      history.lastRestartSeq.set(event.agentId, event.seq)
+      history.finishedAt.delete(event.agentId)
+    }
   }
   return history
 }
 
-function trackSpan(args: { spans: Map<string, WorkSpan[]>; event: AgentEvent }): void {
-  const { event } = args
+function trackSpan(args: { history: History; event: AgentEvent }): void {
+  const { event, history } = args
   if (event.type !== 'agent-ended' && event.type !== 'agent-restarted') return
-  const spans = args.spans.get(event.agentId)
+  const spans = history.spans.get(event.agentId)
   const last = spans?.at(-1)
   if (spans === undefined || last === undefined) return
   const open = last.endedAt === undefined
-  if (event.type === 'agent-ended' && open) spans[spans.length - 1] = { ...last, endedAt: event.at }
+  if (event.type === 'agent-ended' && open) {
+    const endedAt = history.finishedAt.get(event.agentId) ?? event.at
+    spans[spans.length - 1] = { ...last, endedAt }
+  }
   if (event.type === 'agent-restarted' && !open) spans.push({ startedAt: event.at })
 }
 
@@ -122,9 +116,14 @@ function currentEnding(args: {
   return restartedAt > ended.seq ? undefined : ended
 }
 
-function spawnItemOf(args: { spawn: EventOfType<'agent-spawned'>; history: History }): SpawnItem {
+function spawnItemOf(args: {
+  spawn: EventOfType<'agent-spawned'>
+  history: History
+  queued: ReadonlyMap<string, number>
+}): SpawnItem {
   const { spawn, history } = args
   const ended = currentEnding({ history, agentId: spawn.agentId })
+  const queuedInboxId = ended === undefined ? undefined : args.queued.get(ended.id)
   const files = ended === undefined ? history.files.get(spawn.agentId) : ended.filesChanged
   const status = ended?.status ?? EAgentStatus.Running
   const model = history.models.get(spawn.agentId) ?? spawn.model
@@ -145,6 +144,7 @@ function spawnItemOf(args: { spawn: EventOfType<'agent-spawned'>; history: Histo
     ...(spawn.group === undefined ? {} : { group: spawn.group }),
     ...(model === undefined ? {} : { model }),
     ...(ended === undefined ? {} : { endedAt: ended.at }),
+    ...(queuedInboxId === undefined ? {} : { queuedInboxId }),
     ...(files === undefined ? {} : { files }),
     ...(result === undefined || failed ? {} : { result }),
     ...(errorText === undefined ? {} : { errorText }),
@@ -152,36 +152,23 @@ function spawnItemOf(args: { spawn: EventOfType<'agent-spawned'>; history: Histo
   }
 }
 
-const lifecycleKeyOf = (event: Event): string => `${event.type}:${String(event.id)}`
-
-const mergedLifecycleOf = (args: {
-  events: readonly Event[]
-  lifecycle: readonly Event[]
-}): AgentEvent[] => {
-  const seen = new Set<string>()
-  const merged: AgentEvent[] = []
-  for (const source of [args.events, args.lifecycle]) {
-    for (const event of source) {
-      if (!isAgentEvent(event)) continue
-      const key = lifecycleKeyOf(event)
-      if (seen.has(key)) continue
-      seen.add(key)
-      merged.push(event)
-    }
-  }
-  return merged.sort((left, right) => left.seq - right.seq)
-}
-
 export function spawnItemsOf(args: {
   events: readonly Event[]
   lifecycle?: readonly Event[] | undefined
+  inbox?: SessionInbox | undefined
 }): SpawnItem[] {
+  const endings = args.inbox === undefined ? [] : queuedAgentEndingsOf(args.inbox.pending)
+  const queued = new Map(endings.map((ending) => [ending.event.id as string, ending.inboxId]))
   const history = historyOf(
-    mergedLifecycleOf({ events: args.events, lifecycle: args.lifecycle ?? [] }),
+    mergedLifecycleOf({
+      events: args.events,
+      lifecycle: [...(args.lifecycle ?? []), ...endings.map((ending) => ending.event)],
+      finishes: agentFinishesOf(args.inbox?.events ?? []),
+    }),
   )
   return args.events.flatMap((event) =>
     event.type === 'agent-spawned' && history.firstSpawn.get(event.agentId) === event
-      ? [spawnItemOf({ spawn: event, history })]
+      ? [spawnItemOf({ spawn: event, history, queued })]
       : [],
   )
 }
