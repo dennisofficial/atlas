@@ -5533,7 +5533,7 @@
       "text"
     ],
     "cost": {
-      "inputPerMillion": 0,
+      "inputPerMillion": 0.05,
       "outputPerMillion": 0
     }
   },
