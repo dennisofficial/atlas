@@ -1127,9 +1127,9 @@
     ],
     "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.89,
-      "outputPerMillion": 1.5069,
-      "cacheReadPerMillion": 0.2
+      "inputPerMillion": 0.9,
+      "outputPerMillion": 1.7,
+      "cacheReadPerMillion": 0.08
     },
     "effort": {
       "off": "none",
@@ -1255,9 +1255,9 @@
     ],
     "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.015,
-      "outputPerMillion": 0.06,
-      "cacheReadPerMillion": 0.0003
+      "inputPerMillion": 0.15,
+      "outputPerMillion": 0.6,
+      "cacheReadPerMillion": 0.003
     },
     "effort": {
       "off": "none",
@@ -1814,9 +1814,9 @@
     ],
     "maxOutputTokens": 32768,
     "cost": {
-      "inputPerMillion": 0.06375,
-      "outputPerMillion": 0.19125,
-      "cacheReadPerMillion": 0.031875
+      "inputPerMillion": 0.0455,
+      "outputPerMillion": 0.221,
+      "cacheReadPerMillion": 0.02275
     }
   },
   {
@@ -1876,9 +1876,9 @@
     ],
     "maxOutputTokens": 16384,
     "cost": {
-      "inputPerMillion": 0.083,
-      "outputPerMillion": 0.139,
-      "cacheReadPerMillion": 0.042
+      "inputPerMillion": 0.087,
+      "outputPerMillion": 0.146,
+      "cacheReadPerMillion": 0.044
     }
   },
   {
@@ -4834,10 +4834,11 @@
     "inputModalities": [
       "text"
     ],
-    "maxOutputTokens": 16384,
+    "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.09,
-      "outputPerMillion": 0.3
+      "inputPerMillion": 0.1,
+      "outputPerMillion": 0.32,
+      "cacheReadPerMillion": 0.05
     }
   },
   {
@@ -6197,10 +6198,11 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 40960,
+    "maxOutputTokens": 262144,
     "cost": {
-      "inputPerMillion": 0.19,
-      "outputPerMillion": 1.5
+      "inputPerMillion": 0.3,
+      "outputPerMillion": 1,
+      "cacheReadPerMillion": 0.03
     },
     "effort": {
       "minimal": "minimal",
@@ -7092,9 +7094,9 @@
     ],
     "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.015,
-      "outputPerMillion": 0.06,
-      "cacheReadPerMillion": 0.0003
+      "inputPerMillion": 0.15,
+      "outputPerMillion": 0.6,
+      "cacheReadPerMillion": 0.003
     },
     "effort": {
       "off": "none",
