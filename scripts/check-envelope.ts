@@ -18,8 +18,6 @@ const PROSE_MENTIONS = new Map<string, readonly ReservedTag[]>([
     'packages/sdk/src/prompt.ts',
     ['operator-said', 'agent-said', 'system-context', 'system-notice', 'system-untrusted'],
   ],
-  ['packages/core/src/policy/classifier/brief.ts', ['system-untrusted']],
-  ['packages/core/src/policy/classifier/critique.ts', ['system-untrusted']],
 ])
 
 const isSpec = (path: string): boolean => path.includes('/__tests__/') || /\.spec\.tsx?$/.test(path)

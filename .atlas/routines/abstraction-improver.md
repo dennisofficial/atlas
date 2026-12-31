@@ -267,4 +267,4 @@ Items 3 and later come from the 2026-12-23 sweep; recheck callers before you sta
 - The live reader of `deedsOf`, `repeatableFor` in agent `loop-guard.ts`, had no spec: pinned it in new `loop/__tests__/loop-guard.spec.ts` before the deletion.
 - Mutation-checked 10 breaks across `loop-guard`, `tool-lens` and `jev`; every case in both specs fails at least once. Restored byte for byte.
 - No other core file loses line coverage; the daemon bundle is byte-identical; every workspace that uses core or agent typechecks.
-- Open PRs #4003/#4005 claimed none of these files.
+- Open PRs #4003/#4005 claimed none of these files. `check-envelope.ts` allowlisted two deleted files: run the root `bun run lint` before a push, not only package checks.
