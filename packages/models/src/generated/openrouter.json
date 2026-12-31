@@ -1179,7 +1179,7 @@
     "cost": {
       "inputPerMillion": 0.05,
       "outputPerMillion": 0.24,
-      "cacheReadPerMillion": 0.018
+      "cacheReadPerMillion": 0.024
     },
     "effort": {
       "off": "none",
