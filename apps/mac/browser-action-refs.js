@@ -17,6 +17,7 @@ import {
 } from './browser-cdp-frames.js'
 import { viewportOf } from './browser-action-world.js'
 import { inputSessionOf } from './browser-cdp-input.js'
+import { coveredMessageOf } from './browser-action-cover.js'
 
 export const VALUE_LIMIT = 40
 
@@ -142,8 +143,19 @@ export const refPointOf = async ({ webContents, ref, signal, keepScroll = false 
   if (!accepted) {
     const owners = await ancestorOwnerBackendsOf({ frameState, frameId: record.frameId })
     accepted = owners.includes(hitBackend)
+    if (!accepted)
+      throw new BrowserActionError(
+        await coveredMessageOf({
+          webContents,
+          frameState,
+          record,
+          ref,
+          hitBackend,
+          hitFrame,
+          owners,
+        }),
+      )
   }
-  if (!accepted) throw new BrowserActionError(`Ref ${ref} is covered by another element`)
   const inputSession = inputSessionOf({ frameState, frameId: record.frameId })
   return {
     x: Math.round(x),

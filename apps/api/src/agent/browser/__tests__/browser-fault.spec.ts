@@ -29,6 +29,10 @@ describe('browserFaultOf', () => {
     ['Nothing on the page matches button "Save".', EBrowserFault.NoMatch],
     ['Several controls match button: e1, e2.', EBrowserFault.Ambiguous],
     ['Ref e12 is covered by another element', EBrowserFault.NotClickable],
+    [
+      'Ref e12 is covered by listbox "Options" @e395. Close or use that element first.',
+      EBrowserFault.NotClickable,
+    ],
     ['Ref e12 has no visible area', EBrowserFault.NotClickable],
     [
       'That option is in a native select, so it cannot be clicked. Use select with ref e3 (combobox "Country") and text "Canada".',
