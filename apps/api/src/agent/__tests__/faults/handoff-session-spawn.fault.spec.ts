@@ -94,7 +94,12 @@ describeHandoff({
     const output = (result?.event ?? {}) as { output?: { sessionId?: string } }
     expect(output.output?.sessionId).toBe(peer?.sessionId)
     expect(peer?.firstMessageText).toBe('read the port')
-    const posts = await briefPostsOf(ctx, peer?.mainThreadId ?? '')
+    const peerThreadId = peer?.mainThreadId ?? ''
+    await waitUntil({
+      what: 'the peer to take its brief from the inbox',
+      check: async () => (await briefPostsOf(ctx, peerThreadId)).length > 0,
+    })
+    const posts = await briefPostsOf(ctx, peerThreadId)
     expect(posts).toHaveLength(1)
     expect(posts[0]?.message?.clientId).toBe(`spawn-brief:${peer?.sessionId ?? ''}`)
     expect(posts[0]?.message?.text).toContain('read the port')
