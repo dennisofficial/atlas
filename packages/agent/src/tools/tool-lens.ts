@@ -2,17 +2,12 @@ import { z } from 'zod'
 
 import {
   declaredFieldsOf,
-  deedsOf,
   EPathClaim,
   EPathDeclaration,
   EToolEffect,
   readCommand,
-  toCallId,
-  toThreadId,
-  type ActLens,
   type CommandReading,
   type PathDeclarationView,
-  type ToolCall,
   type ToolDeclaration,
 } from '@dltech/atlas-core'
 
@@ -25,9 +20,6 @@ const shellInputSchema = z.object({
 
 const UNREGISTERED: PathDeclarationView = { kind: EPathDeclaration.Unregistered }
 
-const RECALLED_CALL_ID = toCallId('recalled')
-const RECALLED_THREAD_ID = toThreadId('recalled')
-
 export type ToolLens = {
   declarationFor(name: string): PathDeclarationView
   effectOf(name: string): EToolEffect
@@ -36,7 +28,6 @@ export type ToolLens = {
     input: unknown
     projectDirectory: string
   }): CommandReading | undefined
-  actLensFor(args: { projectDirectory: string }): ActLens
 }
 
 function viewOf({ declaration }: { declaration: ToolDeclaration }): PathDeclarationView {
@@ -86,28 +77,5 @@ export function toolLensFor({ tools }: { tools: readonly ToolDeclaration[] }): T
     })
   }
 
-  const actLensFor = ({ projectDirectory }: { projectDirectory: string }): ActLens => {
-    return ({ name, input }) => {
-      const effect = effectOf(name)
-      const call: ToolCall = {
-        callId: RECALLED_CALL_ID,
-        name,
-        input,
-        effect,
-        threadId: RECALLED_THREAD_ID,
-      }
-
-      return {
-        effect,
-        deeds: deedsOf({
-          call,
-          declaration: declarationFor(name),
-          reading: readingFor({ name, input, projectDirectory }),
-          projectDirectory,
-        }),
-      }
-    }
-  }
-
-  return { declarationFor, effectOf, readingFor, actLensFor }
+  return { declarationFor, effectOf, readingFor }
 }

@@ -19,8 +19,6 @@ const SECRET_DIRECTORIES: ReadonlySet<string> = new Set(['.aws', '.gnupg', '.ssh
 
 const SECRET_SUFFIXES: readonly string[] = ['.p12', '.pem', '.pfx']
 
-const DOWNLOADED_DIRECTORIES: ReadonlySet<string> = new Set(['Downloads', 'node_modules'])
-
 const SECRET_LITERALS =
   /(sk-[A-Za-z0-9_-]{8}|ghp_[A-Za-z0-9]{8}|github_pat_[A-Za-z0-9_]{8}|AKIA[0-9A-Z]{8})/
 
@@ -65,10 +63,6 @@ export function looksSecretShaped({ path }: { path: string }): boolean {
   if (SECRET_BASENAMES.has(name)) return true
   if (SECRET_SUFFIXES.some((suffix) => name.endsWith(suffix))) return true
   return hasSegment({ path, segments: SECRET_DIRECTORIES })
-}
-
-export function looksDownloaded({ path }: { path: string }): boolean {
-  return hasSegment({ path, segments: DOWNLOADED_DIRECTORIES })
 }
 
 export function looksRegenerable({

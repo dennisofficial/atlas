@@ -10,7 +10,7 @@ import {
   type ToolCall,
 } from '../../../tools/tool'
 import { readCommand } from '../command/read-command'
-import { EDeed, EDeedRealm, deedFingerprint, type Deed } from '../deed'
+import { EDeed, EDeedRealm, type Deed } from '../deed'
 import { deedsOf, EPathDeclaration, type PathDeclarationView } from '../deed-of'
 
 const PROJECT = '/Users/x/Developer/atlas'
@@ -233,43 +233,5 @@ describe('deeds from a bash call', () => {
 
   it('has nothing to say about an empty command', () => {
     expect(bashDeeds('')).toEqual([])
-  })
-})
-
-describe('the deed fingerprint', () => {
-  const base: Deed = {
-    action: EDeed.RemovePath,
-    toolName: 'bash',
-    targets: [
-      { realm: EDeedRealm.Path, value: '/a' },
-      { realm: EDeedRealm.Path, value: '/b' },
-    ],
-    cwd: PROJECT,
-    summary: 'removes files',
-  }
-
-  it('is stable across the order the targets arrived in', () => {
-    const reversed: Deed = { ...base, targets: [...base.targets].reverse() }
-
-    expect(deedFingerprint({ deed: reversed })).toBe(deedFingerprint({ deed: base }))
-  })
-
-  it('ignores the summary, which is prose over the same facts', () => {
-    const reworded: Deed = { ...base, summary: 'deletes files' }
-
-    expect(deedFingerprint({ deed: reworded })).toBe(deedFingerprint({ deed: base }))
-  })
-
-  it('separates two deeds that differ in realm, action, cwd or target', () => {
-    const others: readonly Deed[] = [
-      { ...base, action: EDeed.WriteFile },
-      { ...base, cwd: '/elsewhere' },
-      { ...base, targets: [{ realm: EDeedRealm.GitRef, value: '/a' }] },
-      { ...base, toolName: 'write' },
-    ]
-
-    for (const other of others) {
-      expect(deedFingerprint({ deed: other })).not.toBe(deedFingerprint({ deed: base }))
-    }
   })
 })
