@@ -1,7 +1,7 @@
 import { BrowserActionError, delay, throwIfCancelled } from './browser-action-page.js'
 import { refTargetOf, resolveObjectOf, callOnRef } from './browser-cdp-refs.js'
 import { frameStateOf } from './browser-cdp-frames.js'
-import { eventLogOf } from './browser-cdp-events.js'
+import { TRACKED_NETWORK_TYPES, eventLogOf } from './browser-cdp-events.js'
 import { locatorLabelOf } from './browser-action-locator.js'
 import { oneLine } from './browser-line.js'
 
@@ -14,6 +14,8 @@ export const NETWORK_QUIET_MS = 500
 const POLL_MS = 150
 
 const NETWORK_POLL_MS = 50
+
+const BUSY_NAMED_LIMIT = 3
 
 export function textPresent(text) {
   const root = document.body ?? document.documentElement
@@ -155,21 +157,29 @@ const shortUrlOf = (url) => {
   }
 }
 
-const networkTimeoutOf = ({ budget, active }) => {
-  const count = active.length
-  const listed = active.slice(0, 3).map((entry) => shortUrlOf(entry.url))
-  const detail =
-    count === 0
-      ? ''
-      : ` ${count} request${count === 1 ? '' : 's'} ${count === 1 ? 'was' : 'were'} still in flight: ${listed.join(', ')}.`
-  return `Timed out after ${budget} ms waiting for the network to go quiet.${detail}`
+const busyMessageOf = ({ budget, urls }) => {
+  const names = [...new Set(urls.map(shortUrlOf))]
+  const head = `Waited ${budget} ms; the network was still busy`
+  if (names.length === 0) return `${head}.`
+  const listed = names.slice(0, BUSY_NAMED_LIMIT).join(', ')
+  const rest = names.length - BUSY_NAMED_LIMIT
+  return `${head}: ${listed}${rest > 0 ? ` and ${rest} more` : ''}.`
 }
+
+const busyUrlsOf = ({ log, marker }) => [
+  ...log.inflight().map((entry) => entry.url),
+  ...log
+    .networkSince(marker)
+    .filter((entry) => TRACKED_NETWORK_TYPES.has(entry.type.toLowerCase()))
+    .map((entry) => entry.url),
+]
 
 const waitForNetworkIdle = async ({ webContents, input, signal }) => {
   const budget = timeoutOf(input)
   const startedAt = Date.now()
   const deadline = startedAt + budget
   const log = eventLogOf({ webContents })
+  const marker = log.mark()
   for (;;) {
     throwIfCancelled(signal)
     const now = Date.now()
@@ -177,7 +187,8 @@ const waitForNetworkIdle = async ({ webContents, input, signal }) => {
     const last = log.lastNetworkAt()
     if (active.length === 0 && (last === 0 || now - last >= NETWORK_QUIET_MS))
       return { message: waitHeadOf({ input, ms: now - startedAt }) }
-    if (now >= deadline) throw new BrowserActionError(networkTimeoutOf({ budget, active }))
+    if (now >= deadline)
+      return { message: busyMessageOf({ budget, urls: busyUrlsOf({ log, marker }) }) }
     await delay(Math.min(NETWORK_POLL_MS, Math.max(1, deadline - now)), signal)
   }
 }

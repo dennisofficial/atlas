@@ -2,6 +2,8 @@ export const CONSOLE_LIMIT = 200
 
 export const NETWORK_LIMIT = 300
 
+export const STALE_REQUEST_MS = 5_000
+
 export const ALERT_LIMIT = 10
 
 export const TRACKED_NETWORK_TYPES = new Set(['document', 'xhr', 'fetch', 'script'])
@@ -115,6 +117,7 @@ const networkOf = ({ log, requestId, create }) => {
   while (log.network.length > NETWORK_LIMIT) {
     const dropped = log.network.shift()
     log.requests.delete(dropped.requestId)
+    log.inflight.delete(dropped.requestId)
   }
   return entry
 }
@@ -211,6 +214,11 @@ const noteDialog = ({ log, method, params, sessionId }) => {
   if (method === 'Page.javascriptDialogClosed') log.dialog = null
 }
 
+const holdingOf = (log) => {
+  const now = Date.now()
+  return [...log.inflight.values()].filter((entry) => now - entry.startedAt < STALE_REQUEST_MS)
+}
+
 const logOf = (webContents) => {
   const known = logs.get(webContents)
   if (known !== undefined) return known
@@ -247,7 +255,7 @@ export const eventLogOf = ({ webContents }) => {
     mark: () => log.seq,
     consoleSince: (marker = 0) => log.console.filter((entry) => entry.seq > marker),
     networkSince: (marker = 0) => log.network.filter((entry) => entry.seq > marker),
-    inflight: () => [...log.inflight.values()],
+    inflight: () => holdingOf(log),
     lastNetworkAt: () => log.lastNetworkAt,
     dialog: () => (log.dialog === null ? null : { ...log.dialog }),
     alerts: () => [...log.alerts],
