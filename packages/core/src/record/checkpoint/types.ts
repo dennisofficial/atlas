@@ -17,6 +17,12 @@ export const HOLDER_STATE_TYPES: readonly RecordEventType[] = [
   'tool-dispatched',
   'user-said',
   'agent-spawned',
+  'agent-restarted',
+  'agent-ended',
+  'background-shell-started',
+  'background-shell-ended',
+  'service-started',
+  'service-ended',
 ]
 
 const HOLDER_STATE_TYPE_SET: ReadonlySet<RecordEventType> = new Set(HOLDER_STATE_TYPES)
