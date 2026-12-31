@@ -17,6 +17,9 @@ const takeOversOf = (args: { host: HostProcess | undefined; sessionId: string })
         .filter((line) => line.includes(`take-over of ${args.sessionId} reached its first step`))
         .length
 
+export const hasTakenOver = (args: { host: HostProcess; sessionId: string }): boolean =>
+  takeOversOf(args) > 0
+
 const replaysAfterTakeOverOf = (host: HostProcess | undefined): number =>
   host === undefined ? 0 : host.logs().filter((line) => line.includes('after takeover')).length
 

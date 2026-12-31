@@ -11,6 +11,7 @@ import type { ScriptedModelStep } from '@dltech/atlas-agent/testing'
 import { startRig, type FaultRig, type HostKnobs, type HostProcess } from './fault-rig'
 import { handoffFailureOf } from './handoff-failure'
 import { contextFor, freshWorkspaceOf, type HandoffContext } from './handoff-context'
+import { hasTakenOver } from './rig-claim-wait'
 
 export type { HandoffContext } from './handoff-context'
 
@@ -158,6 +159,7 @@ export const describeHandoff = (scenario: HandoffScenario): void => {
         ...(scenario.knobs === undefined ? {} : { knobs: scenario.knobs }),
       })
       await scenario.beforeClaim?.(ctx, hostB)
+      if (hasTakenOver({ host: hostB, sessionId: ctx.sessionId })) return hostB
       await ctx.rig.claim({
         sessionId: ctx.sessionId,
         label: 'host-b',
