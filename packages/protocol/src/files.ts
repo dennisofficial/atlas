@@ -65,3 +65,12 @@ export const filesReadInputSchema = z.strictObject({
 export type FilesReadInput = z.infer<typeof filesReadInputSchema>
 export const filesReadOutputSchema = z.strictObject({ file: fileContentSchema })
 export type FilesReadOutput = z.infer<typeof filesReadOutputSchema>
+
+export const filesDownloadInputSchema = filesReadInputSchema
+export type FilesDownloadInput = z.infer<typeof filesDownloadInputSchema>
+export const filesDownloadOutputSchema = z.strictObject({
+  name: z.string().min(1),
+  size: z.number().int().nonnegative(),
+  downloadUrl: z.url(),
+})
+export type FilesDownloadOutput = z.infer<typeof filesDownloadOutputSchema>

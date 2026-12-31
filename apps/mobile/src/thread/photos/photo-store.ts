@@ -82,8 +82,33 @@ export const singlePhotoGalleryOf = (photo: Photo): Omit<Gallery, 'uris'> => ({
   index: 0,
 })
 
-export const shareFileNameOf = (args: { name: string; at: number }): string =>
-  `${args.at}-${args.name.replace(/[^\w.-]+/g, '_') || 'photo'}`
+const IMAGE_EXTENSION = /\.(png|jpe?g|gif|webp|heic|heif|avif|bmp|tiff?|svg)$/i
+
+const EXTENSION_OF_MIME: Readonly<Record<string, string>> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/gif': 'gif',
+  'image/webp': 'webp',
+  'image/heic': 'heic',
+  'image/heif': 'heif',
+  'image/avif': 'avif',
+  'image/bmp': 'bmp',
+  'image/tiff': 'tiff',
+  'image/svg+xml': 'svg',
+}
+
+export const photoFileNameOf = (args: {
+  name: string
+  mediaType?: string | undefined
+  uri: string
+}): string => {
+  const name = args.name.trim() === '' ? 'photo' : args.name
+  if (IMAGE_EXTENSION.test(name)) return name
+  const mime = args.mediaType ?? /^data:([^;,]+)/.exec(args.uri)?.[1]
+  const extension =
+    EXTENSION_OF_MIME[mime ?? ''] ?? IMAGE_EXTENSION.exec(args.uri.split(/[?#]/)[0] ?? '')?.[1]
+  return extension === undefined ? name : `${name}.${extension}`
+}
 
 export const dataUriBytesOf = (uri: string): Uint8Array | undefined => {
   const match = /^data:[^;,]*;base64,(.*)$/s.exec(uri)

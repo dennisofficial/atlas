@@ -1,10 +1,10 @@
 import { bytesOfBase64 } from '@dltech/atlas-client/settings'
-import { File, Paths } from 'expo-file-system'
 import { Share } from 'react-native'
 
+import { cacheFileOf } from '../thread/files/cache-file'
+
 export const downloadSkillFile = async ({ path, content }: { path: string; content: string }) => {
-  const name = path.split('/').at(-1) ?? 'file'
-  const file = new File(Paths.cache, `${Date.now()}-${name}`)
+  const file = cacheFileOf(path.split('/').at(-1) ?? path)
   file.write(bytesOfBase64(content))
   await Share.share({ url: file.uri })
 }

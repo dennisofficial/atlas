@@ -187,7 +187,7 @@ export const SkillDetailScreen = ({ target }: { target: SkillTarget }) => {
                     Binary file, {formatBytes(current.sizeBytes)}
                   </Text>
                 </View>
-                <ActionRow label="Download file" loading={busy} onPress={handleDownload} />
+                <ActionRow label="Save" loading={busy} onPress={handleDownload} />
                 {readOnly ? null : (
                   <>
                     <ActionRow

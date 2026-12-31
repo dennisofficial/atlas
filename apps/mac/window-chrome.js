@@ -1,7 +1,8 @@
-import { clipboard, Menu, shell } from 'electron'
+import { clipboard, dialog, Menu, shell } from 'electron'
 
 import { contextMenuTemplate } from './context-menu.js'
 import { browserUrlOf } from './links.js'
+import { saveMedia } from './save-media.js'
 
 export function openInBrowser(url) {
   const external = browserUrlOf(url)
@@ -18,6 +19,12 @@ export function denyWindow(url) {
   return { action: 'deny' }
 }
 
+const reportSaveFailure = () =>
+  dialog.showErrorBox(
+    'Could not save the file',
+    'The link may have expired. Open the file again and retry.',
+  )
+
 function popupOptions({ params, presenter }) {
   const options = presenter === undefined ? {} : { window: presenter }
   const frame = params.isEditable ? params.frame : null
@@ -32,6 +39,8 @@ export function attachContextMenu({ win, contents }) {
       openLink: openInBrowser,
       copyText: (text) => clipboard.writeText(text),
       copyImage: ({ x, y }) => contents.copyImageAt(x, y),
+      saveMedia: ({ url, title }) =>
+        saveMedia({ contents, url, title, onFailed: reportSaveFailure }),
       replaceMisspelling: (word) => contents.replaceMisspelling(word),
       learnSpelling: (word) => contents.session.addWordToSpellCheckerDictionary(word),
     })

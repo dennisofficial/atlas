@@ -96,6 +96,7 @@ mock.module('electron', () => ({
   View: FakeView,
   WebContentsView: FakeWebContentsView,
   clipboard: { writeText: () => undefined },
+  dialog: { showErrorBox: () => undefined },
   Menu: {
     buildFromTemplate: () => ({ popup: (args) => poppedUp.push(args) }),
   },

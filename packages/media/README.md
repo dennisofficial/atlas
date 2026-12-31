@@ -45,7 +45,8 @@ specs.
 
 - `new VercelMediaStore({ token })`: creates the store. The token is a Blob read and write token.
 - `issueReadDelegation({ validUntil })`: issues a get delegation.
-- `presignGet({ delegation, pathname, validUntil })`: returns a read URL.
+- `presignGet({ delegation, pathname, validUntil, download })`: returns a read URL. `download: true`
+  makes a browser save the blob instead of showing it.
 - `presignPut({ pathname, maximumSizeInBytes, validUntil })`: returns an upload URL that refuses an
   overwrite.
 - `put({ pathname, bytes, mediaType, signal })`: writes the bytes from the server. The pathname is

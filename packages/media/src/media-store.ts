@@ -11,6 +11,7 @@ export abstract class MediaStore {
     delegation: ReadDelegation
     pathname: string
     validUntil: number
+    download?: boolean | undefined
   }): Promise<string>
 
   abstract presignPut(args: {

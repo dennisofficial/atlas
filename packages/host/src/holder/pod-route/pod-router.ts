@@ -7,6 +7,7 @@ import {
   EPodCallFailure,
   EPodCallKind,
   LIVE_OP_TIMEOUT_MS,
+  liveOpTimeoutMsOf,
   type CallOp,
   type PodCallReplyOutcome,
 } from '@dltech/atlas-protocol'
@@ -230,7 +231,7 @@ export class PodRouter {
         targetHostId: args.hostId,
         op: args.op,
       },
-      timeoutMs: this.callTimeoutMs(),
+      timeoutMs: this.args.callTimeoutMs ?? liveOpTimeoutMsOf(args.op.op),
       ...(args.signal === undefined ? {} : { signal: args.signal }),
     })
     return outcomeOf(reply)

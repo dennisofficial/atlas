@@ -106,6 +106,32 @@ describe('ImageCarouselDialog', () => {
     expect(counter()).toBe('2 / 3')
   })
 
+  it('downloads the shown image, once at a time, when the host can', async () => {
+    const handleDownload = mock(() => undefined)
+    const carousel = (downloading: boolean) => (
+      <ImageCarouselDialog
+        images={THREE}
+        index={0}
+        open
+        onIndexChange={() => undefined}
+        onOpenChange={() => undefined}
+        onDownload={handleDownload}
+        downloading={downloading}
+      />
+    )
+    await render(carousel(false))
+    await act(async () => button('Download image')?.click())
+    expect(handleDownload).toHaveBeenCalledTimes(1)
+    await act(async () => unmount?.())
+    await render(carousel(true))
+    expect(button('Download image')?.disabled).toBe(true)
+  })
+
+  it('offers no download when the host cannot', async () => {
+    await render(<Harness images={THREE} start={0} />)
+    expect(button('Download image')).toBeNull()
+  })
+
   it('shows no counter and no arrows for one image', async () => {
     await render(<Harness images={THREE.slice(0, 1)} start={0} />)
     expect(counter()).toBeNull()

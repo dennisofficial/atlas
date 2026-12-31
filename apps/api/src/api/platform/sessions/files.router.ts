@@ -1,12 +1,16 @@
-import { Ctx, Input, Query, Router, UseMiddlewares } from 'nestjs-trpc'
+import { Ctx, Input, Mutation, Query, Router, UseMiddlewares } from 'nestjs-trpc'
 import { TRPCError } from '@trpc/server'
 import {
+  filesDownloadInputSchema,
+  filesDownloadOutputSchema,
   filesReadInputSchema,
   filesReadOutputSchema,
   filesSearchInputSchema,
   filesSearchOutputSchema,
   filesTreeInputSchema,
   filesTreeOutputSchema,
+  type FilesDownloadInput,
+  type FilesDownloadOutput,
   type FilesReadInput,
   type FilesReadOutput,
   type FilesSearchInput,
@@ -44,5 +48,14 @@ export class FilesRouter {
   read(@Input() input: FilesReadInput, @Ctx() ctx: SessionTrpcCtx): Promise<FilesReadOutput> {
     this.refuseBatched(ctx)
     return this.files.read({ userId: ctx.auth.userId, ...input })
+  }
+
+  @Mutation({ input: filesDownloadInputSchema, output: filesDownloadOutputSchema })
+  download(
+    @Input() input: FilesDownloadInput,
+    @Ctx() ctx: SessionTrpcCtx,
+  ): Promise<FilesDownloadOutput> {
+    this.refuseBatched(ctx)
+    return this.files.download({ userId: ctx.auth.userId, ...input })
   }
 }

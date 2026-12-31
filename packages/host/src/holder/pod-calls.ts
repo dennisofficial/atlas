@@ -1,6 +1,6 @@
 import {
   ELiveOpFailure,
-  LIVE_OP_TIMEOUT_MS,
+  liveOpTimeoutMsOf,
   type CallOp,
   type CallResult,
 } from '@dltech/atlas-protocol'
@@ -39,14 +39,14 @@ const withTimeout = <T>(args: { work: Promise<T>; timeoutMs: number; op: string 
 
 export class PodCalls {
   private readonly held: (sessionId: string) => SessionRuntime | undefined
-  private readonly timeoutMs: number
+  private readonly timeoutMs: number | undefined
 
   constructor(args: {
     held: (sessionId: string) => SessionRuntime | undefined
     timeoutMs?: number
   }) {
     this.held = args.held
-    this.timeoutMs = args.timeoutMs ?? LIVE_OP_TIMEOUT_MS
+    this.timeoutMs = args.timeoutMs
   }
 
   async invoke(args: {
@@ -62,7 +62,7 @@ export class PodCalls {
         op: args.op,
         ...(args.signal === undefined ? {} : { signal: args.signal }),
       }),
-      timeoutMs: this.timeoutMs,
+      timeoutMs: this.timeoutMs ?? liveOpTimeoutMsOf(args.op.op),
       op: args.op.op,
     })
     return { state: 'ok', result }

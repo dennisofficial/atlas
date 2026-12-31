@@ -22,6 +22,10 @@ export default (): ExpoConfig => ({
     config: { usesNonExemptEncryption: false },
     supportsTablet: true,
     usesAppleSignIn: true,
+    infoPlist: {
+      NSPhotoLibraryAddUsageDescription:
+        'Atlas saves an image or a video to your photo library when you ask it to.',
+    },
   },
   web: {
     output: 'single',

@@ -2,6 +2,7 @@ import {
   BlobNotFoundError,
   del,
   get,
+  getDownloadUrl,
   head,
   issueSignedToken,
   presignUrl,
@@ -36,6 +37,7 @@ export class VercelMediaStore extends MediaStore {
     delegation: ReadDelegation
     pathname: string
     validUntil: number
+    download?: boolean | undefined
   }): Promise<string> {
     const { presignedUrl } = await presignUrl(args.delegation, {
       operation: 'get',
@@ -43,7 +45,7 @@ export class VercelMediaStore extends MediaStore {
       access: 'private',
       validUntil: args.validUntil,
     })
-    return presignedUrl
+    return args.download === true ? getDownloadUrl(presignedUrl) : presignedUrl
   }
 
   async presignPut(args: {

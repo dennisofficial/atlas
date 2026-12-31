@@ -1,4 +1,5 @@
 import type { ControlPlane } from '@dltech/atlas-control'
+import { FakeMediaStore } from '@dltech/atlas-media/testing'
 import {
   ECallStatus,
   EChangeFileStatus,
@@ -69,9 +70,9 @@ export const stageCheckout = (args: {
     blobs: [],
   })
 
-export const setupFiles = (ops: PodOps) => {
+export const setupFiles = (ops: PodOps, store: FakeMediaStore = new FakeMediaStore()) => {
   const { plane, service: sessions } = setup()
-  return { plane, sessions, files: new FilesService(plane, sessions, ops) }
+  return { plane, sessions, files: new FilesService(plane, sessions, store, ops) }
 }
 
 export const asUser = async (sessions: ReturnType<typeof setup>['service']): Promise<string> => {

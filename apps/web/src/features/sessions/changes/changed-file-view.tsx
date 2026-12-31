@@ -5,6 +5,9 @@ import { XIcon } from 'lucide-react'
 import { Button } from '@dltech/atlas-ui/components/button'
 import type { ChangedFile as ChangedFileEntry } from '@dltech/atlas-protocol'
 
+import { DownloadButton } from '@/features/sessions/downloads/download-button'
+import { downloadChangedFile } from '@/features/sessions/downloads/downloads'
+
 import { DiffBody } from './diff-body'
 import { useLiveChangedFile } from './live-changed-file'
 import { PathLabel } from '../files/context-file-view'
@@ -38,6 +41,18 @@ export function ChangedFileView(props: {
             ) : null}
           </span>
         ) : null}
+        {live.state === 'gone' || live.file.currentHash === null ? null : (
+          <DownloadButton
+            label="Download file"
+            run={() =>
+              downloadChangedFile({
+                sessionId: props.sessionId,
+                checkoutId: props.checkoutId,
+                path: props.file.path,
+              })
+            }
+          />
+        )}
         <Button variant="ghost" size="icon-sm" aria-label="Close file" onClick={props.onClose}>
           <XIcon />
         </Button>

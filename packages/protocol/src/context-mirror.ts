@@ -42,6 +42,7 @@ export const contextMirrorFileSchema = z.discriminatedUnion('type', [
     content: z.string(),
     truncated: z.boolean(),
     bytes: z.number().int().nonnegative(),
+    downloadUrl: z.string().optional(),
   }),
   contextMirrorReferenceSchema.extend({ type: z.literal('image') }),
   contextMirrorReferenceSchema.extend({ type: z.literal('binary') }),

@@ -28,12 +28,25 @@ function linkGroup({ params, openLink, copyText }) {
   ]
 }
 
-function imageGroup({ params, copyImage, copyText }) {
+function mediaGroup({ params, copyImage, copyText, saveMedia }) {
+  if (params.mediaType === 'video') {
+    if (!params.srcURL) return []
+    return [{ label: 'Save Video…', click: () => saveMedia({ url: params.srcURL }) }]
+  }
   if (params.mediaType !== 'image') return []
   const address = externalUrlOf(params.srcURL)
   const copyAddress =
     address === null ? [] : [{ label: 'Copy Image Address', click: () => copyText(address) }]
+  const save = params.srcURL
+    ? [
+        {
+          label: 'Save Image…',
+          click: () => saveMedia({ url: params.srcURL, title: params.altText }),
+        },
+      ]
+    : []
   return [
+    ...save,
     { label: 'Copy Image', click: () => copyImage({ x: params.x, y: params.y }) },
     ...copyAddress,
   ]
@@ -61,13 +74,14 @@ export function contextMenuTemplate({
   openLink,
   copyText,
   copyImage,
+  saveMedia,
   replaceMisspelling,
   learnSpelling,
 }) {
   return joinGroups([
     spellingGroup({ params, replaceMisspelling, learnSpelling }),
     linkGroup({ params, openLink, copyText }),
-    imageGroup({ params, copyImage, copyText }),
+    mediaGroup({ params, copyImage, copyText, saveMedia }),
     editGroup({ params }),
   ])
 }

@@ -12,9 +12,12 @@ import * as WebBrowser from 'expo-web-browser'
 import { useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 
+import { useAuth } from '../../auth/auth-provider'
 import { copyCode } from '../../clipboard/copy-code'
 import { ContentBoundary } from '../../thread/components/content-boundary'
 import { ImageNotAvailable, MarkdownImage } from '../../thread/components/markdown-image'
+import { SaveAction } from '../../thread/files/save-action'
+import { sessionFileSaveSourceOf } from '../../thread/files/save-sources'
 import { useSessionFileLinkPress } from '../../thread/links/use-session-file-link-press'
 import { DetailsAction } from '../primitives/details-action'
 import { DetailsEmpty } from '../primitives/details-empty'
@@ -125,6 +128,7 @@ export const ContextFilePage = ({
   path: string
   checkoutId?: string | undefined
 }) => {
+  const { api } = useAuth()
   const refreshKey = useContextRefreshKey(sessionId)
   const { file, failed, reason, refresh } = useContextFile({
     sessionId,
@@ -134,6 +138,7 @@ export const ContextFilePage = ({
   })
   const base = useMemo(() => fileLinkBaseOf({ path, checkoutId }), [path, checkoutId])
   const onLinkPress = useSessionFileLinkPress({ sessionId, base })
+  const saveable = checkoutId !== undefined || (file !== undefined && file.type !== 'pending')
   return (
     <View style={styles.page}>
       <Text
@@ -145,6 +150,14 @@ export const ContextFilePage = ({
       >
         {path}
       </Text>
+      {api === undefined || !saveable ? null : (
+        <View style={styles.actions}>
+          <SaveAction
+            key={path}
+            resolve={() => sessionFileSaveSourceOf({ api, sessionId, path, checkoutId })}
+          />
+        </View>
+      )}
       <FileBody
         name={fileNameOf(path)}
         view={contextFileViewOf({ file, failed })}

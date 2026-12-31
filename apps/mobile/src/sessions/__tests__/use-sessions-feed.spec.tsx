@@ -39,6 +39,7 @@ const pushProjectsChanged = (next: typeof projects): void => {
 }
 
 mock.module('expo-router', () => ({
+  router: { push: () => undefined },
   useFocusEffect: (callback: () => void): void => {
     useEffect(callback, [callback])
   },

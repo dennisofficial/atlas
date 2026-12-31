@@ -1,11 +1,12 @@
 'use client'
 
-import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
+import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon } from 'lucide-react'
 import { type KeyboardEvent, type PointerEvent, useRef, useState } from 'react'
 
 import { Button } from '#components/button'
 import { Dialog, DialogContent, DialogTitle } from '#components/dialog'
 import { Spinner } from '#components/spinner'
+import { cn } from '#lib/utils'
 
 import { ImageZoom } from './image-zoom'
 import {
@@ -32,6 +33,8 @@ export interface ImageCarouselDialogProps {
   open: boolean
   onIndexChange: (index: number) => void
   onOpenChange: (open: boolean) => void
+  onDownload?: (() => void) | undefined
+  downloading?: boolean
   restoreFocus?: boolean
 }
 
@@ -53,13 +56,15 @@ function CarouselPath({ parts }: { parts: PathParts }) {
 function CarouselHeader({
   image,
   counter,
+  downloadable,
 }: {
   image: CarouselImage | undefined
   counter: string | null
+  downloadable: boolean
 }) {
   const parts = image === undefined ? null : shownPathOf(image)
   return (
-    <div className="flex min-w-0 items-baseline gap-3 pr-8">
+    <div className={cn('flex min-w-0 items-baseline gap-3', downloadable ? 'pr-16' : 'pr-8')}>
       {counter === null ? null : (
         <p data-carousel-counter className="shrink-0 text-xs text-muted-foreground tabular-nums">
           {counter}
@@ -105,6 +110,8 @@ export function ImageCarouselDialog({
   open,
   onIndexChange,
   onOpenChange,
+  onDownload,
+  downloading = false,
   restoreFocus = true,
 }: ImageCarouselDialogProps) {
   const [zoomed, setZoomed] = useState(false)
@@ -155,7 +162,21 @@ export function ImageCarouselDialog({
         finalFocus={restoreFocus}
         onKeyDown={handleKeyDown}
       >
-        <CarouselHeader image={current} counter={counter} />
+        <CarouselHeader image={current} counter={counter} downloadable={onDownload !== undefined} />
+        {onDownload === undefined ? null : (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Download image"
+            title="Download image"
+            aria-busy={downloading}
+            disabled={downloading || current?.failed === true}
+            onClick={onDownload}
+            className="absolute top-2 right-10"
+          >
+            {downloading ? <Spinner /> : <DownloadIcon />}
+          </Button>
+        )}
         <div
           data-carousel-stage
           className="relative h-[75vh]"

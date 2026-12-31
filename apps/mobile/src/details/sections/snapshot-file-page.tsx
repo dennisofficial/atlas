@@ -7,7 +7,8 @@ import { useCallback, useState } from 'react'
 import { Alert, StyleSheet, View } from 'react-native'
 
 import { useAuth } from '../../auth/auth-provider'
-import { openStoredFile } from '../../thread/files/open-file'
+import { SaveAction } from '../../thread/files/save-action'
+import { capturedSaveSourceOf } from '../../thread/files/save-sources'
 import { useSessionFileLinkPress } from '../../thread/links/use-session-file-link-press'
 import { useResolvedSessionSummary } from '../../thread/session/use-resolved-session-summary'
 import { sessionFileRootHrefOf } from '../details-destination'
@@ -30,24 +31,12 @@ const SnapshotActions = ({
   target: ReturnType<typeof useLatestFileTarget>
 }) => {
   const { api } = useAuth()
-  const [downloading, setDownloading] = useState(false)
   const [copied, setCopied] = useState(false)
 
-  const handleDownload = useCallback(() => {
-    if (!api || !pathname) return
-    setDownloading(true)
-    void openStoredFile(async () => {
-      const reply = await api.composerUploads.download.mutate({
-        threadId: sessionId,
-        pathname,
-        forceDownload: true,
-      })
-      return reply.found ? reply.downloadUrl : undefined
-    }).then((opened) => {
-      setDownloading(false)
-      if (!opened) Alert.alert('Download failed', 'Try again.')
-    })
-  }, [api, pathname, sessionId])
+  const resolveSave = useCallback(async () => {
+    if (!api || !pathname) throw new Error('This file is not available yet.')
+    return capturedSaveSourceOf({ api, threadId: sessionId, pathname, name: snapshot.name })
+  }, [api, pathname, sessionId, snapshot.name])
 
   const handleOpenLatest = useCallback(() => {
     if (target === undefined) return
@@ -62,11 +51,7 @@ const SnapshotActions = ({
 
   return (
     <View style={styles.actions}>
-      <DetailsAction
-        label={downloading ? 'Downloading…' : 'Download'}
-        disabled={!pathname || downloading}
-        onPress={handleDownload}
-      />
+      <SaveAction resolve={resolveSave} disabled={!api || !pathname} />
       {target === undefined ? null : (
         <DetailsAction label="Open latest" onPress={handleOpenLatest} />
       )}

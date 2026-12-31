@@ -9,7 +9,49 @@ import { createElement, type ReactNode, useEffect } from 'react'
 
 type LayoutEvent = { nativeEvent: { layout: { width: number; height: number } } }
 
+export const shared: { url: string }[] = []
+export const alerts: { title: string; message: string | undefined }[] = []
+export const downloads: { url: string; uri: string }[] = []
+export const written: { uri: string; bytes: Uint8Array }[] = []
+export const downloadFailures: Error[] = []
+
+export const resetNativeRecords = () => {
+  for (const records of [shared, alerts, downloads, written, downloadFailures]) records.length = 0
+}
+
+export const expoFileSystemMock = () => {
+  class Directory {
+    uri: string
+    constructor(parent: string | { uri: string }, name?: string) {
+      const base = typeof parent === 'string' ? parent : parent.uri
+      this.uri = name === undefined ? base : `${base}/${name}`
+    }
+    create() {}
+  }
+  class File extends Directory {
+    write(bytes: Uint8Array) {
+      written.push({ uri: this.uri, bytes })
+    }
+    static async downloadFileAsync(url: string, target: File) {
+      const failure = downloadFailures.shift()
+      if (failure !== undefined) throw failure
+      downloads.push({ url, uri: target.uri })
+      return target
+    }
+  }
+  return { Directory, File, Paths: { cache: new Directory('file:///cache') } }
+}
+
 export const reactNativeMock = () => ({
+  Alert: {
+    alert: (title: string, message?: string) => void alerts.push({ title, message }),
+  },
+  Share: {
+    share: async (content: { url: string }) => {
+      shared.push(content)
+      return { action: 'dismissedAction' }
+    },
+  },
   Linking: { openURL: async () => undefined },
   ScrollView: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
   useWindowDimensions: () => ({ width: 440, height: 956 }),
@@ -53,6 +95,8 @@ export const uiNativeMock = () => ({
   EFontWeight,
   ETextRole,
   ETextTone: { Muted: 'muted', Destructive: 'destructive' },
+  CodeBlock: () => null,
+  Markdown: () => null,
   Icon: () => null,
   Spinner: () => null,
   Text: ({

@@ -1,10 +1,13 @@
 import { ETextRole, ETextTone, Text, useTheme, withAlpha } from '@dltech/atlas-ui-native'
-import { radius } from '@dltech/atlas-ui/tokens'
+import { radius, space } from '@dltech/atlas-ui/tokens'
 import { VideoView } from 'expo-video'
 import { useState } from 'react'
 import { type LayoutChangeEvent, StyleSheet, View } from 'react-native'
 
 import { useAuth } from '../../auth/auth-provider'
+import { SaveAction } from '../files/save-action'
+import type { TSaveResolver } from '../files/save-file'
+import { capturedSaveSourceOf, sessionFileSaveSourceOf } from '../files/save-sources'
 import { imageFrameOf } from './markdown-image-frame'
 import { useRenewingPlayer } from './use-renewing-player'
 
@@ -18,10 +21,12 @@ export const MarkdownVideo = ({
   url,
   alt,
   renew,
+  save,
 }: {
   url: string
   alt: string
   renew: () => Promise<string | undefined>
+  save: TSaveResolver | undefined
 }) => {
   const theme = useTheme()
   const [boxWidth, setBoxWidth] = useState(0)
@@ -32,7 +37,20 @@ export const MarkdownVideo = ({
     if (width > 0) setBoxWidth(width)
   }
 
-  if (failed) return <VideoNotPlayable />
+  const actions =
+    save === undefined ? null : (
+      <View style={styles.actions}>
+        <SaveAction resolve={save} />
+      </View>
+    )
+  if (failed) {
+    return (
+      <View style={styles.measure}>
+        <VideoNotPlayable />
+        {actions}
+      </View>
+    )
+  }
   const frame = imageFrameOf({
     width: natural?.width ?? 0,
     height: natural?.height ?? 0,
@@ -53,6 +71,7 @@ export const MarkdownVideo = ({
           ]}
         />
       )}
+      {actions}
     </View>
   )
 }
@@ -60,11 +79,13 @@ export const MarkdownVideo = ({
 export const CapturedMarkdownVideo = ({
   url,
   alt,
+  name,
   threadId,
   pathname,
 }: {
   url: string
   alt: string
+  name: string
   threadId: string | undefined
   pathname: string | undefined
 }) => {
@@ -74,7 +95,11 @@ export const CapturedMarkdownVideo = ({
     const reply = await api.composerUploads.download.mutate({ threadId, pathname })
     return reply.found ? reply.downloadUrl : undefined
   }
-  return <MarkdownVideo url={url} alt={alt} renew={renew} />
+  const save =
+    api === undefined || threadId === undefined || pathname === undefined
+      ? undefined
+      : () => capturedSaveSourceOf({ api, threadId, pathname, name })
+  return <MarkdownVideo url={url} alt={alt} renew={renew} save={save} />
 }
 
 export const ContextMarkdownVideo = ({
@@ -93,10 +118,16 @@ export const ContextMarkdownVideo = ({
     const file = (await api?.contextMirror.read.query({ sessionId, path }))?.file
     return file?.type === 'video' ? file.url : undefined
   }
-  return <MarkdownVideo url={url} alt={alt} renew={renew} />
+  const save =
+    api === undefined ? undefined : () => sessionFileSaveSourceOf({ api, sessionId, path })
+  return <MarkdownVideo url={url} alt={alt} renew={renew} save={save} />
 }
 
 const styles = StyleSheet.create({
+  actions: {
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+  },
   failed: {
     fontStyle: 'italic',
   },
@@ -105,6 +136,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   measure: {
+    gap: space(1),
     width: '100%',
   },
 })
