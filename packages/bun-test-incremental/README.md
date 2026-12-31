@@ -101,8 +101,11 @@ BUN_TEST_INCREMENTAL=1 bun test
   root when no workspace `package.json` is above the working directory.
 - Put `BUN_TEST_INCREMENTAL_SUMMARY_DIR` in the environment to write one JSON summary for each test
   process: its project, its global key, `reused`, `executed` and `failedFiles`.
-- Each passing record is its own file, named by its content. The store keeps the four newest
-  passing records of each spec.
+- Each passing record is its own file, named by its pass time and its content. After every run except
+  `plan`, the whole cache keeps the two newest records of each spec and the two newest global keys of
+  each project. CI merges the caches of its shards, so a limit on the specs of one run would not hold.
+- The loopback port in `ATLAS_TEST_DATABASE_URL` and `ATLAS_TEST_REDIS_URL` is not an input. Docker
+  picks it for each run. The rest of the URL is an input.
 - A miss caused by a changed input names the pass it was compared to. A miss caused by an
   environment change names the variables that appeared, vanished or changed value, and never a
   value. The record stores an 8-bit tag for each value it reads.
