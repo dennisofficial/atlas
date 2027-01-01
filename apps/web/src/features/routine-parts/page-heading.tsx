@@ -26,7 +26,7 @@ export function PageHeading({
           {scheduleLine}
         </p>
       </div>
-      <div className="flex items-center gap-2 max-sm:w-full">
+      <div className="flex items-center gap-2">
         <Button variant="outline" className="max-md:min-h-11" onClick={onEdit}>
           Edit
         </Button>

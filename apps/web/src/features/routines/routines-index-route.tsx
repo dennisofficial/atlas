@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from 'next/navigation'
 
+import { PageFrame } from '@/features/routine-parts/page-frame'
 import { EQueryState } from '@/lib/use-cloud-query'
 
 import { useRoutines } from './data/routines-api'
@@ -12,6 +13,7 @@ import { RoutinesEmpty } from './routines-empty'
 
 const ROUTINES_HREF = '/routines'
 const NEW_ROUTINE_HREF = '/routines?new=1'
+const CRUMBS = [{ label: 'Routines' }] as const
 
 export function RoutinesIndexRoute() {
   const params = useSearchParams()
@@ -29,7 +31,13 @@ export function RoutinesIndexRoute() {
       return <RoutinePageFailure error={routines.error} onRetry={routines.reload} />
     }
     if (routines.state === EQueryState.Loading) return <RoutinePageLoading />
-    if (first === undefined) return <RoutinesEmpty onCreate={() => handleCreateOpenChange(true)} />
+    if (first === undefined) {
+      return (
+        <PageFrame headingCrumb={false} crumbs={CRUMBS}>
+          <RoutinesEmpty onCreate={() => handleCreateOpenChange(true)} />
+        </PageFrame>
+      )
+    }
     return <RoutineDetail key={first.routineId} routine={first} />
   }
 

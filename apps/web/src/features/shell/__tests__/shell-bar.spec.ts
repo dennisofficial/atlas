@@ -15,6 +15,12 @@ describe('shellBarOf', () => {
     expect(shellBarOf('/factorysettings')).toBe(EShellBar.Global)
   })
 
+  it('leaves the header to the page on routine routes', () => {
+    expect(shellBarOf('/routines')).toBe(EShellBar.Page)
+    expect(shellBarOf('/routines/rt_1')).toBe(EShellBar.Page)
+    expect(shellBarOf('/routinesettings')).toBe(EShellBar.Global)
+  })
+
   it('uses the global mobile bar everywhere else', () => {
     expect(shellBarOf('/threads')).toBe(EShellBar.Global)
     expect(shellBarOf('/threads/new')).toBe(EShellBar.Global)
