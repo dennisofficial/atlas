@@ -195,6 +195,7 @@ describe('the backlog in a sub-agent of each built-in type', () => {
         const offered = children.get(type.name)?.requests[0]?.tools.map((tool) => tool.name)
         expect(offered).toContain('backlog')
         expect(offered).not.toContain('routine')
+        expect(offered).not.toContain('routine_kpi')
         expect(items.find((item) => item.number === type.number)).toMatchObject({
           state: EBacklogState.InProgress,
           sessionId: SESSION,

@@ -11,6 +11,7 @@ import type { PodControlClient } from '@dltech/atlas-host'
 import { EBacklogRoutineWord, type PodBacklogScope } from '@dltech/atlas-plugin-sdk'
 
 import { receiptOf } from './control-receipt'
+import { sessionOfThreadOf } from './session-of-thread'
 
 const NOT_IN_A_PROJECT =
   'this session has no Atlas Cloud project, and a backlog belongs to a project'
@@ -31,22 +32,6 @@ const refused = (failure: unknown): never => {
     throw new Error(failure.message)
   }
   throw failure
-}
-
-const sessionOfThreadOf = async (args: { db: Db; threadId: string }) => {
-  const main = await args.db.orm.public.Session.where({ mainThreadId: args.threadId })
-    .select('id', 'userId', 'projectId', 'routineId')
-    .first()
-  if (main !== null) return main
-  const thread = await args.db.orm.public.Thread.where({ id: args.threadId })
-    .select('sessionId')
-    .first()
-  if (thread === null) throw new Error(`unknown thread ${args.threadId}`)
-  const session = await args.db.orm.public.Session.where({ id: thread.sessionId })
-    .select('id', 'userId', 'projectId', 'routineId')
-    .first()
-  if (session === null) throw new Error(`unknown thread ${args.threadId}`)
-  return session
 }
 
 export const localBacklogOf = (args: {

@@ -21,6 +21,7 @@ import { gatewayKeyOf } from './gateway-key'
 import { localArtifactsOf } from './local-artifacts-control'
 import { localBacklogOf } from './local-backlog-control'
 import { localMemoryOf } from './local-memory-control'
+import { localRoutineKpisOf } from './local-routine-kpi-control'
 import { localSubscriptionsOf } from './local-subscriptions-control'
 import { imageModelOf } from './image-model-setting'
 import { settingsVersionsOf } from './settings-versions'
@@ -138,6 +139,7 @@ export const localPodControlOf = (args: {
           return routineRefused(failure)
         }
       },
+      kpis: localRoutineKpisOf({ db: args.db, plane: args.plane }),
     },
     subscriptions: localSubscriptionsOf({ db: args.db, plane: args.plane }),
     gateway: {
