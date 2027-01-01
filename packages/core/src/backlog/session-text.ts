@@ -13,6 +13,9 @@ const exchangeOf = (item: BacklogItem): string => {
   return `Question: ${decision.question}\nMy answer: ${answer}`
 }
 
+const reportLineOf = (item: BacklogItem): string =>
+  item.report === '' ? '' : 'The item has a report. Read the item to see it.'
+
 const standingOf = (args: { item: BacklogItem; refusal: BacklogRefusal | undefined }): string => {
   const { item, refusal } = args
   if (refusal === undefined) return 'This session holds the item.'
@@ -30,6 +33,7 @@ export const backlogStartText = (args: {
     `Work on backlog item #${item.number}: ${item.title}`,
     item.problem,
     item.evidence === '' ? '' : `Evidence:\n${item.evidence}`,
+    reportLineOf(item),
     exchangeOf(item),
     note,
     standingOf({ item, refusal }),
@@ -43,6 +47,7 @@ export const backlogTalkText = (args: { item: BacklogItem; note: string }): stri
     `This is about backlog item #${item.number}: ${item.title}`,
     item.problem,
     item.evidence === '' ? '' : `Evidence:\n${item.evidence}`,
+    reportLineOf(item),
     isAnsweredBacklogItem(item) || item.decision === null
       ? exchangeOf(item)
       : `Open question: ${item.decision.question}`,

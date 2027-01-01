@@ -17,7 +17,7 @@ import type { MemoryTxScope } from './memory-tx-scope'
 const keyOf = (key: BacklogItemKey): string => `${key.projectId}#${key.number}`
 
 const textOf = (item: BacklogItem): string =>
-  [item.title, item.problem, item.evidence, item.reason ?? ''].join('\n').toLowerCase()
+  [item.title, item.problem, item.evidence, item.report, item.reason ?? ''].join('\n').toLowerCase()
 
 const withoutDeletedRoutine = (params: { state: State; item: BacklogItem }): BacklogItem => {
   const { item, state } = params

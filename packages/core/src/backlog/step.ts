@@ -6,6 +6,7 @@ import {
 } from './change'
 import { type BacklogActor, backlogEntryOf, EBacklogActor, EBacklogEntryKind } from './entry'
 import {
+  type BacklogBasis,
   type BacklogItem,
   EBacklogPullRequestState,
   EBacklogState,
@@ -37,20 +38,28 @@ const closedAs = (args: {
   closedAt: args.at,
 })
 
+const EDIT_FIELD_NAMES = {
+  title: 'title',
+  routineId: 'routine',
+  problem: 'problem',
+  evidence: 'evidence',
+  report: 'report',
+}
+
+const EDIT_FIELDS = ['title', 'routineId', 'problem', 'evidence', 'report'] as const
+
 const stepEdit = ({ item, change, by, at }: StepArgs<EBacklogChange.Edit>): BacklogStep => {
-  const { title, routineId, problem, evidence } = change.fields
+  const { title, routineId, problem, evidence, report } = change.fields
   const next = {
     title: title ?? item.title,
     routineId: routineId === undefined ? item.routineId : routineId,
     problem: problem ?? item.problem,
     evidence: evidence ?? item.evidence,
+    report: report ?? item.report,
   }
-  const names = { title: 'title', routineId: 'routine', problem: 'problem', evidence: 'evidence' }
-  const fields = (['title', 'routineId', 'problem', 'evidence'] as const).filter(
-    (field) => next[field] !== item[field],
-  )
+  const fields = EDIT_FIELDS.filter((field) => next[field] !== item[field])
   if (fields.length === 0) return unchanged(item)
-  const note = fields.map((field) => names[field]).join(', ')
+  const note = fields.map((field) => EDIT_FIELD_NAMES[field]).join(', ')
   return changed({
     item: { ...item, ...next },
     at,
@@ -125,14 +134,20 @@ const stepMoved = ({ item, change, by, at }: StepArgs<EBacklogChange.PullRequest
   return moved === undefined ? unchanged(item) : changed({ ...moved, at })
 }
 
+const sameBasis = (left: BacklogBasis | null, right: BacklogBasis | null): boolean =>
+  left?.commit === right?.commit && left?.files.join('\n') === right?.files.join('\n')
+
 const stepDrop = ({ item, change, by, at }: StepArgs<EBacklogChange.Drop>): BacklogStep => {
   if (isHeldByAnother({ item, by })) return refused(EBacklogRefusal.Held)
   if (item.state === EBacklogState.Shipped) return refused(EBacklogRefusal.Closed)
-  if (item.state === EBacklogState.Dropped && item.reason === change.reason) return unchanged(item)
+  const { reason, basis = item.basis } = change
+  const same = item.reason === reason && sameBasis(item.basis, basis)
+  if (item.state === EBacklogState.Dropped && same) return unchanged(item)
+  const dropped = closedAs({ item, state: EBacklogState.Dropped, reason, at })
   return changed({
-    item: closedAs({ item, state: EBacklogState.Dropped, reason: change.reason, at }),
+    item: { ...dropped, basis },
     at,
-    entries: [backlogEntryOf({ kind: EBacklogEntryKind.Dropped, by, note: change.reason, at })],
+    entries: [backlogEntryOf({ kind: EBacklogEntryKind.Dropped, by, note: reason, at })],
   })
 }
 
@@ -151,7 +166,7 @@ const stepReopen = ({ item, change, by, at }: StepArgs<EBacklogChange.Reopen>): 
   if (!isClosedBacklogState(item.state)) return refused(EBacklogRefusal.NotClosed)
   const state = hasOpenPullRequest(item) ? EBacklogState.InReview : EBacklogState.Found
   return changed({
-    item: { ...item, state, reason: null, closedAt: null },
+    item: { ...item, state, reason: null, basis: null, closedAt: null },
     at,
     entries: [backlogEntryOf({ kind: EBacklogEntryKind.Reopened, by, note: change.note, at })],
   })

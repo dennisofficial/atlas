@@ -73,6 +73,8 @@ client to read the project list again. It starts as a Postgres `NOTIFY` in the w
 | D16 | An item keeps the session that found it, the one that asked and the last one that worked on it. Each one opens its transcript.                              |
 | D17 | The operator can talk about any item: in a session it has, or in a new one that gets the item as context and does not claim it.                             |
 | D18 | `backlog.decisions` returns the open questions of every project of the user, so an answer does not need the page of one project.                            |
+| D19 | An item can hold a long `report`, because the report of a sub-agent is lost with its session. The list leaves it out, and the search reads it.              |
+| D20 | A drop can name the commit and the files that it depends on (`basis`). When those files have changed since, a session can look at the finding again.        |
 
 ## 4. States
 
@@ -128,9 +130,10 @@ session, it claims the item again.
 
 ## 5. Data
 
-`BacklogItem`: key `(projectId, number)`. `routineId, title, problem, evidence, position, state,
-reason` (why it was dropped), `sessionId, claimedAt` and `area` (the claim), `prRepo, prNumber,
-prState`, `decision`, `createdAt, updatedAt, closedAt`.
+`BacklogItem`: key `(projectId, number)`. `routineId, title, problem, evidence, report, position,
+state, reason` (why it was dropped), `basis {commit, files}` (what the drop depends on),
+`sessionId, claimedAt` and `area` (the claim), `prRepo, prNumber, prState`, `decision`, `createdAt,
+updatedAt, closedAt`.
 
 `decision` holds the last question as JSON: `question, options, recommended, why, askedAt, askedBy`
 and `answer {option, text, at}`. Earlier questions stay in the history.

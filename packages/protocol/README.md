@@ -205,7 +205,7 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - `backlogListOutputSchema`, `backlogReadOutputSchema`, `backlogOutcomeSchema`: what the project
   backlog answers. `BacklogItemView` adds the `holderTitle`, the `routineName` and the `sessions` that
   `found`, `asked` about and `worked` on an item, each a `BacklogSessionLink` or `null`.
-  `BacklogItemSummary` leaves out its `problem` and `evidence`. `backlogDecisionsOutputSchema`: the
+  `BacklogItemSummary` leaves out its `problem`, `evidence` and `report`. `backlogDecisionsOutputSchema`: the
   open questions of every project of the user, each with its `projectName`.
 - `backlogListInputSchema`, `backlogReadInputSchema`, `backlogAddInputSchema`,
   `backlogUpdateInputSchema`, `backlogAnswerInputSchema`, `backlogReleaseInputSchema`,

@@ -6,7 +6,7 @@ import type { BacklogEditChange } from './backlog-ops'
 const stateChangeOf = (to: BacklogTargetState): BacklogEditChange => {
   switch (to.state) {
     case EBacklogState.Dropped:
-      return { type: EBacklogChange.Drop, reason: to.reason }
+      return { type: EBacklogChange.Drop, reason: to.reason, basis: to.basis }
     case EBacklogState.Shipped:
       return { type: EBacklogChange.Ship, note: to.note }
     case EBacklogState.Found:

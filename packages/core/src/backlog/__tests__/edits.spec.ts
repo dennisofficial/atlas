@@ -54,6 +54,21 @@ describe('closing an item', () => {
     })
   })
 
+  it('keeps the commit and the files behind a drop until the item is reopened', () => {
+    const basis = { commit: 'c4fe593f9', files: ['apps/web/src/theme.ts'] }
+    const drop = { type: EBacklogChange.Drop as const, reason: 'by design' }
+    const dropped = stepped({ item: itemOf(), change: { ...drop, basis } }).item
+    expect(dropped.basis).toEqual(basis)
+    expect(step({ item: dropped, change: drop })).toMatchObject({ item: dropped, entries: [] })
+    const looked = { ...basis, commit: 'a9aaeb47e' }
+    expect(stepped({ item: dropped, change: { ...drop, basis: looked } }).item.basis).toEqual(
+      looked,
+    )
+    expect(
+      stepped({ item: dropped, change: { type: EBacklogChange.Reopen } }).item.basis,
+    ).toBeNull()
+  })
+
   it('ships without a pull request', () => {
     const { item } = stepped({
       item: heldBy('a'),

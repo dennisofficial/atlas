@@ -19,7 +19,7 @@ const names = {
 export const backlogItemViewSchema = backlogItemSchema.extend(names)
 
 export const backlogItemSummarySchema = backlogItemSchema
-  .omit({ problem: true, evidence: true })
+  .omit({ problem: true, evidence: true, report: true })
   .extend(names)
 
 export const backlogEntryViewSchema = backlogEntrySchema.extend({
