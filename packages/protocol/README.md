@@ -206,6 +206,9 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   metrics stream.
 - `sessionDraftPutInputSchema`, `sessionDraftGetInputSchema`, `sessionDraftClearInputSchema`: the
   unsent message of a session, or of the composer before a session exists.
+- `backlogListOutputSchema`, `backlogReadOutputSchema`, `backlogOutcomeSchema`: what the project
+  backlog answers. `BacklogItemView` adds the `holderTitle` and the `routineName` to an item, and
+  `BacklogItemSummary` leaves out its `problem` and `evidence`.
 - `routineListInputSchema`, `routineCreateInputSchema`, `routineUpdateInputSchema`,
   `routineRunsInputSchema`: list, create, update and read the runs of a routine.
   `routineRunOutputSchema` answers the `sessionId` that a run starts.

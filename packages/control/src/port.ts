@@ -1,6 +1,7 @@
 import type { InboxEntry, JsonValue, Lease, ThreadId } from '@dltech/atlas-core'
 import type { SessionChange } from '@dltech/atlas-protocol'
 
+import type { BacklogTx } from './backlog-port'
 import type { CheckpointRead, CheckpointTx, ReadCheckpointsParams } from './checkpoint-port'
 import type { ContentTx } from './content-port'
 import type { McpTaskTx } from './mcp-task-port'
@@ -80,7 +81,8 @@ export interface ControlTx
     CheckpointTx,
     PullRequestTx,
     SubscriptionTx,
-    McpTaskTx {
+    McpTaskTx,
+    BacklogTx {
   readLease(sessionId: string): Promise<Lease | undefined>
   readLeases(sessionIds: readonly string[]): Promise<Lease[]>
   leasesHeldBy(params: { hostId: number; limit: number }): Promise<Lease[]>

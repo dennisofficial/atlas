@@ -1,4 +1,5 @@
 import type { ControlTx } from '../../port'
+import { backlogTxOf } from './memory-backlog-tx'
 import { checkpointTxOf } from './memory-checkpoint-tx'
 import { claimNeedingIn } from './memory-claim-next'
 import { contentTxOf } from './memory-content-tx'
@@ -147,6 +148,7 @@ export const controlTxOf = (scope: MemoryTxScope): ControlTx => ({
   ...pullRequestTxOf(scope),
   ...subscriptionTxOf(scope),
   ...mcpTaskTxOf(scope),
+  ...backlogTxOf(scope),
   ...leaseTxOf(scope),
   ...inboxTxOf(scope),
   ...routineTxOf(scope),

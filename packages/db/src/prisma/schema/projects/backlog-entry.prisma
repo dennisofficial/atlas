@@ -1,0 +1,14 @@
+// use prisma-8
+model BacklogEntry {
+  id        Int                  @id @default(autoincrement())
+  projectId String
+  number    Int
+  kind      String
+  actor     String
+  sessionId String?
+  note      String?
+  at        TimestamptzJsDate(3)
+  item      BacklogItem          @relation(fields: [projectId, number], references: [projectId, number], onDelete: Cascade, onUpdate: Cascade, index: "BacklogEntry_projectId_number_id_idx")
+
+  @@index([projectId, number, id], map: "BacklogEntry_projectId_number_id_idx")
+}
