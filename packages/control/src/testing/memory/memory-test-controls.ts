@@ -46,6 +46,11 @@ export class MemoryTestControls {
     })
   }
 
+  setBacklogLimit(params: { projectId: string; limit: number }): void {
+    const project = this.stateOf().projects.get(params.projectId)
+    if (project !== undefined) project.backlogLimit = params.limit
+  }
+
   setPrState(row: PrStateRow): void {
     this.stateOf().prStates.set(prKey(row), { ...row })
   }

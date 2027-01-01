@@ -5,6 +5,9 @@ import { useTestDatabase } from '@dltech/atlas-db/testing'
 import { PG_PRESENCE_LOCK_NAMESPACE } from '@dltech/atlas-protocol'
 
 import {
+  describeControlPlaneBacklog,
+  describeControlPlaneBacklogClaims,
+  describeControlPlaneBacklogReceipts,
   describeControlPlaneBlobs,
   describeControlPlaneCheckpoints,
   describeControlPlaneChanges,
@@ -91,6 +94,12 @@ const conformanceParams = {
       [project.projectId, project.name],
     )
   },
+  setBacklogLimit: async (params: { projectId: string; limit: number }) => {
+    await testDb().pool.query('UPDATE "public"."Project" SET "backlogLimit" = $2 WHERE "id" = $1', [
+      params.projectId,
+      params.limit,
+    ])
+  },
   seedPrState: async (row: PrStateRow) => {
     await testDb().pool.query(
       `INSERT INTO "GithubPrState" ("repoFullName", "prNumber", "title", "url", "state", "headBranch", "headRepoFullName", "headSha", "checksRunning", "checksPassed", "checksFailed", "mergeable", "updatedAt", "closedAt", "mergedAt")
@@ -116,6 +125,9 @@ const conformanceParams = {
 }
 
 describeControlPlaneConformance(conformanceParams)
+describeControlPlaneBacklog(conformanceParams)
+describeControlPlaneBacklogClaims(conformanceParams)
+describeControlPlaneBacklogReceipts(conformanceParams)
 describeControlPlaneSessions(conformanceParams)
 describeControlPlaneSessionBuckets(conformanceParams)
 describeControlPlaneSessionArchive(conformanceParams)

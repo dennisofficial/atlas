@@ -31,7 +31,17 @@ export type {
   ChangesGcStore,
   ChangesGcSummary,
 } from './changes-gc'
-export { LeaseConflictError, MainThreadOnlyKindError, UnknownThreadError } from './errors'
+export {
+  BacklogInvalidError,
+  BacklogItemNotFoundError,
+  BacklogNotFoundError,
+  LeaseConflictError,
+  MainThreadOnlyKindError,
+  UnknownThreadError,
+} from './errors'
+export { Backlog, BACKLOG_LIST_LIMIT } from './backlog'
+export type { BacklogListRequest } from './backlog'
+export type { BacklogDraft, BacklogScope } from './backlog-ops'
 export { idleReleaseGuardOf } from './idle-guard'
 export type { IdleReleaseGuard } from './idle-guard'
 export { ControlStorePort, SeqConflictError } from './port'
