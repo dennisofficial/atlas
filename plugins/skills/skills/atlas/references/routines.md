@@ -32,6 +32,12 @@ The routine runs at the next match, then turns off. Check the next run in the re
 
 Nobody answers questions during the run. Name the goal, the repository facts it needs, the commands, where the result goes and what it must not do. Replace "this", "today" and "the PR above" with names, dates and links. Uncommitted work and `$ATLAS_CONTEXT_DIR` files do not travel, so push a branch and name it.
 
+## Keep state between runs
+
+Each routine has one folder that lasts between its runs: `$ATLAS_ROUTINE_DIR` in every run. It is an ordinary directory and Atlas saves changes by itself. `NOTES.md` is shown to each new run, and executables in `bin/` are on PATH. Say in the prompt what the run must note there. `.git`, `node_modules` and symbolic links are not saved. A session that no routine started has no folder, so you cannot fill it from here: let the first run create what it needs.
+
+When two runs change one file, both versions stay. The other one is named like `NOTES.other-run-1a2b3c4d.md`. Merge it, then delete it.
+
 ## Change or stop a routine
 
 - `update` with `enabled: false` pauses. `delete` removes the routine and keeps its past sessions.

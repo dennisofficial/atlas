@@ -40,6 +40,19 @@ const preparedNoticeOf = (args: {
   ]
 }
 
+const noticeDraftsOf = async (args: {
+  record: SessionRecord
+  threadId: ThreadId
+  result: Prepared
+}): Promise<readonly AppendBody[]> => {
+  const drafts = (args.result.notices ?? []).map(bootDraftOf)
+  if (drafts.length === 0) return []
+  return withoutRepeatedContext({
+    events: await args.record.composedEvents({ threadId: args.threadId }),
+    drafts,
+  })
+}
+
 const preparedDraftsOf = async (args: {
   record: SessionRecord
   threadId: ThreadId
@@ -47,10 +60,7 @@ const preparedDraftsOf = async (args: {
   started: readonly EventDraft[]
   resuming: boolean
 }): Promise<AppendBody[]> => {
-  const notices = withoutRepeatedContext({
-    events: await args.record.composedEvents({ threadId: args.threadId }),
-    drafts: (args.result.notices ?? []).map(bootDraftOf),
-  })
+  const notices = await noticeDraftsOf(args)
   const warnings = args.result.warnings ?? []
   return [
     ...args.started,
@@ -105,14 +115,17 @@ export const recordPrepare = async (args: {
     })
     return
   }
-  if (args.result.reused === true) return
-  const drafts = await preparedDraftsOf({
-    record: args.record,
-    threadId: args.threadId,
-    result: args.result,
-    started: args.started,
-    resuming: args.resuming,
-  })
+  const { result } = args
+  const drafts =
+    result.reused === true
+      ? await noticeDraftsOf({ ...args, result })
+      : await preparedDraftsOf({
+          record: args.record,
+          threadId: args.threadId,
+          result,
+          started: args.started,
+          resuming: args.resuming,
+        })
   if (drafts.length === 0) return
   await args.record.append({ threadId: args.threadId, runId: args.runId, drafts })
 }

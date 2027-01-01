@@ -13,6 +13,8 @@ import {
 } from '@dltech/atlas-protocol/testing'
 import { rgPath } from '@vscode/ripgrep'
 
+export { FakeS3 } from './testing/fake-s3'
+
 const SANDBOX = 'atlas-v2-conformance'
 const SECRET = 'conformance-secret'
 const LISTENING = /listening on (\d+) bootId=(\S+)/

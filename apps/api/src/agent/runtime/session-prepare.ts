@@ -14,6 +14,7 @@ import {
   RemoteCalls,
   ReadyTimeoutError,
   WorkspaceGate,
+  type BootNotice,
   type HostTimers,
   type PrepareResult,
   type PrepareStepReporter,
@@ -61,6 +62,7 @@ export const prepareControllerOf = (args: {
   steps: PrepareSteps
   shellEnv: ShellEnvCell
   refreshSecrets: (signal: AbortSignal) => Promise<void>
+  pullRoutineFolder?: (() => Promise<readonly BootNotice[]>) | undefined
   onFilesMounted?: ((outcomes: readonly ProjectFileOutcome[]) => void) | undefined
   projectFiles: ProjectFilesSource | undefined
   cloudVersions?: CloudVersionsReader | undefined
@@ -133,9 +135,22 @@ export const prepareControllerOf = (args: {
       .time(EPrepareWork.Link, () => linkReady({ signal, timings, onLinkUp }))
       .then(async (): Promise<PrepareResult> => {
         if (!signal.aborted) workspaceGate.markPodUp()
+        const { pullRoutineFolder } = args
+        const folder =
+          pullRoutineFolder === undefined
+            ? Promise.resolve([])
+            : timings.time(EPrepareWork.RoutineFolder, () => abortable(pullRoutineFolder(), signal))
+        folder.catch(() => undefined)
         const { reused, instanceId } = await timings.time(EPrepareWork.Reuse, () => reuseOf(signal))
         if (reused) {
-          return { ok: true, reused: true, instanceId, timings: timings.values() }
+          const notices = await folder
+          return {
+            ok: true,
+            reused: true,
+            instanceId,
+            ...(notices.length === 0 ? {} : { notices }),
+            timings: timings.values(),
+          }
         }
         steps.report({
           step: EWorkspaceStep.Daemon,
@@ -191,6 +206,7 @@ export const prepareControllerOf = (args: {
           ...(args.log === undefined ? {} : { log: args.log }),
         })
         if (!prepared.ok) return prepared
+        const notices = [...(prepared.notices ?? []), ...(await folder)]
         const cloud =
           versions === undefined
             ? undefined
@@ -202,6 +218,7 @@ export const prepareControllerOf = (args: {
               }
         return {
           ...prepared,
+          ...(notices.length === 0 ? {} : { notices }),
           instanceId,
           timings: timings.values(),
           ...(cloud === undefined ? {} : { cloud }),

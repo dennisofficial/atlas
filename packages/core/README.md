@@ -253,6 +253,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 ### Locate a path in the sandbox
 
+- `ATLAS_ROUTINE_DIR_ENV`, `ROUTINE_DIRECTORY_NAME`: the variable and the directory name of the folder that lasts between the runs of a routine.
 - `SANDBOX_VOLUME_PATH`, `SANDBOX_HOME_PATH`, `WORKSPACES_PATH`: the persistent volume of a sandbox,
   the Atlas home on it and the folder that holds the clones.
 - `workspaceDirectoryOf({ remoteUrl })`: the clone directory of a project. A project with no

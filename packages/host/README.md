@@ -55,7 +55,7 @@ only what it can rebuild or drop.
   each one to the `holder.prepare` span.
 - `PrepareResult.instanceId` and `PrepareResult.reused`: the sandbox instance the prepare ran on, and
   whether the runtime found the workspace already prepared on it. The host records the instance with
-  `workspace-prepared`, and records nothing for a reused prepare. The factory gets `preparedOn`, a promise
+  `workspace-prepared`. For a reused prepare it records only the `notices`. The factory gets `preparedOn`, a promise
   of the `PreparedOn` the record holds, so the runtime can decide once the daemon link is ready.
 - `SessionRuntime.syncCloud` and `PrepareResult.cloud`: the push of changed Cloud file mounts and
   signing key. Each turn start the host hands `syncCloud` the `CloudSynced` versions the record holds and

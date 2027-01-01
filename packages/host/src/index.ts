@@ -102,6 +102,8 @@ export type {
   SessionRuntimeFactory,
   SetupLifecycle,
 } from './holder/ports'
+export { bootDraftOf } from './holder/prepare-notices'
+export { invoke } from './calls/ports/results'
 export { ELastWake } from './holder/ports'
 export {
   LIVE_FLUSH_BYTES,

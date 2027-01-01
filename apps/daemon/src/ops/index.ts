@@ -4,6 +4,7 @@ import type { DaemonOpsDeps } from './deps'
 import { changesGroup } from './changes'
 import { execGroup } from './exec'
 import { filesGroup } from './files'
+import { folderGroup } from './folder'
 import { gitGroup } from './git'
 import { mcpGroup } from './mcp'
 import { metricsGroup } from './metrics'
@@ -18,6 +19,7 @@ export const daemonGroups = (deps: DaemonOpsDeps): readonly DaemonGroupFactory[]
   changesGroup(deps),
   execGroup(deps),
   filesGroup(deps),
+  folderGroup(deps),
   gitGroup(deps),
   mcpGroup(deps),
   metricsGroup(deps),

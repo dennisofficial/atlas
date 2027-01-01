@@ -105,6 +105,14 @@ export class ConfigReader implements ConfigSource {
     return {
       userId,
       projectId,
+      ...(session.routineId === null
+        ? {}
+        : {
+            routineRun: {
+              routineId: session.routineId,
+              snapshot: `${session.createdAt.toISOString()}-${session.id}`,
+            },
+          }),
       model: models.main.config,
       models,
       classifier: classifierConfigOf({
