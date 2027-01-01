@@ -2,7 +2,7 @@ import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from 'bun:test'
 import * as realNavigation from 'next/navigation'
 
-import { EDataSource, EJobKind, EMergePolicy } from '@dltech/atlas-core'
+import { EDataSource, EJobKind } from '@dltech/atlas-core'
 import type { FactoryView } from '@dltech/atlas-protocol'
 
 import { trpcFailure } from '@/features/threads/data/__tests__/trpc-fake'
@@ -70,9 +70,9 @@ describe('FactorySetup', () => {
         { kind: EJobKind.TestHealth, enabled: true },
         { kind: EJobKind.Dependencies, enabled: true },
       ],
-      repositories: [{ repo: 'acme/harbor', policy: EMergePolicy.Manual }],
-      openWorkLimit: 3,
     })
+    expect(JSON.stringify(sent[0]?.body)).not.toContain('repositories')
+    expect(JSON.stringify(sent[0]?.body)).not.toContain('openWorkLimit')
     expect(handleDone).toHaveBeenCalledTimes(1)
   })
 
@@ -98,13 +98,23 @@ describe('FactorySetup', () => {
     expect(blocked.hasAttribute('data-disabled')).toBe(true)
   })
 
-  it('says a project with no repository cannot open pull requests', async () => {
+  it('asks for a repository before the factory can turn on', async () => {
     serveFactory({})
     const host = await mountSetup({ view: factoryNewViewFixture({ repositories: [] }) })
 
-    expect(host.textContent).toContain('This project has no repository')
-    expect(host.querySelector('a[href="/projects/harbor/settings/overview"]')).not.toBeNull()
-    expect(buttonIn(host, 'Turn on factory').disabled).toBe(false)
+    expect(host.textContent).toContain('Connect one to turn the factory on.')
+    const link = host.querySelector('a[href="/projects/harbor/settings/overview"]')
+    expect(link?.textContent).toBe('Connect a repository')
+    expect(buttonIn(host, 'Turn on factory').disabled).toBe(true)
+  })
+
+  it('saves the settings of a running factory that lost its repository', async () => {
+    serveFactory({})
+    const host = await mountSetup({ view: factoryViewFixture({ repositories: [] }) })
+
+    expect(host.textContent).toContain('Without a repository')
+    expect(host.textContent).not.toContain('to turn the factory on')
+    expect(buttonIn(host, 'Save changes').disabled).toBe(false)
   })
 
   it('cannot turn on with every job off', async () => {
@@ -142,14 +152,11 @@ describe('FactorySetup', () => {
     await press(buttonIn(host, 'Save changes'))
 
     const body = callsTo({ calls, procedure: 'factory.turnOn' })[0]?.body
-    expect(body).toMatchObject({
+    expect(body).toEqual({
+      projectId: 'harbor',
       timezone: 'UTC',
-      jobs: [
-        { kind: EJobKind.TestHealth, enabled: true },
-        { kind: EJobKind.Dependencies, enabled: false },
-      ],
+      jobs: [{ kind: EJobKind.Dependencies, enabled: false }],
     })
-    expect(JSON.stringify(body)).not.toContain('cron')
   })
 
   it('says what stays before it turns the factory off', async () => {
@@ -165,6 +172,20 @@ describe('FactorySetup', () => {
 
     expect(callsTo({ calls, procedure: 'factory.turnOff' })).toHaveLength(1)
     expect(handleDone).toHaveBeenCalledTimes(1)
+  })
+
+  it('names the zone on each job that runs in another one than the heading', async () => {
+    serveFactory({})
+    const local = factoryJobFixture()
+    const away = factoryJobFixture({ kind: EJobKind.Dependencies, name: 'Dependencies' })
+    const moved = { ...away, routine: { ...away.routine, timezone: 'Europe/London' } }
+    const host = await mountSetup({ view: factoryViewFixture({ jobs: [local, moved] }) })
+
+    expect(switchOf(host, 'Dependencies').closest('li')?.textContent).toContain(
+      'Runs on London time',
+    )
+    expect(switchOf(host, 'Test health').closest('li')?.textContent).not.toContain('Runs on')
+    expect(switchOf(host, 'Simplify').closest('li')?.textContent).not.toContain('Runs on')
   })
 
   it('lists a custom job of the factory with its instructions', async () => {

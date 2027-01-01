@@ -2,9 +2,9 @@
 
 import { Bot } from 'lucide-react'
 import Link from 'next/link'
-import { useId } from 'react'
+import { Fragment, useId } from 'react'
 
-import { MERGE_POLICY_OPTIONS } from '@dltech/atlas-client/factory'
+import { type FactorySetupConflicts, MERGE_POLICY_OPTIONS } from '@dltech/atlas-client/factory'
 import { type EMergePolicy, MAX_OPEN_WORK_LIMIT } from '@dltech/atlas-core'
 import type { FactoryRepository } from '@dltech/atlas-protocol'
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@dltech/atlas-ui/components/field'
@@ -12,6 +12,7 @@ import { Input } from '@dltech/atlas-ui/components/input'
 import { NativeSelect, NativeSelectOption } from '@dltech/atlas-ui/components/native-select'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
+import { FactoryConflictNote } from './factory-conflict-note'
 import { projectRepositoriesHref } from './factory-href'
 import { TOUCH_CONTROL_CLASS, TOUCH_SELECT_CLASS } from './factory-touch'
 
@@ -52,14 +53,30 @@ function MergePolicyField({
   )
 }
 
+function NoRepositoryNote({ projectId, turningOn }: { projectId: string; turningOn: boolean }) {
+  return (
+    <p className="text-foreground/75">
+      Without a repository the jobs have nothing to maintain.{' '}
+      {turningOn ? 'Connect one to turn the factory on. ' : null}
+      <Link href={projectRepositoriesHref(projectId)} className="underline underline-offset-2">
+        Connect a repository
+      </Link>
+    </p>
+  )
+}
+
 export function FactorySetupShared({
   projectId,
+  turningOn,
+  conflicts,
   repositories,
   openWorkLimit,
   onPolicyChange,
   onLimitChange,
 }: {
   projectId: string
+  turningOn: boolean
+  conflicts: FactorySetupConflicts
   repositories: readonly FactoryRepository[]
   openWorkLimit: string
   onPolicyChange: (change: { repo: string; policy: EMergePolicy }) => void
@@ -71,22 +88,16 @@ export function FactorySetupShared({
       <FieldLegend variant="label">Shared across jobs</FieldLegend>
       <div className="flex flex-col gap-2.5">
         {repositories.length === 0 ? (
-          <p className="text-foreground/75">
-            This project has no repository, so jobs cannot open pull requests.{' '}
-            <Link
-              href={projectRepositoriesHref(projectId)}
-              className="underline underline-offset-2"
-            >
-              Add a repository
-            </Link>
-          </p>
+          <NoRepositoryNote projectId={projectId} turningOn={turningOn} />
         ) : (
           repositories.map((repository) => (
-            <MergePolicyField
-              key={repository.repo}
-              repository={repository}
-              onChange={(policy) => onPolicyChange({ repo: repository.repo, policy })}
-            />
+            <Fragment key={repository.repo}>
+              <MergePolicyField
+                repository={repository}
+                onChange={(policy) => onPolicyChange({ repo: repository.repo, policy })}
+              />
+              {conflicts.repositories.has(repository.repo) ? <FactoryConflictNote /> : null}
+            </Fragment>
           ))
         )}
         <Field orientation="horizontal" className="justify-between">
@@ -109,6 +120,7 @@ export function FactorySetupShared({
             onChange={(event) => onLimitChange(event.target.value)}
           />
         </Field>
+        {conflicts.openWorkLimit ? <FactoryConflictNote /> : null}
         <p className="flex items-center justify-between gap-2 font-medium">
           Publishes as
           <span className="flex items-center gap-1.5 font-normal">

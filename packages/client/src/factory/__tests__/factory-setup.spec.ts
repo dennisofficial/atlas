@@ -48,6 +48,20 @@ describe('factorySetupDraftOf', () => {
     expect(draft.openWorkLimit).toBe('')
   })
 
+  it('says which zone each job it already has runs in', () => {
+    const draft = factorySetupDraftOf(viewOf({ factory: { enabled: true }, jobs: [jobOf()] }))
+
+    expect(draft.jobs.map((job) => job.timezone)).toEqual([
+      'UTC',
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ])
+  })
+
   it('shows a job that lost its data source as on, so it can be paused', () => {
     const draft = factorySetupDraftOf(
       viewOf({

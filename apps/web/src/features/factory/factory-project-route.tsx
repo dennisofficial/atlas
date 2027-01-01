@@ -26,7 +26,6 @@ export function FactoryProjectRoute() {
   const [runsOpen, setRunsOpen] = useState(false)
 
   const view = query.state === EQueryState.Ready ? query.data : null
-  const decisions = (list.data?.decisions ?? []).filter((entry) => entry.projectId === projectId)
   const unset = view !== null && view.factory === null
   const crumbs = [
     { label: 'Factory', href: factoryHref },
@@ -58,7 +57,7 @@ export function FactoryProjectRoute() {
         <FactoryProject
           key={projectId}
           view={view}
-          decisions={decisions}
+          list={list}
           sinceVisit={since !== null}
           runsOpen={runsOpen}
           onRunsOpenChange={setRunsOpen}

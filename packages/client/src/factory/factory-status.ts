@@ -53,7 +53,7 @@ const quietStatusOf = (args: { kind: EFactoryStatus; title: string; description:
 
 export const factoryStatusOf = (args: {
   jobs: readonly FactoryJob[]
-  decisionCount: number
+  decisionCount: number | null
   shippedCount: number
   now: number
   timeZone: string
@@ -77,7 +77,7 @@ export const factoryStatusOf = (args: {
       description: 'The session is checking for new work. Your schedule hasn’t changed.',
     })
   }
-  if (args.decisionCount > 0 || args.shippedCount > 0) return null
+  if (args.decisionCount !== 0 || args.shippedCount > 0) return null
   const next = nextFactoryRunOf(jobs)
   if (next !== null && jobs.every((job) => job.lastRun === null)) {
     return quietStatusOf({

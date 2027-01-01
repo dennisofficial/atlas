@@ -31,7 +31,11 @@ function History({
     <QueryGate query={query} label="the run history" skeleton={<FactorySkeleton />}>
       {(entries) => (
         <FactoryRunList
-          lines={entries.map(({ run, jobName }) => ({ run, jobName }))}
+          lines={entries.map(({ routineId, jobName, run }) => ({
+            run,
+            jobName,
+            lastRun: jobs.find((job) => job.routine.routineId === routineId)?.lastRun ?? null,
+          }))}
           now={now}
           timeZone={timeZone}
         />

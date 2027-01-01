@@ -42,9 +42,9 @@ Open **Factory** in the sidebar, choose a project and fill in one screen.
 
 **Custom job** adds a job of your own. Give it a name and say what it should check on each run.
 
-Production errors needs PostHog and Database needs PlanetScale. Until the project, its group or your account has an [access grant](/cloud/grants) or a secret that names the service, the screen shows what is missing and the job stays off.
+Production errors needs PostHog and Database needs PlanetScale. Until the project, its group or your account has an [access grant](/cloud/grants) or a secret that names the service, the screen shows what is missing and the job stays off. A job that loses that access while it is on can still be paused.
 
-A job needs a [repository](/cloud/repositories) to open pull requests in. A project without one says so on this screen.
+A job needs a [repository](/cloud/repositories) to open pull requests in, so a factory turns on only for a project that has one.
 
 ### Choose who merges
 
@@ -84,7 +84,7 @@ Choose a job to see its schedule, KPIs, backlog and recent runs.
 - **What this job will be told** shows the full prompt of the next run, from the saved settings.
 - **Remove job** deletes the job, its schedule, its run history and its KPIs. Its backlog items, sessions and pull requests stay.
 
-To add a job or to change the merge policy or the limit, choose **Settings** on the project page. A change applies from the next run.
+To add a job or to change the merge policy or the limit, choose **Settings** on the project page. A change applies from the next run. **Save changes** writes only what you changed on that screen, so it keeps what you changed on another device meanwhile. If both changed the same setting, the screen says so and saving keeps your choice.
 
 ## Turn a factory off
 

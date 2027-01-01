@@ -14,7 +14,7 @@ export const factoryRunDetailOf = ({
 }): { state: EFactoryRunState; reason: string | null } => {
   const latest = lastRun?.runId === run.runId ? lastRun : null
   const state =
-    latest?.state ?? pushedSessionStateOf({ sessionId: run.sessionId, sessions }) ?? null
+    pushedSessionStateOf({ sessionId: run.sessionId, sessions }) ?? latest?.state ?? null
   return {
     state: factoryRunStateOf({ outcome: run.outcome, state }),
     reason: run.reason ?? latest?.reason ?? null,

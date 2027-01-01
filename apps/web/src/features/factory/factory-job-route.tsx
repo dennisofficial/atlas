@@ -60,9 +60,6 @@ export function FactoryJobRoute() {
 
   const view = query.state === EQueryState.Ready ? query.data : null
   const exists = view?.jobs.some((job) => job.routine.routineId === routineId) === true
-  const decisions = (list.data?.decisions ?? []).filter(
-    (entry) => entry.projectId === projectId && entry.routineId === routineId,
-  )
   const projectHref = factoryProjectHref(projectId)
   const handleRemoved = () => {
     setRemoved(true)
@@ -87,7 +84,7 @@ export function FactoryJobRoute() {
           key={routineId}
           view={view}
           routineId={routineId}
-          decisions={decisions}
+          list={list}
           sinceVisit={since !== null}
           onRemoved={handleRemoved}
           now={now}

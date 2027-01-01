@@ -10,6 +10,7 @@ export enum EFactoryRunState {
   Completed = 'completed',
   Failed = 'failed',
   Skipped = 'skipped',
+  Started = 'started',
 }
 
 export const FACTORY_RUN_WORD: Record<EFactoryRunState, string> = {
@@ -17,6 +18,7 @@ export const FACTORY_RUN_WORD: Record<EFactoryRunState, string> = {
   [EFactoryRunState.Completed]: 'Completed',
   [EFactoryRunState.Failed]: 'Failed',
   [EFactoryRunState.Skipped]: 'Skipped',
+  [EFactoryRunState.Started]: 'Started',
 }
 
 export const factoryRunStateOf = (run: {
@@ -25,9 +27,8 @@ export const factoryRunStateOf = (run: {
 }): EFactoryRunState => {
   if (isFailedFactoryRun(run)) return EFactoryRunState.Failed
   if (run.outcome !== 'started') return EFactoryRunState.Skipped
-  return isRoutineSessionLive(run.state ?? undefined)
-    ? EFactoryRunState.Running
-    : EFactoryRunState.Completed
+  if (run.state === null) return EFactoryRunState.Started
+  return isRoutineSessionLive(run.state) ? EFactoryRunState.Running : EFactoryRunState.Completed
 }
 
 export type FactoryRunEntry = { routineId: string; jobName: string; run: RoutineRunRow }

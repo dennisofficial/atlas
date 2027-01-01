@@ -3,9 +3,15 @@
 import { useId, useState } from 'react'
 import { toast } from 'sonner'
 
-import { factoryJobRemoveConfirmOf, timezoneCityOf } from '@dltech/atlas-client/factory'
+import {
+  factoryJobBlockerOf,
+  factoryJobDraftOf,
+  factoryJobRemoveConfirmOf,
+  factoryJobUpdateOf,
+  timezoneCityOf,
+} from '@dltech/atlas-client/factory'
 import { DATA_SOURCE_NAMES, type EDataSource, EJobKind } from '@dltech/atlas-core'
-import type { FactoryJob, RoutineUpdateInput } from '@dltech/atlas-protocol'
+import type { FactoryJob } from '@dltech/atlas-protocol'
 import { Button } from '@dltech/atlas-ui/components/button'
 import { Field, FieldLabel } from '@dltech/atlas-ui/components/field'
 import {
@@ -25,23 +31,6 @@ import { useRemoveFactoryJob, useUpdateFactoryJob } from './data/factory-api'
 import { FactoryJobPrompt } from './factory-job-prompt'
 import { FactoryScheduleFields } from './factory-schedule-fields'
 
-type Form = { enabled: boolean; cron: string; instructions: string }
-
-const formOf = (job: FactoryJob): Form => ({
-  enabled: job.routine.enabled,
-  cron: job.routine.cron,
-  instructions: job.instructions,
-})
-
-const changesOf = (args: { saved: Form; form: Form }): Omit<RoutineUpdateInput, 'routineId'> => {
-  const { saved, form } = args
-  return {
-    ...(form.enabled === saved.enabled ? {} : { enabled: form.enabled }),
-    ...(form.cron === saved.cron ? {} : { cron: form.cron }),
-    ...(form.instructions === saved.instructions ? {} : { prompt: form.instructions.trim() }),
-  }
-}
-
 function EditForm({
   job,
   missing,
@@ -57,20 +46,28 @@ function EditForm({
   const custom = jobKind === EJobKind.Custom
   const enabledId = useId()
   const instructionsId = useId()
-  const [saved] = useState(() => formOf(job))
-  const [form, setForm] = useState(saved)
+  const [saved] = useState(() => job)
+  const [form, setForm] = useState(() => factoryJobDraftOf(job))
   const [removing, setRemoving] = useState(false)
   const update = useUpdateFactoryJob()
   const remove = useRemoveFactoryJob()
   const confirm = factoryJobRemoveConfirmOf(name)
   const busy = update.isPending || remove.isPending
   const failure = update.error ?? remove.error
+  const savedEnabled = saved.routine.enabled
+  const locked = missing !== null && !form.enabled && !savedEnabled
+  const blocker = factoryJobBlockerOf({
+    draft: form,
+    kind: saved.routine.jobKind ?? EJobKind.Custom,
+    missing,
+    savedEnabled,
+  })
 
   const handleSave = () => {
-    const changes = changesOf({ saved, form })
-    if (Object.keys(changes).length === 0) return onDone()
+    const changes = factoryJobUpdateOf({ job: saved, draft: form })
+    if (changes === null) return onDone()
     update
-      .mutateAsync({ routineId, ...changes })
+      .mutateAsync(changes)
       .then(() => {
         toast.success('Job saved.')
         onDone()
@@ -101,7 +98,7 @@ function EditForm({
         <Switch
           id={enabledId}
           aria-label="Run on schedule"
-          disabled={missing !== null}
+          disabled={locked}
           checked={form.enabled}
           onCheckedChange={(enabled) => setForm((held) => ({ ...held, enabled }))}
         />
@@ -149,11 +146,7 @@ function EditForm({
         >
           Remove job
         </Button>
-        <Button
-          type="submit"
-          className="max-md:min-h-11"
-          disabled={busy || (custom && form.instructions.trim() === '')}
-        >
+        <Button type="submit" className="max-md:min-h-11" disabled={busy || blocker !== null}>
           Save changes
         </Button>
       </div>
