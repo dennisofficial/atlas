@@ -7,7 +7,7 @@ palette and one type scale. `apps/mobile` is the only consumer.
 ## Owns
 
 - The native components: `Alert`, `Avatar`, `Bubble`, `Button`, `Card`, `CodeBlock`, `HarnessNotice`,
-  `Icon`, `Input`, `KpiCard`, `Markdown`, `Reasoning`, `RunCollapse`, `Separator`, `Spinner`, `Switch`, `Text`, `Trace`, `WorkedDivider`, `FilesChangedSummary`, `AtlasMark`,
+  `Icon`, `Input`, `KpiCard`, `KpiTrendLine`, `Markdown`, `Reasoning`, `RunCollapse`, `Separator`, `Spinner`, `Switch`, `Text`, `Trace`, `WorkedDivider`, `FilesChangedSummary`, `AtlasMark`,
   `BrandMark` and `FileTypeIcon`.
 - The native theme hooks: `useTheme`, `useScheme`, `useIsDark`.
 - The text tone enum `ETextTone`. The package re-exports `ETextRole`, `EFontFamily` and
@@ -34,6 +34,8 @@ palette and one type scale. `apps/mobile` is the only consumer.
 ### Draw a surface
 
 - `Card`, `CardList`, `CardRow`: a card, and the rows of a divided list.
+- `KpiTrendLine({ trend, width, height, color, marksLast })`: the small line of a KPI on its own, from
+  the 0 to 1 `trend` of an `IKpiCardItem`. It draws nothing with fewer than two points.
 - `KpiCard({ kpis })`: 1 to 3 numbers, each with its label, change, target and a small trend line, from
   `IKpiCardItem` values the caller has already worded (`isGood` picks the change colour, `trend` is
   scaled 0 to 1). `variant="rows"` draws the same items as frameless rows with a divider between them:
