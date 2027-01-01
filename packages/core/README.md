@@ -149,7 +149,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `UsageReport`: a reading and the time it was fetched, so a surface can show its age.
 - `usageProviderOf(choice)`: the plan provider a session's model bills. `planUsageReadingsOf(usage)` returns one reading for each shown window: `kind`, `short`, `utilization` and `band`. `planUsageLabelOf(usage)` returns the text "Plan usage: 5-hour 68%, 7-day 41%". `WINDOW_SHORT` (`5h`, `7d`) and `WINDOW_LONG` name the windows.
 - `parseAnthropicUsage(body)`, `parseCodexUsage({ body, nowMs })`: the 5-hour and 7-day windows of a provider's plan usage body. A window the body does not state is `null`.
-- `maskTypedSecret(value)`, `maskStoredSecret(value)`: a secret with its core hidden. `looksSecretShaped({path})`, `namesASecretLiteral({text})`: whether a path is a secret file (`.env`, a key, `.ssh`) or a text holds a key literal.
+- `maskTypedSecret(value)`, `maskStoredSecret(value)`: a secret with its core hidden.
 
 ### Name an artifact's AI credential
 

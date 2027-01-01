@@ -9,7 +9,7 @@ import {
   type VerbTable,
 } from './view'
 
-export const packageManagers: ReadonlySet<string> = new Set([
+const packageManagers: ReadonlySet<string> = new Set([
   'apt',
   'apt-get',
   'brew',
