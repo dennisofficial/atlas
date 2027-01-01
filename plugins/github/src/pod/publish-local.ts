@@ -32,19 +32,48 @@ const commitsIn = async (
   return { ok: true, commits: parseCommitLog(log.text) }
 }
 
+const isShallow = async (
+  shell: PublishShell,
+): Promise<{ ok: true; shallow: boolean } | PublishRefusal> => {
+  const asked = await shell.git(['rev-parse', '--is-shallow-repository'])
+  if (!asked.ok) return refusal(`publish_branch could not read the checkout: ${asked.reason}`)
+  return { ok: true, shallow: asked.text === 'true' }
+}
+
+const shallowRefusal = (why: string): PublishRefusal =>
+  refusal(
+    `This checkout is a shallow clone, and publish_branch needs the whole history so that no commit loses its parents. Fetching it did not work: ${why}. Run \`git fetch --unshallow origin\` or publish from a full clone.`,
+  )
+
+const fetchHistory = async (shell: PublishShell): Promise<{ ok: true } | PublishRefusal> => {
+  const before = await isShallow(shell)
+  if (!before.ok) return before
+  const fetched = await shell.git([
+    'fetch',
+    '--prune',
+    '--quiet',
+    ...(before.shallow ? ['--unshallow'] : []),
+    'origin',
+    '+refs/heads/*:refs/remotes/origin/*',
+  ])
+  if (!before.shallow) {
+    return fetched.ok
+      ? { ok: true }
+      : refusal(`publish_branch could not fetch origin: ${fetched.reason}`)
+  }
+  if (!fetched.ok) return shallowRefusal(fetched.reason)
+  const after = await isShallow(shell)
+  if (!after.ok) return after
+  return after.shallow ? shallowRefusal('origin did not send all of it') : { ok: true }
+}
+
 export const branchStateOf = async (args: {
   shell: PublishShell
   branch: string
 }): Promise<BranchState | PublishRefusal> => {
   const { shell, branch } = args
-  const fetched = await shell.git([
-    'fetch',
-    '--prune',
-    '--quiet',
-    'origin',
-    '+refs/heads/*:refs/remotes/origin/*',
-  ])
-  if (!fetched.ok) return refusal(`publish_branch could not fetch origin: ${fetched.reason}`)
+  const fetched = await fetchHistory(shell)
+  if (!fetched.ok) return fetched
   const head = await shell.git(['rev-parse', '--verify', '--quiet', 'HEAD'])
   if (!head.ok) return refusal(`The branch ${branch} has no commit to publish.`)
   const tracked = `refs/remotes/origin/${branch}`
