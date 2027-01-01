@@ -52,11 +52,11 @@ the Test audit routine; README content to the Package README drift check. Rebuil
 | R42 | One `spec.ts` per native command                                                                         | `docs/architecture.md:276`                 | compare folders with `commands/src/index.ts:23`                                                      |
 | R43 | `tsc` does every typecheck; the SDK emits its published types with `tsc6`                                | `AGENTS.md:124-126`                        | grep `typecheck` in `package.json` files; `packages/sdk/scripts/build-types.ts:16-17`                |
 
-2026-12-31: re-measured R1–4, R6–8, R12, R14–17, R20–25, R28, R29, R33, R43: only R1 has violations. R38 was last checked on 2026-12-21, the others on 2026-12-17. `AGENTS.md:82-86` (pre-push checks) is process, not code.
+2027-01-01: re-measured R1–4, R6–9, R11, R12, R14–17, R21–28, R37, R38: only R1 has violations. R29, R33 and R43 were last checked on 2026-12-31, the others on 2026-12-17. `AGENTS.md:82-86` (pre-push checks) is process, not code.
 
 ## Backlog (ranked)
 
-1. R1 — 37 files over 300 lines (excluding vendored `packages/ui/src/components/sidebar.tsx`, `chart.tsx` and `docs/research/**`; the same count gave 38 before this run). Next: `apps/tui/src/ui/components/entry-view.tsx:301` (387), where `DerivedEntryView` (`:40`) is one component for every row kind, or `apps/mobile/src/thread/rows.ts:301` (341), where `rowsOf` (`:97`) is one long function. Both are functions to break up, not plain moves. `apps/api/src/api/cloud/skills/skills.service.ts:301` (510) can lose its built-in summaries (`:266-286`) and row helpers (`:62-83`) first. Largest: `packages/control/src/control-plane.ts:301` (1318, 31 commits since 2026-11-29): every method is a thin transaction wrapper on one class, so it needs a facade design first. `apps/api/src/agent/runtime/session-runtime-factory.ts:301` (557, 32 commits) is one closure. `packages/host/src/holder/crew/child-run.ts:301` (572) needs a state design first: the end machine (`ending`, `endedAt`, `pendingEnd`, `closing`, `waiting`, `end`/`endOnce`/`shellsOutliveEnd`), and `failure` is write-only (`:82,472,556`). Split one responsibility per run.
+1. R1 — 33 files over 300 lines (34 before this run). The count leaves out tests, fixtures, stories, scripts, generated and vendored files, and includes `testing/`. Next: `apps/tui/src/ui/components/entry-view.tsx:301` (388), where `DerivedEntryView` (`:40`) is one component for every row kind. `apps/web/src/features/sessions/session-view.tsx:301` (561, 19 commits since 2026-12-01): `ActiveSessionView` (`:133`) is one component of 429 lines; its hooks and its layout can part. `apps/api/src/api/platform/sessions/sessions.service.ts:301` (766) mixes reads, messages, pod power, MCP tasks and subscriptions; the reads (`:461-546`) can go first. `apps/api/src/api/cloud/skills/skills.service.ts:301` (510) can lose its built-in summaries (`:266-286`) and row helpers (`:62-83`). Largest: `packages/control/src/control-plane.ts:301` (1321): every method is a thin transaction wrapper on one class, so it needs a facade design first. `apps/api/src/agent/runtime/session-runtime-factory.ts:301` (557) is one closure. `packages/host/src/holder/crew/child-run.ts:301` (592) needs a state design first: the end machine (`ending`, `endedAt`, `pendingEnd`, `closing`, `waiting`, `end`/`endOnce`/`shellsOutliveEnd`), and `failure` was write-only on 2026-12-31. Split one responsibility per run.
 2. R35 — 46 single-line `function` candidates under apps/packages `src` (TS, no destructured first arg). Five positional helpers at `packages/core/src/speech/player-state.ts:45,78,92,119,124`. Check callback and public signatures first.
 3. R5 — 1,333 comment starts in 570 source files across packages, apps, plugins and commands. Check exceptions before counting violations. Multi-line narration at `packages/client/src/transcript/tools/kinds.ts:1,19,84,92` and `packages/agent/src/loop/retry-ledger.ts:120`.
 4. R36 — 22 direct JSX references without `handle` or `on` for click, press, change, submit, select or key up/down (apps/packages). Exclude forwarded callbacks and setters. `apps/web/src/features/settings/parts/reauth-dialog.tsx:73,93,175` also runs from an effect.
@@ -85,6 +85,14 @@ the Test audit routine; README content to the Package README drift check. Rebuil
 - `docs/architecture.md:276-283` per-command handler/UI files are not universal: `commands/src/index.ts:40,47` registers four holder handlers and a control handler. Do not create empty modules.
 
 ## Runs
+
+### 2027-01-01
+
+- Instruction edits since 2026-12-31: `CONTEXT.md` (Backlog and Claim), `docs/architecture.md` (command output on demand; its 15 s lease and 5 s renewal match `leased-frames.ts:5,7`), `docs/mac-browser-pane.md`, `docs/transcript-attachments.md`, two slices: prose. Rule list unchanged.
+- Fixed R1 at `apps/mobile/src/thread/rows.ts:301` (342 → 175). `rowsOf` was one function with five closures over shared variables. The message rows moved to `message-rows.ts` (114), the open work row and the anchor time to `row-ledger.ts` (56), the thoughts and tool runs to `work-entries.ts` (71). `rows.ts` re-exports every old name, so no importer changed.
+- Two new specs (36 cases) passed on main's file (sha256 `29fc978e`). 60,000 random transcripts gave equal rows from main's builder and the new one.
+- 296 mutants, each restored by sha256: 261 failed a new case, 26 more failed the thread suite. Nine are equivalent, such as `open` on a browser card, which `withBrowserOpen` always sets. Every new case failed at least once.
+- Mobile passes 2102 tests on main and 2138 on the branch. tsc and Biome are clean.
 
 ### 2026-12-31
 
