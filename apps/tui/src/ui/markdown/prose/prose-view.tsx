@@ -115,7 +115,7 @@ const Block = React.memo(function Block(props: {
         language={block.language}
         source={block.source}
         width={frame.width}
-        closed={!frame.streaming}
+        closed={block.closed || !frame.streaming}
       />
     )
   }

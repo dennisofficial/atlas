@@ -66,6 +66,24 @@ describe('parseKpiBlock', () => {
   ])('refuses %s', (_name, body) => {
     expect(parseKpiBlock(body)).toBeNull()
   })
+
+  it.each(['UTC', 'Asia/Tokyo', 'America/New_York'])(
+    'orders a date-time without an offset as UTC in %s',
+    (zone) => {
+      const original = process.env.TZ
+      const bodyAt = (...ats: string[]) =>
+        bodyOf({ ...ciTime, points: ats.map((at) => ({ at, value: 1 })) })
+      try {
+        process.env.TZ = zone
+        expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(zone)
+
+        expect(parseKpiBlock(bodyAt('2027-01-01', '2027-01-01T01:00:00'))).not.toBeNull()
+        expect(parseKpiBlock(bodyAt('2027-01-01T01:00:00', '2027-01-01T00:30:00Z'))).toBeNull()
+      } finally {
+        process.env.TZ = original ?? 'UTC'
+      }
+    },
+  )
 })
 
 describe('kpiChangeOf', () => {

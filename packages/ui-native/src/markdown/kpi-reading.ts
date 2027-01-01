@@ -18,10 +18,12 @@ const KPI_LANGUAGE = 'kpi'
 export const kpiReadingOf = ({
   block,
   read,
+  streaming,
 }: {
   block: { language?: string; value: string; closed: boolean }
   read: ReadKpiFence | undefined
+  streaming: boolean
 }): KpiFenceReading | null => {
   if (read === undefined || block.language?.toLowerCase() !== KPI_LANGUAGE) return null
-  return read({ source: block.value, closed: block.closed })
+  return read({ source: block.value, closed: block.closed || !streaming })
 }

@@ -1,12 +1,9 @@
 import { isKpiLanguage } from '@dltech/atlas-core'
 import { marked, type Token, type Tokens } from 'marked'
 
-export enum EFenceState {
-  Naming = 'naming',
-  Writing = 'writing',
-  Resting = 'resting',
-  Closed = 'closed',
-}
+import { EFenceState, FENCE_OPENER, fenceState } from './fence-state'
+
+export { EFenceState }
 
 export type MarkdownSegment =
   | { readonly kind: 'prose'; readonly text: string }
@@ -286,8 +283,6 @@ function wholeLinesOf(source: string): string {
   return lastLineBreak <= 0 ? '' : source.slice(0, lastLineBreak)
 }
 
-const FENCE_OPENER = /^ {0,3}(`{3,}|~{3,})/
-
 function fenceSegment(token: Tokens.Code): MarkdownSegment {
   const info = token.lang?.trim().split(/\s+/) ?? []
   return {
@@ -299,19 +294,4 @@ function fenceSegment(token: Tokens.Code): MarkdownSegment {
     raw: token.raw,
     state: fenceState(token.raw),
   }
-}
-
-function fenceState(raw: string): EFenceState {
-  const opener = FENCE_OPENER.exec(raw)?.[1]
-  if (opener === undefined) return EFenceState.Closed
-  if (!raw.includes('\n')) return EFenceState.Naming
-
-  const lines = raw.trimEnd().split('\n')
-  const closer = lines.length > 1 ? (lines[lines.length - 1]?.trim() ?? '') : ''
-  const isClosingFence =
-    closer.length >= opener.length && closer === opener.charAt(0).repeat(closer.length)
-
-  if (isClosingFence) return EFenceState.Closed
-
-  return raw.endsWith('\n') ? EFenceState.Resting : EFenceState.Writing
 }

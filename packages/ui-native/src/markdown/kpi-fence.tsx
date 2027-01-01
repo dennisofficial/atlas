@@ -8,6 +8,8 @@ const KpiFenceContext = createContext<ReadKpiFence | undefined>(undefined)
 
 export const KpiFenceProvider = KpiFenceContext.Provider
 
+export const KpiStreamingContext = createContext(false)
+
 export const KpiFenceOr = ({
   block,
   children,
@@ -16,7 +18,8 @@ export const KpiFenceOr = ({
   children: ReactNode
 }) => {
   const read = useContext(KpiFenceContext)
-  const reading = kpiReadingOf({ block, read })
+  const streaming = useContext(KpiStreamingContext)
+  const reading = kpiReadingOf({ block, read, streaming })
   if (reading === null) return <>{children}</>
   if ('pending' in reading) return <KpiCardPlaceholder count={reading.pending} />
   return <KpiCard kpis={reading.kpis} />

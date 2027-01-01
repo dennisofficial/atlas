@@ -8,10 +8,14 @@ const atSchema = z.union([z.iso.date(), z.iso.datetime({ offset: true, local: tr
 
 const kpiPointSchema = z.object({ at: atSchema, value: z.number() })
 
+const HAS_OFFSET = /(?:Z|[+-]\d{2}:?\d{2})$/
+
+const instantOf = (at: string): number =>
+  Date.parse(at.includes('T') && !HAS_OFFSET.test(at) ? `${at}Z` : at)
+
 const inOrder = (points: readonly { at: string }[]): boolean =>
   points.every(
-    (point, index) =>
-      index === 0 || Date.parse(points[index - 1]?.at ?? '') <= Date.parse(point.at),
+    (point, index) => index === 0 || instantOf(points[index - 1]?.at ?? '') <= instantOf(point.at),
   )
 
 export const kpiSchema = z.object({

@@ -39,7 +39,8 @@ palette and one type scale. `apps/mobile` is the only consumer.
   scaled 0 to 1). `KpiCardPlaceholder({ count })` holds the same height. `KpiFenceProvider value={read}`
   makes every `Markdown` below it draw a ` ```kpi ` fence: `ReadKpiFence` takes `{ source, closed }`
   and returns a `KpiFenceReading`, `{ kpis }` or `{ pending }`, or `null` for a code block. Without a
-  provider the fence stays code.
+  provider the fence stays code. Pass `streaming` to a `Markdown` whose `value` is still arriving:
+  only then does an open fence wait. Otherwise it is read as it stands.
 - `Alert` with `EAlertTone`: a short message with an icon.
 - `HarnessNotice` with `EHarnessNoticeTone`: a notice from the harness. `meta` is a node pinned to the
   end of the notice's first line, such as a files-changed summary. Pass `markdown` to render the body in a labeled scroll view that fades at the bottom until you reach the end. Other bodies stay monospace.

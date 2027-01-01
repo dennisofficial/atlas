@@ -135,4 +135,31 @@ describe('a kpi fence in the TUI', () => {
     expect(frame).toContain('kpi')
     expect(frame).toContain('{"label": "x"}')
   }, 30_000)
+
+  it.each([
+    ['a quote', '> ```kpi\n> [1,\n> ```\n'],
+    ['a list item', '- item\n\n  ```kpi\n  [1,\n  ```\n'],
+  ])(
+    'shows a closed unreadable fence inside %s as code while the message streams',
+    async (_name, source) => {
+      const frame = await frameOf({ source, streaming: true })
+
+      expect(frame).toContain('[1,')
+    },
+    30_000,
+  )
+
+  it.each([
+    ['a quote', '> ```kpi\n> [1,'],
+    ['a list item', '- item\n\n  ```kpi\n  [1,'],
+  ])(
+    'holds an open fence inside %s while the message streams',
+    async (_name, source) => {
+      const frame = await frameOf({ source, streaming: true })
+
+      expect(frame).toContain('▁')
+      expect(frame).not.toContain('[1,')
+    },
+    30_000,
+  )
 })
