@@ -7,6 +7,7 @@ import {
   alerts,
   downloads,
   expoFileSystemMock,
+  expoRouterMock,
   reactNativeMock,
   resetNativeRecords,
   shared,
@@ -61,6 +62,7 @@ mock.module('expo-web-browser', () => ({
 }))
 mock.module('expo-clipboard', () => ({ setStringAsync: async () => true }))
 mock.module('expo-router', () => ({
+  ...expoRouterMock(),
   router: { push: () => undefined },
   useFocusEffect: () => undefined,
 }))

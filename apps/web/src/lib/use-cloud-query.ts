@@ -13,7 +13,13 @@ export enum EQueryState {
 
 export type CloudQuery<TData> =
   | { state: EQueryState.Loading; data: undefined; error: undefined; reload: () => void }
-  | { state: EQueryState.Ready; data: TData; error: undefined; reload: () => void }
+  | {
+      state: EQueryState.Ready
+      data: TData
+      error: undefined
+      refreshError?: CloudApiError
+      reload: () => void
+    }
   | { state: EQueryState.Failed; data: undefined; error: CloudApiError; reload: () => void }
 
 const asCloudError = (error: unknown): CloudApiError =>
@@ -47,7 +53,13 @@ export function useCloudQuery<TData>(args: {
   const reload = useCallback(() => void refetch(), [refetch])
 
   if (query.data !== undefined) {
-    return { state: EQueryState.Ready, data: query.data.value, error: undefined, reload }
+    return {
+      state: EQueryState.Ready,
+      data: query.data.value,
+      error: undefined,
+      ...(query.isRefetchError ? { refreshError: query.error } : {}),
+      reload,
+    }
   }
   if (query.status === 'error') {
     return { state: EQueryState.Failed, data: undefined, error: query.error, reload }

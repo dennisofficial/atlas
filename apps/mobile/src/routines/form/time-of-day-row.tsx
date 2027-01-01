@@ -11,17 +11,18 @@ export const TimeOfDayRow = ({
   fields: ScheduleFields
   onChange: (next: ScheduleFields) => void
 }) => {
-  const [text, setText] = useState(() => timeOfFields(fields))
+  const time = timeOfFields(fields)
+  const [typed, setTyped] = useState(() => ({ text: time, time }))
   const handleChangeText = (next: string) => {
-    setText(next)
     const changed = fieldsWithTime(fields, next)
+    setTyped({ text: next, time: timeOfFields(changed) })
     if (changed !== fields) onChange(changed)
   }
   return (
     <FieldRow
       label="At"
       placeholder="HH:MM"
-      value={text}
+      value={typed.time === time ? typed.text : time}
       onChangeText={handleChangeText}
       autoCorrect={false}
       keyboardType="numbers-and-punctuation"

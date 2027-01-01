@@ -39,6 +39,7 @@ The headless client library that web, the TUI and the mobile app share.
 | `@dltech/atlas-client/artifacts`                | The artifact data editor: the value text, its parse, the key rule, the size label, the entry order and the draft reducer.                                                                                                          |
 | `@dltech/atlas-client/routines`                 | The routine schedule summary, the routine state, the meta line, the detail lines, the project groups, the run outcome words, and the draft and schedule form a routine is edited with.                                             |
 | `@dltech/atlas-client/backlog`                  | The groups, the filter, the moves, the words and the forms of a project backlog.                                                                                                                                                   |
+| `@dltech/atlas-client/factory`                  | The words, the order, the job and run states, the setup form and the last visit of a software factory.                                                                                                                             |
 | `@dltech/atlas-client/browser`                  | The browser workspace state, its durable sync, the tab selection of its shortcuts, and the API it reads and writes.                                                                                                                |
 | `@dltech/atlas-client/browser-return`           | The outcomes a browser sign-in brought back, held by the state of its start link.                                                                                                                                                  |
 | `@dltech/atlas-client/loopback`                 | Bun-only browser-return and provider loopback listeners, shared by the TUI and the Mac host.                                                                                                                                       |
@@ -136,6 +137,8 @@ The headless client library that web, the TUI and the mobile app share.
   setting, with `IMAGE_MODEL_ITEMS` for the `EImageModel` choices.
 - `routineSettingsFrom(values)`, `routineSettingsChanges({ saved, draft })`, `ROUTINE_TIMEZONE_KEY`:
   the default routine timezone.
+- `factorySettingsFrom(values)`, `factorySettingsChanges({ saved, draft })`: the merge policy that a
+  new software factory starts with.
 - `PAGE_ROLES`, `ROLE_GROUPS`, `roleTitleOf(role)`, `roleTipOf(role)`, `resolveRoles({ draft, models })`,
   `choiceOf`, `staleOwnerOf`, `ownsModel`, `affectedOf`: the model roles a Models & Effort page
   lists, the copy it shows and the model, effort and fast each role resolves to. The `ci` role follows the sub-agent model unless configured separately. The advisor row
@@ -212,13 +215,34 @@ The headless client library that web, the TUI and the mobile app share.
 - `ESchedulePreview`, `schedulePreviewOf({ cron, timezone, once?, from })`: the summary and next runs, or why there are none. Pass `once` to preview one run.
 - `routineTimezoneOf(stored)` (from `./settings`): the stored default routine timezone, or this device's.
 
+### Show and run a software factory
+
+Import from `@dltech/atlas-client/factory`.
+- `orderedFactoryProjectsOf(projects)`, `factoryProjectStateOf(summary)`, `factoryProjectLineOf({ summary, hasRun })`, `factoryProjectBadgesOf(summary)`, `hasFactoryRunOf({ routines, projectId })`: the list of all projects, with the factories that are on first. `withLiveProjectRuns({ projects, sessions })` matches the last run of each job with the live sessions and names the failed jobs from that, so call it before the line and the badges. A job whose last run waits for the operator is named too, below a failure, and `factoryProjectAlertsOf(summary)` says when a project that is on has either.
+- `factoryStatusOf({ jobs, decisionCount, shippedCount, now, timeZone })`: what a project page says first: a failed job, a job that waits for the operator, a running job, a factory with no runs, or nothing to do. `null` when decisions or shipped work say enough. Pass `decisionCount: null` while the decisions are not known, so the page never says that nothing waits. `nextFactoryRunOf(jobs)` is the earliest scheduled run.
+- `listedFactoryJobsOf(jobs)`, `headlineKpiOf(job)`, `factoryJobNoteOf({ job, now, timeZone })`: the job rows and the line under each name.
+- `factoryRunStateOf(run)`, `FACTORY_RUN_WORD`, `mergedFactoryRunsOf({ jobs, limit })`, `withLiveRunStates({ jobs, states })`, `liveSessionStatesOf(sessions)`, `isFailedFactoryJob`, `isRunningFactoryJob`, `isWaitingFactoryJob`: runs, and the live session states that replace the ones in the snapshot. A run that waits for an answer or for model credentials is `Waiting`, not `Running`.
+- `factoryRunDetailOf({ run, lastRun, sessions })`: the state and reason of one row of `routines.runs`. The live session wins over the state of the row, and `lastRun` of the factory view serves a server that sends none. The state is `Started` when nothing says how the run ended. Only a failed or skipped run has a reason.
+- `factoryDecisionsOf({ list, projectId, routineId })`: the decisions a project or job page lists from `factory.list`, the true count of them, and words for when some did not load. `factoryOldestDecisionsWordsOf({ shown, total })` says the same for the whole list, and `factoryShippedPartialOf({ shown, total })` for shipped work. `factoryJobShippedPartialOf({ loaded, total })` says it on a job page, where the total is that of the project.
+- `factoryJobDraftOf(job)`, `factoryJobBlockerOf({ draft, kind, missing, savedEnabled })`, `factoryJobUpdateOf({ job, draft })`: the form of one job, and the `routines.update` input that holds only what changed, `null` when nothing did. A missing data source blocks turning a job on, not saving or pausing one that is on.
+- `factoryJobFormOf({ job, held })`, `heldFactoryJobEditOf({ job, held, patch })`: an edited job form over a newer job. Fields nobody edited follow the job, edited fields keep the value of the operator, and `conflicts` names the fields that both sides changed.
+- `factoryJobScheduleLineOf({ job, factoryOn })`: "Every day at 08:00 · City", "Paused" or "Factory is off".
+- `jobScheduleOf(cron)`, `jobCronOf({ cron, frequency, time })`, `jobScheduleShortOf(cron)`, `JOB_FREQUENCY_OPTIONS`: the three schedule choices of a job. Any other expression stays as it is.
+- `factorySetupDraftOf(view)`, `withJobChanged`, `withRepositoryPolicy`, `customJobRefusalOf`, `withCustomJobAdded`, `enabledJobCountOf`, `factorySetupBlockerOf({ draft, turningOn })`, `factoryJobSwitchLockedOf(job)`, `factoryTurnOnInputOf({ draft, projectId, timezone })`: the setup and settings form and the one call it sends. The call holds only what differs from the view, so saving an untouched form changes nothing. Turning a factory on needs a repository and one job that is on. A switch is locked only when turning it on needs a missing data source.
+- `isUnsupportedFactoryError(error)`: the API is older than the app and has no factory procedure.
+- `heldFactoryEditOf({ fresh, held, next })`, `rebasedFactoryDraftOf({ fresh, held })`, `factoryConflictsOf({ fresh, held })`, `FACTORY_CHANGED_ELSEWHERE`: an edited setup form over a newer view. `held` keeps each edited field with the value it replaced. Edited fields stay, every other field and each added or removed job and repository follows the view, and the conflicts name the fields that both sides changed.
+- `factoryTimezoneOf({ view, preferred, device })`: the zone of the jobs a factory has, else the preferred routine zone, else the device. `factoryOtherZoneOf({ zone, heading })` is the words for a job that runs in another zone than the one a form is headed with, else `null`.
+- `factoryVisitOf({ stored, now })`, `factoryVisitFrom(raw)`: the `since` of "shipped since your last visit". A visit lasts until 30 minutes pass without one.
+- `MERGE_POLICY_OPTIONS`, `factoryTimeWordsOf`, `factoryDayTimeOf`, `factoryDayWordOf`, `timezoneLabelOf`, `timezoneCityOf`, `decisionsWaitingWordsOf`, `FACTORY_TURN_OFF_CONFIRM`, `factoryJobRemoveConfirmOf(name)`: the words.
+
 ### Show and edit a project backlog
 
 - `backlogGroupsOf(items)`: the open questions first, oldest question first, then the open items in rank order, then the closed ones, each as a `BacklogGroup`. An empty group is left out.
 - `routineFilterOf(choice)`, `ofRoutine({ items, routineId })`, `ALL_ROUTINES`, `NO_ROUTINE`: the filter by routine.
 - `backlogMoveOf({ numbers, number, to })`, `movedItems({ items, move })`: the place to send for a drag, and the order to show until the server answers.
 - `BACKLOG_STATE_WORD`, `backlogMetaOf(item)`, `backlogEntryLineOf(entry)`, `backlogAnswerLineOf(decision)`, `backlogPullRequestUrlOf(pullRequest)`: the words of an item and of its history.
-- `backlogSessionsOf(item)`, `sessionToOpenOf(item)`: the sessions that worked on, asked about and found an item, each once with its roles, and the one that the talk action opens.
+- `backlogSessionsOf(item)`, `sessionToOpenOf(item)`: the sessions that worked on, asked about and found an item, each once with its roles, and the one to open. While a question is open, that is the session that asked.
+- `decisionOptionsOf(decision)`: the options of a question, the recommended one first.
 - `backlogDraftOf({ item?, routineId? })`, `backlogSaveOf(draft)`: the add and edit form, and the body to send or the reason it cannot save. `backlogEditOf({ before, after })` gives only the fields an edit changed, or `undefined`, so an edit does not overwrite a field that someone else changed.
 - `backlogActionsOf(item)`: whether the operator can start a session on an item, release it, drop it or reopen it.
 - `backlogAnswerOf({ decision, choice })`, `NO_ANSWER`: the answer to send, an option, own words or both, or `undefined` while there is none.

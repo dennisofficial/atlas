@@ -71,6 +71,30 @@ const AppStack = () => {
         }}
       />
       <Stack.Screen
+        name="factory-settings"
+        options={{
+          title: 'Factory settings',
+          presentation: 'modal',
+          ...barHeaderOptionsOf({
+            glass: usesGlassHeader(),
+            background: theme.background,
+            foreground: theme.foreground,
+          }),
+        }}
+      />
+      <Stack.Screen
+        name="factory-job-form"
+        options={{
+          title: 'Job',
+          presentation: 'modal',
+          ...barHeaderOptionsOf({
+            glass: usesGlassHeader(),
+            background: theme.background,
+            foreground: theme.foreground,
+          }),
+        }}
+      />
+      <Stack.Screen
         name="backlog/[projectId]/index"
         options={{
           ...pushedHeaderOptions,

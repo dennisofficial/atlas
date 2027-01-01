@@ -19,6 +19,8 @@ import { Textarea } from '@dltech/atlas-ui/components/textarea'
 import { relativeTime } from '@/features/settings/data/personal/relative-time'
 import { sessionHref } from '@/features/shell/session-rows'
 
+import { ANSWER_LABEL, EAnswerState } from './data/answer-latch'
+
 const OWN_WORDS = 'own-words'
 const OPTION_CLASS =
   'flex cursor-pointer items-start gap-2.5 rounded-lg border border-input px-3 py-2 text-sm font-normal leading-snug transition-colors hover:bg-muted/50 has-data-checked:border-foreground/40 has-data-checked:bg-muted'
@@ -30,13 +32,13 @@ const choiceValueOf = (index: number): string => `option-${index}`
 export function BacklogDecisionCard({
   item,
   context,
-  pending,
+  answerState,
   onAnswer,
   onOpenItem,
 }: {
   item: BacklogItemSummary
   context?: string | undefined
-  pending: boolean
+  answerState: EAnswerState
   onAnswer: (answer: BacklogAnswer) => void
   onOpenItem?: (() => void) | undefined
 }) {
@@ -46,6 +48,7 @@ export function BacklogDecisionCard({
   const { decision } = item
   if (decision === null) return null
 
+  const closed = answerState !== EAnswerState.Open
   const option = decision.options.find((_option, index) => choiceValueOf(index) === picked) ?? null
   const choice: BacklogAnswerChoice = picked === null ? NO_ANSWER : { option, text }
   const answer = backlogAnswerOf({ decision, choice })
@@ -89,7 +92,7 @@ export function BacklogDecisionCard({
           aria-labelledby={`${id}-question`}
           value={picked}
           onValueChange={handlePick}
-          disabled={pending}
+          disabled={closed}
         >
           {decision.options.map((label, index) => (
             <Label key={label} className={OPTION_CLASS}>
@@ -114,7 +117,7 @@ export function BacklogDecisionCard({
             }
             value={text}
             onChange={handleText}
-            disabled={pending}
+            disabled={closed}
             maxLength={BACKLOG_NOTE_MAX}
             autoFocus={picked === OWN_WORDS}
           />
@@ -135,8 +138,8 @@ export function BacklogDecisionCard({
                 Open session
               </Button>
             )}
-            <Button type="submit" size="sm" disabled={answer === undefined || pending}>
-              {pending ? 'Sending…' : 'Answer'}
+            <Button type="submit" size="sm" disabled={answer === undefined || closed}>
+              {ANSWER_LABEL[answerState]}
             </Button>
           </div>
         </footer>

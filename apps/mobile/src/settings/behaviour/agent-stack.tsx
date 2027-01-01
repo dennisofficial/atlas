@@ -1,3 +1,4 @@
+import { MERGE_POLICY_OPTIONS } from '@dltech/atlas-client/factory'
 import {
   CONTEXT_FIELDS,
   IMAGE_MODEL_ITEMS,
@@ -5,6 +6,8 @@ import {
   agentSettingsChanges,
   agentSettingsFrom,
   diffChanges,
+  factorySettingsChanges,
+  factorySettingsFrom,
   fieldValuesFrom,
   routineSettingsFrom,
 } from '@dltech/atlas-client/settings'
@@ -40,6 +43,7 @@ export const AgentStack = () => {
   const agent = agentSettingsFrom(settings.values)
   const fields = fieldValuesFrom({ fields: CONTEXT_FIELDS, values: settings.values })
   const routine = routineSettingsFrom(settings.values)
+  const factory = factorySettingsFrom(settings.values)
   const speech = speechSettingsFrom(settings.values)
   const optionsOf = (id: ESettingId) => {
     const row = ATLAS_SETTINGS.find((entry: SettingDefinition) => entry.id === id)
@@ -108,6 +112,17 @@ export const AgentStack = () => {
           saved={routine.timezone}
           placeholder={deviceZoneOf()}
           onSave={handleZone}
+        />
+      </Section>
+      <Section title="Factory">
+        <ChoiceRow
+          label="Merge policy"
+          detail="What a new factory starts with. Each repository of a factory keeps its own."
+          value={factory.mergePolicy}
+          options={MERGE_POLICY_OPTIONS}
+          onChange={(mergePolicy) =>
+            void save(factorySettingsChanges({ saved: factory, draft: { mergePolicy } }))
+          }
         />
       </Section>
     </SettingsStack>

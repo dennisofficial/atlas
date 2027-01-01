@@ -8,6 +8,8 @@ import { tabBarHiddenOf } from '../../../navigation/root-navigation'
 import { APP_TAB_ITEMS, EAppTab } from '../../../navigation/tabs'
 import { useSessionsDrawer } from '../../../sessions/sessions-drawer-state'
 
+const factoryIcon = require('../../../../assets/images/tab-factory.png')
+
 export default function TabsLayout() {
   const theme = useTheme()
   const pathname = usePathname()
@@ -26,6 +28,10 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name={EAppTab.Routines}>
         <NativeTabs.Trigger.Icon sf="calendar.badge.clock" />
         <NativeTabs.Trigger.Label>{APP_TAB_ITEMS[EAppTab.Routines].label}</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name={EAppTab.Factory}>
+        <NativeTabs.Trigger.Icon src={factoryIcon} renderingMode="template" />
+        <NativeTabs.Trigger.Label>{APP_TAB_ITEMS[EAppTab.Factory].label}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name={EAppTab.Projects}>
         <NativeTabs.Trigger.Icon sf={{ default: 'folder', selected: 'folder.fill' }} />

@@ -18,6 +18,7 @@ import { BacklogRow } from './backlog-row'
 import { openCutOffNoteOf } from './backlog-search'
 import { ClosedSection } from './closed-section'
 import { DecisionCard } from './decision-card'
+import { unlistedDecisionsOf } from './unlisted-decisions'
 import { useBacklogAnswer } from './use-backlog-answer'
 import type { IBacklogList } from './use-backlog-list'
 
@@ -41,6 +42,8 @@ export const BacklogList = ({
   onShowAll,
   onReorder,
   onClearSearch,
+  hidesDecisions = false,
+  listedAbove = [],
 }: {
   backlog: IBacklogList
   scope: EBacklogScope
@@ -49,6 +52,8 @@ export const BacklogList = ({
   onShowAll?: (() => void) | undefined
   onReorder?: (() => void) | undefined
   onClearSearch?: (() => void) | undefined
+  hidesDecisions?: boolean
+  listedAbove?: readonly number[]
 }) => {
   const theme = useTheme()
   const answering = useBacklogAnswer({ client: backlog.client, reload: backlog.reload })
@@ -76,6 +81,7 @@ export const BacklogList = ({
   const groups = backlogGroupsOf(items)
   const decisions = groups.find(({ group }) => group === EBacklogGroup.Decisions)?.items ?? []
   const open = groups.find(({ group }) => group === EBacklogGroup.Open)?.items ?? []
+  const unlisted = hidesDecisions ? [] : unlistedDecisionsOf({ decisions, listedAbove })
   const empty = backlogEmptyOf({
     scope,
     filterName,
@@ -112,12 +118,12 @@ export const BacklogList = ({
           onDismiss={answering.dismiss}
         />
       )}
-      {decisions.length === 0 ? null : (
+      {unlisted.length === 0 ? null : (
         <View style={styles.decisions}>
           <Text size={ETextRole.Sm} tone={ETextTone.Muted} style={styles.title}>
-            {`Needs your decision · ${decisions.length}`}
+            {`Needs your decision · ${unlisted.length}`}
           </Text>
-          {decisions.map((item) => (
+          {unlisted.map((item) => (
             <DecisionCard
               key={decisionKeyOf(item)}
               item={item}

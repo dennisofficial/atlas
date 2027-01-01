@@ -100,5 +100,9 @@ export const backlogSessionsOf = (
   return [...rows.values()]
 }
 
-export const sessionToOpenOf = (item: Pick<BacklogItemSummary, 'sessions'>): string | undefined =>
-  backlogSessionsOf(item)[0]?.sessionId
+export const sessionToOpenOf = (
+  item: Pick<BacklogItemSummary, 'sessions' | 'decision'>,
+): string | undefined => {
+  const asked = item.decision?.answer === null ? item.sessions.asked?.sessionId : undefined
+  return asked ?? backlogSessionsOf(item)[0]?.sessionId
+}

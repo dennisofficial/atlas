@@ -8,7 +8,13 @@ import { TooltipProvider } from '@dltech/atlas-ui/components/tooltip'
 
 import { usePresenceReport } from '@/features/sessions/data/use-presence-report'
 
-import { activeNavOf, activeRoutineIdOf, activeSessionIdOf, activeThreadIdOf } from './active-route'
+import {
+  activeFactoryProjectIdOf,
+  activeNavOf,
+  activeRoutineIdOf,
+  activeSessionIdOf,
+  activeThreadIdOf,
+} from './active-route'
 import { AppSidebar } from './app-sidebar'
 import { AtlasMark } from './atlas-mark'
 import { CloseSidebarOnNavigate } from './close-sidebar-on-navigate'
@@ -40,6 +46,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           activeThreadId={activeThreadIdOf(pathname)}
           activeSessionId={activeSessionIdOf(pathname)}
           activeRoutineId={activeRoutineIdOf(pathname)}
+          activeFactoryProjectId={activeFactoryProjectIdOf(pathname)}
           activeNav={activeNavOf(pathname)}
         />
         <SidebarInset className="h-full min-h-0 overflow-hidden md:h-auto">

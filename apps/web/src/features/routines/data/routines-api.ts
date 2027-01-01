@@ -7,7 +7,7 @@ import type {
   RoutineRunRow,
   RoutineUpdateInput,
 } from '@dltech/atlas-protocol'
-import { useMutation } from '@tanstack/react-query'
+import { type QueryClient, useMutation } from '@tanstack/react-query'
 import { useCallback } from 'react'
 
 import { api, cloudCall } from '@/lib/api-client'
@@ -39,6 +39,12 @@ export const runRoutineNow = (routineId: string) =>
   cloudCall(api.routines.runNow.mutate({ routineId }))
 
 export const routineRunsKeyOf = (routineId: string): string => `${ROUTINE_RUNS_KEY}:${routineId}`
+
+export const refreshRoutines = (client: QueryClient): Promise<void> =>
+  client.invalidateQueries({
+    predicate: ({ queryKey: [key] }) =>
+      key === ROUTINES_KEY || (typeof key === 'string' && key.startsWith(routineRunsKeyOf(''))),
+  })
 
 export function useRoutines(): CloudQuery<readonly Routine[]> {
   return useCloudQuery({ key: ROUTINES_KEY, load: fetchRoutines })

@@ -1,4 +1,4 @@
-import { AppWindow, CalendarClock, FolderKanban, MessagesSquare } from 'lucide-react'
+import { AppWindow, CalendarClock, Factory, FolderKanban, MessagesSquare } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import Link from 'next/link'
 
@@ -17,6 +17,7 @@ interface NavItem {
 export const NAV_ITEMS: readonly NavItem[] = [
   { nav: EAppNav.Threads, label: 'Threads', href: '/threads', Icon: MessagesSquare },
   { nav: EAppNav.Routines, label: 'Routines', href: '/routines', Icon: CalendarClock },
+  { nav: EAppNav.Factory, label: 'Factory', href: '/factory', Icon: Factory },
   {
     nav: EAppNav.Projects,
     label: 'Projects',

@@ -22,11 +22,13 @@ import { isRoutineFinished, type Routine } from '@dltech/atlas-protocol'
 import { Button } from '@dltech/atlas-ui/components/button'
 
 import { RoutineBacklog } from '@/features/backlog/routine-backlog'
+import { fetchProjects } from '@/features/projects/data/projects-api'
 import { useClock } from '@/features/shell/use-clock'
 import { useSessions } from '@/features/shell/use-sessions'
 import { useModelPicker } from '@/features/threads/data/use-model-picker'
 import { messageOf } from '@/features/threads/data/message-of'
-import { EQueryState } from '@/lib/use-cloud-query'
+import { PROJECTS_KEY } from '@/lib/cloud-keys'
+import { EQueryState, useCloudQuery } from '@/lib/use-cloud-query'
 
 import { useRoutineRuns, useRunRoutineNow, useUpdateRoutine } from './data/routines-api'
 import { RoutineCreateSheet } from './routine-create-sheet'
@@ -53,6 +55,10 @@ export function RoutineDetail({ routine }: { routine: Routine }) {
   const update = useUpdateRoutine()
   const runNow = useRunRoutineNow()
   const models = useModelPicker()
+  const projects = useCloudQuery({ key: PROJECTS_KEY, load: fetchProjects })
+  const projectName =
+    projects.data?.find((project) => project.id === routine.projectId)?.name ??
+    (projects.state === EQueryState.Loading ? '' : routine.projectId)
   const [editOpen, setEditOpen] = useState(false)
   const modelLine = routineModelLineOf({ routine, models: models.options.models })
   const state = routineStateOf({ routine, sessionState })
@@ -80,7 +86,7 @@ export function RoutineDetail({ routine }: { routine: Routine }) {
         <div className="flex min-w-0 items-center gap-2">
           <h1 className="truncate text-sm font-medium">{routine.name}</h1>
           <RoutineStatusWord state={state} />
-          <span className="truncate text-xs text-muted-foreground">{routine.projectId}</span>
+          <span className="truncate text-xs text-muted-foreground">{projectName}</span>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
@@ -125,7 +131,7 @@ export function RoutineDetail({ routine }: { routine: Routine }) {
                 </>
               )}
             </Fact>
-            <Fact label="Project">{routine.projectId}</Fact>
+            <Fact label="Project">{projectName}</Fact>
             <Fact label={ROUTINE_PUBLISHER_LABEL}>
               {routinePublisherLabelOf(routine.publisher)}
             </Fact>
@@ -156,6 +162,8 @@ export function RoutineDetail({ routine }: { routine: Routine }) {
             </section>
           )}
 
+          <RoutineKpis routine={routine} />
+
           <section className="flex flex-col gap-2">
             <div className="flex items-baseline justify-between">
               <h2 className="text-xs text-muted-foreground">Prompt</h2>
@@ -171,8 +179,6 @@ export function RoutineDetail({ routine }: { routine: Routine }) {
               {routine.prompt}
             </p>
           </section>
-
-          <RoutineKpis routine={routine} />
 
           <RoutineBacklog projectId={routine.projectId} routineId={routine.routineId} />
 

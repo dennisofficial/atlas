@@ -1,7 +1,7 @@
 import { EFontWeight, ETextRole } from '@dltech/atlas-ui/tokens'
 import type { LucideIcon } from 'lucide-react-native'
 import type { ReactNode } from 'react'
-import { type Insets, Pressable, StyleSheet } from 'react-native'
+import { type Insets, Pressable, StyleSheet, useWindowDimensions } from 'react-native'
 
 import {
   EButtonSize,
@@ -27,6 +27,8 @@ export interface IButtonProps {
   loading?: boolean
   stretch?: boolean
   round?: boolean
+  wraps?: boolean
+  hint?: string
   hitSlop?: Insets
   onPressIn?: () => void
   onPressOut?: () => void
@@ -43,17 +45,21 @@ export const Button = ({
   loading = false,
   stretch = false,
   round = false,
+  wraps = false,
+  hint,
   hitSlop,
   onPressIn,
   onPressOut,
 }: IButtonProps) => {
   const theme = useTheme()
   const dark = useIsDark()
+  const { fontScale } = useWindowDimensions()
   const iconOnly = isIconSize(size)
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityHint={hint}
       accessibilityState={{ disabled, busy: loading }}
       disabled={disabled || loading}
       hitSlop={hitSlop ?? touchSlopOf(size)}
@@ -64,7 +70,7 @@ export const Button = ({
         const colors = buttonColorsOf({ variant, theme, dark, pressed, disabled })
         return [
           styles.base,
-          buttonBoxOf(size),
+          buttonBoxOf(size, fontScale, wraps),
           round ? styles.round : null,
           stretch ? styles.stretch : null,
           {
@@ -84,7 +90,12 @@ export const Button = ({
               <Icon icon={icon} color={foreground} size={size === EButtonSize.IconSm ? 14 : 16} />
             ) : null}
             {iconOnly ? null : (
-              <Text size={ETextRole.Sm} weight={EFontWeight.Medium} color={foreground}>
+              <Text
+                size={ETextRole.Sm}
+                weight={EFontWeight.Medium}
+                color={foreground}
+                style={wraps ? styles.wrapping : undefined}
+              >
                 {label}
               </Text>
             )}
@@ -107,6 +118,10 @@ const styles = StyleSheet.create({
   },
   stretch: {
     alignSelf: 'stretch',
+  },
+  wrapping: {
+    flexShrink: 1,
+    textAlign: 'center',
   },
 })
 

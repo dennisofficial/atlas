@@ -1,0 +1,103 @@
+import { ESessionStatus } from '@dltech/atlas-core'
+import type { FactoryJobRun } from '@dltech/atlas-protocol'
+import { describe, expect, it } from 'bun:test'
+
+import {
+  EFactoryBadge,
+  EFactoryRunState,
+  EFactoryStatus,
+  FACTORY_RUN_WORD,
+  factoryProjectBadgesOf,
+  factoryProjectLineOf,
+  factoryRunStateOf,
+  factoryStatusOf,
+  isRunningFactoryJob,
+  isWaitingFactoryJob,
+  withLiveProjectRuns,
+} from '..'
+import { jobOf, NOW, runOf, summaryOf } from './fixtures'
+
+const WAITING = [ESessionStatus.WaitingForOperator, ESessionStatus.WaitingForCredentials]
+
+const waiting = (name: string) =>
+  jobOf({ name, lastRun: runOf({ state: ESessionStatus.WaitingForOperator }) })
+
+const failed = (name: string) => jobOf({ name, lastRun: runOf({ outcome: 'failed' }) })
+
+const running = (name: string) =>
+  jobOf({ name, lastRun: runOf({ state: ESessionStatus.RunningTool }) })
+
+const statusOf = (jobs: readonly ReturnType<typeof jobOf>[]) =>
+  factoryStatusOf({ jobs, decisionCount: 0, shippedCount: 0, now: NOW, timeZone: 'UTC' })
+
+const jobRun = (over: Partial<FactoryJobRun> = {}): FactoryJobRun => ({
+  ...runOf({ state: ESessionStatus.WaitingForOperator }),
+  routineId: 'rt-deps',
+  name: 'Dependencies',
+  ...over,
+})
+
+const lineOf = (lastRuns: readonly FactoryJobRun[]) =>
+  factoryProjectLineOf({
+    summary: withLiveProjectRuns({
+      projects: [summaryOf({ shipped: 2, lastRuns: [...lastRuns] })],
+      sessions: [],
+    })[0] as ReturnType<typeof summaryOf>,
+    hasRun: true,
+  })
+
+const badgesOf = (lastRuns: readonly FactoryJobRun[]) =>
+  factoryProjectBadgesOf(
+    withLiveProjectRuns({
+      projects: [summaryOf({ lastRuns: [...lastRuns] })],
+      sessions: [],
+    })[0] as ReturnType<typeof summaryOf>,
+  )
+
+const failedRun = jobRun({ routineId: 'rt-docs', name: 'Docs', outcome: 'failed', state: null })
+
+describe('a factory run that waits for the operator', () => {
+  it('is not called running', () => {
+    for (const state of WAITING) {
+      expect(factoryRunStateOf({ outcome: 'started', state })).toBe(EFactoryRunState.Waiting)
+    }
+    expect(FACTORY_RUN_WORD[EFactoryRunState.Waiting]).toBe('Waiting for you')
+  })
+
+  it('keeps a job from looking like it runs', () => {
+    expect(isWaitingFactoryJob(waiting('Docs'))).toBe(true)
+    expect(isRunningFactoryJob(waiting('Docs'))).toBe(false)
+    expect(isWaitingFactoryJob(running('Docs'))).toBe(false)
+  })
+
+  it('heads the project page with its session', () => {
+    expect(statusOf([running('Docs'), waiting('Dependencies')])).toEqual({
+      kind: EFactoryStatus.Waiting,
+      title: 'Dependencies is waiting for you',
+      description: 'Its session stopped and needs you. Open it to go on.',
+      routineId: 'rt-Dependencies',
+      sessionId: 's-1',
+    })
+  })
+
+  it('ranks below a failure', () => {
+    expect(statusOf([waiting('Dependencies'), failed('Docs')])?.kind).toBe(EFactoryStatus.Failed)
+    expect(lineOf([jobRun(), failedRun])).toBe('Docs failed')
+    expect(badgesOf([jobRun(), failedRun]).map((badge) => badge.kind)).toEqual([
+      EFactoryBadge.Failed,
+    ])
+  })
+
+  it('names its job on the line of the project', () => {
+    expect(lineOf([jobRun()])).toBe('Dependencies is waiting for you')
+    expect(lineOf([jobRun(), jobRun({ routineId: 'rt-docs', name: 'Docs' })])).toBe(
+      '2 jobs are waiting for you',
+    )
+  })
+
+  it('marks the project in the sidebar', () => {
+    expect(badgesOf([jobRun()])).toEqual([
+      { kind: EFactoryBadge.Waiting, label: 'Waiting for you' },
+    ])
+  })
+})

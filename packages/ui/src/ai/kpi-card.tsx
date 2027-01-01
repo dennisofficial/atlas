@@ -9,6 +9,7 @@ import { KpiRows, type KpiRowAction } from './internal/kpi-rows'
 import { changeClassOf, KpiTrend } from './internal/kpi-trend'
 
 export type { KpiRowAction } from './internal/kpi-rows'
+export { changeClassOf, KpiTrend } from './internal/kpi-trend'
 
 export {
   KpiFenceProvider,
