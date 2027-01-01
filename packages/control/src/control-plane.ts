@@ -27,6 +27,7 @@ import type { SessionMcpTask, SessionSubscription } from '@dltech/atlas-protocol
 import type { z } from 'zod'
 import type { AppendHook } from './append-hooks'
 import { appendIn } from './append-ops'
+import { Backlog } from './backlog'
 import {
   readThreadSummariesIn,
   writeCheckpointIn,
@@ -187,6 +188,7 @@ const assertThreadOwner = (params: {
 }
 
 export class ControlPlane {
+  readonly backlog: Backlog
   private readonly store: ControlStorePort
   private readonly clock: (() => string) | undefined
   private readonly leases: LeaseOps
@@ -206,6 +208,7 @@ export class ControlPlane {
     this.appendHooks = params.appendHooks ?? []
     this.viewHooks = params.viewHooks ?? []
     this.leases = new LeaseOps({ store: params.store })
+    this.backlog = new Backlog({ store: params.store, nowIn: (tx) => this.nowIn(tx) })
     this.viewCatchUp = new ViewCatchUpQueue({
       store: params.store,
       eventSchema: params.eventSchema,

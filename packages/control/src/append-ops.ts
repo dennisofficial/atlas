@@ -2,6 +2,9 @@ import {
   acceptAppend,
   blobRefsOf,
   canonicalJson,
+  EClaimEnd,
+  isMessageInputKind,
+  sessionJustFailed,
   stepVisibility,
   type LogHead,
   type PluginViewFold,
@@ -13,6 +16,7 @@ import type { z } from 'zod'
 
 import { runAppendHooks, type AppendHook } from './append-hooks'
 import { missingBlobHashes, verifyBlobWrites } from './blob-ops'
+import { endBacklogClaimsIn } from './backlog-claim-ops'
 import { UnknownThreadError } from './errors'
 import { initialLease } from './lease-ops'
 import { parseAppendEvents } from './parse-append'
@@ -92,6 +96,42 @@ const settleViewIn = async (args: {
     events: args.events,
     eventSchema: args.eventSchema,
     pluginViews: args.pluginViews,
+  })
+}
+
+const WAITING_INPUTS_READ = 100
+
+const hasWaitingMessageIn = async (args: {
+  tx: ControlTx
+  sessionId: string
+  after: SessionViewState
+}): Promise<boolean> => {
+  const waiting = await args.tx.readInboxEntries({
+    sessionId: args.sessionId,
+    afterId: args.after.failure.failureHead ?? 0,
+    limit: WAITING_INPUTS_READ,
+    forThread: null,
+  })
+  return waiting.some((entry) => isMessageInputKind(entry.kind))
+}
+
+const endClaimsOfFailureIn = async (args: {
+  tx: ControlTx
+  sessionId: string
+  before: SessionViewState
+  after: SessionViewState
+  events: readonly RecordEvent[]
+  nowIn: () => Promise<string>
+}): Promise<void> => {
+  const last = args.events.at(-1)
+  if (last === undefined) return
+  if (!sessionJustFailed({ before: args.before, after: args.after, now: last.at })) return
+  if (await hasWaitingMessageIn(args)) return
+  await endBacklogClaimsIn({
+    tx: args.tx,
+    sessionIds: [args.sessionId],
+    cause: EClaimEnd.Failed,
+    at: await args.nowIn(),
   })
 }
 
@@ -203,14 +243,15 @@ export const appendIn = async (params: {
     })
   }
   if (seat?.row !== undefined) {
-    await runViewHooks({
+    const moved = {
       tx,
       sessionId: row.sessionId,
       before: seat.state,
       after: seat.after,
-      hooks: params.viewHooks,
       nowIn: params.nowIn ?? (async () => opening.at ?? tx.now()),
-    })
+    }
+    await runViewHooks({ ...moved, hooks: params.viewHooks })
+    await endClaimsOfFailureIn({ ...moved, events: parsed.events })
   }
   return { ok: true, head: accepted.head }
 }

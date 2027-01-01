@@ -2,6 +2,10 @@ import type { PrStateRow } from '../src/port'
 import type { RoutineRow } from '../src/port'
 import { InMemoryControlStore } from '../src/testing/memory'
 import {
+  describeControlPlaneBacklog,
+  describeControlPlaneBacklogClaimEnds,
+  describeControlPlaneBacklogClaims,
+  describeControlPlaneBacklogReceipts,
   describeControlPlaneBlobs,
   describeControlPlaneCheckpoints,
   describeControlPlaneChanges,
@@ -44,6 +48,8 @@ const conformanceParams = {
   seedPrState: async (row: PrStateRow) => store.setPrState(row),
   seedProject: async (project: { projectId: string; name: string }) =>
     store.setProject({ ...project, ownerUserId: 'user-1' }),
+  setBacklogLimit: async (params: { projectId: string; limit: number }) =>
+    store.setBacklogLimit(params),
   nextHostId: async () => store.nextHostId(),
   holdPresence: async (hostId: number) => {
     store.markHostPresent(hostId)
@@ -52,6 +58,10 @@ const conformanceParams = {
 }
 
 describeControlPlaneConformance(conformanceParams)
+describeControlPlaneBacklog(conformanceParams)
+describeControlPlaneBacklogClaims(conformanceParams)
+describeControlPlaneBacklogClaimEnds(conformanceParams)
+describeControlPlaneBacklogReceipts(conformanceParams)
 describeControlPlaneSessions(conformanceParams)
 describeControlPlaneSessionBuckets(conformanceParams)
 describeControlPlaneSessionArchive(conformanceParams)

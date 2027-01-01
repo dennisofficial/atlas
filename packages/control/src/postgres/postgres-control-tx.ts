@@ -6,6 +6,7 @@ import {
 } from '@dltech/atlas-db'
 import { jsonValueSchema } from '@dltech/atlas-core'
 
+import type { BacklogTx } from '../backlog-port'
 import type { CheckpointTx } from '../checkpoint-port'
 import type { ContentTx } from '../content-port'
 import type { ControlTx } from '../port'
@@ -14,6 +15,7 @@ import type { PullRequestTx } from '../pull-request-port'
 import type { SessionTx } from '../session-port'
 import type { SubscriptionTx } from '../subscription-port'
 import type { ThreadTx } from '../thread-port'
+import { backlogTxOf } from './postgres-backlog-tx'
 import { checkpointTxOf } from './postgres-checkpoint-tx'
 import { claimNeedingIn } from './postgres-claim-next'
 import { contentTxOf } from './postgres-content-tx'
@@ -54,6 +56,7 @@ type CoordinationTx = Omit<
   | keyof PullRequestTx
   | keyof SubscriptionTx
   | keyof McpTaskTx
+  | keyof BacklogTx
 >
 
 const leaseTxOf = (tx: Tx) =>
@@ -181,5 +184,6 @@ export const controlTxOf = (tx: Tx): ControlTx => ({
   ...pullRequestTxOf(tx),
   ...subscriptionTxOf(tx),
   ...mcpTaskTxOf(tx),
+  ...backlogTxOf(tx),
   ...coordinationTxOf(tx),
 })
