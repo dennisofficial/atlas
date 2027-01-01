@@ -29,13 +29,17 @@ const runsOfProject = (args: {
   project: FactoryProjectRow
   rows: readonly RoutineRow[]
   runs: ReadonlyMap<string, FactoryRun>
-}): Pick<FactoryProjectSummary, 'nextRunAt' | 'failedJobs'> => {
+}): Pick<FactoryProjectSummary, 'nextRunAt' | 'failedJobs' | 'lastRuns'> => {
   const { project, runs } = args
   const rows = args.rows.filter((row) => row.projectId === project.projectId).toSorted(byTemplate)
   const due = rows.flatMap((row) => scheduledAtOf({ project, row }) ?? []).toSorted()
   return {
     nextRunAt: due[0] ?? null,
     failedJobs: rows.flatMap((row) => failedJobOf({ row, lastRun: runs.get(row.routineId) })),
+    lastRuns: rows.flatMap((row) => {
+      const run = runs.get(row.routineId)
+      return run === undefined ? [] : [{ routineId: row.routineId, name: row.name, ...run }]
+    }),
   }
 }
 

@@ -12,10 +12,11 @@ import {
   type RoutineUpdateInput,
 } from '@dltech/atlas-protocol'
 import type { ControlPlane } from './control-plane'
+import type { StatedRoutineRun } from './factory-run-states'
 import type { EffectReceiptKey } from './port'
 import type { RoutinePatch } from './routine-crud'
 import { replayedMaybeRoutineOf, replayedRunNowOf } from './routine-receipts'
-import type { RoutineRow, RoutineRunRow as ControlRoutineRunRow } from './routine-rows'
+import type { RoutineRow } from './routine-rows'
 import { checkedCron, nextRunOf } from './routine-schedule'
 
 export { MINIMUM_ROUTINE_GAP_MINUTES, RoutineInvalidError } from './routine-schedule'
@@ -31,7 +32,7 @@ export type RoutinePlane = Pick<
   ControlPlane,
   | 'createRoutine'
   | 'deleteRoutine'
-  | 'listRoutineRuns'
+  | 'listRoutineRunsWithStates'
   | 'listRoutines'
   | 'readRoutine'
   | 'readEffectReceipt'
@@ -66,13 +67,14 @@ export const routineOf = (row: RoutineRow): Routine => ({
   jobKind: row.jobKind,
 })
 
-const runOf = (row: ControlRoutineRunRow): RoutineRunRow => ({
+const runOf = (row: StatedRoutineRun): RoutineRunRow => ({
   runId: row.id,
   scheduledFor: row.scheduledFor,
   outcome: row.outcome,
   reason: row.reason,
   sessionId: row.sessionId,
   at: row.at,
+  state: row.state,
 })
 
 const routineIn = async (args: RoutinesFor & { routineId: string }): Promise<RoutineRow> => {
@@ -200,7 +202,7 @@ export const routineRunsOf = async (
   args: RoutinesFor & { routineId: string; limit?: number | undefined },
 ): Promise<RoutineRunsOutput> => {
   await routineIn({ ...args, routineId: args.routineId })
-  const rows = await args.plane.listRoutineRuns({
+  const rows = await args.plane.listRoutineRunsWithStates({
     routineId: args.routineId,
     limit: args.limit ?? 20,
   })

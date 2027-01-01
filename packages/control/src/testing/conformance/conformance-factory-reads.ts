@@ -15,6 +15,7 @@ import {
   factoryHarnessOf,
   turnOn,
 } from './conformance-factory'
+import { routineRunsOf } from '../../routine-service'
 import { FAILED_TURN } from './conformance-backlog-claim-ends'
 import { HOLDER_HOST, mint, PROJECT, said, T0, USER } from './support'
 
@@ -72,18 +73,32 @@ export function describeControlPlaneFactoryReads(params: FactoryConformanceParam
       })
     }
 
-    const startJobRun = async (): Promise<void> => {
+    const startJobRun = async (): Promise<string> => {
       await turnOn(harness, { jobs: [{ kind: EJobKind.TestHealth }] })
       const [job] = await harness.plane.listRoutines({ userId: USER, projectId: PROJECT })
+      const routineId = job?.routineId ?? ''
       await harness.plane.runRoutine({
-        routineId: job?.routineId ?? '',
+        routineId,
         scheduledFor: FIRST_RUN,
         now: FIRST_RUN,
         wedgedAfterMs: 60_000,
         nextOccurrence: () => '2026-11-04T07:00:00.000Z',
         createSessionId: () => ({ sessionId: 'run-1', mainThreadId: 'run-thread-1' }),
       })
+      return routineId
     }
+
+    const failDispatchOf = (routineId: string, at: string): Promise<void> =>
+      harness.store.transact((tx) =>
+        tx.insertRoutineRun({
+          id: 'failed-run',
+          routineId,
+          scheduledFor: at,
+          outcome: 'failed',
+          reason: 'failed: no dispatch',
+          at,
+        }),
+      )
 
     const appendToRun = async (bodies: readonly RecordEventBody[]): Promise<void> => {
       const { epoch } = await harness.plane.grant({ sessionId: 'run-1', hostId: HOLDER_HOST })
@@ -134,21 +149,50 @@ export function describeControlPlaneFactoryReads(params: FactoryConformanceParam
     it('keeps the reason of a run that could not start', async () => {
       await turnOn(harness, { jobs: [{ kind: EJobKind.TestHealth }] })
       const [job] = await harness.plane.listRoutines({ userId: USER, projectId: PROJECT })
-      await harness.store.transact((tx) =>
-        tx.insertRoutineRun({
-          id: 'failed-run',
-          routineId: job?.routineId ?? '',
-          scheduledFor: FIRST_RUN,
-          outcome: 'failed',
-          reason: 'failed: no dispatch',
-          at: FIRST_RUN,
-        }),
-      )
+      await failDispatchOf(job?.routineId ?? '', FIRST_RUN)
 
       const { lastRun, failed } = await lastRunAndFailures()
 
       expect(lastRun).toMatchObject({ state: null, reason: 'failed: no dispatch' })
       expect(failed.map((entry) => entry.reason)).toEqual(['failed: no dispatch'])
+    })
+
+    it('gives each run of a routine its end state, and why it failed', async () => {
+      const routineId = await startJobRun()
+      await appendToRun(FAILED_TURN)
+      await failDispatchOf(routineId, T0)
+
+      const { runs } = await routineRunsOf({ plane: harness.plane, userId: USER, routineId })
+
+      expect(runs.map((run) => [run.sessionId, run.state, run.reason])).toEqual([
+        ['run-1', ESessionStatus.Failed, 'boom'],
+        [null, null, 'failed: no dispatch'],
+      ])
+    })
+
+    it('carries the last run of each job that has run, for every project', async () => {
+      const routineId = await startJobRun()
+      await harness.plane.factory.addJob({
+        ...SCOPE,
+        timezone: 'UTC',
+        job: { kind: EJobKind.Simplify },
+      })
+      await appendToRun(FAILED_TURN)
+
+      const listed = await harness.plane.factory.overview({ userId: USER, since: T0 })
+
+      expect(listed.projects[0]?.lastRuns).toEqual([
+        {
+          routineId,
+          name: 'Test health',
+          runId: expect.any(String),
+          at: FIRST_RUN,
+          outcome: 'started',
+          reason: 'boom',
+          sessionId: 'run-1',
+          state: ESessionStatus.Failed,
+        },
+      ])
     })
 
     it('counts everything that shipped since the date, and lists a part of it', async () => {
@@ -197,6 +241,7 @@ export function describeControlPlaneFactoryReads(params: FactoryConformanceParam
         decisions: 0,
         nextRunAt: null,
         failedJobs: [],
+        lastRuns: [],
       })
     })
   })

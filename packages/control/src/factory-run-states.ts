@@ -1,4 +1,9 @@
-import { isFailedFactoryRun, type PluginViewFold, type SessionStatus } from '@dltech/atlas-core'
+import {
+  type ESessionStatus,
+  isFailedFactoryRun,
+  type PluginViewFold,
+  type SessionStatus,
+} from '@dltech/atlas-core'
 import type { FactoryRun } from '@dltech/atlas-protocol'
 
 import type { ControlTx } from './port'
@@ -54,23 +59,37 @@ const sessionStatusesIn = async (
   return { statuses, stale }
 }
 
-const factoryRunOf = (args: {
+export type StatedRoutineRun = RoutineRunRow & { state: ESessionStatus | null }
+
+const statedRunOf = (args: {
   row: RoutineRunRow
   statuses: ReadonlyMap<string, SessionStatus>
-}): FactoryRun => {
-  const { id, at, outcome, reason, sessionId } = args.row
-  const status = sessionId === null ? undefined : args.statuses.get(sessionId)
-  const run = { runId: id, at, outcome, reason, sessionId, state: status?.state ?? null }
-  if (reason !== null || !isFailedFactoryRun(run)) return run
+}): StatedRoutineRun => {
+  const { row } = args
+  const status = row.sessionId === null ? undefined : args.statuses.get(row.sessionId)
+  const run = { ...row, state: status?.state ?? null }
+  if (row.reason !== null || !isFailedFactoryRun(run)) return run
   return { ...run, reason: status?.reason ?? null }
+}
+
+export const statedRunsIn = async (
+  args: RunContext & { tx: ControlTx; rows: readonly RoutineRunRow[] },
+): Promise<{ runs: StatedRoutineRun[]; stale: StaleDigestView[] }> => {
+  const sessionIds = args.rows.flatMap((row) => (row.sessionId === null ? [] : [row.sessionId]))
+  const { statuses, stale } = await sessionStatusesIn({ ...args, sessionIds })
+  return { runs: args.rows.map((row) => statedRunOf({ row, statuses })), stale }
 }
 
 export const lastRunsIn = async (
   args: RunContext & { tx: ControlTx; routineIds: readonly string[] },
 ): Promise<LastRuns> => {
   const rows = await args.tx.latestRoutineRuns(args.routineIds)
-  const sessionIds = rows.flatMap((row) => (row.sessionId === null ? [] : [row.sessionId]))
-  const { statuses, stale } = await sessionStatusesIn({ ...args, sessionIds })
-  const runs = new Map(rows.map((row) => [row.routineId, factoryRunOf({ row, statuses })]))
-  return { runs, stale }
+  const stated = await statedRunsIn({ ...args, rows })
+  const runs = new Map(
+    stated.runs.map(({ routineId, id, at, outcome, reason, sessionId, state }) => [
+      routineId,
+      { runId: id, at, outcome, reason, sessionId, state },
+    ]),
+  )
+  return { runs, stale: stated.stale }
 }

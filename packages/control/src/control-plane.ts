@@ -36,6 +36,7 @@ import {
 } from './checkpoint-ops'
 import { onceInReceipt } from './effect-receipts'
 import { Factory } from './factory'
+import { statedRunsIn, type StatedRoutineRun } from './factory-run-states'
 import type { ViewChangeHook } from './view-hooks'
 import { readBlobIn } from './blob-ops'
 import { UnknownThreadError } from './errors'
@@ -1315,6 +1316,15 @@ export class ControlPlane {
 
   async listRoutineRuns(params: ListRoutineRunsParams): Promise<RoutineRunRow[]> {
     return this.store.listRoutineRuns(params)
+  }
+
+  async listRoutineRunsWithStates(params: ListRoutineRunsParams): Promise<StatedRoutineRun[]> {
+    const rows = await this.store.listRoutineRuns(params)
+    const { runs, stale } = await this.store.transact(async (tx) =>
+      statedRunsIn({ tx, rows, now: await this.nowIn(tx), pluginViews: this.pluginViews }),
+    )
+    this.viewCatchUp.enqueue(stale)
+    return runs
   }
 
   private async requireSession(params: {

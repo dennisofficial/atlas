@@ -48,6 +48,11 @@ export const factoryFailedJobSchema = z.strictObject({
   sessionId: z.string().nullable(),
 })
 
+export const factoryJobRunSchema = factoryRunSchema.extend({
+  routineId: z.string().min(1),
+  name: z.string(),
+})
+
 export const factoryProjectSummarySchema = z.strictObject({
   projectId: z.string().min(1),
   projectName: z.string(),
@@ -57,6 +62,7 @@ export const factoryProjectSummarySchema = z.strictObject({
   decisions: z.number().int().min(0),
   nextRunAt: z.string().nullable(),
   failedJobs: z.array(factoryFailedJobSchema),
+  lastRuns: z.array(factoryJobRunSchema),
 })
 
 export const factoryListOutputSchema = z.strictObject({
@@ -120,6 +126,7 @@ export const routinePromptOutputSchema = z.strictObject({ prompt: z.string() })
 export type FactoryRepository = z.infer<typeof factoryRepositorySchema>
 export type FactoryRun = z.infer<typeof factoryRunSchema>
 export type FactoryJob = z.infer<typeof factoryJobSchema>
+export type FactoryJobRun = z.infer<typeof factoryJobRunSchema>
 export type FactoryView = z.infer<typeof factoryViewSchema>
 export type FactoryFailedJob = z.infer<typeof factoryFailedJobSchema>
 export type FactoryProjectSummary = z.infer<typeof factoryProjectSummarySchema>

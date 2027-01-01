@@ -55,7 +55,10 @@ in the operator's Cloud skills replaces it.
 - `factory.list`, `read`, `turnOn`, `turnOff`, `update` and `addJob`. A job is changed and removed
   through `routines.update` and `routines.remove`. The combined backlog is `backlog.list`.
 - `factory.list` reads jobs and backlog only for projects that have a factory, in a fixed number of
-  queries. It holds the 50 oldest open decisions and `decisionsTotal`, and no KPI history.
+  queries. It holds the 50 oldest open decisions and `decisionsTotal`, and no KPI history. `lastRuns`
+  of a project has the last run of each job that has run, so an open page can match it with the
+  session states that are pushed to it.
+- `routines.runs` gives the `state` of each run's session, and the failure as its `reason`.
 - `factory.read` lists at most 200 shipped items and gives the true count in `shippedTotal`.
 - A failed `lastRun` says why: the reason of the dispatch, or else the failure of the session.
 - Every change announces `routines-changed`, so a screen reads again without polling.

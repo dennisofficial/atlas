@@ -48,7 +48,7 @@ export const fakePlane = (rows: readonly RoutineRow[] = []) => {
       routines.delete(routineId)
       return true
     },
-    listRoutineRuns: async () => [],
+    listRoutineRunsWithStates: async () => [],
     readEffectReceipt: async () => undefined,
     listRoutines: async ({ userId, projectId }) =>
       [...routines.values()].filter(
