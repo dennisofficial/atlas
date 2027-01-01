@@ -3,6 +3,7 @@ import {
   foldPrObservations,
   provenanceAdvancedBetween,
   withDerivedChecks,
+  withHeadAttestation,
   type ChecksCount,
   type PrFoldChange,
   type PrObservation,
@@ -31,6 +32,7 @@ import {
 import { settlementSnapshotOf, snapshotOfLocked } from './github-pr-head-checks'
 import { reconcileOutboxEffectsOf } from './github-pr-reconcile-effects'
 import { foldStateOfRow, headChecksOf, type CheckIdentityRow } from './github-pr-row-fold'
+import { queueStaleHeadReads, type CheckedHead } from './github-stale-head'
 import { writePrProvenance, writePrStateRow } from './github-pr-state-row-write'
 import { deliverPrTransitions } from './github-pr-transition-push'
 
@@ -150,6 +152,7 @@ export class GithubPrStore {
     repoFullName: string
     headSha: string
     checks: readonly CommitCheckInput[]
+    head?: CheckedHead
   }): Promise<PrChecksApplyResult> {
     const repoFullName = normalizedPrRepo(args.repoFullName)
     const write = await db.transaction(async (tx) => {
@@ -164,7 +167,13 @@ export class GithubPrStore {
       })
       const tally = commitChecksTallyOf(recorded)
       const affected = await affectedPrsBySha({ tx: scope, repoFullName, sha: args.headSha })
-      const outboxIds: string[] = []
+      const outboxIds = await queueStaleHeadReads({
+        tx: scope,
+        repoFullName,
+        headSha: args.headSha,
+        head: args.head,
+        matched: affected.length,
+      })
       const awaitingSettle: number[] = []
       for (const pr of affected) {
         if (await settlesSoon({ tx: scope, tally, pr, headSha: args.headSha })) {
@@ -214,7 +223,7 @@ export class GithubPrStore {
     const storedState = foldStateOfRow(stored)
     const folded = foldPrObservations({
       state: storedState,
-      observations: args.observations,
+      observations: args.observations.flatMap(withHeadAttestation),
     })
     if (folded.state === null || folded.state.pull === null) {
       return { applied: false, row: stored, changed: [], outboxIds: [] }

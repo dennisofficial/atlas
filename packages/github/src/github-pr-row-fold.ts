@@ -22,20 +22,38 @@ import type { PrScopeTx } from './github-pr-lock'
 
 export function foldStateOfRow(row: Row<'GithubPrState'> | null): PrFoldState | null {
   if (row === null) return null
+  const mergeability = mergeabilityOfRow(row)
 
   return {
     repoFullName: row.repoFullName,
     prNumber: row.prNumber,
-    pull: pullOfRow({ row, pullUpdatedAt: row.pullUpdatedAt }),
-    mergeability: mergeabilityOfRow(row),
+    pull: pullOfRow({
+      row,
+      pullUpdatedAt: row.pullUpdatedAt,
+      headAttestedAt: headAttestedAtOf({ row, mergeability }),
+    }),
+    mergeability,
     checks: checksOfRow(row),
     version: row.version,
   }
 }
 
+function headAttestedAtOf(args: {
+  row: Row<'GithubPrState'>
+  mergeability: MergeabilitySample | null
+}): string | null {
+  const held = args.mergeability
+  if (held === null) return null
+
+  return held.headSha === args.row.headSha && held.baseBranch === args.row.baseBranch
+    ? held.observedAt
+    : null
+}
+
 function pullOfRow(args: {
   row: Row<'GithubPrState'>
   pullUpdatedAt: Date | null
+  headAttestedAt: string | null
 }): PrFoldState['pull'] {
   const row = args.row
 
@@ -52,6 +70,7 @@ function pullOfRow(args: {
     pullUpdatedAt: args.pullUpdatedAt?.toISOString() ?? null,
     closedAt: row.closedAt?.toISOString() ?? null,
     mergedAt: row.mergedAt?.toISOString() ?? null,
+    headAttestedAt: args.headAttestedAt,
     source: EPrSource.WebhookPull,
   }
 }

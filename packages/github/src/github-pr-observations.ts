@@ -62,7 +62,7 @@ export function pullObservationOfRest(args: {
   source: EPrSource
 }): PrObservation | null {
   if (typeof args.updatedAt !== 'string' || Number.isNaN(Date.parse(args.updatedAt))) return null
-  const sample = pullSampleOfRest(args)
+  const sample = { ...pullSampleOfRest(args), headAttestedAt: args.observedAt }
   if (!sampleIsComplete(sample)) return null
 
   return {
