@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import {
   DAEMON_LINK_PROTOCOL_MIN_VERSION,
   DAEMON_LINK_PROTOCOL_VERSION,
+  EDaemonCapability,
 } from '@dltech/atlas-protocol'
 import { DaemonEngine } from '@dltech/atlas-protocol/engine'
 import { z } from 'zod'
@@ -60,7 +61,7 @@ const serve = async (): Promise<void> => {
         }),
       }),
     ],
-    capabilities: [],
+    capabilities: [EDaemonCapability.BrowserAct],
     health: () => ({ protection: protectionReportOf({ enabled: false }) }),
     onFault: ({ error }) => console.error(error),
   })

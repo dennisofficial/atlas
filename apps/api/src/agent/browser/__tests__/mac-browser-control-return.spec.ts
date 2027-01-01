@@ -75,7 +75,7 @@ describe('the Mac browser control after a link drop', () => {
     const pending = actorOf(link).run(runArgs())
     comeBack(false)
 
-    expect(await pending).toEqual({ ok: false, message: BROWSER_OFFLINE_MESSAGE })
+    expect(await pending).toEqual({ ok: false, message: BROWSER_OFFLINE_MESSAGE, unreached: true })
     expect(opened).toHaveLength(0)
   })
 

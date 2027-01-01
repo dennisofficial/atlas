@@ -13,7 +13,7 @@ import {
   type MacLink,
   type MacRoute,
 } from '../mac-link/port'
-import type { BrowserActor, BrowserControl, BrowserRunArgs } from './browser-port'
+import type { BrowserActor, BrowserControl, BrowserRunArgs, BrowserRunResult } from './browser-port'
 
 export const BROWSER_SERVER_NAME = 'atlas-browser'
 
@@ -24,6 +24,8 @@ export const BROWSER_STARTED_METHOD = 'browser.started'
 export const BROWSER_OPEN_WAIT_MS = 0
 
 export const BROWSER_RECONNECT_WAIT_MS = 15_000
+
+export const BROWSER_MIN_OPEN_WAIT_MS = 2_000
 
 export const BROWSER_ACTION_TIMEOUT_MS = 60_000
 
@@ -129,33 +131,47 @@ const openFailed = (error: unknown): string =>
 const startsFresh = (input: BrowserRunArgs['input']): boolean =>
   input.action === EBrowserAction.Open && input.url !== undefined
 
-type Claimed = { channel: MacChannel; moved: boolean } | { refused: BrowserResult }
+type Claimed = { channel: MacChannel; moved: boolean } | { refused: BrowserRunResult }
 
-const refusal = (message: string): Claimed => ({ refused: failure(message) })
+const refusal = (message: string): Claimed => ({
+  refused: { ...failure(message), unreached: true },
+})
+
+const interrupted = (): Claimed => ({ refused: failure(BROWSER_INTERRUPTED_MESSAGE) })
 
 const claimChannel = async ({
   macLink,
   target,
   run,
+  now,
 }: {
   macLink: MacLink
   target: { sessionId: string; userId: string }
   run: BrowserRunArgs
+  now: () => number
 }): Promise<Claimed> => {
   const { userId, sessionId } = target
+  const reachBy = run.reachWithinMs === undefined ? undefined : now() + run.reachWithinMs
+  const routeWaitMs = (): number =>
+    reachBy === undefined ? BROWSER_RECONNECT_WAIT_MS : Math.max(reachBy - now(), 0)
+  const openWaitMs = (): number =>
+    reachBy === undefined
+      ? BROWSER_OPEN_WAIT_MS
+      : Math.max(reachBy - now(), BROWSER_MIN_OPEN_WAIT_MS)
+
   for (let attempt = 0; attempt < BROWSER_ROUTE_ATTEMPTS; attempt += 1) {
     let route: MacRoute
     try {
       route = await macLink.route({
         userId,
         sessionId,
-        wait: { waitMs: BROWSER_RECONNECT_WAIT_MS, signal: run.signal },
+        wait: { waitMs: routeWaitMs(), signal: run.signal },
         mayMove: startsFresh(run.input),
       })
     } catch {
       return refusal(BROWSER_UNROUTED_MESSAGE)
     }
-    if (run.signal.aborted) return refusal(BROWSER_INTERRUPTED_MESSAGE)
+    if (run.signal.aborted) return interrupted()
     if (route.kind === EMacRoute.Offline) return refusal(BROWSER_OFFLINE_MESSAGE)
     if (route.kind === EMacRoute.Elsewhere) return refusal(BROWSER_ELSEWHERE_MESSAGE)
     const { deviceId, moved, seen } = route
@@ -166,14 +182,14 @@ const claimChannel = async ({
         userId,
         deviceId,
         server: { name: BROWSER_SERVER_NAME, transport: { kind: 'browser', sessionId } },
-        waitMs: BROWSER_OPEN_WAIT_MS,
+        waitMs: openWaitMs(),
       })
     } catch (error) {
-      return refusal(openFailed(error))
+      return run.signal.aborted ? interrupted() : refusal(openFailed(error))
     }
     if (run.signal.aborted) {
       channel.close()
-      return refusal(BROWSER_INTERRUPTED_MESSAGE)
+      return interrupted()
     }
 
     try {
@@ -190,22 +206,25 @@ const claimChannel = async ({
 export const macBrowserControlOf = (args: {
   macLink: MacLink
   timeoutMs?: number | undefined
+  now?: (() => number) | undefined
 }): BrowserControl => {
   const timeoutMs = args.timeoutMs ?? BROWSER_ACTION_TIMEOUT_MS
+  const now = args.now ?? (() => Date.now())
 
   const actorOf = (target: { sessionId: string; userId: string }): BrowserActor => ({
     async run(run) {
       if (run.signal.aborted) return failure(BROWSER_INTERRUPTED_MESSAGE)
 
-      const claimed = await claimChannel({ macLink: args.macLink, target, run })
+      const claimed = await claimChannel({ macLink: args.macLink, target, run, now })
       if ('refused' in claimed) return claimed.refused
 
+      const { place, ...input } = run.input
       const result = await exchange({
         channel: claimed.channel,
         request: {
           sessionId: target.sessionId,
           callId: run.callId,
-          input: run.input,
+          input,
           ...(run.files === undefined ? {} : { files: run.files }),
           ...(run.signIns === undefined ? {} : { signIns: run.signIns }),
         },

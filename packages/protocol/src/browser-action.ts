@@ -1,10 +1,18 @@
 import { z } from 'zod'
 
-import { EBrowserAction, EMouseButton, coordinate, delta, ref, tabId } from './browser-action-kinds'
+import {
+  EBrowserAction,
+  EBrowserPlace,
+  EMouseButton,
+  coordinate,
+  delta,
+  ref,
+  tabId,
+} from './browser-action-kinds'
 import { refineBrowserInput, refineBrowserStep } from './browser-action-rules'
 import { SIGN_IN_MAX_SITES, signInFileSchema, signInSiteSchema } from './browser-sign-ins'
 
-export { EBrowserAction, EMouseButton } from './browser-action-kinds'
+export { EBrowserAction, EBrowserPlace, EMouseButton } from './browser-action-kinds'
 
 const url = z.url({ protocol: /^https?$/ }).optional()
 
@@ -68,6 +76,7 @@ export const browserInputSchema = z
   .strictObject({
     action: z.enum(EBrowserAction),
     ...sharedFields,
+    place: z.enum(EBrowserPlace).optional(),
     paths: z.array(z.string().min(1)).min(1).max(10).optional(),
     steps: z.array(browserStepSchema).min(1).max(20).optional(),
     sites: z.array(signInSiteSchema).min(1).max(SIGN_IN_MAX_SITES).optional(),

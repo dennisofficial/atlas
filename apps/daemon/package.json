@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing.ts",
+    "./testing/browser": "./src/testing/browser.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

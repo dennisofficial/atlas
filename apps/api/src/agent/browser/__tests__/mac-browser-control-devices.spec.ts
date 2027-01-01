@@ -82,7 +82,7 @@ describe('choosing the Mac for a browser call', () => {
   it('runs nothing when the tabs are on a Mac that is away', async () => {
     const { result, opened, pinned } = await ran({ route: { kind: EMacRoute.Elsewhere } })
 
-    expect(result).toEqual({ ok: false, message: BROWSER_ELSEWHERE_MESSAGE })
+    expect(result).toEqual({ ok: false, message: BROWSER_ELSEWHERE_MESSAGE, unreached: true })
     expect(opened).toHaveLength(0)
     expect(pinned).toHaveLength(0)
     expect(browserFaultOf(BROWSER_ELSEWHERE_MESSAGE)).toBe(EBrowserFault.Offline)

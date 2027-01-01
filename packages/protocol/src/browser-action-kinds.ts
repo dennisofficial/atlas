@@ -31,6 +31,11 @@ export enum EBrowserAction {
   ApplySignIns = 'applySignIns',
 }
 
+export enum EBrowserPlace {
+  Mac = 'mac',
+  Sandbox = 'sandbox',
+}
+
 export enum EMouseButton {
   Left = 'left',
   Right = 'right',

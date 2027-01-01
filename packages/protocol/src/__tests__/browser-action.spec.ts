@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import {
   EBrowserAction,
+  EBrowserPlace,
   browserActivitySchema,
   browserInputSchema,
   browserRequestSchema,
@@ -100,6 +101,19 @@ describe('opening a tab', () => {
     expect(
       browserInputSchema.safeParse({ action: 'open', url: 'https://example.org/', tabId }).success,
     ).toBe(false)
+  })
+
+  test('may say which browser to use, which no other action or step may', () => {
+    const url = 'https://example.org/'
+    for (const place of [EBrowserPlace.Mac, EBrowserPlace.Sandbox])
+      expect(browserInputSchema.parse({ action: 'open', url, place }).place).toBe(place)
+    for (const input of [
+      { action: 'open', url, place: 'cloud' },
+      { action: 'navigate', tabId, url, place: 'sandbox' },
+      { action: 'tabs', place: 'mac' },
+      { action: 'batch', tabId, steps: [{ action: 'snapshot', place: 'mac' }] },
+    ])
+      expect(browserInputSchema.safeParse(input).success).toBe(false)
   })
 
   test('takes no field of another action', () => {
