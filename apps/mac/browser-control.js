@@ -1,9 +1,16 @@
-import { createAnsweredCalls, outboundOf, resultOf } from './browser-control-calls.js'
-import { SIGN_IN_ACTIONS, inputProblemOf } from './browser-control-input.js'
+import {
+  SIGN_IN_ACTIONS,
+  createAnsweredCalls,
+  inputProblemOf,
+  outboundOf,
+  resultOf,
+  tabsMessageOf,
+  withPopupNote,
+} from '@dltech/atlas-browser-engine'
+
 import { createOpenCall } from './browser-control-open.js'
 import { createRuns } from './browser-control-run.js'
 import { createPerform } from './browser-control-perform.js'
-import { tabsMessageOf, withPopupNote } from './browser-control-report.js'
 import { createTargetOf } from './browser-control-target.js'
 import { sessionIdOfPane } from './pane-command.js'
 import { pageScaleOf } from './pane-emulation.js'

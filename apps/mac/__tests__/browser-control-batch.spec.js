@@ -1,7 +1,7 @@
+import { createBatchRun } from '@dltech/atlas-browser-engine'
 import { describe, expect, test } from 'bun:test'
 
 import { runBrowserAction } from '../browser-action.js'
-import { createBatchRun } from '../browser-control-batch.js'
 import { TAB_ONE, TAB_TWO, call, click, harness } from './browser-fixture.js'
 
 const batch = ({ steps, tabId = 'tab-1' } = {}) => ({

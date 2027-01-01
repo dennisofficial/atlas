@@ -1,4 +1,4 @@
-import { pageUrlOf } from './browser-control-input.js'
+import { pageUrlOf } from './browser-page-url.js'
 
 const NO_PAGE_URL = new Set(['close', 'console', 'network', 'dialog'])
 
