@@ -1,8 +1,6 @@
-import { EDataSource, EMergePolicy, EPublisher, ESessionStatus } from '@dltech/atlas-core'
-import type { FactoryView, Routine, RoutineRunRow } from '@dltech/atlas-protocol'
+import { EDataSource, EMergePolicy, ESessionStatus } from '@dltech/atlas-core'
+import type { FactoryView, RoutineRunRow } from '@dltech/atlas-protocol'
 import type { ReactNode } from 'react'
-
-import { RoutineDetail } from '@/features/routines/routine-detail'
 
 import { FactoryJobRoute } from './factory-job-route'
 import { FactoryOverviewRoute } from './factory-overview-route'
@@ -19,7 +17,6 @@ import {
   dependenciesJob,
   FAILED_JOBS,
   NEW_JOBS,
-  storyAgo,
   storyDayAt,
   WAITING_JOBS,
 } from './factory-story-jobs'
@@ -261,32 +258,3 @@ const older = () =>
   )
 
 export const OlderApi = project(() => ({ 'factory.list': older, 'factory.read': older }))
-
-const auditRoutine = (): Routine => ({
-  ...dependenciesJob.routine,
-  routineId: 'rt-audit',
-  name: 'Dependency audit',
-  jobKind: null,
-  publisher: EPublisher.AtlasBot,
-  prompt: 'Find unused and duplicate packages. Open one small pull request.',
-  lastSessionId: 's-run',
-  lastRunAt: storyAgo(2 * 60 * 60 * 1000),
-  createdAt: storyAgo(30 * 24 * 60 * 60 * 1000),
-})
-
-export const RoutinePage = story({
-  parameters: at({
-    pathname: '/routines/rt-audit',
-    segments: ['routines', ['routineId', 'rt-audit']],
-  }),
-  replies: () => ({
-    'routines.list': () => ({ routines: [auditRoutine()] }),
-    'routines.runs': () => ({ runs: runsOf() }),
-    'projects.list': () => [{ id: 'harbor', name: 'Harbor Hosting', repoUrls: [] }],
-    'backlog.list': backlogOf(STORY_BACKLOG.slice(0, 2)),
-    'sessions.list': () => ({
-      sessions: [{ sessionId: 's-run', title: 'Audit', status: { state: ESessionStatus.Idle } }],
-    }),
-  }),
-  page: () => <RoutineDetail routine={auditRoutine()} />,
-})
