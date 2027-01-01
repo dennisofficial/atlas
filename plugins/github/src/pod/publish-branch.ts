@@ -5,7 +5,7 @@ import { publishPlanOf } from '../core'
 import { runGit } from './gh'
 import { adoptPublished, branchStateOf, workflowFilesIn } from './publish-local'
 import { movedReason, refusal, workflowReason, type PublishRefusal } from './publish-refusal'
-import { publishToRemote } from './publish-remote'
+import { publishToRemote, removeLeftoverRefs } from './publish-remote'
 import { publishShellOf } from './publish-shell'
 
 export type Published = {
@@ -99,6 +99,7 @@ export const publishBranch = async (args: PublishArgs): Promise<Published | Publ
 
   const state = await branchStateOf({ shell, branch })
   if (!state.ok) return state
+  await removeLeftoverRefs(shell)
   const plan = publishPlanOf({ local: state.local, remoteOnly: state.remoteOnly })
   if (plan.moved) return refusal(movedReason({ repo, branch }))
 

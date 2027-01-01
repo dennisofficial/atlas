@@ -203,6 +203,43 @@ describe('publish_branch', () => {
     })
   })
 
+  describe('a temporary ref an earlier publish left behind', () => {
+    const leftBehind = async (sha: string) => {
+      await rig.git('push', '--quiet', 'origin', `${sha}:refs/atlas-bot/${sha}`)
+      expect(await rig.temporaryRefs()).toContain(`refs/atlas-bot/${sha}`)
+    }
+
+    it('is removed by the next publish', async () => {
+      const { head } = await oneCommitBranch()
+      await leftBehind(head)
+      await addB()
+
+      await rig.published()
+
+      expect(await rig.temporaryRefs()).toBe('')
+    })
+
+    it('is removed even when there is nothing to publish', async () => {
+      const { head } = await oneCommitBranch()
+      await rig.published()
+      await leftBehind(head)
+
+      expect(await rig.published()).toContain('Nothing to publish')
+      expect(await rig.temporaryRefs()).toBe('')
+    })
+
+    it('stays when this checkout does not have its commit', async () => {
+      await oneCommitBranch()
+      const theirs = await moveRemote('main')
+      await rig.remote('update-ref', `refs/atlas-bot/${theirs}`, theirs)
+      await rig.remote('update-ref', 'refs/heads/main', `${theirs}^`)
+
+      await rig.published()
+
+      expect(await rig.temporaryRefs()).toContain(`refs/atlas-bot/${theirs}`)
+    })
+  })
+
   describe('a retried call', () => {
     it('reuses the published commits when the local branch never moved', async () => {
       const { branch } = await oneCommitBranch()

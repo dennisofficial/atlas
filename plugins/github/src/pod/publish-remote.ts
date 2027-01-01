@@ -13,11 +13,26 @@ type Commits = {
 export type PublishedHead = { ok: true; head: string }
 
 const TEMPORARY_REFS = 'refs/atlas-bot'
+const LEFTOVER_LINE = /^[0-9a-f]{40,64}\s+(refs\/atlas-bot\/([0-9a-f]{40,64}))$/
 const COMMIT_ANSWER = /^([0-9a-f]{40,64}) (true|false)$/m
 const COMMIT_ANSWER_QUERY = '.sha + " " + (.verification.verified|tostring)'
 
 const encodedBranch = (branch: string): string =>
   branch.split('/').map(encodeURIComponent).join('/')
+
+export const removeLeftoverRefs = async (shell: PublishShell): Promise<void> => {
+  const listed = await shell.git(['ls-remote', 'origin', `${TEMPORARY_REFS}/*`])
+  if (!listed.ok) return
+  const mine: string[] = []
+  for (const line of listed.text.split('\n')) {
+    const [, ref, sha] = LEFTOVER_LINE.exec(line) ?? []
+    if (ref === undefined || sha === undefined) continue
+    const held = await shell.git(['cat-file', '-e', `${sha}^{commit}`])
+    if (held.ok) mine.push(ref)
+  }
+  if (mine.length === 0) return
+  await shell.git(['push', '--quiet', 'origin', ...mine.map((ref) => `:${ref}`)])
+}
 
 const createCommits = async (args: Target & Commits): Promise<PublishedHead | PublishRefusal> => {
   const { shell, repo, branch } = args

@@ -96,15 +96,20 @@ publishes as the Atlas bot. `directory` names another checkout; without it, the 
 project directory.
 
 The tool does these steps:
-1. It reads the repository from `remote.origin.url` and asks `ctx.bot` for a token for it.
-2. It uploads the local commits to a temporary `refs/atlas-bot/<sha>` ref. The ref is not a
+1. It reads the repository from `remote.origin.url` and asks `ctx.bot` for a token for it. The
+   server proves push access again for every publish.
+2. It fetches `origin`. A shallow clone is completed first, so no commit loses its parents. It also
+   deletes a `refs/atlas-bot/<sha>` ref that an earlier publish left behind, when this checkout has
+   that commit.
+3. It uploads the local commits to a temporary `refs/atlas-bot/<sha>` ref. The ref is not a
    branch, so it starts no branch workflow. The tool deletes it before it returns.
-3. It creates each commit again with `POST /repos/{repo}/git/commits`, with the same tree, message
+4. It creates each commit again with `POST /repos/{repo}/git/commits`, with the same tree, message
    and parents and no author or committer. GitHub then signs it as the App's bot.
-4. It moves the branch forward only, and points the local branch at the new commits. The index and
+5. It moves the branch forward only, and points the local branch at the new commits. The index and
    the working tree stay as they are.
 
 It publishes nothing and gives a reason when:
+- the checkout is a shallow clone and `origin` does not send the missing history;
 - the branch on `origin` has commits that `HEAD` does not have;
 - the commits change `.github/workflows/` and the App lacks the `workflows: write` permission;
 - GitHub does not mark a new commit as Verified;
