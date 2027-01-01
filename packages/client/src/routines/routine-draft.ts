@@ -24,6 +24,8 @@ export interface RoutineDraft {
   model: RoutineModelChoice
   publisher: EPublisher
   storedPublisher: EPublisher
+  enabled: boolean
+  storedEnabled: boolean
 }
 
 export type DraftSchedule = { ok: true; cron: string } | { ok: false; reason: string }
@@ -38,6 +40,7 @@ export type RoutineSaveBody = {
   effort: string | null
   fast: boolean | null
   publisher?: EPublisher
+  enabled?: boolean
 }
 
 export type RoutineSave = { ok: true; body: RoutineSaveBody } | { ok: false; reason: string }
@@ -49,6 +52,13 @@ const publisherFieldsOf = (
 ): Pick<RoutineDraft, 'publisher' | 'storedPublisher'> => {
   const publisher = routine?.publisher ?? EPublisher.Operator
   return { publisher, storedPublisher: publisher }
+}
+
+const enabledFieldsOf = (
+  routine: Routine | undefined,
+): Pick<RoutineDraft, 'enabled' | 'storedEnabled'> => {
+  const enabled = routine?.enabled ?? true
+  return { enabled, storedEnabled: enabled }
 }
 
 export const draftOf = (
@@ -66,6 +76,7 @@ export const draftOf = (
         once: false,
         model: UNSET_ROUTINE_MODEL,
         ...publisherFieldsOf(routine),
+        ...enabledFieldsOf(routine),
       }
     : {
         projectId: routine.projectId,
@@ -80,6 +91,7 @@ export const draftOf = (
             ? UNSET_ROUTINE_MODEL
             : { id: routine.model, effort: routine.effort ?? '', fast: routine.fast === true },
         ...publisherFieldsOf(routine),
+        ...enabledFieldsOf(routine),
       }
 
 export const scheduleOfDraft = (draft: RoutineDraft): DraftSchedule => {
@@ -96,6 +108,12 @@ export const modelPatchOf = (
   choice.id === ''
     ? { model: null, effort: null, fast: null }
     : { model: choice.id, effort: choice.effort === '' ? null : choice.effort, fast: choice.fast }
+
+export const sameModelChoice = (left: RoutineModelChoice, right: RoutineModelChoice): boolean => {
+  const one = modelPatchOf(left)
+  const other = modelPatchOf(right)
+  return one.model === other.model && one.effort === other.effort && one.fast === other.fast
+}
 
 export const routineSaveOf = (draft: RoutineDraft): RoutineSave => {
   if (draft.name.trim() === '') return { ok: false, reason: 'Give the routine a name' }
@@ -119,6 +137,7 @@ export const routineSaveOf = (draft: RoutineDraft): RoutineSave => {
       once: draft.once,
       ...modelPatchOf(draft.model),
       ...(draft.publisher === draft.storedPublisher ? {} : { publisher: draft.publisher }),
+      ...(draft.enabled === draft.storedEnabled ? {} : { enabled: draft.enabled }),
     },
   }
 }

@@ -28,8 +28,8 @@ import { EQueryState } from '@/lib/use-cloud-query'
 import { useFactoryList } from './data/factory-api'
 import { useFactorySince } from './data/factory-since'
 import { factoryHref, factoryProjectHref } from './factory-href'
-import { FactoryStaleNotice } from './factory-stale-notice'
-import { isOlderApi } from './factory-states'
+import { StaleNotice } from '@/features/routines/parts/stale-notice'
+import { isOlderApi } from '@/features/routines/parts/page-states'
 
 const ROW_CLASS =
   'flex min-h-8 w-full items-center gap-3 rounded-md px-2 text-start outline-hidden hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring max-md:min-h-11'
@@ -154,7 +154,7 @@ export function FactorySidebarList({ activeProjectId }: { activeProjectId: strin
   const sessions = useSessions()
   return (
     <div className="flex flex-col gap-3 p-2 text-sm">
-      <FactoryStaleNotice
+      <StaleNotice
         queries={[query]}
         words="Projects could not be refreshed."
         className="px-2 text-xs"

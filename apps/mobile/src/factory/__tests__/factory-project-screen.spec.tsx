@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, mock } from 'bun:test'
 import { act, createElement, type ReactNode } from 'react'
 
 import { itemOf } from '../../backlog/__tests__/backlog-fixtures'
+import { mockSettingsParts } from '../../settings/__tests__/settings-parts-mock'
 import {
   expoRouterMock,
   lucideNativeMock,
@@ -62,11 +63,7 @@ mock.module('../../settings/settings-provider', () => ({
 }))
 mock.module('../../settings/choice-row', () => ({ ChoiceRow: nothing }))
 mock.module('../../settings/field-row', () => ({ FieldRow: nothing }))
-mock.module('../../settings/settings-parts', () => ({
-  ActionRow: nothing,
-  NavRow: nothing,
-  EActionTone: { Destructive: 'destructive' },
-}))
+const restoreSettingsParts = await mockSettingsParts({ ActionRow: nothing, NavRow: nothing })
 mock.module('../setup/factory-custom-job', () => ({ FactoryCustomJob: nothing }))
 mock.module('../setup/factory-job-schedule-rows', () => ({ JobScheduleRows: nothing }))
 mock.module('../use-factory-client', () => ({ useFactoryClient: () => null }))
@@ -76,16 +73,16 @@ mock.module('../../layout/tab-scroll', () => ({
 mock.module('../../layout/use-content-width', () => ({ useContentWidth: () => 390 }))
 mock.module('../../navigation/header-options', () => ({ pushedHeaderOptionsOf: () => ({}) }))
 const realJobsSection = { ...(await import('../factory-jobs-section')) }
-const realStatusCard = { ...(await import('../factory-status-card')) }
+const realStatusCard = { ...(await import('../../routine-parts/status-card')) }
 mock.module('../factory-jobs-section', () => ({ FactoryJobsSection: nothing }))
-mock.module('../factory-status-card', () => ({
-  FactoryStatusCard: ({ status }: { status: { title: string } }) =>
+mock.module('../../routine-parts/status-card', () => ({
+  StatusCard: ({ status }: { status: { title: string } }) =>
     createElement('span', null, status.title),
 }))
 mock.module('../project/factory-backlog', () => ({ FactoryBacklog: nothing }))
 mock.module('../project/factory-header-actions', () => ({ FactoryHeaderActions: nothing }))
+const realRunNow = { ...(await import('../use-factory-run-now')) }
 mock.module('../use-factory-run-now', () => ({
-  handleOpenFactorySession: nothing,
   useFactoryRunNow: () => ({ starting: false, runNow: nothing }),
 }))
 mock.module('../use-factory-view', () => ({
@@ -123,7 +120,9 @@ beforeAll(() => {
 })
 afterAll(async () => {
   mock.module('../factory-jobs-section', () => realJobsSection)
-  mock.module('../factory-status-card', () => realStatusCard)
+  mock.module('../use-factory-run-now', () => realRunNow)
+  mock.module('../../routine-parts/status-card', () => realStatusCard)
+  restoreSettingsParts()
   await GlobalRegistrator.unregister()
 })
 

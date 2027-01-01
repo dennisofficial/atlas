@@ -18,15 +18,16 @@ import { StyleSheet, View } from 'react-native'
 import { useAuth } from '../../auth/auth-provider'
 import { BacklogEmptyState } from '../../backlog/backlog-empty-state'
 import { TabScroll } from '../../layout/tab-scroll'
+import { DecisionsSection } from '../../routine-parts/decisions-section'
+import { StaleNotice } from '../../routine-parts/stale-notice'
+import { useVisit } from '../../routine-parts/use-visit'
 import { useRoutineRunWatch } from '../../routines/use-routine-run-watch'
 import { DEVICE_TIME_ZONE } from '../factory-device-zone'
 import { EFactoryPage } from '../factory-page-state'
-import { FactoryPageStatus, StaleNotice } from '../factory-page-status'
-import { FactoryDecisions } from '../factory-decisions'
+import { FactoryPageStatus } from '../factory-page-status'
 import { factoryProjectRouteOf } from '../factory-routes'
 import { useFactoryClient } from '../use-factory-client'
 import { useFactoryResource } from '../use-factory-resource'
-import { useFactoryVisit } from '../use-factory-visit'
 import { factoryProjectRowsOf } from './factory-list-rows'
 import { FactoryProjectRows } from './factory-project-rows'
 
@@ -62,7 +63,7 @@ const Intro = () => {
 export const FactoryListScreen = () => {
   const theme = useTheme()
   const client = useFactoryClient()
-  const visit = useFactoryVisit('all')
+  const visit = useVisit('all')
   const load = useMemo(() => {
     if (client === null || visit === null) return null
     return async (): Promise<TLoad> => {
@@ -97,7 +98,7 @@ export const FactoryListScreen = () => {
     return (
       <>
         {untouched ? <Intro /> : null}
-        <FactoryDecisions
+        <DecisionsSection
           items={data.decisions}
           total={data.decisionsTotal}
           partial={factoryOldestDecisionsWordsOf({

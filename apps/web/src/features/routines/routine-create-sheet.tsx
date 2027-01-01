@@ -4,8 +4,8 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { z } from 'zod'
 
-import { draftOf, routineSaveOf, type RoutineDraft } from '@dltech/atlas-client/routines'
-import type { Routine } from '@dltech/atlas-protocol'
+import { routineEditOf, routineSaveOf, type RoutineField } from '@dltech/atlas-client/routines'
+import { isRoutineFinished, type Routine } from '@dltech/atlas-protocol'
 import { Button } from '@dltech/atlas-ui/components/button'
 import { Field, FieldDescription, FieldLabel } from '@dltech/atlas-ui/components/field'
 import { Input } from '@dltech/atlas-ui/components/input'
@@ -19,6 +19,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@dltech/atlas-ui/components/sheet'
+import { Switch } from '@dltech/atlas-ui/components/switch'
 
 import {
   ROUTINE_TIMEZONE_KEY,
@@ -34,8 +35,10 @@ import { PROJECTS_KEY } from '@/lib/cloud-keys'
 import { EQueryState, useCloudQuery } from '@/lib/use-cloud-query'
 
 import { useCreateRoutine, useRemoveRoutine, useUpdateRoutine } from './data/routines-api'
+import { ConflictNote } from './parts/conflict-note'
 import { RoutinePublisherField } from './routine-publisher-field'
 import { RoutineScheduleField } from './routine-schedule-field'
+import { useRoutineDraft } from './use-routine-draft'
 
 const LABEL = 'flex flex-col gap-1.5 text-sm font-medium'
 const CONTROL =
@@ -58,36 +61,44 @@ function RoutineForm({
   const update = useUpdateRoutine()
   const remove = useRemoveRoutine()
   const storedTimezone = settings.read({ key: ROUTINE_TIMEZONE_KEY, schema: z.string() })
-  const [draft, setDraft] = useState(() =>
-    draftOf(routine, {
-      projectId: defaultProjectId,
-      defaultTimezone: routineTimezoneOf(storedTimezone),
-    }),
-  )
+  const { draft, conflicts, patch } = useRoutineDraft({
+    routine,
+    projectId: defaultProjectId,
+    defaultTimezone: routineTimezoneOf(storedTimezone),
+  })
   const [failure, setFailure] = useState<string | null>(null)
   const saving = create.isPending || update.isPending || remove.isPending
 
   const projectOptions = projects.state === EQueryState.Ready ? projects.data : []
   const projectId = draft.projectId === '' ? (projectOptions[0]?.id ?? '') : draft.projectId
-  const patch = (next: Partial<RoutineDraft>) => setDraft((current) => ({ ...current, ...next }))
+  const noteOf = (...fields: RoutineField[]) =>
+    !saving && fields.some((field) => conflicts.has(field)) ? <ConflictNote /> : null
 
-  const submit = async () => {
-    setFailure(null)
+  const createRoutine = async () => {
     const save = routineSaveOf(draft)
     if (!save.ok) {
       setFailure(save.reason)
       return
     }
-    const body = save.body
+    const created = await create.mutateAsync({ ...save.body, projectId })
+    onDone()
+    router.push(`/routines/${encodeURIComponent(created.routineId)}`)
+  }
+
+  const saveEdit = async (current: Routine) => {
+    const edit = routineEditOf({ routine: current, draft })
+    if (!edit.ok) {
+      setFailure(edit.reason)
+      return
+    }
+    if (edit.update !== null) await update.mutateAsync(edit.update)
+    onDone()
+  }
+
+  const submit = async () => {
+    setFailure(null)
     try {
-      if (routine === undefined) {
-        const created = await create.mutateAsync({ ...body, projectId })
-        onDone()
-        router.push(`/routines/${encodeURIComponent(created.routineId)}`)
-        return
-      }
-      await update.mutateAsync({ ...body, routineId: routine.routineId })
-      onDone()
+      await (routine === undefined ? createRoutine() : saveEdit(routine))
     } catch (error) {
       setFailure(messageOf(error))
     }
@@ -122,6 +133,7 @@ function RoutineForm({
             required
             maxLength={120}
           />
+          {noteOf('name')}
         </Field>
 
         <Field>
@@ -142,6 +154,23 @@ function RoutineForm({
         </Field>
 
         <h2 className="text-xs font-medium text-muted-foreground">Schedule</h2>
+        {routine === undefined || isRoutineFinished(routine) ? null : (
+          <Field orientation="horizontal">
+            <Switch
+              id="routine-enabled"
+              aria-label="Run on schedule"
+              checked={draft.enabled}
+              onCheckedChange={(enabled) => patch({ enabled })}
+            />
+            <div className="flex flex-col gap-0.5">
+              <FieldLabel htmlFor="routine-enabled">Run on schedule</FieldLabel>
+              <FieldDescription>
+                Off pauses the routine. The prompt, KPIs and backlog are kept.
+              </FieldDescription>
+              {noteOf('enabled')}
+            </div>
+          </Field>
+        )}
         <RoutineScheduleField
           when={draft.when}
           timezone={draft.timezone}
@@ -150,6 +179,7 @@ function RoutineForm({
           onTimezoneChange={(timezone) => patch({ timezone })}
           onOnceChange={(once) => patch({ once })}
         />
+        {noteOf('when', 'timezone', 'once')}
 
         <Field>
           <FieldLabel>Model</FieldLabel>
@@ -161,12 +191,14 @@ function RoutineForm({
           <FieldDescription>
             Account default follows your model setting at the moment each run starts.
           </FieldDescription>
+          {noteOf('model')}
         </Field>
 
         <RoutinePublisherField
           value={draft.publisher}
           onChange={(publisher) => patch({ publisher })}
         />
+        {noteOf('publisher')}
 
         <label className={LABEL} htmlFor="routine-prompt">
           Prompt
@@ -180,6 +212,7 @@ function RoutineForm({
             className={CONTROL}
           />
         </label>
+        {noteOf('prompt')}
         <Field>
           <FieldDescription>
             The prompt is sent as the session&rsquo;s first message, unchanged. You and the agent

@@ -14,7 +14,7 @@ import { Field, FieldLabel } from '@dltech/atlas-ui/components/field'
 import { Switch } from '@dltech/atlas-ui/components/switch'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
-import { FactoryConflictNote } from './factory-conflict-note'
+import { ConflictNote } from '@/features/routines/parts/conflict-note'
 import { FactoryScheduleFields } from './factory-schedule-fields'
 
 export type FactoryJobPatch = Partial<Pick<FactorySetupJob, 'enabled' | 'cron'>>
@@ -88,7 +88,7 @@ export function FactorySetupJobRow({
       {missing === null ? null : <span className={noteClass}>Needs {missing}</span>}
       {conflict ? (
         <div className="w-full max-sm:-mt-2 max-sm:ps-11 max-sm:pb-2">
-          <FactoryConflictNote />
+          <ConflictNote />
         </div>
       ) : null}
     </li>

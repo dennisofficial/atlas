@@ -2,8 +2,6 @@ import { ChevronRight } from 'lucide-react'
 import Link from 'next/link'
 
 import {
-  EFactoryRunState,
-  FACTORY_RUN_WORD,
   factoryJobNoteOf,
   headlineKpiOf,
   isFailedFactoryJob,
@@ -11,10 +9,11 @@ import {
   isWaitingFactoryJob,
   listedFactoryJobsOf,
 } from '@dltech/atlas-client/factory'
+import { ERoutineRunState, ROUTINE_RUN_WORD } from '@dltech/atlas-client/routines'
 import type { FactoryJob } from '@dltech/atlas-protocol'
 
 import { factoryJobHref } from './factory-href'
-import { FactoryKpiReading } from './factory-kpi-reading'
+import { KpiReading } from '@/features/routines/parts/kpi-reading'
 
 const stateWordOf = (job: FactoryJob): string | null => {
   if (isRunningFactoryJob(job)) return 'Running'
@@ -64,11 +63,11 @@ export function FactoryJobs({
                     </span>
                     {waiting ? (
                       <span className="shrink-0 text-[13px] text-warning">
-                        {FACTORY_RUN_WORD[EFactoryRunState.Waiting]}
+                        {ROUTINE_RUN_WORD[ERoutineRunState.Waiting]}
                       </span>
                     ) : null}
                   </span>
-                  <FactoryKpiReading kpi={headlineKpiOf(job)} />
+                  <KpiReading kpi={headlineKpiOf(job)} />
                   <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                 </Link>
               </li>

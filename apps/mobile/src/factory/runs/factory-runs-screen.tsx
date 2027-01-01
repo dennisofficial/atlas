@@ -3,10 +3,12 @@ import { Stack } from 'expo-router'
 import { TabScroll } from '../../layout/tab-scroll'
 import { useContentWidth } from '../../layout/use-content-width'
 import { pushedHeaderOptionsOf } from '../../navigation/header-options'
+import { RunList } from '../../routine-parts/run-list'
+import { StaleNotice } from '../../routine-parts/stale-notice'
+import { DEVICE_TIME_ZONE } from '../factory-device-zone'
 import { EFactoryPage } from '../factory-page-state'
-import { FactoryPageStatus, StaleNotice } from '../factory-page-status'
+import { FactoryPageStatus } from '../factory-page-status'
 import { useFactoryView } from '../use-factory-view'
-import { FactoryRunList } from './factory-run-list'
 import { useFactoryRuns } from './use-factory-runs'
 
 const RUNS_PER_JOB = 20
@@ -34,7 +36,13 @@ export const FactoryRunsScreen = ({ projectId }: { projectId: string }) => {
       <Stack.Screen options={pushedHeaderOptionsOf({ title: 'Runs', barWidth })} />
       <StaleNotice stale={factory.stale} onRetry={factory.reload} />
       {page === EFactoryPage.Ready && view !== null ? (
-        <FactoryRunList runs={runs} failed={failed} showsJob onRetry={reload} />
+        <RunList
+          runs={runs}
+          failed={failed}
+          timeZone={DEVICE_TIME_ZONE}
+          showsJob
+          onRetry={reload}
+        />
       ) : (
         <FactoryPageStatus page={page} onRetry={factory.reload} />
       )}

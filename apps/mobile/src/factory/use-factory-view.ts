@@ -1,4 +1,5 @@
-import { liveSessionStatesOf, withLiveRunStates } from '@dltech/atlas-client/factory'
+import { withLiveRunStates } from '@dltech/atlas-client/factory'
+import { liveSessionStatesOf } from '@dltech/atlas-client/routines'
 import type { FactoryView, SessionSummary } from '@dltech/atlas-protocol'
 import { useMemo } from 'react'
 
@@ -6,14 +7,14 @@ import { useAuth } from '../auth/auth-provider'
 import { useRoutineRunWatch } from '../routines/use-routine-run-watch'
 import { useFactoryClient } from './use-factory-client'
 import { useFactoryResource } from './use-factory-resource'
-import { useFactoryVisit } from './use-factory-visit'
+import { useVisit } from '../routine-parts/use-visit'
 
 const NO_SESSIONS: readonly SessionSummary[] = []
 
 export const useFactoryView = (projectId: string) => {
   const client = useFactoryClient()
   const { api } = useAuth()
-  const visit = useFactoryVisit(projectId)
+  const visit = useVisit(projectId)
   const load = useMemo(() => {
     if (client === null || visit === null) return null
     return () => client.read({ projectId, since: visit.since })

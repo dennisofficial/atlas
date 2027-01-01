@@ -49,7 +49,7 @@ mock.module('../use-factory-client', () => ({ useFactoryClient: () => client }))
 mock.module('../../backlog/use-backlog-live', () => ({ useBacklogLive: () => undefined }))
 mock.module('../../skills/use-reload-on-focus', () => ({ useReloadOnFocus: () => undefined }))
 mock.module('../../routines/use-routine-run-watch', () => ({ useRoutineRunWatch: () => null }))
-mock.module('../use-factory-visit', () => ({ useFactoryVisit: () => visit }))
+mock.module('../../routine-parts/use-visit', () => ({ useVisit: () => visit }))
 
 const { FactoryListScreen } = await import('../list/factory-list-screen')
 const { notifyRoutinesChanged } = await import('../../routines/routine-changes')

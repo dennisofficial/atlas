@@ -1,7 +1,7 @@
-import { useTheme, Spinner, Text, ETextRole, ETextTone } from '@dltech/atlas-ui-native'
+import { useTheme, Spinner } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { CircleAlert, CircleArrowUp } from 'lucide-react-native'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import { BacklogEmptyState } from '../backlog/backlog-empty-state'
 import { EFactoryPage } from './factory-page-state'
@@ -46,20 +46,6 @@ export const FactoryPageStatus = ({
     />
   )
 }
-
-export const StaleNotice = ({ stale, onRetry }: { stale: boolean; onRetry: () => void }) =>
-  stale ? (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Could not refresh. Try again"
-      onPress={onRetry}
-      hitSlop={space(3)}
-    >
-      <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
-        This page could not be refreshed. Tap to try again.
-      </Text>
-    </Pressable>
-  ) : null
 
 const styles = StyleSheet.create({
   loading: {

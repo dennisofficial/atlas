@@ -22,11 +22,12 @@ import { useReloadOnFocus } from '../skills/use-reload-on-focus'
 import { confirmDeleteRoutine } from './confirm-delete-routine'
 import { RoutineGroupSection } from './routine-group-section'
 import { RoutineRow } from './routine-row'
-import { editRoutineRouteOf, routineDetailRouteOf, sessionRouteOf } from './routine-routes'
+import { editRoutineRouteOf, routineDetailRouteOf } from './routine-routes'
 import { useCollapsedRoutineGroups } from './use-collapsed-routine-groups'
 import { usePullRefresh } from './use-pull-refresh'
 import { useRoutineRunWatch } from './use-routine-run-watch'
 import { useRoutinesResource } from './use-routines'
+import { useRunRoutine } from './use-run-routine'
 
 const alertFailure = ({ title, error }: { title: string; error: unknown }) =>
   Alert.alert(title, error instanceof Error ? error.message : undefined)
@@ -45,15 +46,7 @@ export const RoutinesScreen = () => {
 
   useReloadOnFocus(reload)
 
-  const handleRunNow = async (routine: Routine) => {
-    if (client === null) return
-    try {
-      const { sessionId } = await client.runNow({ routineId: routine.routineId })
-      router.push(sessionRouteOf({ sessionId }))
-    } catch (error) {
-      alertFailure({ title: `Could not run ${routine.name}`, error })
-    }
-  }
+  const runRoutine = useRunRoutine(client)
 
   const handleToggleEnabled = async (routine: Routine) => {
     if (client === null) return
@@ -102,7 +95,7 @@ export const RoutinesScreen = () => {
           now={now}
           onOpen={() => router.push(routineDetailRouteOf({ routineId: routine.routineId }))}
           onEdit={() => router.push(editRoutineRouteOf({ routineId: routine.routineId }))}
-          onRunNow={() => void handleRunNow(routine)}
+          onRunNow={() => void runRoutine(routine)}
           onToggleEnabled={() => void handleToggleEnabled(routine)}
           onDelete={() => handleDelete(routine)}
         />

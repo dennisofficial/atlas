@@ -10,6 +10,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { afterAll, beforeAll, describe, expect, it, mock } from 'bun:test'
 import { act, createElement, type ReactNode } from 'react'
 
+import { mockSettingsParts } from '../../settings/__tests__/settings-parts-mock'
 import {
   expoRouterMock,
   lucideNativeMock,
@@ -44,11 +45,10 @@ mock.module('../../settings/field-row', () => ({
     return null
   },
 }))
-mock.module('../../settings/settings-parts', () => ({
+const restoreSettingsParts = await mockSettingsParts({
   ActionRow: nothing,
   NavRow: ({ label }: { label: string }) => createElement('span', null, label),
-  EActionTone: { Destructive: 'destructive' },
-}))
+})
 mock.module('../setup/factory-custom-job', () => ({ FactoryCustomJob: nothing }))
 mock.module('../setup/factory-job-schedule-rows', () => ({
   JobScheduleRows: ({ onChange }: { onChange: (cron: string) => void }) => {
@@ -104,6 +104,7 @@ beforeAll(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 })
 afterAll(async () => {
+  restoreSettingsParts()
   await GlobalRegistrator.unregister()
 })
 

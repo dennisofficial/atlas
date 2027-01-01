@@ -10,20 +10,20 @@ import {
   factoryProjectAlertsOf,
   factoryProjectLineOf,
   factoryProjectStateOf,
-  factoryTimeWordsOf,
   hasFactoryRunOf,
   orderedFactoryProjectsOf,
   withLiveProjectRuns,
 } from '@dltech/atlas-client/factory'
+import { timeWordsOf } from '@dltech/atlas-client/routines'
 import type { BacklogItemSummary, FactoryListOutput, Routine } from '@dltech/atlas-protocol'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
 import { BacklogItemSheet } from '@/features/backlog/backlog-item-sheet'
 import { useSessions } from '@/features/shell/use-sessions'
 
-import { decisionKeyOf, FactoryDecisionList } from './factory-decision-list'
+import { decisionKeyOf, DecisionList } from '@/features/routines/parts/decision-list'
 import { factoryProjectHref } from './factory-href'
-import { FactoryPartialNote } from './factory-partial-note'
+import { PartialNote } from '@/features/routines/parts/partial-note'
 
 type Decision = FactoryListOutput['decisions'][number]
 
@@ -36,7 +36,7 @@ function Waiting({ decisions, total }: { decisions: readonly Decision[]; total: 
         <Icon aria-hidden className={cn('size-5', total > 0 ? 'text-warning' : 'text-success')} />
         {total > 0 ? `Waiting for you · ${total}` : 'No decisions waiting'}
       </h2>
-      <FactoryDecisionList
+      <DecisionList
         startsOpen={false}
         onOpenItem={setOpened}
         entries={decisions.map((item) => {
@@ -44,9 +44,7 @@ function Waiting({ decisions, total }: { decisions: readonly Decision[]; total: 
           return { item, eyebrow: label, label }
         })}
       />
-      <FactoryPartialNote
-        words={factoryOldestDecisionsWordsOf({ shown: decisions.length, total })}
-      />
+      <PartialNote words={factoryOldestDecisionsWordsOf({ shown: decisions.length, total })} />
       <BacklogItemSheet
         key={opened === null ? 'closed' : decisionKeyOf(opened)}
         projectId={opened?.projectId ?? ''}
@@ -123,7 +121,7 @@ export function FactoryOverview({
                         ) : (
                           <>
                             <span className="max-sm:sr-only">Next run · </span>
-                            {factoryTimeWordsOf({ iso: next, now, timeZone })}
+                            {timeWordsOf({ iso: next, now, timeZone })}
                           </>
                         )}
                       </span>

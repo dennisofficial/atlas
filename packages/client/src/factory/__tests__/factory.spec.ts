@@ -2,22 +2,15 @@ import { describe, expect, it } from 'bun:test'
 
 import { EKpiBetter, ESessionStatus } from '@dltech/atlas-core'
 
+import { EStatusKind } from '../../routines/routine-run-status'
 import {
   EFactoryProjectState,
-  EFactoryRunState,
-  EFactoryStatus,
   EJobFrequency,
-  FACTORY_VISIT_GAP_MS,
-  factoryDayTimeOf,
   factoryJobNoteOf,
   factoryProjectBadgesOf,
   factoryProjectLineOf,
   factoryProjectStateOf,
-  factoryRunStateOf,
   factoryStatusOf,
-  factoryTimeWordsOf,
-  factoryVisitFrom,
-  factoryVisitOf,
   jobCronOf,
   jobScheduleOf,
   jobScheduleShortOf,
@@ -53,25 +46,6 @@ const statusOf = (args: Partial<Parameters<typeof factoryStatusOf>[0]>) =>
   })
 
 describe('time words', () => {
-  it('names the day relative to now in the given zone', () => {
-    const words = (iso: string, zone = 'UTC') =>
-      factoryTimeWordsOf({ iso, now: NOW, timeZone: zone })
-
-    expect(words('2027-01-01T18:00:00.000Z')).toBe('Today at 18:00')
-    expect(words('2027-01-02T07:00:00.000Z')).toBe('Tomorrow at 07:00')
-    expect(words('2027-01-04T08:00:00.000Z')).toBe('Monday at 08:00')
-    expect(words('2026-12-31T08:00:00.000Z')).toBe('Yesterday at 08:00')
-    expect(words('2027-02-03T08:00:00.000Z')).toBe('3 Feb at 08:00')
-    expect(words('2027-01-02T03:00:00.000Z', 'America/New_York')).toBe('Today at 22:00')
-  })
-
-  it('writes a run as a day and a time', () => {
-    const line = (iso: string) => factoryDayTimeOf({ iso, now: NOW, timeZone })
-
-    expect(line(AT)).toBe('Today · 08:00')
-    expect(line('2026-12-28T08:00:00.000Z')).toBe('Monday · 08:00')
-  })
-
   it('names a timezone by its city', () => {
     expect(timezoneLabelOf('America/New_York')).toBe('New York time')
     expect(timezoneLabelOf('UTC')).toBe('UTC')
@@ -133,7 +107,7 @@ describe('what a project page says about its jobs', () => {
     })
 
     expect(status).toEqual({
-      kind: EFactoryStatus.Failed,
+      kind: EStatusKind.Failed,
       title: 'Dependencies failed at 08:00',
       description: 'The registry timed out.',
       routineId: 'rt-Dependencies',
@@ -146,14 +120,14 @@ describe('what a project page says about its jobs', () => {
       jobs: [jobOf({ lastRun: runOf({ state: ESessionStatus.Thinking }) })],
     })
 
-    expect(status?.kind).toBe(EFactoryStatus.Running)
+    expect(status?.kind).toBe(EStatusKind.Running)
     expect(status?.title).toBe('Test health is running')
   })
 
   it('names the first run of a factory that has none', () => {
     const status = statusOf({ jobs: [jobOf()] })
 
-    expect(status?.kind).toBe(EFactoryStatus.FirstRun)
+    expect(status?.kind).toBe(EStatusKind.FirstRun)
     expect(status?.description).toBe('First run: Tomorrow at 07:00.')
   })
 
@@ -162,11 +136,11 @@ describe('what a project page says about its jobs', () => {
     expect(
       statusOf({ jobs: [jobOf({ name: 'Dependencies', lastRun: failedRun })], decisionCount: null })
         ?.kind,
-    ).toBe(EFactoryStatus.Failed)
+    ).toBe(EStatusKind.Failed)
   })
 
   it('is quiet only when nothing waits and nothing shipped', () => {
-    expect(statusOf({})?.kind).toBe(EFactoryStatus.Quiet)
+    expect(statusOf({})?.kind).toBe(EStatusKind.Quiet)
     expect(statusOf({ decisionCount: 1 })).toBeNull()
     expect(statusOf({ shippedCount: 1 })).toBeNull()
     expect(statusOf({ jobs: [jobOf({ enabled: false, lastRun: runOf() })] })?.description).toBe(
@@ -205,17 +179,6 @@ describe('what a project page says about its jobs', () => {
 })
 
 describe('runs', () => {
-  it('names the state of a run', () => {
-    expect(factoryRunStateOf(runOf())).toBe(EFactoryRunState.Completed)
-    expect(factoryRunStateOf(failedRun)).toBe(EFactoryRunState.Failed)
-    expect(factoryRunStateOf({ outcome: 'skipped-busy', state: null })).toBe(
-      EFactoryRunState.Skipped,
-    )
-    expect(factoryRunStateOf({ outcome: 'started', state: ESessionStatus.Thinking })).toBe(
-      EFactoryRunState.Running,
-    )
-  })
-
   it('merges the runs of several jobs, newest first', () => {
     const row = (runId: string, at: string) => ({
       runId,
@@ -265,34 +228,5 @@ describe('job schedules', () => {
     expect(jobScheduleShortOf('0 7 * * *')).toBe('Daily · 07:00')
     expect(jobScheduleShortOf('0 10 * * 1')).toBe('Mondays · 10:00')
     expect(jobScheduleShortOf('0 */3 * * *')).toBe('Every 3 hours')
-  })
-})
-
-describe('the last visit', () => {
-  const later = (ms: number) => NOW + ms
-
-  it('asks for the server window on the first visit', () => {
-    expect(factoryVisitOf({ stored: null, now: NOW })).toEqual({
-      since: null,
-      seenAt: new Date(NOW).toISOString(),
-    })
-  })
-
-  it('keeps the same point during one visit and moves it on the next', () => {
-    const first = factoryVisitOf({ stored: null, now: NOW })
-    const again = factoryVisitOf({ stored: first, now: later(1000) })
-    const next = factoryVisitOf({ stored: again, now: later(1000 + FACTORY_VISIT_GAP_MS) })
-
-    expect(again.since).toBeNull()
-    expect(next.since).toBe(again.seenAt)
-  })
-
-  it('ignores a stored value it does not know', () => {
-    expect(factoryVisitFrom('{"seenAt":1}')).toBeNull()
-    expect(factoryVisitFrom('nonsense')).toBeNull()
-    expect(factoryVisitFrom(JSON.stringify({ since: null, seenAt: AT }))).toEqual({
-      since: null,
-      seenAt: AT,
-    })
   })
 })

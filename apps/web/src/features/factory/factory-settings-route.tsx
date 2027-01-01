@@ -6,7 +6,7 @@ import { useRouteParam } from '@/lib/route-param'
 import { EQueryState } from '@/lib/use-cloud-query'
 
 import { useFactory } from './data/factory-api'
-import { FactoryFrame } from './factory-frame'
+import { PageFrame } from '@/features/routines/parts/page-frame'
 import { factoryHref, factoryProjectHref } from './factory-href'
 import { FactorySetup } from './factory-setup'
 import { FactoryFailure, FactorySkeleton } from './factory-states'
@@ -19,7 +19,7 @@ export function FactorySettingsRoute() {
   const handleLeave = () => router.push(factoryProjectHref(projectId))
 
   return (
-    <FactoryFrame
+    <PageFrame
       headingCrumb={false}
       crumbs={[
         { label: 'Factory', href: factoryHref },
@@ -36,6 +36,6 @@ export function FactorySettingsRoute() {
       {view === null ? null : (
         <FactorySetup key={projectId} view={view} onDone={handleLeave} onCancel={handleLeave} />
       )}
-    </FactoryFrame>
+    </PageFrame>
   )
 }

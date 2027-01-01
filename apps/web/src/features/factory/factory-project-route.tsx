@@ -9,11 +9,11 @@ import { EQueryState } from '@/lib/use-cloud-query'
 
 import { useFactory, useFactoryList } from './data/factory-api'
 import { useFactorySince } from './data/factory-since'
-import { FactoryFrame } from './factory-frame'
+import { PageFrame } from '@/features/routines/parts/page-frame'
 import { factoryHref } from './factory-href'
 import { FactoryProject, FactoryProjectActions } from './factory-project'
 import { FactorySetup } from './factory-setup'
-import { FactoryStaleNotice, hasRefreshFailed } from './factory-stale-notice'
+import { StaleNotice, hasRefreshFailed } from '@/features/routines/parts/stale-notice'
 import { FactoryFailure, FactorySkeleton } from './factory-states'
 
 export function FactoryProjectRoute() {
@@ -34,7 +34,7 @@ export function FactoryProjectRoute() {
   ]
 
   return (
-    <FactoryFrame
+    <PageFrame
       crumbs={crumbs}
       headingCrumb={view !== null && !unset}
       actions={
@@ -43,7 +43,7 @@ export function FactoryProjectRoute() {
         )
       }
     >
-      <FactoryStaleNotice queries={[query, list]} />
+      <StaleNotice queries={[query, list]} />
       {query.state === EQueryState.Loading ? <FactorySkeleton /> : null}
       {query.state === EQueryState.Failed ? (
         <FactoryFailure error={query.error} what="this project" onRetry={query.reload} />
@@ -68,6 +68,6 @@ export function FactoryProjectRoute() {
           timeZone={timeZone}
         />
       )}
-    </FactoryFrame>
+    </PageFrame>
   )
 }

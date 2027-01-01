@@ -1,12 +1,13 @@
-import { factoryRunDetailOf, mergedFactoryRunsOf } from '@dltech/atlas-client/factory'
+import { mergedFactoryRunsOf } from '@dltech/atlas-client/factory'
+import { routineRunDetailOf } from '@dltech/atlas-client/routines'
 import type { FactoryJob, RoutineRunRow, SessionSummary } from '@dltech/atlas-protocol'
 import { useCallback, useMemo } from 'react'
 
+import type { TRunLine } from '../../routine-parts/run-row'
 import { useRoutinesVersion } from '../../routines/routine-changes'
 import { EResourceState } from '../../settings/api-resource-state'
 import { useApiResource } from '../../settings/use-api-resource'
 import type { FactoryApi } from '../factory-api'
-import type { TFactoryRunLine } from './factory-run-row'
 
 type TJobRuns = { routineId: string; name: string; runs: readonly RoutineRunRow[] }
 
@@ -38,7 +39,7 @@ export const useFactoryRuns = ({
   }, [client, wanted, perJob])
   const held = useApiResource({ load, deps: [load, version] })
 
-  const runs: TFactoryRunLine[] | null = useMemo(() => {
+  const runs: TRunLine[] | null = useMemo(() => {
     if (held.data === null || jobs === null) return null
     const named = held.data.map((entry) => ({
       ...entry,
@@ -51,7 +52,7 @@ export const useFactoryRuns = ({
         at: run.at,
         sessionId: run.sessionId,
         jobName,
-        ...factoryRunDetailOf({ run, lastRun, sessions }),
+        ...routineRunDetailOf({ run, lastRun, sessions }),
       }
     })
   }, [held.data, jobs, sessions, limit])

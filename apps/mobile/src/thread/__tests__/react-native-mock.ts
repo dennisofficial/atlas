@@ -49,6 +49,10 @@ export const expoRouterMock = () => ({
 })
 
 export const reactNativeMock = () => ({
+  Platform: {
+    OS: 'ios',
+    select: <T>(choices: { ios?: T; default?: T }) => choices.ios ?? choices.default,
+  },
   Alert: {
     alert: (title: string, message?: string) => void alerts.push({ title, message }),
   },
@@ -146,6 +150,7 @@ export const lucideNativeMock = () => ({
   CircleCheck: () => null,
   CircleDot: () => null,
   CircleHelp: () => null,
+  CirclePause: () => null,
   CircleSlash: () => null,
   ClockArrowDown: () => null,
   Clock: () => null,
@@ -160,6 +165,8 @@ export const lucideNativeMock = () => ({
   History: () => null,
   ListChecks: () => null,
   PencilLine: () => null,
+  Pencil: () => null,
+  Play: () => null,
   RotateCcw: () => null,
   Search: () => null,
   Sparkles: () => null,

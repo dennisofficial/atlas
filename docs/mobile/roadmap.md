@@ -121,11 +121,11 @@ in the same PR.
     run line, and the working, idle, skipped or off word (`@dltech/atlas-client/routines`, shared
     with web). The row's long-press menu has Run now, which opens the new session, and Pause or
     Resume
-  - [x] 2. Routine detail, as web's `routine-detail.tsx`: schedule, next run, project, model, the
-    prompt, the current run and the recent runs (`routines.runs`), each run opening its session.
-    A tap on a routine row pushes it. The recent runs sit above the prompt, because a long prompt
-    would push them off the screen. The model line and the current run come from
-    `routineModelLineOf` and `routineCurrentRunOf` in `packages/client`, shared with web
+  - [x] 2. Routine detail, as web's `routine-detail.tsx`: what shipped, KPIs, the backlog and the
+    recent runs (`routines.runs`), each run opening its session, with a status card for a run that
+    fails, waits or still runs. A tap on a routine row pushes it. The prompt and the facts sit
+    behind one row at the bottom, because a long prompt would push the rest off the screen. The
+    words come from `packages/client`, shared with web
   - [x] 3. Delete a routine from the detail screen and the row menu, with a confirmation. Delete
     routine in the detail's Actions and a destructive Delete in the row's long-press menu ask in
     an iOS alert; the detail pops back to the list after the delete

@@ -16,6 +16,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from 'bun
 import { act, createElement, type ReactNode } from 'react'
 
 import { itemOf } from '../../backlog/__tests__/backlog-fixtures'
+import { mockSettingsParts } from '../../settings/__tests__/settings-parts-mock'
 import {
   expoRouterMock,
   lucideNativeMock,
@@ -104,6 +105,7 @@ mock.module('@dltech/atlas-ui-native', () => ({
 mock.module('expo-router', expoRouterMock)
 mock.module('../../backlog/use-backlog-client', () => ({ useBacklogClient: () => null }))
 mock.module('../../backlog/routine-backlog', () => ({
+  RoutineBacklogView: nothing,
   RoutineBacklog: ({ listedAbove = [] }: { listedAbove?: readonly number[] }) => {
     backlogHides.push(listedAbove)
     return null
@@ -115,15 +117,11 @@ mock.module('../../layout/tab-scroll', () => ({
 mock.module('../../layout/use-content-width', () => ({ useContentWidth: () => 390 }))
 mock.module('../../navigation/header-options', () => ({ pushedHeaderOptionsOf: () => ({}) }))
 mock.module('../../routines/routine-kpi-section', () => ({ RoutineKpiSection: nothing }))
-mock.module('../../settings/settings-parts', () => ({
-  ActionRow: nothing,
-  NavRow: nothing,
-  EActionTone: { Destructive: 'destructive' },
-}))
-const realStatusCard = { ...(await import('../factory-status-card')) }
-mock.module('../factory-status-card', () => ({ FactoryStatusCard: nothing }))
+const restoreSettingsParts = await mockSettingsParts({ ActionRow: nothing, NavRow: nothing })
+const realStatusCard = { ...(await import('../../routine-parts/status-card')) }
+mock.module('../../routine-parts/status-card', () => ({ StatusCard: nothing }))
+const realRunNow = { ...(await import('../use-factory-run-now')) }
 mock.module('../use-factory-run-now', () => ({
-  handleOpenFactorySession: nothing,
   useFactoryRunNow: () => ({ starting: false, runNow: nothing }),
 }))
 mock.module('../use-factory-view', () => ({
@@ -139,8 +137,9 @@ mock.module('../use-factory-view', () => ({
     handleRefresh: nothing,
   }),
 }))
-mock.module('../job/factory-job-actions', () => ({
-  FactoryJobActions: ({ locked }: { locked: boolean }) => {
+const realPageActions = { ...(await import('../../routine-parts/page-actions')) }
+mock.module('../../routine-parts/page-actions', () => ({
+  PageActions: ({ locked }: { locked: boolean }) => {
     resumeLocks.push(locked)
     return null
   },
@@ -171,7 +170,10 @@ beforeAll(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 })
 afterAll(async () => {
-  mock.module('../factory-status-card', () => realStatusCard)
+  mock.module('../../routine-parts/status-card', () => realStatusCard)
+  mock.module('../../routine-parts/page-actions', () => realPageActions)
+  mock.module('../use-factory-run-now', () => realRunNow)
+  restoreSettingsParts()
   await GlobalRegistrator.unregister()
 })
 beforeEach(() => {

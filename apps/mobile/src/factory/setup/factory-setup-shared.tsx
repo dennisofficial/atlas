@@ -22,7 +22,7 @@ import { ChoiceRow } from '../../settings/choice-row'
 import { FieldRow } from '../../settings/field-row'
 import { NoteRow } from '../../settings/note-row'
 import { NavRow } from '../../settings/settings-parts'
-import { FactoryConflictNote } from './factory-conflict-note'
+import { ConflictNote } from '../../routine-parts/conflict-note'
 
 export const NO_REPOSITORY_NOTE = 'Without a repository the jobs have nothing to maintain.'
 export const CONNECT_TO_TURN_ON = 'Connect one to turn the factory on.'
@@ -61,7 +61,7 @@ export const FactorySetupShared = ({
               options={MERGE_POLICY_OPTIONS}
               onChange={(next) => onChange(withRepositoryPolicy({ draft, repo, policy: next }))}
             />
-            {conflicts.repositories.has(repo) ? <FactoryConflictNote /> : null}
+            {conflicts.repositories.has(repo) ? <ConflictNote /> : null}
           </View>
         ))}
         {draft.repositories.length > 0 ? null : (
@@ -90,7 +90,7 @@ export const FactorySetupShared = ({
             keyboardType="number-pad"
             maxLength={3}
           />
-          {conflicts.openWorkLimit ? <FactoryConflictNote /> : null}
+          {conflicts.openWorkLimit ? <ConflictNote /> : null}
         </View>
         <CardRow>
           <Text size={ETextRole.Base}>Publishes as</Text>

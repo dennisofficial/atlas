@@ -8,12 +8,11 @@ import {
   factoryDecisionsOf,
   factoryShippedPartialOf,
   factoryStatusOf,
-  factoryTimeWordsOf,
   listedFactoryJobsOf,
-  liveSessionStatesOf,
   nextFactoryRunOf,
   withLiveRunStates,
 } from '@dltech/atlas-client/factory'
+import { liveSessionStatesOf, timeWordsOf } from '@dltech/atlas-client/routines'
 import type { FactoryListOutput, FactoryView } from '@dltech/atlas-protocol'
 import { Button } from '@dltech/atlas-ui/components/button'
 import { NativeSelect, NativeSelectOption } from '@dltech/atlas-ui/components/native-select'
@@ -21,17 +20,19 @@ import { cn } from '@dltech/atlas-ui/lib/utils'
 
 import { BacklogAddSheet, BacklogItemSheet } from '@/features/backlog/backlog-item-sheet'
 import { BacklogRankedList } from '@/features/backlog/backlog-ranked'
+import { useOpenedItem } from '@/features/backlog/use-opened-item'
+import { DecisionsSection } from '@/features/routines/parts/decisions-section'
+import { ShippedList } from '@/features/routines/parts/shipped-list'
+import { RunStatusCard } from '@/features/routines/parts/status-card'
 import { useSessions } from '@/features/shell/use-sessions'
 import { type CloudQuery, EQueryState } from '@/lib/use-cloud-query'
 
-import { useOpenedItem, useRunJobNow } from './factory-actions'
+import { useRunJobNow } from './factory-actions'
 import { FactoryDecisionsPending } from './factory-decisions-pending'
-import { FactoryDecisionsSection } from './factory-decisions-section'
 import { factorySettingsHref } from './factory-href'
 import { FactoryJobs } from './factory-jobs'
+import { FactoryOffStatus } from './factory-off-status'
 import { FactoryRunsSheet } from './factory-runs-sheet'
-import { FactoryShipped } from './factory-shipped'
-import { FactoryOffStatus, FactoryStatusCard } from './factory-status'
 import { TOUCH_SELECT_CLASS } from './factory-touch'
 
 const ALL_JOBS = 'all'
@@ -115,7 +116,7 @@ export function FactoryProject({
     <>
       <FactoryDecisionsPending list={list} />
       {decisions === null ? null : (
-        <FactoryDecisionsSection
+        <DecisionsSection
           decisions={decisions}
           labelOf={(entry) => entry.routineName ?? undefined}
           onOpenItem={(entry) => item.open(entry.number)}
@@ -123,21 +124,22 @@ export function FactoryProject({
       )}
       {off ? <FactoryOffStatus onTurnOn={factorySettingsHref(projectId)} /> : null}
       {status === null ? null : (
-        <FactoryStatusCard
+        <RunStatusCard
           status={status}
-          nextRunWords={next === null ? null : factoryTimeWordsOf({ iso: next, now, timeZone })}
+          nextRunWords={next === null ? null : timeWordsOf({ iso: next, now, timeZone })}
           retrying={starting}
+          retryLabel="Retry job"
           onRetry={runNow}
           onRuns={() => onRunsOpenChange(true)}
         />
       )}
-      <FactoryShipped
+      <ShippedList
+        title={sinceVisit ? 'Shipped since your last visit' : 'Shipped'}
         items={view.shipped}
         partial={factoryShippedPartialOf({
           shown: view.shipped.length,
           total: view.shippedTotal,
         })}
-        sinceVisit={sinceVisit}
         onOpenItem={(entry) => item.open(entry.number)}
       />
       <FactoryJobs projectId={projectId} jobs={jobs} now={now} timeZone={timeZone} />

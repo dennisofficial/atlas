@@ -2,15 +2,18 @@
 
 import { useRouter, useSearchParams } from 'next/navigation'
 
+import { PageFrame } from '@/features/routines/parts/page-frame'
 import { EQueryState } from '@/lib/use-cloud-query'
 
 import { useRoutines } from './data/routines-api'
 import { RoutineCreateSheet } from './routine-create-sheet'
 import { RoutineDetail } from './routine-detail'
+import { RoutinePageFailure, RoutinePageLoading } from './routine-page-states'
 import { RoutinesEmpty } from './routines-empty'
 
 const ROUTINES_HREF = '/routines'
 const NEW_ROUTINE_HREF = '/routines?new=1'
+const CRUMBS = [{ label: 'Routines' }] as const
 
 export function RoutinesIndexRoute() {
   const params = useSearchParams()
@@ -23,17 +26,24 @@ export function RoutinesIndexRoute() {
     router.replace(open ? NEW_ROUTINE_HREF : ROUTINES_HREF)
   }
 
+  const page = () => {
+    if (routines.state === EQueryState.Failed) {
+      return <RoutinePageFailure error={routines.error} onRetry={routines.reload} />
+    }
+    if (routines.state === EQueryState.Loading) return <RoutinePageLoading />
+    if (first === undefined) {
+      return (
+        <PageFrame headingCrumb={false} crumbs={CRUMBS}>
+          <RoutinesEmpty onCreate={() => handleCreateOpenChange(true)} />
+        </PageFrame>
+      )
+    }
+    return <RoutineDetail key={first.routineId} routine={first} />
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {routines.state === EQueryState.Failed ? (
-        <div className="flex h-full items-center justify-center text-sm text-destructive">
-          Routines did not load: {routines.error.message}
-        </div>
-      ) : first === undefined ? (
-        <RoutinesEmpty onCreate={() => handleCreateOpenChange(true)} />
-      ) : (
-        <RoutineDetail routine={first} />
-      )}
+      {page()}
       <RoutineCreateSheet
         open={createOpen}
         onOpenChange={handleCreateOpenChange}
