@@ -1,4 +1,10 @@
-import { browserActivitySchema, type BrowserActivity } from '@dltech/atlas-protocol/mac-link'
+import { SANDBOX_TAB_PREFIX } from '@dltech/atlas-protocol'
+import {
+  browserStartedSchema,
+  EBrowserPlace,
+  type BrowserActivity,
+  type BrowserStarted,
+} from '@dltech/atlas-protocol/mac-link'
 
 import { BROWSER_TITLE, STOPPED, WAITING, wordingOf, type Wording } from './browser-wording'
 import {
@@ -35,6 +41,8 @@ export type BrowserSegment =
 
 export type BrowserGrouping = { active?: boolean | undefined }
 
+const IN_SANDBOX = ' · sandbox'
+
 export const isBrowserCall = (call: ToolCall): boolean => call.name === BROWSER_TOOL
 
 function parseJson(text: string): unknown {
@@ -45,15 +53,32 @@ function parseJson(text: string): unknown {
   }
 }
 
-function activityOf(liveOutput: string | undefined): BrowserActivity | null {
+function startedOf(liveOutput: string | undefined): BrowserStarted | null {
   if (liveOutput === undefined) return null
-  const activity = browserActivitySchema.safeParse(parseJson(liveOutput.trim()))
-  return activity.success ? activity.data : null
+  const started = browserStartedSchema.safeParse(parseJson(liveOutput.trim()))
+  return started.success ? started.data : null
 }
+
+const activityOf = (started: BrowserStarted | null): BrowserActivity | null =>
+  started !== null && 'tabId' in started ? started : null
 
 export function browserTabOf(call: ToolCall | undefined): string | undefined {
   if (call === undefined || !isBrowserCall(call)) return undefined
-  return str(inputOf(call).tabId) ?? activityOf(call.liveOutput)?.tabId ?? str(outputOf(call).tabId)
+  return (
+    str(inputOf(call).tabId) ??
+    activityOf(startedOf(call.liveOutput))?.tabId ??
+    str(outputOf(call).tabId)
+  )
+}
+
+function isSandboxCall(args: { call: ToolCall; tabId: string | undefined }): boolean {
+  const started = startedOf(args.call.liveOutput)
+  return (
+    (args.tabId?.startsWith(SANDBOX_TAB_PREFIX) ?? false) ||
+    (started !== null && 'place' in started) ||
+    str(outputOf(args.call).place) === EBrowserPlace.Sandbox ||
+    str(inputOf(args.call).place) === EBrowserPlace.Sandbox
+  )
 }
 
 function labelOf(args: {
@@ -73,6 +98,7 @@ type BrowserFact = {
   call: ToolCall
   tabId: string | undefined
   host: string | undefined
+  sandbox: boolean
   running: boolean
   failed: boolean
   label: string
@@ -82,19 +108,21 @@ function factOf(args: { call: ToolCall; active: boolean }): BrowserFact {
   const { call } = args
   const input = inputOf(call)
   const output = outputOf(call)
-  const activity = activityOf(call.liveOutput)
-  const running = args.active && call.state === ECallState.Pending && activity !== null
+  const started = startedOf(call.liveOutput)
+  const running = args.active && call.state === ECallState.Pending && started !== null
   const failed =
     call.state === ECallState.Failed ||
     call.state === ECallState.Denied ||
     (call.state === ECallState.Ok && output.ok === false)
   const wording = wordingOf(input)
   const label = labelOf({ active: args.active, done: settled(call), running, failed, wording })
+  const tabId = browserTabOf(call)
 
   return {
     call,
-    tabId: browserTabOf(call),
-    host: bareHostOf(str(output.host) ?? activity?.host),
+    tabId,
+    host: bareHostOf(str(output.host) ?? activityOf(started)?.host),
+    sandbox: isSandboxCall({ call, tabId }),
     running,
     failed,
     label,
@@ -103,13 +131,17 @@ function factOf(args: { call: ToolCall; active: boolean }): BrowserFact {
 
 type OpenGroup = { key: string; tabId: string | undefined; facts: BrowserFact[] }
 
-function groupOf(open: OpenGroup): BrowserGroup {
-  const title = open.facts.findLast((fact) => fact.host !== undefined)?.host ?? BROWSER_TITLE
+function titleOf(facts: readonly BrowserFact[]): string {
+  const named = facts.findLast((fact) => fact.host !== undefined)
+  const title = named?.host ?? BROWSER_TITLE
+  return (named ?? facts.at(-1))?.sandbox === true ? `${title}${IN_SANDBOX}` : title
+}
 
+function groupOf(open: OpenGroup): BrowserGroup {
   return {
     key: open.key,
     ...(open.tabId === undefined ? {} : { tabId: open.tabId }),
-    title,
+    title: titleOf(open.facts),
     actions: open.facts.map((fact) => ({
       callId: fact.call.callId,
       label: fact.label,

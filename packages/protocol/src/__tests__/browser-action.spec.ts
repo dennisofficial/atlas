@@ -4,6 +4,7 @@ import {
   EBrowserAction,
   EBrowserPlace,
   browserActivitySchema,
+  browserStartedSchema,
   browserInputSchema,
   browserRequestSchema,
   browserResultSchema,
@@ -37,6 +38,17 @@ describe('browser channel', () => {
     expect(request).toEqual(browserRequestSchema.parse(request))
     expect(browserRequestSchema.safeParse({ ...request, sessionId: '' }).success).toBe(false)
     expect(browserRequestSchema.safeParse({ ...request, callId: '' }).success).toBe(false)
+  })
+
+  test('streams either a Mac activity or the sandbox start marker, and nothing else', () => {
+    const activity = { tabId, host: 'dashboard.stripe.com' }
+    expect(browserStartedSchema.parse(activity)).toEqual(activity)
+    const marker = { place: EBrowserPlace.Sandbox as const }
+    expect(browserStartedSchema.parse(marker)).toEqual(marker)
+    expect(browserStartedSchema.safeParse({ place: 'mac' }).success).toBe(false)
+    expect(browserStartedSchema.safeParse({ place: 'sandbox', text: 'private' }).success).toBe(
+      false,
+    )
   })
 
   test('keeps page data and typed values out of live activity', () => {

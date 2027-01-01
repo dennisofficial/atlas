@@ -100,6 +100,12 @@ export const browserRequestSchema = z.strictObject({
 
 export const browserActivitySchema = z.strictObject({ tabId, host: z.string() })
 
+export const browserSandboxStartedSchema = z.strictObject({
+  place: z.literal(EBrowserPlace.Sandbox),
+})
+
+export const browserStartedSchema = z.union([browserActivitySchema, browserSandboxStartedSchema])
+
 export const browserResultSchema = browserActivitySchema.partial().extend({
   ok: z.boolean(),
   message: z.string(),
@@ -112,4 +118,5 @@ export type BrowserStep = z.infer<typeof browserStepSchema>
 export type BrowserFile = z.infer<typeof browserFileSchema>
 export type BrowserRequest = z.infer<typeof browserRequestSchema>
 export type BrowserActivity = z.infer<typeof browserActivitySchema>
+export type BrowserStarted = z.infer<typeof browserStartedSchema>
 export type BrowserResult = z.infer<typeof browserResultSchema>

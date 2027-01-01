@@ -5,6 +5,7 @@ import {
   EDaemonCapability,
   type BrowserActOp,
 } from '@dltech/atlas-protocol'
+import { EBrowserAction } from '@dltech/atlas-protocol/mac-link'
 
 import type { BrowserRunArgs, BrowserRunResult, SandboxActor } from './browser-port'
 import { BROWSER_ACTION_TIMEOUT_MS, BROWSER_INTERRUPTED_MESSAGE } from './mac-browser-control'
@@ -72,6 +73,7 @@ export const sandboxBrowserOf = ({
     const deadline = new AbortController()
     const timer = setTimeout(() => deadline.abort(), timeoutMs)
     const key = nextKey()
+    if (run.input.action !== EBrowserAction.Tabs) run.onSandboxStarted?.()
     try {
       const result = await calls.invoke({
         key,

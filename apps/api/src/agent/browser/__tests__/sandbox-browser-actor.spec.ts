@@ -63,14 +63,14 @@ const untilCancelled = (call: Invoked): Promise<CallResult> =>
 describe('the sandbox browser of a session', () => {
   it('runs one call on the daemon and then lets it forget the call', async () => {
     const { link, invoked, acked } = linkOf({})
-    const started: unknown[] = []
+    let started = 0
     const files = [{ name: 'a.txt', mimeType: 'text/plain', base64: 'YQ==' }]
 
     const result = await sandboxBrowserOf({ calls: link, sessionId: 'session-1' }).run({
       ...runArgs(),
       input: INPUT,
       files,
-      onStarted: (activity) => started.push(activity),
+      onSandboxStarted: () => (started += 1),
     })
 
     expect(result).toEqual({
@@ -88,7 +88,20 @@ describe('the sandbox browser of a session', () => {
     })
     expect(invoked[0]?.callerAcks).toBe(true)
     expect(acked).toEqual([invoked[0]!.key])
-    expect(started).toEqual([])
+    expect(started).toBe(1)
+  })
+
+  it('says it started nothing for a listing of tabs, which asks both places', async () => {
+    const { link } = linkOf({})
+    let started = 0
+
+    await sandboxBrowserOf({ calls: link, sessionId: 'session-1' }).run({
+      ...runArgs(),
+      input: browserInputSchema.parse({ action: 'tabs' }),
+      onSandboxStarted: () => (started += 1),
+    })
+
+    expect(started).toBe(0)
   })
 
   it('gives every action its own key, so two calls are never taken for one', async () => {

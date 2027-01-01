@@ -15,6 +15,7 @@ export type BrowserRunArgs = {
   reachWithinMs?: number | undefined
   signal: AbortSignal
   onStarted: (activity: BrowserActivity) => void
+  onSandboxStarted?: (() => void) | undefined
 }
 
 export type BrowserRunResult = BrowserResult & {

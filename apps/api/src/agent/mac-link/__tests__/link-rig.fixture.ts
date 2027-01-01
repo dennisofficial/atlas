@@ -6,6 +6,7 @@ import {
 } from '@dltech/atlas-protocol/mac-link'
 
 import { BROWSER_METHOD, macBrowserControlOf } from '../../browser/mac-browser-control'
+import type { BrowserRunResult } from '../../browser/browser-port'
 import { MacLinkRegistry, type MacSocket } from '../registry'
 import { createMacLinkRelay } from '../relay'
 import { fakeRedisHub } from './fake-redis-hub.fixture'
@@ -41,7 +42,7 @@ export const browse = ({
   sessionId?: string
   input?: BrowserInput
   signal?: AbortSignal
-}): Promise<BrowserResult> =>
+}): Promise<BrowserRunResult> =>
   macBrowserControlOf({ macLink: host })
     .of({ sessionId, userId })
     .run({ callId: crypto.randomUUID(), input, signal, onStarted: () => undefined })

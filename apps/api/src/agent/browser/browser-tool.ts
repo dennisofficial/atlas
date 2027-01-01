@@ -18,6 +18,7 @@ import {
   EBrowserAction,
   EBrowserPlace,
   type BrowserActivity,
+  type BrowserStarted,
   type BrowserFile,
   type BrowserResult,
 } from '@dltech/atlas-protocol/mac-link'
@@ -168,8 +169,9 @@ export class BrowserTool extends SchemaTool<typeof browserInputSchema> {
     threadId,
     onOutput,
   }: ToolRun<typeof browserInputSchema>): Promise<ToolOutcome> {
-    const onStarted = (activity: BrowserActivity) =>
-      onOutput?.({ stream: 'stdout', text: JSON.stringify(activity) })
+    const emit = (started: BrowserStarted) =>
+      onOutput?.({ stream: 'stdout', text: JSON.stringify(started) })
+    const onStarted = (activity: BrowserActivity) => emit(activity)
     if (isSignInAction(input.action))
       return await runSignInAction({
         actor: this.deps.actor,
@@ -194,6 +196,7 @@ export class BrowserTool extends SchemaTool<typeof browserInputSchema> {
       callId: idempotencyKey,
       ...(files === undefined ? {} : { files }),
       onStarted,
+      onSandboxStarted: () => emit({ place: EBrowserPlace.Sandbox }),
     })
     const spanDetail: ToolSpanDetail = {
       'browser.action': input.action,
