@@ -44,6 +44,7 @@ describe('GithubUserReads settle confirmation', () => {
 
     expect(pullAnsweredAt).toHaveLength(1)
     expect((pullAnsweredAt[0] ?? 0) - Date.parse(read.readAt)).toBeGreaterThanOrEqual(15)
+    expect(read.mergeability.observedAt).toBe(read.readAt)
   })
 
   it("reads the pull, its head checks and the base branch's required contexts", async () => {

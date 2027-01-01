@@ -235,6 +235,17 @@ describe('the reads due for two samples of one second', () => {
     expect(due({ headSha: NEW, readAt: at(900) })).toEqual([EPullReadTiming.Later])
   })
 
+  it('reads now too when a read reopens a closed sample', () => {
+    const both = [EPullReadTiming.Now, EPullReadTiming.Later]
+    const closed = { state: EPrState.Closed }
+
+    expect(due({ readAt: at(900) }, closed)).toEqual(both)
+    expect(due({ state: EPrState.Draft, readAt: at(900) }, closed)).toEqual(both)
+    expect(due({ readAt: at(400) }, { ...closed, readAt: at(900) })).toEqual([
+      EPullReadTiming.Later,
+    ])
+  })
+
   it('reads nothing when the samples agree, or their seconds differ', () => {
     expect(due({ title: 'renamed' })).toEqual([])
     expect(due({ headSha: NEW, pullUpdatedAt: NEXT_SECOND })).toEqual([])

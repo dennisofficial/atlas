@@ -109,4 +109,39 @@ describe('two changes of a pull request in one second', () => {
 
     expect(await storedHead()).toBe(OLD)
   })
+
+  const commented = { sha: NEW, after: 1 }
+  const closed = { ...commented, closed: true }
+
+  it('asks at once when a read from before a close lands on the closed row', async () => {
+    const held = await githubHolding(commented)
+    const fill = held.holdNextAnswer()
+    const pushed = held.notify({ action: 'synchronize', sha: NEW })
+    await fill.started
+    held.github.holds = closed
+    await held.notify({ action: 'closed', ...closed })
+
+    fill.release()
+    await pushed
+
+    expect(await storedPull()).toMatchObject({ state: 'closed' })
+    expect(held.read).toHaveBeenCalledTimes(2)
+    await held.runDelayedReads()
+    expect(await storedPull()).toMatchObject({ state: 'closed' })
+    expect(held.read).toHaveBeenCalledTimes(3)
+  })
+
+  it('asks at once when the close arrives after such a read', async () => {
+    const held = await githubHolding(commented)
+    await held.notify({ action: 'synchronize', sha: NEW })
+    held.github.holds = closed
+
+    await held.notify({ action: 'closed', ...closed })
+
+    expect(await storedPull()).toMatchObject({ state: 'closed' })
+    expect(held.read).toHaveBeenCalledTimes(2)
+    await held.runDelayedReads()
+    expect(await storedPull()).toMatchObject({ state: 'closed' })
+    expect(held.read).toHaveBeenCalledTimes(3)
+  })
 })

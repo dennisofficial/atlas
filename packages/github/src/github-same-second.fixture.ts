@@ -20,7 +20,13 @@ const FIRST_SECOND = Math.floor(Date.now() / 1_000) * 1_000
 
 export const secondAt = (after = 0): string => new Date(FIRST_SECOND + after * 1_000).toISOString()
 
-export type PullShape = { sha: string; draft?: boolean; base?: string; after?: number }
+export type PullShape = {
+  sha: string
+  draft?: boolean
+  closed?: boolean
+  base?: string
+  after?: number
+}
 
 export function webhookOf(args: { action: string } & PullShape) {
   const pull = PULL_REQUEST_PAYLOAD.pull_request
@@ -32,10 +38,17 @@ export function webhookOf(args: { action: string } & PullShape) {
       ...pull,
       updated_at: secondAt(args.after),
       draft: args.draft ?? false,
+      ...(args.closed === true ? { state: 'closed', closed_at: secondAt(args.after) } : {}),
       base: { ...pull.base, ref: args.base ?? 'main' },
       head: { ...pull.head, sha: args.sha },
     },
   }
+}
+
+function stateOf(shape: PullShape) {
+  if (shape.closed === true) return 'closed'
+
+  return shape.draft === true ? 'draft' : 'open'
 }
 
 function answerOf(args: { shape: PullShape; number: number }) {
@@ -44,14 +57,19 @@ function answerOf(args: { shape: PullShape; number: number }) {
     fields: {
       ...REST_FIELDS,
       headSha: args.shape.sha,
-      state: args.shape.draft === true ? 'draft' : 'open',
+      state: stateOf(args.shape),
     },
     number: args.number,
   })
 
   return {
     ...held,
-    pull: { ...held.pull, updated_at: secondAt(args.shape.after), base: { ref: base } },
+    pull: {
+      ...held.pull,
+      updated_at: secondAt(args.shape.after),
+      closed_at: args.shape.closed === true ? secondAt(args.shape.after) : null,
+      base: { ref: base },
+    },
     mergeability: { ...held.mergeability, baseBranch: base },
     protection: { ...held.protection, baseBranch: base },
   }
@@ -62,9 +80,16 @@ export async function githubHolding(initial: PullShape) {
   await seedSubscription({ userId: 'usr-a', prNumber: 42 })
   await seedHook({ createdBy: 'usr-creator' })
   const github = { holds: initial, staleAnswers: [] as PullShape[] }
-  const read = vi.fn(async (input: { number: number }) =>
-    answerOf({ shape: github.staleAnswers.shift() ?? github.holds, number: input.number }),
-  )
+  const answerDelays: (() => Promise<void>)[] = []
+  const read = vi.fn(async (input: { number: number }) => {
+    const answer = answerOf({
+      shape: github.staleAnswers.shift() ?? github.holds,
+      number: input.number,
+    })
+    await answerDelays.shift()?.()
+
+    return answer
+  })
   const { service, dispatcher } = serviceWith({
     tokens: { 'usr-creator': 'ghu_creator' },
     readPullRequestObservation: read,
@@ -74,6 +99,17 @@ export async function githubHolding(initial: PullShape) {
     github,
     read,
     service,
+    holdNextAnswer: () => {
+      const started = Promise.withResolvers<void>()
+      const released = Promise.withResolvers<void>()
+      answerDelays.push(() => {
+        started.resolve()
+
+        return released.promise
+      })
+
+      return { started: started.promise, release: () => released.resolve() }
+    },
     notify: (args: { action: string } & PullShape) =>
       service.handle({ event: 'pull_request', payload: webhookOf(args) }),
     check: (args: { sha: string; id?: number }) => {

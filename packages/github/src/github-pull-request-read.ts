@@ -55,7 +55,6 @@ export async function readPullRequestFill(args: {
     token: args.token,
     path: `/repos/${args.owner}/${args.repo}/pulls/${args.number}`,
   })
-  const observedAt = new Date().toISOString()
   const head = await readHeadChecks({
     get: <T>(path: string) => args.get<T>({ source: args.source, token: args.token, path }),
     owner: args.owner,
@@ -72,7 +71,7 @@ export async function readPullRequestFill(args: {
   return {
     readAt,
     pull,
-    mergeability: mergeabilitySampleOfRest({ pull, observedAt }),
+    mergeability: mergeabilitySampleOfRest({ pull, observedAt: readAt }),
     headSha: pull.head.sha,
     checks: head.checks,
     protection: { baseBranch: pull.base.ref, ...protection },

@@ -66,7 +66,15 @@ export function pullReadsDueOf(args: {
   if (held.state === EPrState.Merged || incoming.state === EPrState.Merged) return []
   if (pullShapeOf(held) === pullShapeOf(incoming)) return []
 
-  return instantOf(incoming.readAt) === null
-    ? [EPullReadTiming.Now, EPullReadTiming.Later]
-    : [EPullReadTiming.Later]
+  const needsNow = instantOf(incoming.readAt) === null || readReopens({ held, incoming })
+
+  return needsNow ? [EPullReadTiming.Now, EPullReadTiming.Later] : [EPullReadTiming.Later]
+}
+
+function readReopens(args: { held: PullSample; incoming: PullSample }): boolean {
+  return (
+    args.held.state === EPrState.Closed &&
+    args.incoming.state !== EPrState.Closed &&
+    comparePullSamples({ a: args.incoming, b: args.held }) > 0
+  )
 }

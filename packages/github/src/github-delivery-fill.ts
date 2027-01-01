@@ -109,6 +109,7 @@ export async function tryRestFill(args: {
     observedAt: null,
   }
   const protectionOf = (): BranchProtectionRead | null => held.protection
+  const startedAt = Date.now()
   try {
     const fields = await args.reads.readPullRequest({
       source: EGithubCallSource.DeliveryFill,
@@ -129,7 +130,7 @@ export async function tryRestFill(args: {
       fields: {
         ...fields,
         baseBranch: protectionOf()?.baseBranch ?? '',
-        updatedAt: new Date(held.observedAt ?? Date.now()),
+        updatedAt: new Date(held.observedAt ?? startedAt),
       },
       checks: collected,
       protection: protectionOf(),
