@@ -1,4 +1,4 @@
-import { httpStatusOf, type ApiClient } from '@dltech/atlas-api-router'
+import type { ApiClient } from '@dltech/atlas-api-router'
 import type { CommandEntry } from '@dltech/atlas-commands'
 import { EFilesRoot } from '@dltech/atlas-protocol'
 import { OPERATOR_ANSWER_POST_TIMEOUT_MS } from '@dltech/atlas-plugin-operator/client'
@@ -49,7 +49,9 @@ import type { AuthRefusal } from './session-client'
 import { sessionAccountApiOf, type SessionAccountApi } from './session-account-api'
 import { sessionArchiveApiOf, type SessionArchiveApi } from './session-archive-api'
 import { sessionArtifactsApiOf, type SessionArtifactsApi } from './session-artifacts-api'
+import { sessionBacklogApiOf, type SessionBacklogApi } from './session-backlog-api'
 import { sessionGithubApiOf, type SessionGithubApi } from './session-github-api'
+import { guardedOf } from './session-guard'
 import { sessionMcpOauthApiOf, type SessionMcpOauthApi } from './session-mcp-oauth-api'
 import { sessionProjectsApiOf, type SessionProjectsApi } from './session-projects-api'
 
@@ -122,6 +124,7 @@ export type SessionApi = SessionMcpOauthApi &
   SessionProjectsApi &
   SessionArchiveApi &
   SessionArtifactsApi &
+  SessionBacklogApi &
   SessionAccountApi &
   SessionGithubApi & {
     post(input: SessionPostInput): Promise<SessionPostOutput>
@@ -170,24 +173,11 @@ export type SessionApi = SessionMcpOauthApi &
     mcpServers(): Promise<readonly McpOauthServer[]>
   }
 
-const authStatusOf = (failure: unknown): AuthRefusal | null => {
-  const status = httpStatusOf(failure)
-  return status === 401 || status === 403 ? status : null
-}
-
 export const sessionApiOf = (args: {
   api: ApiClient
   onAuthLost: (status: AuthRefusal) => void
 }): SessionApi => {
-  const guarded = async <T>(run: () => Promise<T>): Promise<T> => {
-    try {
-      return await run()
-    } catch (failure) {
-      const status = authStatusOf(failure)
-      if (status !== null) args.onAuthLost(status)
-      throw failure
-    }
-  }
+  const guarded = guardedOf(args.onAuthLost)
 
   return {
     post: (input) => guarded(() => args.api.sessions.post.mutate(input)),
@@ -296,5 +286,6 @@ export const sessionApiOf = (args: {
     ...sessionAccountApiOf({ api: args.api, guarded }),
     ...sessionMcpOauthApiOf({ api: args.api, guarded }),
     ...sessionArtifactsApiOf({ api: args.api, guarded }),
+    ...sessionBacklogApiOf({ api: args.api, guarded }),
   }
 }

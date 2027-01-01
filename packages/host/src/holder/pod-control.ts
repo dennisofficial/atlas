@@ -27,6 +27,7 @@ import type {
   PodSubscriptions,
 } from '@dltech/atlas-plugin-sdk'
 import { podArtifactsOf } from './pod-artifacts'
+import { podBacklogOf, type PodBacklogClient } from './pod-backlog'
 import type { HostStepPort } from './record/host-step'
 import { stepKeyOf } from './step-key'
 import type {
@@ -94,6 +95,7 @@ export type PodControlClient = {
     remove(args: Called & { routineId: string }): Promise<RoutineRemoveOutput>
     run(args: Called & { routineId: string }): Promise<RoutineRunOutput>
   }
+  backlog: PodBacklogClient
   artifacts: {
     list(args: Called): Promise<readonly PodArtifact[]>
     create(args: Called & { name: string }): Promise<PodArtifact>
@@ -219,6 +221,7 @@ export const podControlOf = (args: {
   mcp: args.mcp ?? EMPTY_MCP_CONTROL,
   routines: routinesOf({ client: args.client, threadId: args.threadId, step: args.step }),
   artifacts: podArtifactsOf({ client: args.client, threadId: args.threadId, step: args.step }),
+  backlog: podBacklogOf({ client: args.client, threadId: args.threadId, step: args.step }),
   subscriptions: subscriptionsOf({ client: args.client, threadId: args.threadId }),
   gateway: {
     apiKey: async () => {

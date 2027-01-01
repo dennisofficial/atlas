@@ -19,6 +19,7 @@ export const TUI_LOCAL_NAMES: readonly string[] = [
   'replace-pod',
   'settings',
   'auth',
+  'backlog',
 ]
 
 export const TUI_OWNED_NAMES: readonly string[] = [...TUI_LOCAL_NAMES, 'rewind']
@@ -50,6 +51,7 @@ export const tuiLocalEntries = (): readonly CommandEntry[] => [
   local({ name: 'replace-pod', summary: 'start a new pod for this session' }),
   local({ name: 'settings', summary: "your account's settings" }),
   local({ name: 'auth', summary: 'model provider accounts' }),
+  local({ name: 'backlog', summary: "read this project's backlog" }),
 ]
 
 export const commandEntriesOf = (args: {

@@ -21,6 +21,7 @@ import type { CallOp, CallResult, DaemonEventFrame, LiveFrame } from '@dltech/at
 
 import type { PodAnalytics } from './analytics'
 import type { PodArtifacts } from './artifacts'
+import type { PodBacklog } from './backlog'
 import type { PodBot } from './bot'
 import type { PodCrew } from './crew'
 import { MacOfflineError, type PodMcpProxyChannel, type PodMcpProxyTransport } from './mcp-proxy'
@@ -69,6 +70,18 @@ export type {
   PodArtifacts,
   PodArtifactUpload,
 } from './artifacts'
+export { EBacklogRoutineWord, EMPTY_BACKLOG } from './backlog'
+export type {
+  PodBacklog,
+  PodBacklogAddInput,
+  PodBacklogAskInput,
+  PodBacklogClaimInput,
+  PodBacklogList,
+  PodBacklogListInput,
+  PodBacklogReleaseInput,
+  PodBacklogScope,
+  PodBacklogUpdateInput,
+} from './backlog'
 export { EMPTY_ROUTINES } from './routines'
 export type { PodRoutineInput, PodRoutines } from './routines'
 export { EMPTY_SUBSCRIPTIONS } from './subscriptions'
@@ -175,6 +188,7 @@ export type PodControl = {
   gateway: PodGateway
   mcp: PodMcpControl
   routines: PodRoutines
+  backlog: PodBacklog
   subscriptions: PodSubscriptions
   artifacts: PodArtifacts
 }

@@ -6,11 +6,14 @@ its roster view.
 
 ## Owns
 
-- The shell tools: `shell_output`, `shell_input`, `shell_kill` and `shell_list`. `bash` with
-  `background: true` starts the shell, and this plugin records it.
+- The shell tools: `shell_output`, `shell_input`, `shell_kill` and `shell_list`. A `bash` call starts
+  a shell when it sets `background: true`, or when it runs in the foreground past 60 s. This plugin
+  records the shell in both cases.
 - The record of each shell: its name, its status, its printed size and its read cursor. A shell is
   named by the description the agent gave, or by its command when the call gave none.
-- The `shells` view, which folds the `background-shell-*` events into one row for each shell.
+- The `shells` view, which folds the `background-shell-*` events into one row for each shell. An
+  `input-posted` event that carries the ending settles its row at once, so a client shows the ending
+  while the thread is still busy.
 - The `shells.background` prompt fragment.
 
 ## Does not own
@@ -54,8 +57,9 @@ its roster view.
 
 ### The slots
 
-`shellsPod` gives the four tools, the after-tool hook, the daemon listener, the reconcile, the
-`/shell-kill` handler and the `shells.background` prompt fragment. Each shell exit wakes the model. The fragment rules out polls and sleeps. It tells a sub-agent to stop unused shells with `shell_kill` and start servers with `service`. The sub-agent must answer its parent in the turn after the last background shell exits.
+`shellsPod` gives the four tools, the after-tool hook, the daemon listener, the daemon relink
+listener, the reconcile, the `/shell-kill` handler and the `shells.background` prompt fragment. Each
+shell exit wakes the model. The fragment rules out polls and sleeps. It tells a sub-agent to stop unused shells with `shell_kill` and start servers with `service`. The sub-agent must answer its parent in the turn after the last background shell exits.
 - `shells-adopted-bash` (afterTool): drafts `background-shell-started` when a `bash` call returns
   a backgrounded shell, and records that the shell has a stdin.
 - The thread-local daemon listener records shell endings only for shells owned by that thread.
@@ -63,9 +67,12 @@ its roster view.
   even when several sub-agent contexts listen to the same daemon. A late child does not replay old
   bytes, and a child's exit does not stop publishing. Daemon replacement resets the live byte cursor
   and UTF-8 decoder; tool read cursors remain thread-local.
-- The reconcile runs when a host takes the session over and when the daemon restarts under the same
-  host. It adopts each open shell the daemon still lists and records one ending for a shell it does
-  not, so a pod that only slept and woke posts no ending.
+- The reconcile runs when a host takes the session over, when the daemon restarts under the same
+  host and when the daemon link comes back. It adopts each open shell the daemon still lists, and it
+  records the real ending of a shell that the daemon lists as ended. It records no ending for a
+  shell while the daemon does not answer what became of it. A shell that the daemon no longer holds
+  after a lost link ends with `killedBy: EKilledBy.LostContact`, so its result is unknown. A pod that
+  only slept and woke posts no ending.
 
 `shell_output` marks a shell that waits for input and sends the `background-shell-awaiting-input`
 notice.

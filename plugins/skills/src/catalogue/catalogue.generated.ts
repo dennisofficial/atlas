@@ -5,12 +5,13 @@ import type { BuiltInSkillCatalogueEntry } from './types'
 export const BUILT_IN_SKILL_CATALOGUE: readonly BuiltInSkillCatalogueEntry[] = [
   {
     name: "atlas",
-    description: "Atlas handbook: configure projects, Cloud access, skills, MCP, services and previews. Look up worktrees, delegation, scheduled sessions and routines, artifacts, subscriptions, memory entries, sandbox setup, logs and sign-in callbacks.",
+    description: "Atlas handbook: configure projects, Cloud access, skills, MCP, services and previews. Look up worktrees, delegation, scheduled sessions and routines, the project backlog, artifacts, subscriptions, memory entries, sandbox setup, logs and sign-in callbacks.",
     updatedAt: "1970-01-01T00:00:00.000Z",
-    entry: { path: 'SKILL.md', digest: "78efe8ef959218bd8df0ea3c034c0d9766ace4bec32b7a7fada204907485ce70", sizeBytes: 5510 },
+    entry: { path: 'SKILL.md', digest: "c1da2620bb1984c44f35ac3e5715091b8a1f8a711e411fd2a0b2b34901df1575", sizeBytes: 5646 },
     files: [
       { path: "references/agents.md", digest: "62958dd1920d45ff42df52fadce5a74ef9e322515bec01bdd988c618986b1b0a", sizeBytes: 2589, isText: true },
       { path: "references/artifacts.md", digest: "f09f6ee586ad0112f2297aa179e8944faaac4e08b84035239fab7408259d34ec", sizeBytes: 5413, isText: true },
+      { path: "references/backlog.md", digest: "ae30731d944c5feecf7c17d6ea8e29ac6f86a50cb1431cdedebe6cfabb1ed60f", sizeBytes: 3386, isText: true },
       { path: "references/cloud-config.md", digest: "a85d7f839f2f6ba0a1d1ea6fafc0683a5efc16e54b65a0601af172eedc7420ef", sizeBytes: 4184, isText: true },
       { path: "references/cloud.md", digest: "2602b30d0c6d6f27031d41447f244c2731931fbf5744183f36edba350bea7a23", sizeBytes: 8493, isText: true },
       { path: "references/config.md", digest: "06813129b28a0e0a4d23163a26809ec51c67b617e71a0eb5d78d3e0d0e6a0161", sizeBytes: 9141, isText: true },
