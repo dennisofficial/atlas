@@ -1,4 +1,8 @@
-import { factoryJobScheduleLineOf, factoryStatusOf } from '@dltech/atlas-client/factory'
+import {
+  factoryJobScheduleLineOf,
+  factoryJobSwitchLockedOf,
+  factoryStatusOf,
+} from '@dltech/atlas-client/factory'
 import { ROUTINE_RECENT_RUN_LIMIT } from '@dltech/atlas-client/routines'
 import { missingSourceOf, missingSourceText } from '@dltech/atlas-core'
 import type { FactoryJob, FactoryView } from '@dltech/atlas-protocol'
@@ -110,6 +114,11 @@ export const FactoryJobScreen = ({
           factoryOn={factoryOn}
           starting={starting}
           switching={changes.switching}
+          locked={factoryJobSwitchLockedOf({
+            missing,
+            enabled: routine.enabled,
+            savedEnabled: routine.enabled,
+          })}
           onEdit={handleEdit}
           onRunNow={runName}
           onToggle={() => void changes.toggle(held)}

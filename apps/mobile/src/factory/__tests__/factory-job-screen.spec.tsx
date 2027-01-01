@@ -1,4 +1,4 @@
-import { EJobKind, EPublisher } from '@dltech/atlas-core'
+import { EDataSource, EJobKind, EPublisher } from '@dltech/atlas-core'
 import type { FactoryJob, FactoryView } from '@dltech/atlas-protocol'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test'
@@ -63,6 +63,7 @@ const decisions = {
 const factoryReload = mock(() => undefined)
 const historyReload = mock(() => undefined)
 const backlogShows: boolean[] = []
+const resumeLocks: boolean[] = []
 
 const nothing = () => null
 
@@ -112,7 +113,12 @@ mock.module('../use-factory-view', () => ({
     handleRefresh: nothing,
   }),
 }))
-mock.module('../job/factory-job-actions', () => ({ FactoryJobActions: nothing }))
+mock.module('../job/factory-job-actions', () => ({
+  FactoryJobActions: ({ locked }: { locked: boolean }) => {
+    resumeLocks.push(locked)
+    return null
+  },
+}))
 mock.module('../job/use-factory-job-changes', () => ({
   useFactoryJobChanges: () => ({ switching: false, removing: false }),
 }))
@@ -143,6 +149,26 @@ beforeEach(() => {
   decisions.reload.mockClear()
   factoryReload.mockClear()
   backlogShows.length = 0
+})
+
+describe('a factory job without its data source', () => {
+  const lockedWhen = async (enabled: boolean) => {
+    view.missingSources = [EDataSource.Posthog]
+    view.jobs = [
+      { ...job, routine: { ...job.routine, jobKind: EJobKind.ProductionErrors, enabled } },
+    ]
+    resumeLocks.length = 0
+    const screen = await mounted()
+    await screen.unmount()
+    view.missingSources = []
+    view.jobs = [job]
+    return resumeLocks.at(-1)
+  }
+
+  it('can be paused but not resumed', async () => {
+    expect(await lockedWhen(true)).toBe(false)
+    expect(await lockedWhen(false)).toBe(true)
+  })
 })
 
 describe('the decisions of a factory job', () => {
