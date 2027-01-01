@@ -3,7 +3,8 @@ import type { SecretSummary } from '@dltech/atlas-wire/web'
 import { Injectable, NotFoundException } from '@nestjs/common'
 import { db } from '@dltech/atlas-db'
 import { SecretCipherService } from '../../../_lib/crypto/secret-cipher.service'
-import { resolvePersonalGrantId } from '../access-grants/access-grant-membership'
+import { resolveGrantId } from '../access-grants/access-grant-membership'
+import { personalGrantTables } from '../access-grants/access-grant-tables'
 import { assertEnvName, openSecretValue } from './sealed-secret'
 
 @Injectable()
@@ -52,9 +53,8 @@ export class SecretsService {
         userId: args.userId,
         name: args.name,
       }).first()
-      const grantId = await resolvePersonalGrantId({
-        tx,
-        userId: args.userId,
+      const grantId = await resolveGrantId({
+        tables: personalGrantTables(args.userId)(tx),
         requestedGrantId: args.grantId,
         existingGrantId: existing === null ? null : existing.grantId,
         label: args.name,

@@ -5,7 +5,8 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { db } from '@dltech/atlas-db'
 import { MCP_SERVER_COLUMNS } from '../../../_lib/mcp-server-columns'
 import { SecretCipherService } from '../../../_lib/crypto/secret-cipher.service'
-import { resolveProjectGrantId } from '../access-grants/access-grant-membership'
+import { resolveGrantId } from '../access-grants/access-grant-membership'
+import { projectGrantTables } from '../access-grants/access-grant-tables'
 import { openMcpServer, sealMcpSpec } from '../mcp-servers/mcp-sealed'
 import { assertValidName } from '../mcp-servers/mcp-servers.service'
 import { putCloudServer } from '../mcp-servers/mcp-servers-put'
@@ -87,9 +88,8 @@ export class ProjectResourcesService {
         projectId: args.projectId,
         name: args.name,
       }).first()
-      const grantId = await resolveProjectGrantId({
-        tx,
-        projectId: args.projectId,
+      const grantId = await resolveGrantId({
+        tables: projectGrantTables(args.projectId)(tx),
         requestedGrantId: args.grantId,
         existingGrantId: existing === null ? null : existing.grantId,
         label: args.name,

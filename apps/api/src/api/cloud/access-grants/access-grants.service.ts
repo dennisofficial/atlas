@@ -1,89 +1,99 @@
+import { randomUUID } from 'node:crypto'
+
+import { db } from '@dltech/atlas-db'
 import {
-  EAccessScope,
+  EAccessMemberKind,
   type AccessGrant,
   type AccessGrantMove,
-  type AccessGrantRelocate,
   type AccessGrantSave,
-  type AccessGrantLayeredList,
   type AccessScope,
 } from '@dltech/atlas-wire'
-import { Injectable } from '@nestjs/common'
-import { GroupAccessGrantsService } from './group-access-grants.service'
-import { LayeredAccessGrantsService } from './layered-access-grants.service'
-import { PersonalAccessGrantsService } from './personal-access-grants.service'
-import { ProjectAccessGrantsService } from './project-access-grants.service'
-import { RelocateAccessGrantsService } from './access-grant-relocation'
+import { Injectable, NotFoundException } from '@nestjs/common'
+
+import { assertGrant, GRANT_NOT_FOUND, withGrantNameConflict } from './access-grant-membership'
+import { AccessGrantScopes } from './access-grant-scopes'
+import type { GrantFileRow, GrantRow, GrantSecretRow } from './access-grant-tables'
+
+const MEMBER_NOT_FOUND = 'access grant member not found'
+
+const grantOf = (args: {
+  row: GrantRow
+  secrets: readonly GrantSecretRow[]
+  files: readonly GrantFileRow[]
+}): AccessGrant => {
+  const { row, secrets, files } = args
+  return {
+    id: row.id,
+    name: row.name,
+    instruction: row.instruction,
+    secrets: secrets
+      .filter((secret) => secret.grantId === row.id)
+      .map((secret) => ({ name: secret.name, updatedAt: secret.updatedAt.toISOString() }))
+      .sort((left, right) => left.name.localeCompare(right.name)),
+    files: files
+      .filter((file) => file.grantId === row.id)
+      .map((file) => ({
+        path: file.path,
+        mode: file.mode,
+        updatedAt: file.updatedAt.toISOString(),
+      }))
+      .sort((left, right) => left.path.localeCompare(right.path)),
+    updatedAt: row.updatedAt.toISOString(),
+  }
+}
 
 @Injectable()
 export class AccessGrantsService {
-  constructor(
-    private readonly personal: PersonalAccessGrantsService,
-    private readonly group: GroupAccessGrantsService,
-    private readonly project: ProjectAccessGrantsService,
-    private readonly layered: LayeredAccessGrantsService,
-    private readonly relocate: RelocateAccessGrantsService,
-  ) {}
+  constructor(private readonly scopes: AccessGrantScopes) {}
 
-  list(args: { userId: string; scope: AccessScope }): Promise<AccessGrant[]> {
-    if (args.scope.kind === EAccessScope.Personal) return this.personal.list(args.userId)
-    if (args.scope.kind === EAccessScope.Group) {
-      return this.group.list({ userId: args.userId, groupId: args.scope.groupId })
-    }
-    return this.project.list({ userId: args.userId, projectId: args.scope.projectId })
+  async list(args: { userId: string; scope: AccessScope }): Promise<AccessGrant[]> {
+    const tables = (await this.scopes.tablesOf(args))(db)
+    const [rows, secrets, files] = await Promise.all([
+      tables.grantsByName(),
+      tables.secrets({}).all(),
+      tables.files({}).all(),
+    ])
+    return rows.map((row) => grantOf({ row, secrets, files }))
   }
 
-  layers(args: { userId: string; scope: AccessScope }): Promise<AccessGrantLayeredList> {
-    return this.layered.layered({ userId: args.userId, scope: args.scope })
-  }
-
-  save(args: { userId: string; input: AccessGrantSave }): Promise<{ id: string }> {
-    if (args.input.scope.kind === EAccessScope.Personal) return this.personal.save(args)
-    if (args.input.scope.kind === EAccessScope.Group) {
-      return this.group.save({
-        userId: args.userId,
-        groupId: args.input.scope.groupId,
-        input: args.input,
+  async save(args: { userId: string; input: AccessGrantSave }): Promise<{ id: string }> {
+    const { id, name, instruction, scope } = args.input
+    const tables = (await this.scopes.tablesOf({ userId: args.userId, scope }))(db)
+    return withGrantNameConflict(async () => {
+      if (id !== undefined) {
+        const row = await tables.grants({ id }).update({ name, instruction })
+        if (row === null) throw new NotFoundException(GRANT_NOT_FOUND)
+        return { id: row.id }
+      }
+      const created = await tables.createGrant({
+        id: `${tables.idPrefix.grant}_${randomUUID()}`,
+        name,
+        instruction,
       })
-    }
-    const projectId = args.input.scope.projectId
-    return this.project.save({ userId: args.userId, projectId, input: args.input })
-  }
-
-  remove(args: { userId: string; scope: AccessScope; id: string }): Promise<void> {
-    if (args.scope.kind === EAccessScope.Personal) {
-      return this.personal.remove({ userId: args.userId, id: args.id })
-    }
-    if (args.scope.kind === EAccessScope.Group) {
-      return this.group.remove({
-        userId: args.userId,
-        groupId: args.scope.groupId,
-        id: args.id,
-      })
-    }
-    return this.project.remove({
-      userId: args.userId,
-      projectId: args.scope.projectId,
-      id: args.id,
+      return { id: created.id }
     })
   }
 
-  moveMember(args: { userId: string; input: AccessGrantMove }): Promise<void> {
-    if (args.input.scope.kind === EAccessScope.Personal) return this.personal.moveMember(args)
-    if (args.input.scope.kind === EAccessScope.Group) {
-      return this.group.moveMember({
-        userId: args.userId,
-        groupId: args.input.scope.groupId,
-        input: args.input,
-      })
-    }
-    return this.project.moveMember({
-      userId: args.userId,
-      projectId: args.input.scope.projectId,
-      input: args.input,
-    })
+  async remove(args: { userId: string; scope: AccessScope; id: string }): Promise<void> {
+    const tables = (await this.scopes.tablesOf(args))(db)
+    const removed = await tables.grants({ id: args.id }).deleteAndCount()
+    if (removed === 0) throw new NotFoundException(GRANT_NOT_FOUND)
   }
 
-  moveGrant(args: { userId: string; input: AccessGrantRelocate }): Promise<{ id: string }> {
-    return this.relocate.move(args)
+  async moveMember(args: { userId: string; input: AccessGrantMove }): Promise<void> {
+    const { member, grantId, scope } = args.input
+    const tablesIn = await this.scopes.tablesOf({ userId: args.userId, scope })
+    await db.transaction(async (tx) => {
+      const tables = tablesIn(tx)
+      await assertGrant({ tables, grantId })
+      const rows =
+        member.kind === EAccessMemberKind.Secret
+          ? tables.secrets({ name: member.name })
+          : tables.files({ path: member.path })
+      const row = await rows.first()
+      if (row === null) throw new NotFoundException(MEMBER_NOT_FOUND)
+      if (row.grantId === grantId) return
+      await rows.update({ grantId })
+    })
   }
 }

@@ -3,7 +3,8 @@ import type { FileMountSummary } from '@dltech/atlas-wire/web'
 import { Injectable, NotFoundException } from '@nestjs/common'
 import { db } from '@dltech/atlas-db'
 import { SecretCipherService } from '../../../_lib/crypto/secret-cipher.service'
-import { resolvePersonalGrantId } from '../access-grants/access-grant-membership'
+import { resolveGrantId } from '../access-grants/access-grant-membership'
+import { personalGrantTables } from '../access-grants/access-grant-tables'
 import { openSecretValue, sealSecretValue } from '../secrets/sealed-secret'
 
 @Injectable()
@@ -44,9 +45,8 @@ export class UserFileMountsService {
         userId: args.userId,
         path: args.path,
       }).first()
-      const grantId = await resolvePersonalGrantId({
-        tx,
-        userId: args.userId,
+      const grantId = await resolveGrantId({
+        tables: personalGrantTables(args.userId)(tx),
         requestedGrantId: args.grantId,
         existingGrantId: existing === null ? null : existing.grantId,
         label: args.path,

@@ -3,7 +3,8 @@ import { Injectable, NotFoundException } from '@nestjs/common'
 import { db } from '@dltech/atlas-db'
 import type { FileMountSummary, SecretSummary } from '@dltech/atlas-wire/web'
 import { SecretCipherService } from '../../../_lib/crypto/secret-cipher.service'
-import { resolveGroupGrantId } from '../access-grants/access-grant-membership'
+import { resolveGrantId } from '../access-grants/access-grant-membership'
+import { groupGrantTables } from '../access-grants/access-grant-tables'
 import { assertEnvName, openSecretValue, sealSecretValue } from '../secrets/sealed-secret'
 import { GroupsService } from './project-groups.service'
 
@@ -51,9 +52,8 @@ export class GroupResourcesService {
         groupId,
         name: args.name,
       }).first()
-      const grantId = await resolveGroupGrantId({
-        tx,
-        groupId,
+      const grantId = await resolveGrantId({
+        tables: groupGrantTables(groupId)(tx),
         requestedGrantId: args.grantId,
         existingGrantId: existing === null ? null : existing.grantId,
         label: args.name,
@@ -115,9 +115,8 @@ export class GroupResourcesService {
         groupId,
         path: args.path,
       }).first()
-      const grantId = await resolveGroupGrantId({
-        tx,
-        groupId,
+      const grantId = await resolveGrantId({
+        tables: groupGrantTables(groupId)(tx),
         requestedGrantId: args.grantId,
         existingGrantId: existing === null ? null : existing.grantId,
         label: args.path,
