@@ -362,6 +362,12 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `nestPeers(rows)`, `PeerRow`, `PeerTreeNode`: session rows as a tree by `spawnedBy`, the same nesting on the sidebar and in `list_sessions`. A row with `nested: false`, a row with no spawner, a row whose spawner is not in the rows and a row whose spawner is archived all become a root.
 - `peerFamilyOf({ root, childrenOf })`, `peerParentOf({ roots, childrenOf, isTarget })`: every teammate below a session, depth first, each with its own parent; and the parent of one session in a forest. Any tree shape works through `childrenOf`.
 
+### Move an item of the project backlog
+
+- `stepBacklogItem({ item, change, by, at })` and `claimBacklogItem({ item, sessionId, area?, board, by, at })` return the next `BacklogItem` with the `BacklogEntry` rows of its history, or a `BacklogRefusal`. A `BacklogBoard` is the other open items and the limit of the project. `backlogRefusalText` names the holder in words.
+- `placeInBacklog({ seats, number, place })`: the position for a `BacklogPlace`, and the seats to move when a gap is used up. `pathsOverlap({ left, right })`: whether two claimed paths can touch the same file.
+- `sessionJustFailed({ before, after, now })`: whether this append is the one that made a session fail. `autoLinkTargetOf(held)`: the one item that waits for the pull request of its session. `backlogStartText({ item, note?, refusal? })`, `backlogAnswerText({ item, refusal? })` and `backlogTalkText({ item, note })`: the messages that a session gets when the operator starts it on an item, answers its question, or talks about the item.
+
 ### Order projects on the sidebar
 
 - `moveProjectId({ ids, projectId, beforeProjectId })`: the ids with `projectId` moved before `beforeProjectId`, or to the end when it is null or not in the list. An unknown `projectId` leaves the order as it is. The API renumbers a user's projects with it, and a surface applies the same move optimistically.

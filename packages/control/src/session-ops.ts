@@ -3,6 +3,7 @@ import {
   EPublisher,
   ESubscriptionActor,
   ESubscriptionEnd,
+  EClaimEnd,
   effortRungOf,
   INBOX_KIND_STOP,
   parseRef,
@@ -11,6 +12,7 @@ import {
 import type { SessionModelAsk } from '@dltech/atlas-models'
 import { ECredentialSource } from '@dltech/atlas-protocol'
 
+import { endBacklogClaimsIn } from './backlog-claim-ops'
 import { EMPTY_VISIBILITY_TEXT } from './stored-event'
 import { postIn } from './inbox-ops'
 import { endOpenMcpTasksIn } from './mcp-task-ops'
@@ -216,6 +218,12 @@ export const archiveIn = async (params: {
   for (const archived of [sessionId, ...descendants]) {
     await endOpenMcpTasksIn({ tx, sessionId: archived, at: params.at })
   }
+  await endBacklogClaimsIn({
+    tx,
+    sessionIds: [sessionId, ...descendants],
+    cause: EClaimEnd.Archived,
+    at: params.at,
+  })
   return descendants
 }
 
