@@ -10,6 +10,13 @@ import { PostgresControlStore } from '../src/postgres'
 import type { DigestViewRows } from '../src/port'
 import { branches, prStateOf } from '../src/testing/conformance/conformance-views.fixture'
 import { createSessionParams, mint, said, T0, USER } from '../src/testing/conformance/support'
+import {
+  captureQueries,
+  explainedPlanOf,
+  indexScanOn,
+  statementReadingPrStates,
+  type CapturedQuery,
+} from './capture-queries.fixture'
 
 const testDb = useTestDatabase()
 const clients: pg.Client[] = []
@@ -151,35 +158,6 @@ const readViews = (sessionIds: readonly string[]): Promise<DigestViewRows> =>
     tx.readDigestViews({ sessionIds, threadIds: [] }),
   )
 
-type CapturedQuery = { text: string; values: readonly unknown[] }
-
-const explainedPlanOf = async (query: CapturedQuery): Promise<string> => {
-  const { rows } = await testDb().pool.query(`EXPLAIN ${query.text}`, [...query.values])
-  return rows.map((row) => String((row as { 'QUERY PLAN': string })['QUERY PLAN'])).join('\n')
-}
-
-const captureQueries = (): { queries: CapturedQuery[]; stop: () => CapturedQuery[] } => {
-  const prototype = pg.Client.prototype as unknown as { query: (...args: unknown[]) => unknown }
-  const original = prototype.query
-  const queries: CapturedQuery[] = []
-  prototype.query = function (this: unknown, ...args: unknown[]) {
-    const first = args[0]
-    const text = typeof first === 'string' ? first : (first as { text?: unknown } | undefined)?.text
-    const bound =
-      typeof first === 'string' ? args[1] : (first as { values?: unknown } | undefined)?.values
-    if (typeof text === 'string')
-      queries.push({ text, values: (bound as unknown[] | undefined) ?? [] })
-    return Reflect.apply(original, this, args)
-  }
-  return {
-    queries,
-    stop: () => {
-      prototype.query = original
-      return queries
-    },
-  }
-}
-
 const seedDigestPressure = async (): Promise<void> => {
   await testDb().pool.query(
     `INSERT INTO "Session" ("id", "userId", "mainThreadId", "nextInboxId", "createdAt",
@@ -205,19 +183,10 @@ const seedDigestPressure = async (): Promise<void> => {
     await testDb().pool.query(`ANALYZE "${table}"`)
 }
 
-const indexScanOn = (index: string): RegExp =>
-  new RegExp(`Index (Only )?Scan (using|on) "${index}"`)
-
 const digestViewStatementOf = async (plane: ControlPlane): Promise<CapturedQuery> => {
   const capture = captureQueries()
   await plane.listSessionDigests({ userId: USER, limit: 10, withView: true })
-  const captured = capture.stop()
-  const statement = captured.find(
-    (query) =>
-      query.text.includes('"GithubPrState"') && query.text.trimStart().startsWith('SELECT'),
-  )
-  if (statement === undefined) throw new Error('digest view statement not found')
-  return statement
+  return statementReadingPrStates(capture.stop())
 }
 
 describe('digest recompute statements (postgres)', () => {
@@ -307,7 +276,8 @@ describe('digest recompute statements (postgres)', () => {
       [SESSION],
     )
 
-    const plan = await explainedPlanOf(await digestViewStatementOf(plane))
+    const query = await digestViewStatementOf(plane)
+    const plan = await explainedPlanOf({ pool: testDb().pool, query })
 
     expect(plan).toContain('"GithubPrState"')
     expect(plan).not.toContain('Seq Scan on "GithubPrState"')
@@ -318,7 +288,8 @@ describe('digest recompute statements (postgres)', () => {
   it('reaches the branch, subscription and lease tables by index, not a sequential scan', async () => {
     const { plane } = await seeded()
     await seedDigestPressure()
-    const plan = await explainedPlanOf(await digestViewStatementOf(plane))
+    const query = await digestViewStatementOf(plane)
+    const plan = await explainedPlanOf({ pool: testDb().pool, query })
 
     expect(plan).not.toMatch(/Seq Scan on "(SessionBranch|SessionPullRequest|Lease)"/)
     expect(plan).toMatch(indexScanOn('V2SessionBranch_pkey'))
