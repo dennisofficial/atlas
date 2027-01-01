@@ -39,6 +39,7 @@ The headless client library that web, the TUI and the mobile app share.
 | `@dltech/atlas-client/artifacts`                | The artifact data editor: the value text, its parse, the key rule, the size label, the entry order and the draft reducer.                                                                                                          |
 | `@dltech/atlas-client/routines`                 | The routine schedule summary, the routine state, the meta line, the detail lines, the project groups, the run outcome words, and the draft and schedule form a routine is edited with.                                             |
 | `@dltech/atlas-client/backlog`                  | The groups, the filter, the moves, the words and the forms of a project backlog.                                                                                                                                                   |
+| `@dltech/atlas-client/factory`                  | The words, the order, the job and run states, the setup form and the last visit of a software factory.                                                                                                                             |
 | `@dltech/atlas-client/browser`                  | The browser workspace state, its durable sync, the tab selection of its shortcuts, and the API it reads and writes.                                                                                                                |
 | `@dltech/atlas-client/browser-return`           | The outcomes a browser sign-in brought back, held by the state of its start link.                                                                                                                                                  |
 | `@dltech/atlas-client/loopback`                 | Bun-only browser-return and provider loopback listeners, shared by the TUI and the Mac host.                                                                                                                                       |
@@ -136,6 +137,8 @@ The headless client library that web, the TUI and the mobile app share.
   setting, with `IMAGE_MODEL_ITEMS` for the `EImageModel` choices.
 - `routineSettingsFrom(values)`, `routineSettingsChanges({ saved, draft })`, `ROUTINE_TIMEZONE_KEY`:
   the default routine timezone.
+- `factorySettingsFrom(values)`, `factorySettingsChanges({ saved, draft })`: the merge policy that a
+  new software factory starts with.
 - `PAGE_ROLES`, `ROLE_GROUPS`, `roleTitleOf(role)`, `roleTipOf(role)`, `resolveRoles({ draft, models })`,
   `choiceOf`, `staleOwnerOf`, `ownsModel`, `affectedOf`: the model roles a Models & Effort page
   lists, the copy it shows and the model, effort and fast each role resolves to. The `ci` role follows the sub-agent model unless configured separately. The advisor row
@@ -211,6 +214,18 @@ The headless client library that web, the TUI and the mobile app share.
 - `schedulePhraseOf(fields)`, `scheduleChoiceItems`, `scheduleNumberOf({ next, fallback })`: the sentence a pick writes, the labelled choice lists, and the number a choice gives.
 - `ESchedulePreview`, `schedulePreviewOf({ cron, timezone, once?, from })`: the summary and next runs, or why there are none. Pass `once` to preview one run.
 - `routineTimezoneOf(stored)` (from `./settings`): the stored default routine timezone, or this device's.
+
+### Show and run a software factory
+
+Import from `@dltech/atlas-client/factory`.
+- `orderedFactoryProjectsOf(projects)`, `factoryProjectStateOf(summary)`, `factoryProjectLineOf({ summary, hasRun })`, `factoryProjectBadgesOf(summary)`, `hasFactoryRunOf({ routines, projectId })`: the list of all projects, with the factories that are on first.
+- `factoryStatusOf({ jobs, decisionCount, shippedCount, now, timeZone })`: what a project page says first: a failed job, a running job, a factory with no runs, or nothing to do. `null` when decisions or shipped work say enough. `nextFactoryRunOf(jobs)` is the earliest scheduled run.
+- `listedFactoryJobsOf(jobs)`, `headlineKpiOf(job)`, `factoryJobNoteOf({ job, now, timeZone })`: the job rows and the line under each name.
+- `factoryRunStateOf(run)`, `FACTORY_RUN_WORD`, `mergedFactoryRunsOf({ jobs, limit })`, `withLiveRunStates({ jobs, states })`, `isFailedFactoryJob`, `isRunningFactoryJob`: runs, and the live session states that replace the ones in the snapshot.
+- `jobScheduleOf(cron)`, `jobCronOf({ cron, frequency, time })`, `jobScheduleShortOf(cron)`, `JOB_FREQUENCY_OPTIONS`: the three schedule choices of a job. Any other expression stays as it is.
+- `factorySetupDraftOf(view)`, `withJobChanged`, `withRepositoryPolicy`, `customJobRefusalOf`, `withCustomJobAdded`, `enabledJobCountOf`, `factorySetupBlockerOf({ draft, turningOn })`, `factoryTurnOnInputOf({ draft, projectId, timezone })`: the setup and settings form and the one call it sends. A paused job is sent with `enabled: false`, and an unchanged schedule is not sent, so a job keeps its timezone.
+- `factoryVisitOf({ stored, now })`, `factoryVisitFrom(raw)`: the `since` of "shipped since your last visit". A visit lasts until 30 minutes pass without one.
+- `MERGE_POLICY_OPTIONS`, `factoryTimeWordsOf`, `factoryDayTimeOf`, `factoryDayWordOf`, `timezoneLabelOf`, `timezoneCityOf`, `decisionsWaitingWordsOf`, `FACTORY_TURN_OFF_CONFIRM`, `factoryJobRemoveConfirmOf(name)`: the words.
 
 ### Show and edit a project backlog
 

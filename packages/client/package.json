@@ -15,6 +15,7 @@
     "./speech": "./src/speech/index.ts",
     "./artifacts": "./src/artifacts/index.ts",
     "./backlog": "./src/backlog/index.ts",
+    "./factory": "./src/factory/index.ts",
     "./routines": "./src/routines/index.ts",
     "./browser": "./src/browser/index.ts",
     "./browser-return": "./src/browser-return/index.ts",

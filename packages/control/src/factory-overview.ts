@@ -1,4 +1,4 @@
-import { EBacklogState, ESessionStatus } from '@dltech/atlas-core'
+import { EBacklogState, isFailedFactoryRun } from '@dltech/atlas-core'
 import type {
   FactoryFailedJob,
   FactoryJob,
@@ -20,17 +20,8 @@ export type FactoryOverviewDraft = {
   decisions: FactoryListOutput['decisions']
 }
 
-const FAILED_STATES: ReadonlySet<ESessionStatus> = new Set([
-  ESessionStatus.Failed,
-  ESessionStatus.StartFailed,
-  ESessionStatus.SetupFailed,
-])
-
 const failedJobOf = ({ routine, lastRun }: FactoryJob): FactoryFailedJob[] => {
-  if (lastRun === null) return []
-  const failed =
-    lastRun.outcome === 'failed' || (lastRun.state !== null && FAILED_STATES.has(lastRun.state))
-  if (!failed) return []
+  if (lastRun === null || !isFailedFactoryRun(lastRun)) return []
   const { at, reason, sessionId } = lastRun
   return [{ routineId: routine.routineId, name: routine.name, at, reason, sessionId }]
 }
