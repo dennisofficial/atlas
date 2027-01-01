@@ -161,6 +161,7 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
 
   const panels = useTranscriptPanels({
     api: props.client.api,
+    backlog: { connection: props.client.connection, sessionId: props.sessionId, row: props.row },
     views: transcript.view?.pluginViews ?? {},
     events: transcript.foldable,
     openUrl: props.openUrl,
@@ -185,6 +186,7 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
     onSkills: panels.skills.handleOpen,
     onMcp: panels.mcp.handleOpen,
     onArtifacts: panels.artifacts.handleOpen,
+    onBacklog: panels.backlog.handleOpen,
     onSettings: props.onSettings,
     onAuth: props.onAuth,
     onProblem: problemOf,

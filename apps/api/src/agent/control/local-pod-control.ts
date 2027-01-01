@@ -19,6 +19,7 @@ import type { ArtifactsPort } from './artifacts-port'
 import { receiptOf } from './control-receipt'
 import { gatewayKeyOf } from './gateway-key'
 import { localArtifactsOf } from './local-artifacts-control'
+import { localBacklogOf } from './local-backlog-control'
 import { localMemoryOf } from './local-memory-control'
 import { localSubscriptionsOf } from './local-subscriptions-control'
 import { imageModelOf } from './image-model-setting'
@@ -52,6 +53,7 @@ export const localPodControlOf = (args: {
 
   return {
     artifacts: localArtifactsOf({ db: args.db, artifacts: args.artifacts, ownerOf }),
+    backlog: localBacklogOf({ db: args.db, plane: args.plane }),
     settingsVersions: async ({ threadId }) => await settingsVersionsOf({ db: args.db, threadId }),
     exposePort: async ({ threadId, port }) => {
       const owner = await ownerOf(threadId)

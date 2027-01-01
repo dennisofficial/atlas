@@ -18,6 +18,7 @@ import {
   EMPTY_MESSAGES,
   EMPTY_POD_RESOURCES,
   EMPTY_ROUTINES,
+  EMPTY_BACKLOG,
   EMPTY_SESSIONS,
   EMPTY_ARTIFACTS,
   EMPTY_SUBSCRIPTIONS,
@@ -62,6 +63,7 @@ const rig = (messages: PodMessages = EMPTY_MESSAGES) => {
       mcp: EMPTY_MCP_CONTROL,
       gateway: { apiKey: async () => undefined, imageModel: async () => undefined },
       routines: EMPTY_ROUTINES,
+      backlog: EMPTY_BACKLOG,
       subscriptions: EMPTY_SUBSCRIPTIONS,
       artifacts: EMPTY_ARTIFACTS,
       memory: {

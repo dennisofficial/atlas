@@ -3,14 +3,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { LogPort, type LogEntry } from '@dltech/atlas-observability'
-import type { Lease } from '@dltech/atlas-core'
+import type { Lease, ModelPort } from '@dltech/atlas-core'
 import type { ControlPlane } from '@dltech/atlas-control'
 import type { HostBus, HostPresence } from '@dltech/atlas-host'
 import type { ScriptedModelStep } from '@dltech/atlas-agent/testing'
 import { ScriptedModel } from '@dltech/atlas-agent/testing'
 import { createPgHostPresence } from '../presence/pg-host-presence'
 import { RandomIds } from '../runtime/random-ids'
-import { SessionHolder, systemTimers } from '@dltech/atlas-host'
+import { SessionHolder, systemTimers, type PodControlClient } from '@dltech/atlas-host'
 import type { ComposedPlugins } from '@dltech/atlas-plugin-sdk'
 
 import { hostFoldVersionOf } from '../host-fold-version'
@@ -145,6 +145,9 @@ export const makeHolder = (args: {
   setupScript?: string | undefined
   launchDirectory?: string | undefined
   plugins?: ComposedPlugins | undefined
+  control?: PodControlClient | undefined
+  modelFor?: ((args: { sessionId: string }) => ModelPort) | undefined
+  sweepMs?: number | undefined
 }): SessionHolder => {
   const timers = { now: () => Date.now(), ...systemTimers }
   const pluginViews = args.plugins === undefined ? [] : hostViewsOfComposed(args.plugins)
@@ -160,13 +163,16 @@ export const makeHolder = (args: {
       sandbox: args.sandbox,
       daemonSecret: E2E_SECRET,
       timers,
-      modelFor: ({ sessionId }) => new ScriptedModel(args.scripts[sessionId] ?? []),
+      modelFor:
+        args.modelFor ?? (({ sessionId }) => new ScriptedModel(args.scripts[sessionId] ?? [])),
       launchDirectory: args.launchDirectory ?? E2E_WORKSPACE,
       ...(args.plugins === undefined ? {} : { plugins: args.plugins }),
     }),
     pluginViews,
     foldVersion: hostFoldVersionOf(pluginViews),
     ids: new RandomIds(),
+    ...(args.control === undefined ? {} : { control: args.control }),
+    ...(args.sweepMs === undefined ? {} : { sweepMs: args.sweepMs }),
     ...(args.log === undefined ? {} : { log: args.log }),
   })
 }

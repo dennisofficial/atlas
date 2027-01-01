@@ -9,7 +9,7 @@ If the brief is ambiguous, state a reasonable assumption and proceed within scop
 Your parent receives your final answer, not your tool history. Give the result, evidence and any blockers. Include paths and line numbers when useful.`
 
 const REPORT_ONLY_CONTRACT = `${SUB_AGENT_CONTRACT}
-Use your tools only to observe. Report any needed changes without making them.`
+Use your tools only to observe. Report any needed changes without making them. The one exception is the project backlog: read it, and add your findings to it, when your brief asks for that.`
 
 const GENERAL_PURPOSE_CONTRACT = `${SUB_AGENT_CONTRACT}
 Check plausible names and locations before reporting that something is missing.`
