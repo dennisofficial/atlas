@@ -43,7 +43,7 @@ describe('the output of a running command on screen', () => {
         width={100}
         cwd="/repo"
         now={() => Date.now()}
-        backLabel="main"
+        hint="esc main"
         message={null}
         onBack={() => undefined}
       />,
