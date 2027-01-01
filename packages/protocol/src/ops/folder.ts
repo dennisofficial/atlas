@@ -41,16 +41,37 @@ export const folderSyncResultSchema = z
   })
   .strict()
 
+export const ROUTINE_COPIES_DIRECTORY = 'routine-copies'
+
+export const folderCopyOpSchema = z
+  .object({
+    op: z.literal('folder.copy'),
+    root: z.string().regex(/^\/(?:[^/]+\/)*routine-copies\/[A-Za-z0-9_-]+$/),
+    access: folderAccessSchema,
+  })
+  .strict()
+
+export const folderCopyResultSchema = z
+  .object({
+    files: z.array(z.object({ path: folderPathSchema, size: z.number().int().min(0) }).strict()),
+    problems: z.array(folderProblemSchema),
+    notes: z.string().nullable(),
+  })
+  .strict()
+
 export const FOLDER_NOTES_FILE = 'NOTES.md'
 export const FOLDER_NOTES_MAX_BYTES = 32 * 1024
 
-export const folderOpSchemas = [folderSyncOpSchema] as const
+export const folderOpSchemas = [folderSyncOpSchema, folderCopyOpSchema] as const
 
 export const folderResultSchemas = [
   okResultSchema({ op: 'folder.sync', value: folderSyncResultSchema }),
+  okResultSchema({ op: 'folder.copy', value: folderCopyResultSchema }),
 ] as const
 
 export type FolderAccess = z.infer<typeof folderAccessSchema>
 export type FolderSyncOp = z.infer<typeof folderSyncOpSchema>
+export type FolderCopyOp = z.infer<typeof folderCopyOpSchema>
+export type FolderCopyResult = z.infer<typeof folderCopyResultSchema>
 export type FolderProblem = z.infer<typeof folderProblemSchema>
 export type FolderSyncResult = z.infer<typeof folderSyncResultSchema>
