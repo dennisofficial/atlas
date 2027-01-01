@@ -1,4 +1,5 @@
 import {
+  type FactorySetupConflicts,
   type FactorySetupDraft,
   MERGE_POLICY_OPTIONS,
   withRepositoryPolicy,
@@ -21,6 +22,7 @@ import { ChoiceRow } from '../../settings/choice-row'
 import { FieldRow } from '../../settings/field-row'
 import { NoteRow } from '../../settings/note-row'
 import { NavRow } from '../../settings/settings-parts'
+import { FactoryConflictNote } from './factory-conflict-note'
 
 export const NO_REPOSITORY_NOTE = 'Without a repository the jobs have nothing to maintain.'
 export const CONNECT_TO_TURN_ON = 'Connect one to turn the factory on.'
@@ -29,11 +31,13 @@ export const FactorySetupShared = ({
   projectId,
   draft,
   turningOn,
+  conflicts,
   onChange,
 }: {
   projectId: string
   draft: FactorySetupDraft
   turningOn: boolean
+  conflicts: FactorySetupConflicts
   onChange: (draft: FactorySetupDraft) => void
 }) => {
   const theme = useTheme()
@@ -49,14 +53,16 @@ export const FactorySetupShared = ({
       </Text>
       <CardList>
         {draft.repositories.map(({ repo, policy }) => (
-          <ChoiceRow
-            key={repo}
-            label="Merge policy"
-            detail={repo}
-            value={policy}
-            options={MERGE_POLICY_OPTIONS}
-            onChange={(next) => onChange(withRepositoryPolicy({ draft, repo, policy: next }))}
-          />
+          <View key={repo}>
+            <ChoiceRow
+              label="Merge policy"
+              detail={repo}
+              value={policy}
+              options={MERGE_POLICY_OPTIONS}
+              onChange={(next) => onChange(withRepositoryPolicy({ draft, repo, policy: next }))}
+            />
+            {conflicts.repositories.has(repo) ? <FactoryConflictNote /> : null}
+          </View>
         ))}
         {draft.repositories.length > 0 ? null : (
           <NoteRow
@@ -74,15 +80,18 @@ export const FactorySetupShared = ({
             }
           />
         )}
-        <FieldRow
-          label="Open work limit"
-          description="Includes work in progress and open PRs."
-          placeholder="No limit"
-          value={draft.openWorkLimit}
-          onChangeText={(openWorkLimit) => onChange({ ...draft, openWorkLimit })}
-          keyboardType="number-pad"
-          maxLength={3}
-        />
+        <View>
+          <FieldRow
+            label="Open work limit"
+            description="Includes work in progress and open PRs."
+            placeholder="No limit"
+            value={draft.openWorkLimit}
+            onChangeText={(openWorkLimit) => onChange({ ...draft, openWorkLimit })}
+            keyboardType="number-pad"
+            maxLength={3}
+          />
+          {conflicts.openWorkLimit ? <FactoryConflictNote /> : null}
+        </View>
         <CardRow>
           <Text size={ETextRole.Base}>Publishes as</Text>
           <View style={styles.publisher}>
