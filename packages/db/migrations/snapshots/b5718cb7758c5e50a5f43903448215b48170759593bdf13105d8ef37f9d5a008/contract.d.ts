@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'b801601e7cc9c95b595a24623e6ca6d2d0b89b4cd2fa0db458e3eec6b1324e66'>;
+  StorageHashBase<'b5718cb7758c5e50a5f43903448215b48170759593bdf13105d8ef37f9d5a008'>;
 export type ExecutionHash =
   ExecutionHashBase<'1124237bcf45298eece68dafe258a92a511a43333fd13b5b31c1bbd762b8ee25'>;
 export type ProfileHash =
@@ -1153,35 +1153,12 @@ export namespace Models {
     once: FieldOutputTypes['public']['Routine']['once'];
     projectId: FieldOutputTypes['public']['Routine']['projectId'];
     prompt: FieldOutputTypes['public']['Routine']['prompt'];
+    publisher: FieldOutputTypes['public']['Routine']['publisher'];
     timezone: FieldOutputTypes['public']['Routine']['timezone'];
     updatedAt: FieldOutputTypes['public']['Routine']['updatedAt'];
     userId: FieldOutputTypes['public']['Routine']['userId'];
     backlog: public_BacklogItem[];
-    kpis: public_RoutineKpi[];
-    readonly [RelationKeys]?: 'backlog' | 'kpis';
-  };
-  export type public_RoutineKpi = {
-    better: FieldOutputTypes['public']['RoutineKpi']['better'];
-    createdAt: FieldOutputTypes['public']['RoutineKpi']['createdAt'];
-    id: FieldOutputTypes['public']['RoutineKpi']['id'];
-    key: FieldOutputTypes['public']['RoutineKpi']['key'];
-    label: FieldOutputTypes['public']['RoutineKpi']['label'];
-    routineId: FieldOutputTypes['public']['RoutineKpi']['routineId'];
-    target: FieldOutputTypes['public']['RoutineKpi']['target'];
-    unit: FieldOutputTypes['public']['RoutineKpi']['unit'];
-    updatedAt: FieldOutputTypes['public']['RoutineKpi']['updatedAt'];
-    points: public_RoutineKpiPoint[];
-    routine: public_Routine;
-    readonly [RelationKeys]?: 'points' | 'routine';
-  };
-  export type public_RoutineKpiPoint = {
-    at: FieldOutputTypes['public']['RoutineKpiPoint']['at'];
-    id: FieldOutputTypes['public']['RoutineKpiPoint']['id'];
-    kpiId: FieldOutputTypes['public']['RoutineKpiPoint']['kpiId'];
-    sessionId: FieldOutputTypes['public']['RoutineKpiPoint']['sessionId'];
-    value: FieldOutputTypes['public']['RoutineKpiPoint']['value'];
-    kpi: public_RoutineKpi;
-    readonly [RelationKeys]?: 'kpi';
+    readonly [RelationKeys]?: 'backlog';
   };
   export type public_RoutineRun = {
     at: FieldOutputTypes['public']['RoutineRun']['at'];
@@ -1240,6 +1217,7 @@ export namespace Models {
     podSizeGeneration: FieldOutputTypes['public']['Session']['podSizeGeneration'];
     podWaitingSince: FieldOutputTypes['public']['Session']['podWaitingSince'];
     projectId: FieldOutputTypes['public']['Session']['projectId'];
+    publisher: FieldOutputTypes['public']['Session']['publisher'];
     readSeq: FieldOutputTypes['public']['Session']['readSeq'];
     routineId: FieldOutputTypes['public']['Session']['routineId'];
     sandboxInstanceId: FieldOutputTypes['public']['Session']['sandboxInstanceId'];
@@ -1647,8 +1625,6 @@ export declare const models: {
     PublishedBundle: Models.public_PublishedBundle;
     PushDevice: Models.public_PushDevice;
     Routine: Models.public_Routine;
-    RoutineKpi: Models.public_RoutineKpi;
-    RoutineKpiPoint: Models.public_RoutineKpiPoint;
     RoutineRun: Models.public_RoutineRun;
     SandboxRun: Models.public_SandboxRun;
     Session: Models.public_Session;
@@ -7356,6 +7332,16 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly publisher: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'operator'>;
+                  };
+                  readonly many: false;
+                };
                 readonly timezone: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -7391,156 +7377,6 @@ type ContractBase = Omit<
                 },
               ];
               foreignKeys: readonly [];
-            };
-            readonly RoutineKpi: {
-              columns: {
-                readonly better: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
-                readonly createdAt: {
-                  readonly dataType: 'pg/timestamptz';
-                  readonly codecId: 'pg/timestamptz-date@1';
-                  readonly nullable: false;
-                  readonly typeParams: { readonly precision: 3 };
-                  readonly many: false;
-                };
-                readonly id: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
-                readonly key: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
-                readonly label: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
-                readonly routineId: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
-                readonly target: {
-                  readonly dataType: 'pg/float8';
-                  readonly codecId: 'pg/float8@1';
-                  readonly nullable: true;
-                  readonly many: false;
-                };
-                readonly unit: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                  readonly default: {
-                    readonly kind: 'literal';
-                    readonly value: DefaultLiteralValue<'pg/text@1', ''>;
-                  };
-                  readonly many: false;
-                };
-                readonly updatedAt: {
-                  readonly dataType: 'pg/timestamptz';
-                  readonly codecId: 'pg/timestamptz-date@1';
-                  readonly nullable: false;
-                  readonly typeParams: { readonly precision: 3 };
-                  readonly many: false;
-                };
-              };
-              primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [
-                {
-                  readonly columns: readonly ['routineId', 'key'];
-                  readonly name: 'RoutineKpi_routineId_key_key';
-                },
-              ];
-              indexes: readonly [];
-              foreignKeys: readonly [
-                {
-                  readonly source: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'RoutineKpi';
-                    readonly columns: readonly ['routineId'];
-                  };
-                  readonly target: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'Routine';
-                    readonly columns: readonly ['id'];
-                  };
-                },
-              ];
-            };
-            readonly RoutineKpiPoint: {
-              columns: {
-                readonly at: {
-                  readonly dataType: 'pg/timestamptz';
-                  readonly codecId: 'pg/timestamptz-date@1';
-                  readonly nullable: false;
-                  readonly typeParams: { readonly precision: 3 };
-                  readonly many: false;
-                };
-                readonly id: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
-                readonly kpiId: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
-                readonly sessionId: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: true;
-                  readonly many: false;
-                };
-                readonly value: {
-                  readonly dataType: 'pg/float8';
-                  readonly codecId: 'pg/float8@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
-              };
-              primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [
-                {
-                  readonly columns: readonly ['kpiId', 'sessionId'];
-                  readonly name: 'RoutineKpiPoint_kpiId_sessionId_key';
-                },
-              ];
-              indexes: readonly [
-                {
-                  readonly name: 'RoutineKpiPoint_kpiId_at_idx_b1c7cf5e';
-                  readonly prefix: 'RoutineKpiPoint_kpiId_at_idx';
-                  readonly columns: readonly ['kpiId', 'at'];
-                  readonly unique: false;
-                },
-              ];
-              foreignKeys: readonly [
-                {
-                  readonly source: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'RoutineKpiPoint';
-                    readonly columns: readonly ['kpiId'];
-                  };
-                  readonly target: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'RoutineKpi';
-                    readonly columns: readonly ['id'];
-                  };
-                },
-              ];
             };
             readonly RoutineRun: {
               columns: {
@@ -8005,6 +7841,16 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly publisher: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'operator'>;
+                  };
                   readonly many: false;
                 };
                 readonly readSeq: {
@@ -9778,14 +9624,6 @@ type ContractBase = Omit<
       readonly model: 'PushDevice';
     };
     readonly Routine: { readonly namespace: 'public' & NamespaceId; readonly model: 'Routine' };
-    readonly RoutineKpi: {
-      readonly namespace: 'public' & NamespaceId;
-      readonly model: 'RoutineKpi';
-    };
-    readonly RoutineKpiPoint: {
-      readonly namespace: 'public' & NamespaceId;
-      readonly model: 'RoutineKpiPoint';
-    };
     readonly RoutineRun: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'RoutineRun';
@@ -14868,6 +14706,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly publisher: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly timezone: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -14897,17 +14739,6 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['routineId'];
                 };
               };
-              readonly kpis: {
-                readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'RoutineKpi';
-                };
-                readonly cardinality: '1:N';
-                readonly on: {
-                  readonly localFields: readonly ['id'];
-                  readonly targetFields: readonly ['routineId'];
-                };
-              };
             };
             readonly storage: {
               readonly table: 'Routine';
@@ -14927,150 +14758,10 @@ type ContractBase = Omit<
                 readonly once: { readonly column: 'once' };
                 readonly projectId: { readonly column: 'projectId' };
                 readonly prompt: { readonly column: 'prompt' };
+                readonly publisher: { readonly column: 'publisher' };
                 readonly timezone: { readonly column: 'timezone' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly userId: { readonly column: 'userId' };
-              };
-            };
-          };
-          readonly RoutineKpi: {
-            readonly fields: {
-              readonly better: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly createdAt: {
-                readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'pg/timestamptz-date@1';
-                  readonly typeParams: { readonly precision: 3 };
-                };
-              };
-              readonly id: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly key: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly label: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly routineId: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly target: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
-              };
-              readonly unit: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly updatedAt: {
-                readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'pg/timestamptz-date@1';
-                  readonly typeParams: { readonly precision: 3 };
-                };
-              };
-            };
-            readonly relations: {
-              readonly points: {
-                readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'RoutineKpiPoint';
-                };
-                readonly cardinality: '1:N';
-                readonly on: {
-                  readonly localFields: readonly ['id'];
-                  readonly targetFields: readonly ['kpiId'];
-                };
-              };
-              readonly routine: {
-                readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'Routine';
-                };
-                readonly cardinality: 'N:1';
-                readonly nullable: false;
-                readonly on: {
-                  readonly localFields: readonly ['routineId'];
-                  readonly targetFields: readonly ['id'];
-                };
-              };
-            };
-            readonly storage: {
-              readonly table: 'RoutineKpi';
-              readonly namespaceId: 'public';
-              readonly fields: {
-                readonly better: { readonly column: 'better' };
-                readonly createdAt: { readonly column: 'createdAt' };
-                readonly id: { readonly column: 'id' };
-                readonly key: { readonly column: 'key' };
-                readonly label: { readonly column: 'label' };
-                readonly routineId: { readonly column: 'routineId' };
-                readonly target: { readonly column: 'target' };
-                readonly unit: { readonly column: 'unit' };
-                readonly updatedAt: { readonly column: 'updatedAt' };
-              };
-            };
-          };
-          readonly RoutineKpiPoint: {
-            readonly fields: {
-              readonly at: {
-                readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'pg/timestamptz-date@1';
-                  readonly typeParams: { readonly precision: 3 };
-                };
-              };
-              readonly id: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly kpiId: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly sessionId: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly value: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
-              };
-            };
-            readonly relations: {
-              readonly kpi: {
-                readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'RoutineKpi';
-                };
-                readonly cardinality: 'N:1';
-                readonly nullable: false;
-                readonly on: {
-                  readonly localFields: readonly ['kpiId'];
-                  readonly targetFields: readonly ['id'];
-                };
-              };
-            };
-            readonly storage: {
-              readonly table: 'RoutineKpiPoint';
-              readonly namespaceId: 'public';
-              readonly fields: {
-                readonly at: { readonly column: 'at' };
-                readonly id: { readonly column: 'id' };
-                readonly kpiId: { readonly column: 'kpiId' };
-                readonly sessionId: { readonly column: 'sessionId' };
-                readonly value: { readonly column: 'value' };
               };
             };
           };
@@ -15373,6 +15064,10 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly publisher: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly readSeq: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -15601,6 +15296,7 @@ type ContractBase = Omit<
                 readonly podSizeGeneration: { readonly column: 'podSizeGeneration' };
                 readonly podWaitingSince: { readonly column: 'podWaitingSince' };
                 readonly projectId: { readonly column: 'projectId' };
+                readonly publisher: { readonly column: 'publisher' };
                 readonly readSeq: { readonly column: 'readSeq' };
                 readonly routineId: { readonly column: 'routineId' };
                 readonly sandboxInstanceId: { readonly column: 'sandboxInstanceId' };

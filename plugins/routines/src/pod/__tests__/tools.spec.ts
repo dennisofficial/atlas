@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { EToolEffect } from '@dltech/atlas-core'
+import { EPublisher, EToolEffect } from '@dltech/atlas-core'
 
 import { routinesPod } from '..'
 import { fakeRoutines, invoke, REFUSAL, rig, routineRow, textOf } from './support'
@@ -116,6 +116,30 @@ describe('the routine tool', () => {
     expect(textOf(outcome)).toBe(
       'Routines:\nr1  standup  0 9 20 11 * in Europe/London, one time  finished  next none  last session session-9',
     )
+  })
+
+  it('create passes the publisher, and get and list show an Atlas bot routine', async () => {
+    const routines = fakeRoutines({ routines: [] })
+    const { ctx } = rig(routines.port)
+    await invoke({ ctx, input: { ...created, publisher: 'atlas-bot' } })
+    expect(routines.rows.get('created')?.publisher).toBe(EPublisher.AtlasBot)
+    expect(textOf(await invoke({ ctx, input: { action: 'list' } }))).toContain(
+      'enabled, published by the Atlas bot  next',
+    )
+    expect(textOf(await invoke({ ctx, input: { action: 'get', routineId: 'created' } }))).toContain(
+      'publisher Atlas bot',
+    )
+  })
+
+  it('update switches who publishes a routine', async () => {
+    const routines = fakeRoutines()
+    const { ctx } = rig(routines.port)
+    const outcome = await invoke({
+      ctx,
+      input: { action: 'update', routineId: 'r1', publisher: 'atlas-bot' },
+    })
+    expect(outcome.ok).toBe(true)
+    expect(routines.rows.get('r1')?.publisher).toBe(EPublisher.AtlasBot)
   })
 
   it('update can turn a routine into a one-time run', async () => {

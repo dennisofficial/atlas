@@ -9,10 +9,12 @@ import { toast } from 'sonner'
 import {
   dateAt,
   pushedSessionStateOf,
+  ROUTINE_PUBLISHER_LABEL,
   ROUTINE_RECENT_RUN_LIMIT,
   relativeOf,
   routineCurrentRunOf,
   routineModelLineOf,
+  routinePublisherLabelOf,
   routineScheduleLineOf,
   routineStateOf,
 } from '@dltech/atlas-client/routines'
@@ -124,6 +126,9 @@ export function RoutineDetail({ routine }: { routine: Routine }) {
               )}
             </Fact>
             <Fact label="Project">{routine.projectId}</Fact>
+            <Fact label={ROUTINE_PUBLISHER_LABEL}>
+              {routinePublisherLabelOf(routine.publisher)}
+            </Fact>
             <Fact label="Model">
               {modelLine.label}
               {modelLine.details.map((detail) => (

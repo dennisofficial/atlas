@@ -1,3 +1,5 @@
+import type { EPublisher } from '@dltech/atlas-core'
+
 export type RoutineRow = {
   routineId: string
   userId: string
@@ -7,6 +9,7 @@ export type RoutineRow = {
   cron: string
   timezone: string
   once: boolean
+  publisher: EPublisher
   enabled: boolean
   modelRef: string | null
   modelEffort: string | null

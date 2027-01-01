@@ -209,6 +209,9 @@ throws `BacklogNotFoundError` when that user does not own the project. The rules
   `listRoutineRuns`, `runRoutine`, `runRoutineNow`. A run-now records its run as a scheduled run
   does (a `started` run row, `lastRunAt` and `lastSessionId`) and keeps `nextRunAt`. A `once`
   routine turns itself off when `runRoutine` starts its session, and keeps `nextRunAt`.
+- A routine's `publisher` says who publishes its runs: the operator or the Atlas bot. A run copies it
+  to the session it starts, so a later edit does not change that run. `spawnPeer` gives the new
+  session the publisher of its spawner.
 - `RoutineRow`, `RoutineRunRow`, `RunRoutineResult`: the row of a routine, the row of its run, and
   the result of a scheduled run.
 - `routineCreateOf(plane)`, `routineGetOf`, `routineListOf`, `routineUpdateOf`, `routineRemoveOf`,

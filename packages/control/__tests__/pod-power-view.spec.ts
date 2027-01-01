@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EMPTY_PENDING, EPodPowerPhase, ESessionStatus } from '@dltech/atlas-core'
+import { EMPTY_PENDING, EPodPowerPhase, EPublisher, ESessionStatus } from '@dltech/atlas-core'
 
 import type { LiveView } from '../src/live-view'
 import type { ControlSessionRow } from '../src/session-rows'
@@ -40,6 +40,7 @@ const rowOf = (overrides: Partial<ControlSessionRow> = {}): ControlSessionRow =>
   podParkedAt: null,
   podParkError: null,
   routineId: null,
+  publisher: EPublisher.Operator,
   ...overrides,
 })
 

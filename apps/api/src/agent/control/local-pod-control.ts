@@ -11,6 +11,7 @@ import {
   type ControlPlane,
 } from '@dltech/atlas-control'
 import { threadOwnerOf, type ThreadOwner } from '@dltech/atlas-control/postgres'
+import { EPublisher } from '@dltech/atlas-core'
 import type { PodControlClient } from '@dltech/atlas-host'
 import type { PreviewReconciler, PreviewTunnels } from '@dltech/atlas-previews'
 
@@ -51,6 +52,12 @@ export const localPodControlOf = (args: {
   artifacts: ArtifactsPort | undefined
 }): PodControlClient => {
   const ownerOf = (threadId: string) => threadOwnerOf({ handle: args.db, threadId })
+  const publisherOfThread = async (threadId: string): Promise<EPublisher> => {
+    const thread = await args.plane.readThread({ threadId })
+    if (thread === undefined) return EPublisher.Operator
+    const session = await args.plane.readSession({ sessionId: thread.sessionId })
+    return session?.publisher ?? EPublisher.Operator
+  }
 
   return {
     artifacts: localArtifactsOf({ db: args.db, artifacts: args.artifacts, ownerOf }),
@@ -94,7 +101,11 @@ export const localPodControlOf = (args: {
             plane: args.plane,
             userId: scope.userId,
             receipt: receiptOf({ threadId, stepKey }),
-            input: { ...input, projectId: scope.projectId },
+            input: {
+              ...input,
+              publisher: input.publisher ?? (await publisherOfThread(threadId)),
+              projectId: scope.projectId,
+            },
           })
         } catch (failure) {
           return routineRefused(failure)

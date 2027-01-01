@@ -21,6 +21,7 @@ import {
   type RecordEvent,
   type RecordEventType,
   type ThreadId,
+  type EPublisher,
 } from '@dltech/atlas-core'
 import type { SessionModelAsk } from '@dltech/atlas-models'
 import type { SessionMcpTask, SessionSubscription } from '@dltech/atlas-protocol'
@@ -237,6 +238,7 @@ export class ControlPlane {
     model?: SessionModelAsk | undefined
     sandboxInstanceId?: string | null | undefined
     routineId?: string | undefined
+    publisher?: EPublisher | undefined
   }): Promise<SessionModelRow> {
     return this.store.transact(async (tx) =>
       createSessionIn({ tx, ...params, at: await this.nowIn(tx) }),

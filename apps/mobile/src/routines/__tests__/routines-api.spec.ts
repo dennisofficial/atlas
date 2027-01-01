@@ -1,5 +1,6 @@
 import { createApiClient } from '@dltech/atlas-api-router'
 import { unwrappedBodyOf } from '@dltech/atlas-api-router/testing'
+import { EPublisher } from '@dltech/atlas-core'
 import type { Routine, RoutineRunRow } from '@dltech/atlas-protocol'
 import { describe, expect, it } from 'bun:test'
 
@@ -13,6 +14,7 @@ const routine: Routine = {
   cron: '0 7 * * *',
   timezone: 'Europe/London',
   once: false,
+  publisher: EPublisher.Operator,
   enabled: true,
   model: null,
   effort: null,

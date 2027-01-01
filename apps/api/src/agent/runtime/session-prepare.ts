@@ -159,6 +159,7 @@ export const prepareControllerOf = (args: {
         mountsUnread = false
         let mounted: readonly ProjectFileOutcome[] = []
         const { token, mounts, versions } = await timings.time(EPrepareWork.Access, async () => {
+          const refusals = shellEnv.refusalCount()
           const [versions, token] = await Promise.all([
             abortable(args.cloudVersions?.() ?? Promise.resolve(undefined), signal),
             abortable(args.github.read({ userId }), signal),
@@ -175,7 +176,9 @@ export const prepareControllerOf = (args: {
             }),
             projectFileMounts(signal),
           ])
-          await shellEnv.refresh({ token, signing, launchDirectory, signal })
+          if (refusals === shellEnv.refusalCount()) {
+            await shellEnv.refresh({ token, signing, launchDirectory, signal })
+          }
           await args.refreshSecrets(signal)
           return { token, mounts, versions }
         })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { ESessionStatus } from '@dltech/atlas-core'
+import { EPublisher, ESessionStatus } from '@dltech/atlas-core'
 import type { Routine, SessionSummary } from '@dltech/atlas-protocol'
 
 import { metaLineOf } from '../routine-meta'
@@ -21,6 +21,7 @@ const routine = (overrides: Partial<Routine> = {}): Routine => ({
   cron: '0 7 * * 1-5',
   timezone: 'Europe/London',
   once: false,
+  publisher: EPublisher.Operator,
   enabled: true,
   model: null,
   effort: null,

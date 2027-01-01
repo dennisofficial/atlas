@@ -8481,6 +8481,13 @@
                   "kind": "scalar"
                 }
               },
+              "publisher": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "timezone": {
                 "nullable": false,
                 "type": {
@@ -8581,6 +8588,9 @@
                 },
                 "prompt": {
                   "column": "prompt"
+                },
+                "publisher": {
+                  "column": "publisher"
                 },
                 "timezone": {
                   "column": "timezone"
@@ -9299,6 +9309,13 @@
                   "kind": "scalar"
                 }
               },
+              "publisher": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "readSeq": {
                 "nullable": true,
                 "type": {
@@ -9662,6 +9679,9 @@
                 },
                 "projectId": {
                   "column": "projectId"
+                },
+                "publisher": {
+                  "column": "publisher"
                 },
                 "readSeq": {
                   "column": "readSeq"
@@ -19158,6 +19178,15 @@
                   "dataType": "pg/text",
                   "nullable": false
                 },
+                "publisher": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "operator"
+                  },
+                  "nullable": false
+                },
                 "timezone": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -19881,6 +19910,15 @@
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": true
+                },
+                "publisher": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "operator"
+                  },
+                  "nullable": false
                 },
                 "readSeq": {
                   "codecId": "pg/int4@1",
@@ -21779,7 +21817,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "b801601e7cc9c95b595a24623e6ca6d2d0b89b4cd2fa0db458e3eec6b1324e66"
+    "storageHash": "136f5de03973d95df02bbfe8d132686d1831d30f212b9b711c7ba0c5aed25c4b"
   },
   "execution": {
     "executionHash": "1124237bcf45298eece68dafe258a92a511a43333fd13b5b31c1bbd762b8ee25",

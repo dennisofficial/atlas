@@ -1,4 +1,4 @@
-import { EPodPowerPhase, ESessionStatus } from '@dltech/atlas-core'
+import { EPodPowerPhase, EPublisher, ESessionStatus } from '@dltech/atlas-core'
 import { ESandboxStatus } from '@dltech/atlas-protocol'
 import { describe, expect, it } from 'bun:test'
 
@@ -40,6 +40,7 @@ const digest = (patch: Partial<ControlSessionDigest> = {}): ControlSessionDigest
   podParkedAt: null,
   podParkError: null,
   routineId: null,
+  publisher: EPublisher.Operator,
   lastEventAt: null,
   lastAssistantSeq: 0,
   headSeq: 0,

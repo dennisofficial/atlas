@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { ControlPlane } from '@dltech/atlas-control'
 import { PostgresControlStore } from '@dltech/atlas-control/postgres'
-import { EEffort, EKpiBetter } from '@dltech/atlas-core'
+import { EEffort, EKpiBetter, EPublisher } from '@dltech/atlas-core'
 import { ECredentialSource } from '@dltech/atlas-protocol'
 import { countQueries, useTestDatabase } from '@dltech/atlas-db/testing'
 
@@ -70,6 +70,20 @@ describe('ConfigReader', () => {
       accountId: 'acct-1',
       credential: { kind: 'api-key', apiKey: 'sk-test' },
     })
+  })
+
+  it('reads who publishes for the session', async () => {
+    const { db } = testDb()
+    await seedOwner(db)
+    expect((await readerOver(db, PLATFORM).read({ sessionId: 's-1' })).publisher).toBe(
+      EPublisher.Operator,
+    )
+
+    await db.orm.public.Session.where({ id: 's-1' }).update({ publisher: EPublisher.AtlasBot })
+
+    expect((await readerOver(db, PLATFORM).read({ sessionId: 's-1' })).publisher).toBe(
+      EPublisher.AtlasBot,
+    )
   })
 
   it('names the routine of a run and its snapshot, and nothing for another session', async () => {

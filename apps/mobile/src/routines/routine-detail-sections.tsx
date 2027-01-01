@@ -4,6 +4,8 @@ import {
   type RoutineCurrentRun,
   type RoutineModelLine,
   relativeOf,
+  ROUTINE_PUBLISHER_LABEL,
+  routinePublisherLabelOf,
   routineScheduleLineOf,
 } from '@dltech/atlas-client/routines'
 import { isRoutineFinished, type Routine, type RoutineRunRow } from '@dltech/atlas-protocol'
@@ -54,6 +56,7 @@ export const RoutineFactsSection = ({
       />
     )}
     <FactRow label="Project" value={projectName} />
+    <FactRow label={ROUTINE_PUBLISHER_LABEL} value={routinePublisherLabelOf(routine.publisher)} />
     <FactRow label="Model" value={modelLine.label} detail={modelLine.details.join(', ')} />
   </Section>
 )

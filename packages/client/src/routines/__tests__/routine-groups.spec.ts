@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
+import { EPublisher } from '@dltech/atlas-core'
 import type { Routine } from '@dltech/atlas-protocol'
 
 import { routineGroupOpenOf, routineGroupsOf } from '../routine-groups'
@@ -14,6 +15,7 @@ const routine = (routineId: string, projectId: string): Routine => ({
   cron: '0 7 * * *',
   timezone: 'Europe/London',
   once: false,
+  publisher: EPublisher.Operator,
   enabled: true,
   model: null,
   effort: null,

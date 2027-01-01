@@ -1,4 +1,10 @@
-import { ETurnEndedBy, ETurnOutcome, turnNotifySchema, type TurnNotify } from '@dltech/atlas-core'
+import {
+  ETurnEndedBy,
+  ETurnOutcome,
+  publisherOf,
+  turnNotifySchema,
+  type TurnNotify,
+} from '@dltech/atlas-core'
 import type { Tx } from '@dltech/atlas-db'
 import { z } from 'zod'
 
@@ -78,7 +84,7 @@ export const sessionDigestsIn = async (
         s."podSizeGeneration",
         s."podActualVcpus", s."podActualMemoryGb",
         s."podAppliedGeneration", s."podResizeError", s."podWaitingSince",
-        s."podParkedAt", s."podParkError", s."routineId", s."readSeq",
+        s."podParkedAt", s."podParkError", s."routineId", s."publisher", s."readSeq",
         (SELECT e."at" FROM "public"."Event" e
           WHERE e."threadId" = s."mainThreadId" ORDER BY e."seq" DESC LIMIT 1) AS "lastEventAt",
         COALESCE((SELECT MAX(e."seq") FROM "public"."Event" e
@@ -149,6 +155,7 @@ export const sessionDigestsIn = async (
         podParkedAt: { codecId: 'pg/timestamptz-date@1', nullable: true },
         podParkError: { codecId: 'pg/text@1', nullable: true },
         routineId: { codecId: 'pg/text@1', nullable: true },
+        publisher: 'pg/text@1',
         readSeq: { codecId: 'pg/int4@1', nullable: true },
         lastEventAt: { codecId: 'pg/timestamptz-date@1', nullable: true },
         lastAssistantSeq: 'pg/int4@1',
@@ -196,6 +203,7 @@ export const sessionDigestsIn = async (
     podParkedAt: row.podParkedAt === null ? null : iso(row.podParkedAt),
     podParkError: row.podParkError,
     routineId: row.routineId,
+    publisher: publisherOf(row.publisher),
     readSeq: row.readSeq,
     lastEventAt: row.lastEventAt === null ? null : iso(row.lastEventAt),
     lastAssistantSeq: row.lastAssistantSeq,

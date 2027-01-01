@@ -7,6 +7,7 @@ import {
   backlogStartText,
   claimBacklogItem,
   EBacklogChange,
+  type EPublisher,
   stepBacklogItem,
 } from '@dltech/atlas-core'
 import type { SessionModelAsk } from '@dltech/atlas-models'
@@ -79,7 +80,7 @@ const routineOfRunIn = async (args: {
   tx: ControlTx
   scope: BacklogScope
   routineId: string | null
-}): Promise<{ routineId: string; model: SessionModelAsk } | undefined> => {
+}): Promise<{ routineId: string; model: SessionModelAsk; publisher: EPublisher } | undefined> => {
   if (args.routineId === null) return undefined
   const routine = await args.tx.readRoutine(args.routineId)
   if (routine?.userId !== args.scope.userId || routine.projectId !== args.scope.projectId) {
@@ -87,6 +88,7 @@ const routineOfRunIn = async (args: {
   }
   return {
     routineId: routine.routineId,
+    publisher: routine.publisher,
     model: {
       ref: routine.modelRef ?? undefined,
       effort: routine.modelEffort ?? undefined,

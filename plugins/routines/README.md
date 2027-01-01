@@ -97,6 +97,9 @@ definePlugin({
   default. `create` refuses `null` for these three. `enabled` defaults to `true`.
 - Read `cron` as five fields in the IANA zone of `timezone`. The control plane refuses a cron that it cannot parse. It refuses an unknown timezone. It refuses a repeating cron that runs more often than every five minutes.
 - Pass `once: true` for a one-time run. It runs at the next match of `cron`, then turns off and shows as `finished`. A new `cron`, `timezone` or `once` value arms a finished routine again.
+- `publisher` says who publishes a run: `operator` (the default) or `atlas-bot`, which commits and
+  opens pull requests as the Atlas bot. Without it, a routine that a bot session creates also
+  publishes as the Atlas bot.
 - A pod whose routines port is empty fails every action with the port's reason.
 
 ## See also

@@ -34,6 +34,7 @@ Open **Routines** in the sidebar and choose **New routine**.
 - **Schedule** takes a phrase such as `every weekday at 7am` or `January 5 at 2pm`, or a cron expression such as `0 7 * * 1-5`. The field shows the next three run times, so read them before saving.
 - **Run once** runs the prompt at the next matching time only. See [Run a prompt one time](#run-a-prompt-one-time).
 - **Model** is **Account default**, which follows your model setting when each run starts, or a model, effort and fast mode fixed for this routine.
+- **Publishes as** is **You** or **Atlas bot**. It decides who authors the commits, pull requests and comments of each run. See [Publish as the Atlas bot](#publish-as-the-atlas-bot).
 - **Prompt** is sent as the session's first message, unchanged. It can be up to 20,000 characters, so it can carry the whole checklist.
 
 Save, and the routine runs at its next scheduled time.
@@ -49,6 +50,12 @@ Three limits are enforced when you save:
 Turn on **Run once** to schedule a single session, for example a check on the morning after a release. The routine runs at the next time that matches its schedule, then turns off. A schedule with a date, such as `January 5 at 2pm`, picks the next January 5.
 
 A finished one-time routine shows `done`, moves to the end of its project's list and keeps its run and its session. Change its schedule to run it again, or delete it. If the run could not start, Atlas sends the usual notification and does not try again.
+
+## Publish as the Atlas bot
+
+Choose **Atlas bot** under **Publishes as** when a run should open pull requests as its own author, so you can review and approve them. The commits show **Verified** and come from the Atlas GitHub App's bot account. The App must be installed on the repository, and your own GitHub account must be able to push to it. [GitHub](/cloud/github#publish-as-the-atlas-bot) lists what a bot run can and cannot do.
+
+A run keeps the publisher its routine had when the run started, so a change takes effect at the next run. Sessions that a bot run starts, such as teammates, publish as the bot too.
 
 ## Write a prompt that finishes
 

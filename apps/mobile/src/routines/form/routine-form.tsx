@@ -1,3 +1,9 @@
+import {
+  ROUTINE_PUBLISHER_LABEL,
+  ROUTINE_PUBLISHER_NOTE,
+  ROUTINE_PUBLISHER_OPTIONS,
+} from '@dltech/atlas-client/routines'
+
 import { FieldRow } from '../../settings/field-row'
 import { ChoiceRow } from '../../settings/choice-row'
 import { FormMessage } from '../../settings/form-message'
@@ -41,6 +47,13 @@ export const RoutineForm = ({ failure }: { failure: string | null }) => {
             onChange={(projectId) => patch({ projectId })}
           />
         )}
+        <ChoiceRow
+          label={ROUTINE_PUBLISHER_LABEL}
+          detail={ROUTINE_PUBLISHER_NOTE}
+          value={draft.publisher}
+          options={ROUTINE_PUBLISHER_OPTIONS}
+          onChange={(publisher) => patch({ publisher })}
+        />
       </Section>
       <RoutineScheduleSection draft={draft} patch={patch} />
       <RoutineModelSection model={draft.model} patch={patch} />

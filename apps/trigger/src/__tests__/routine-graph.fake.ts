@@ -1,4 +1,5 @@
 import type { AdvanceRoutineParams, RoutineRow } from '@dltech/atlas-control'
+import { EPublisher } from '@dltech/atlas-core'
 import type { RoutineGraph, RoutineTxPort } from '../routine/routine-graph'
 
 export const routineRowOf = (overrides: Partial<RoutineRow> = {}): RoutineRow => ({
@@ -10,6 +11,7 @@ export const routineRowOf = (overrides: Partial<RoutineRow> = {}): RoutineRow =>
   cron: '0 3 * * *',
   timezone: 'UTC',
   once: false,
+  publisher: EPublisher.Operator,
   enabled: true,
   modelRef: null,
   modelEffort: null,

@@ -114,6 +114,7 @@ const startRoutineSessionIn = async (params: {
       fast: routine.modelFast ?? undefined,
     },
     routineId: routine.routineId,
+    publisher: routine.publisher,
     at,
   })
   await postIn({

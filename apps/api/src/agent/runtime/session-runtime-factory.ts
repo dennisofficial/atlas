@@ -61,10 +61,10 @@ import { sandboxWakeWatchOf, wakeTrackerOf } from './sandbox-wake-watch'
 import { instanceIdReaderOf } from './instance-id'
 import { daemonSessionOf } from './daemon-session'
 import { wakeBookkeepingOf, type PodSizingStore } from './wake-bookkeeping'
-import { githubIdentityLookup } from '@dltech/atlas-plugin-github/pod'
 import { mergeHooks, type ComposedPlugins, type ECloudSetting } from '@dltech/atlas-plugin-sdk'
+import type { GithubBot } from '@dltech/atlas-github'
 import { agentHostPrompt } from './prompt'
-import { accessHook } from './access-hook'
+import { sessionHooksOf } from './session-hooks'
 import type { ProjectFileOutcome } from './project-files'
 import { watchWorkspaceRepos } from './git-watch'
 import { ADVISOR_TOOL_NAME, AdvisorTool, type AdvisorModel } from '../agent-tools/advisor-tool'
@@ -76,6 +76,7 @@ import { BrowserTool } from '../browser/browser-tool'
 import type { BrowserControl } from '../browser/browser-port'
 import { DaemonShellLauncher } from './daemon-shell-launcher'
 import { ShellEnvCell } from './shell-env'
+import { publishingOf } from './publishing'
 import { envSecretsRefresher } from './env-secrets-refresh'
 import { githubTokenRefresher } from './github-token-refresh'
 import { pathEnvironmentOf, sessionPathsOf, shellEnvironmentOf } from './session-paths'
@@ -94,6 +95,7 @@ export type SessionRuntimeFactoryArgs = {
   tokens: Pick<ModelTokenService, 'issue'>
   github: Pick<GithubTokenReader, 'read'>
   signingKey?: Pick<SigningKeyReader, 'read'> | undefined
+  bot?: GithubBot | undefined
   sandbox: SandboxProvider | null
   daemonSecret: string
   timers: HostTimers
@@ -220,12 +222,21 @@ export const createSessionRuntimeFactory = (
     })
     const files = new DaemonFileSystemPort({ calls })
     const agentFiles = new DaemonAgentFileSystemPort({ calls })
+    const publishing = publishingOf({
+      config,
+      bot: args.bot,
+      github: args.github,
+      signingKey: args.signingKey,
+      envSecrets: args.envSecrets,
+      githubFetch: args.githubFetch,
+      onRefused: (reason) => shellEnv.revoke({ reason, launchDirectory }),
+    })
     const shellEnv = new ShellEnvCell({
-      identityOf: githubIdentityLookup({ fetch: args.githubFetch }),
+      identityOf: publishing.identityOf,
       log: args.log,
     })
     const refreshSecrets = envSecretsRefresher({
-      source: args.envSecrets,
+      source: publishing.envSecrets,
       cell: shellEnv,
       userId: config.userId,
       projectId: config.projectId,
@@ -233,7 +244,7 @@ export const createSessionRuntimeFactory = (
       ...(args.log === undefined ? {} : { log: args.log }),
     })
     const refreshGithubToken = githubTokenRefresher({
-      reader: args.github,
+      reader: publishing.github,
       cell: shellEnv,
       userId: config.userId,
       sessionId,
@@ -241,7 +252,7 @@ export const createSessionRuntimeFactory = (
       log: args.log,
     })
     const refreshSigning = signingRefresher({
-      reader: args.signingKey,
+      reader: publishing.signingKey,
       cell: shellEnv,
       files,
       calls,
@@ -281,7 +292,7 @@ export const createSessionRuntimeFactory = (
               log: args.log,
             }),
             rewriteSigning: signingRewriterOf({
-              reader: args.signingKey,
+              reader: publishing.signingKey,
               cell: shellEnv,
               files,
               calls,
@@ -321,8 +332,8 @@ export const createSessionRuntimeFactory = (
       projectFiles: args.projectFiles,
       cloudVersions,
       projectId: config.projectId,
-      github: args.github,
-      signingKey: args.signingKey,
+      github: publishing.github,
+      signingKey: publishing.signingKey,
       preparedOn,
       instanceId: currentInstanceId,
       timers: args.timers,
@@ -349,6 +360,15 @@ export const createSessionRuntimeFactory = (
         await Promise.all([refreshSecrets(), refreshSigning().then(() => refreshGithubToken())])
         return shellEnvironmentOf({ paths, base: shellEnv.current() })
       })
+    const hooks = sessionHooksOf({
+      access: args.access,
+      userId: config.userId,
+      projectId: config.projectId,
+      mounted: () => mountedFiles,
+      bot: publishing.bot !== undefined,
+      refusal: () => shellEnv.refusal(),
+      log: args.log,
+    })
     const daemonToolList = daemonToolsOf({
       processes,
       files,
@@ -449,7 +469,7 @@ export const createSessionRuntimeFactory = (
           })
     const promptArgs = {
       identity: () => models.main.identity,
-      extraFragments: args.plugins?.pod.prompts ?? [],
+      extraFragments: [...(args.plugins?.pod.prompts ?? []), ...publishing.prompts],
       spawner: promptSpawner,
     }
     return {
@@ -541,23 +561,12 @@ export const createSessionRuntimeFactory = (
         repoAt(repoPath)?.base ?? prepareController.checkedOutBaseOf(repoPath),
       plugins: args.plugins,
       hooks: mergeHooks([
-        args.access === undefined
-          ? {}
-          : {
-              beforeTurn: [
-                accessHook({
-                  source: args.access,
-                  userId: config.userId,
-                  projectId: config.projectId,
-                  mounted: () => mountedFiles,
-                  log: args.log,
-                }),
-              ],
-            },
+        hooks ?? {},
         routineFolder?.hooks({ gate: prepareController.workspaceGate }) ?? {},
       ]),
       runningShells: () => countRunningShells({ calls }),
       env: sessionShellEnv,
+      ...(publishing.bot === undefined ? {} : { bot: publishing.bot }),
       placeContextFiles: contextFilesPlacerOf({
         directory: paths.contextDir,
         marker: join(paths.sessionDir, CONTEXT_FILES_PLACED_MARKER),

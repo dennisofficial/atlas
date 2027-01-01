@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
+import { EPublisher } from '@dltech/atlas-core'
+
 import type { ControlSessionRow } from '../src/session-rows'
 import { podStatusOf } from '../src/session-status-output'
 
@@ -35,6 +37,7 @@ const rowOf = (overrides: Partial<ControlSessionRow>): ControlSessionRow => ({
   podParkedAt: null,
   podParkError: null,
   routineId: null,
+  publisher: EPublisher.Operator,
   ...overrides,
 })
 

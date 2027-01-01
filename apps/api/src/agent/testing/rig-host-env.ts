@@ -103,6 +103,7 @@ export const hostEnv = (args: {
       ? {}
       : { PROJECT_FILES_GATE: join(args.workspace, knobs.projectFilesGate) }),
     ...(knobs?.signingKey === true ? { RIG_SIGNING_KEY: '1' } : {}),
+    ...(knobs?.atlasBot === true ? { RIG_ATLAS_BOT: '1' } : {}),
     ...(knobs?.routineFolderEndpoint === undefined
       ? {}
       : { ROUTINE_FOLDER_ENDPOINT: knobs.routineFolderEndpoint }),

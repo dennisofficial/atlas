@@ -4,6 +4,7 @@ import {
   EBacklogEntryKind,
   EBacklogRefusal,
   EBacklogState,
+  EPublisher,
 } from '@dltech/atlas-core'
 
 import { BacklogInvalidError } from '../../errors'
@@ -121,6 +122,22 @@ export function describeControlPlaneBacklogAnswers(params: ConformanceParams): v
         expect(messages[0]).toContain(part)
       }
       expect((await backlog.read(1)).item.sessionId).toBe(sessionId)
+    })
+
+    it('publishes the new run the way its routine publishes', async () => {
+      await plane.updateRoutine({
+        routineId: 'sweep',
+        userId: SCOPE.userId,
+        patch: { publisher: EPublisher.AtlasBot },
+        at: T0,
+      })
+      await askAs('asker')
+      await params.forgetSession('asker')
+      const { delivery } = await answer()
+      const sessionId = delivery?.sessionId ?? ''
+      expect(await plane.readSession({ sessionId })).toMatchObject({
+        publisher: EPublisher.AtlasBot,
+      })
     })
 
     it('still delivers the answer when another session works in the same files', async () => {

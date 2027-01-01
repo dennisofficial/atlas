@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'bun:test'
 import {
   EToolEffect,
+  EPublisher,
   toThreadId,
   ToolDefinition,
   type ToolInvocation,
@@ -395,6 +396,7 @@ describe('a keyed host effect', () => {
     cron: '0 9 * * 1-5',
     timezone: 'Europe/London',
     once: false,
+    publisher: EPublisher.Operator,
     enabled: true,
     model: null,
     effort: null,

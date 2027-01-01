@@ -3,7 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import { NotFoundException } from '@nestjs/common'
 import { ControlPlane } from '@dltech/atlas-control'
 import { InMemoryControlStore } from '@dltech/atlas-control/testing'
-import { EKpiBetter } from '@dltech/atlas-core'
+import { EKpiBetter, EPublisher } from '@dltech/atlas-core'
 
 import type { ProjectAccess } from './project-access'
 import { RoutinesService } from './routines.service'
@@ -17,6 +17,7 @@ const row = {
   cron: '0 9 * * 1-5',
   timezone: 'Europe/London',
   once: false,
+  publisher: EPublisher.Operator,
   enabled: true,
   modelRef: null,
   modelEffort: null,

@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'bun:test'
 
+import { EPublisher } from '@dltech/atlas-core'
 import type { Routine } from '@dltech/atlas-protocol'
 
-import { draftOf, modelPatchOf, scheduleOfDraft, type RoutineDraft } from '../routine-draft'
+import {
+  draftOf,
+  modelPatchOf,
+  routineSaveOf,
+  scheduleOfDraft,
+  type RoutineDraft,
+} from '../routine-draft'
 
 const routine = (patch: Partial<Routine> = {}): Routine => ({
   routineId: 'routine-1',
@@ -12,6 +19,7 @@ const routine = (patch: Partial<Routine> = {}): Routine => ({
   cron: '0 7 * * 1-5',
   timezone: 'Europe/London',
   once: false,
+  publisher: EPublisher.Operator,
   enabled: true,
   model: null,
   effort: null,
@@ -116,6 +124,45 @@ describe('a one-time draft', () => {
 
   it('is off for a new routine', () => {
     expect(draftOf(undefined, { projectId: 'p1', defaultTimezone: 'UTC' }).once).toBe(false)
+  })
+})
+
+describe('the publisher of a draft', () => {
+  const context = { projectId: 'project-1', defaultTimezone: 'UTC' }
+  const filled = (draft: RoutineDraft): RoutineDraft => ({ ...draft, name: 'n', prompt: 'p' })
+  const savedBody = (draft: RoutineDraft) => {
+    const save = routineSaveOf(filled(draft))
+    if (!save.ok) throw new Error(save.reason)
+    return save.body
+  }
+
+  it('is the operator for a new routine and is left out of the save', () => {
+    const draft = draftOf(undefined, context)
+    expect(draft.publisher).toBe(EPublisher.Operator)
+    expect(savedBody(draft)).not.toHaveProperty('publisher')
+  })
+
+  it('is sent for a new routine that picks the Atlas bot', () => {
+    const draft = { ...draftOf(undefined, context), publisher: EPublisher.AtlasBot }
+    expect(savedBody(draft).publisher).toBe(EPublisher.AtlasBot)
+  })
+
+  it('is left out of a save that does not change it', () => {
+    const draft = draftOf(routine({ publisher: EPublisher.AtlasBot }), context)
+    expect(draft.publisher).toBe(EPublisher.AtlasBot)
+    expect(savedBody(draft)).not.toHaveProperty('publisher')
+  })
+
+  it('is sent when it changes back to the operator', () => {
+    const draft = draftOf(routine({ publisher: EPublisher.AtlasBot }), context)
+    expect(savedBody({ ...draft, publisher: EPublisher.Operator }).publisher).toBe(
+      EPublisher.Operator,
+    )
+  })
+
+  it('is the operator for a routine a server sends without one', () => {
+    const { publisher: _publisher, ...older } = routine()
+    expect(draftOf(older as Routine, context).publisher).toBe(EPublisher.Operator)
   })
 })
 
