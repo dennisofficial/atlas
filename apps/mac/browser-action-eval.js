@@ -28,9 +28,9 @@ const renderedOf = (result) => {
   }
 }
 
-export const evalAction = async ({ webContents, input, signal }) => {
+export const evalAction = async ({ page, input, signal }) => {
   throwIfCancelled(signal)
-  const frameState = await frameStateOf({ webContents })
+  const frameState = await frameStateOf({ page })
   const frame = frameState.frames.get(frameState.mainFrameId)
   if (frame === undefined) throw new BrowserActionError('The page could not be read')
   let answer

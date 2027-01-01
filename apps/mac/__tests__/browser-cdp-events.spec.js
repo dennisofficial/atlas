@@ -1,19 +1,19 @@
 import { describe, expect, test } from 'bun:test'
 
 import { CONSOLE_LIMIT, NETWORK_LIMIT, eventLogOf, noteCdpEvent } from '../browser-cdp-events.js'
-import { fakeContents } from './browser-action-fixture.js'
+import { fakePage } from './browser-action-fixture.js'
 
-const consoleOf = (webContents, text) =>
+const consoleOf = (page, text) =>
   noteCdpEvent({
-    webContents,
+    page,
     method: 'Runtime.consoleAPICalled',
     params: { type: 'error', args: [{ type: 'string', value: text }] },
     sessionId: undefined,
   })
 
-const requestOf = (webContents, requestId, url) =>
+const requestOf = (page, requestId, url) =>
   noteCdpEvent({
-    webContents,
+    page,
     method: 'Network.requestWillBeSent',
     params: { requestId, type: 'Fetch', request: { method: 'POST', url } },
     sessionId: undefined,
@@ -21,11 +21,11 @@ const requestOf = (webContents, requestId, url) =>
 
 describe('the console buffer', () => {
   test('keeps console messages, log entries and uncaught exceptions in order', async () => {
-    const { contents } = fakeContents()
-    const log = eventLogOf({ webContents: contents })
-    consoleOf(contents, 'first')
+    const { page } = fakePage()
+    const log = eventLogOf({ page })
+    consoleOf(page, 'first')
     noteCdpEvent({
-      webContents: contents,
+      page,
       method: 'Runtime.exceptionThrown',
       params: {
         exceptionDetails: { text: 'Uncaught', exception: { description: 'TypeError: x' } },
@@ -33,7 +33,7 @@ describe('the console buffer', () => {
       sessionId: undefined,
     })
     noteCdpEvent({
-      webContents: contents,
+      page,
       method: 'Log.entryAdded',
       params: {
         entry: { level: 'warning', text: 'A log line', url: 'https://a.test', lineNumber: 3 },
@@ -48,19 +48,19 @@ describe('the console buffer', () => {
   })
 
   test('reports only what arrived after a marker', async () => {
-    const { contents } = fakeContents()
-    const log = eventLogOf({ webContents: contents })
-    consoleOf(contents, 'before')
+    const { page } = fakePage()
+    const log = eventLogOf({ page })
+    consoleOf(page, 'before')
     const marker = log.mark()
-    consoleOf(contents, 'after')
+    consoleOf(page, 'after')
     expect(log.consoleSince(marker).map((entry) => entry.text)).toEqual(['after'])
     expect(log.consoleSince(0).map((entry) => entry.text)).toEqual(['before', 'after'])
   })
 
   test('caps the buffer and can be cleared', async () => {
-    const { contents } = fakeContents()
-    const log = eventLogOf({ webContents: contents })
-    for (let index = 0; index < CONSOLE_LIMIT + 20; index += 1) consoleOf(contents, `line ${index}`)
+    const { page } = fakePage()
+    const log = eventLogOf({ page })
+    for (let index = 0; index < CONSOLE_LIMIT + 20; index += 1) consoleOf(page, `line ${index}`)
     expect(log.consoleSince(0).length).toBe(CONSOLE_LIMIT)
     expect(log.consoleSince(0).at(-1).text).toBe(`line ${CONSOLE_LIMIT + 19}`)
     log.clearConsole()
@@ -70,17 +70,17 @@ describe('the console buffer', () => {
 
 describe('the network buffer', () => {
   test('records a request, its status and its failure', async () => {
-    const { contents } = fakeContents()
-    const log = eventLogOf({ webContents: contents })
-    requestOf(contents, 'r1', 'https://a.test/one')
+    const { page } = fakePage()
+    const log = eventLogOf({ page })
+    requestOf(page, 'r1', 'https://a.test/one')
     noteCdpEvent({
-      webContents: contents,
+      page,
       method: 'Network.responseReceived',
       params: { requestId: 'r1', response: { status: 500 } },
     })
-    requestOf(contents, 'r2', 'https://a.test/two')
+    requestOf(page, 'r2', 'https://a.test/two')
     noteCdpEvent({
-      webContents: contents,
+      page,
       method: 'Network.loadingFailed',
       params: { requestId: 'r2', errorText: 'net::ERR_FAILED' },
     })
@@ -97,43 +97,43 @@ describe('the network buffer', () => {
   })
 
   test('filters by the marker of when the request started', async () => {
-    const { contents } = fakeContents()
-    const log = eventLogOf({ webContents: contents })
-    requestOf(contents, 'r1', 'https://a.test/one')
+    const { page } = fakePage()
+    const log = eventLogOf({ page })
+    requestOf(page, 'r1', 'https://a.test/one')
     const marker = log.mark()
-    requestOf(contents, 'r2', 'https://a.test/two')
+    requestOf(page, 'r2', 'https://a.test/two')
     expect(log.networkSince(marker).map((entry) => entry.requestId)).toEqual(['r2'])
   })
 
   test('ignores a response for a request it never saw and caps the buffer', async () => {
-    const { contents } = fakeContents()
-    const log = eventLogOf({ webContents: contents })
+    const { page } = fakePage()
+    const log = eventLogOf({ page })
     noteCdpEvent({
-      webContents: contents,
+      page,
       method: 'Network.responseReceived',
       params: { requestId: 'ghost', response: { status: 200 } },
     })
     expect(log.networkSince(0)).toEqual([])
     for (let index = 0; index < NETWORK_LIMIT + 10; index += 1)
-      requestOf(contents, `r${index}`, `https://a.test/${index}`)
+      requestOf(page, `r${index}`, `https://a.test/${index}`)
     expect(log.networkSince(0).length).toBe(NETWORK_LIMIT)
   })
 })
 
 describe('the dialog hook', () => {
   test('tracks an opening and closing dialog and notifies subscribers', async () => {
-    const { contents } = fakeContents()
-    const log = eventLogOf({ webContents: contents })
+    const { page } = fakePage()
+    const log = eventLogOf({ page })
     const seen = []
     const unsubscribe = log.subscribe((event) => seen.push(event.method))
     noteCdpEvent({
-      webContents: contents,
+      page,
       method: 'Page.javascriptDialogOpening',
       params: { type: 'confirm', message: 'Sure?', defaultPrompt: '' },
     })
     expect(log.dialog()).toMatchObject({ open: true, type: 'confirm', message: 'Sure?' })
     noteCdpEvent({
-      webContents: contents,
+      page,
       method: 'Page.javascriptDialogClosed',
       params: { result: false },
     })
@@ -141,7 +141,7 @@ describe('the dialog hook', () => {
     expect(seen).toEqual(['Page.javascriptDialogOpening', 'Page.javascriptDialogClosed'])
     unsubscribe()
     noteCdpEvent({
-      webContents: contents,
+      page,
       method: 'Page.javascriptDialogOpening',
       params: { type: 'alert', message: 'Hi' },
     })

@@ -93,7 +93,7 @@ const textOfChord = ({ chord, modifiers }) => {
   return chord.base.text
 }
 
-const sendChord = async ({ webContents, sessionId, chord, modifiers, text, commands }) => {
+const sendChord = async ({ page, sessionId, chord, modifiers, text, commands }) => {
   const bits = modifiers.reduce((total, part) => total + MODIFIER_BITS[part], 0)
   const params = {
     key: chord.base.key,
@@ -103,7 +103,7 @@ const sendChord = async ({ webContents, sessionId, chord, modifiers, text, comma
     modifiers: bits,
   }
   await dispatchKeyEventOf({
-    webContents,
+    page,
     sessionId,
     params: {
       ...params,
@@ -112,10 +112,10 @@ const sendChord = async ({ webContents, sessionId, chord, modifiers, text, comma
       ...(commands === undefined ? {} : { commands }),
     },
   })
-  await dispatchKeyEventOf({ webContents, sessionId, params: { ...params, type: 'keyUp' } })
+  await dispatchKeyEventOf({ page, sessionId, params: { ...params, type: 'keyUp' } })
 }
 
-export const pressKey = async ({ webContents, input, signal, platform = process.platform }) => {
+export const pressKey = async ({ page, input, signal, platform = process.platform }) => {
   const key = input?.key
   const chord = parseKeyChord(key)
   if (chord === undefined) throw new BrowserActionError('That key is not supported')
@@ -125,12 +125,12 @@ export const pressKey = async ({ webContents, input, signal, platform = process.
     modifiers.push('Shift')
   const text = textOfChord({ chord, modifiers })
   const commands = command === undefined ? undefined : [command]
-  const guard = createGuard({ webContents, signal })
+  const guard = createGuard({ page, signal })
   try {
     guard.check()
-    const sessionId = await focusedInputSessionOf({ webContents })
+    const sessionId = await focusedInputSessionOf({ page })
     guard.check()
-    await sendChord({ webContents, sessionId, chord, modifiers, text, commands })
+    await sendChord({ page, sessionId, chord, modifiers, text, commands })
     return `Pressed ${key}`
   } finally {
     guard.release()

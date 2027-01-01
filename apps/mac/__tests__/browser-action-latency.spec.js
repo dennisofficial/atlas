@@ -1,12 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 
-import { runBrowserAction } from '../browser-action.js'
+import { runPageAction } from '../browser-action.js'
 import { CLICK_LEAD_MS, MOVE_LEAD_MS } from '../browser-action-input.js'
 import { NAVIGATION_WINDOW_MS } from '../browser-action-settle.js'
-import { signInContents } from './browser-action-fixture.js'
+import { signInPage } from './browser-action-fixture.js'
 
-const run = ({ fake, input, animate }) =>
-  runBrowserAction({ webContents: fake.contents, input, animate })
+const run = ({ fake, input, animate }) => runPageAction({ page: fake.page, input, animate })
 
 const timed = async ({ fake, animate }) => {
   const startedAt = Date.now()
@@ -24,8 +23,8 @@ describe('the click latency budget', () => {
   })
 
   test('leaves the visual cursor lead in place for a presented tab', async () => {
-    const presented = signInContents()
-    const background = signInContents()
+    const presented = signInPage()
+    const background = signInPage()
     const shown = await timed({ fake: presented, animate: true })
     const hidden = await timed({ fake: background, animate: false })
     expect(shown.result.ok).toBe(true)
@@ -36,7 +35,7 @@ describe('the click latency budget', () => {
   })
 
   test('spends no lead delay on a background tab', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     const { elapsed, result } = await timed({ fake, animate: false })
     expect(result.ok).toBe(true)
     expect(elapsed).toBeLessThan(900)

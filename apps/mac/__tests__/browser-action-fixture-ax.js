@@ -57,20 +57,3 @@ export const signInAx = () =>
       ],
     },
   ])
-
-export const fakeImage = ({ width = 1600, height = 1200 } = {}) => {
-  const state = { resized: undefined, quality: undefined }
-  const image = {
-    isEmpty: () => false,
-    getSize: () => ({ width, height }),
-    resize: ({ width: nextWidth, height: nextHeight }) => {
-      state.resized = { width: nextWidth, height: nextHeight }
-      return image
-    },
-    toJPEG: (quality) => {
-      state.quality = quality
-      return Buffer.from('jpeg-bytes')
-    },
-  }
-  return { image, state }
-}

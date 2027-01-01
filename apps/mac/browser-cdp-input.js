@@ -1,4 +1,3 @@
-import { asAgentKey, asAgentPointer } from './browser-agent-input.js'
 import { cdpStateOf, sendCdp } from './browser-cdp.js'
 import { coordinateRootOf, frameStateOf } from './browser-cdp-frames.js'
 
@@ -24,7 +23,7 @@ export const inputSessionOf = ({ frameState, frameId }) => {
 }
 
 export const dispatchMouseOf = async ({
-  webContents,
+  page,
   sessionId,
   type,
   x,
@@ -41,23 +40,16 @@ export const dispatchMouseOf = async ({
   if (buttons !== undefined) params.buttons = buttons
   if (deltaX !== undefined) params.deltaX = deltaX
   if (deltaY !== undefined) params.deltaY = deltaY
-  await asAgentPointer({
-    contents: webContents,
-    send: () => sendCdp({ webContents, method: 'Input.dispatchMouseEvent', params, sessionId }),
-  })
+  await sendCdp({ page, method: 'Input.dispatchMouseEvent', params, sessionId })
 }
 
-export const dispatchTextOf = async ({ webContents, sessionId, text }) => {
+export const dispatchTextOf = async ({ page, sessionId, text }) => {
   if (text === '') return
-  await sendCdp({ webContents, method: 'Input.insertText', params: { text }, sessionId })
+  await sendCdp({ page, method: 'Input.insertText', params: { text }, sessionId })
 }
 
-export const dispatchKeyEventOf = ({ webContents, sessionId, params }) =>
-  asAgentKey({
-    contents: webContents,
-    key: params.key,
-    send: () => sendCdp({ webContents, method: 'Input.dispatchKeyEvent', params, sessionId }),
-  })
+export const dispatchKeyEventOf = ({ page, sessionId, params }) =>
+  sendCdp({ page, method: 'Input.dispatchKeyEvent', params, sessionId })
 
 const KEY_EVENTS = Object.freeze({
   Enter: { key: 'Enter', code: 'Enter', keyCode: 13, text: '\r' },
@@ -76,7 +68,7 @@ const KEY_EVENTS = Object.freeze({
   PageDown: { key: 'PageDown', code: 'PageDown', keyCode: 34 },
 })
 
-export const dispatchKeyOf = async ({ webContents, sessionId, keyCode }) => {
+export const dispatchKeyOf = async ({ page, sessionId, keyCode }) => {
   const known = KEY_EVENTS[keyCode] ?? KEY_EVENTS[String(keyCode)]
   if (known === undefined) return false
   const base = {
@@ -86,20 +78,20 @@ export const dispatchKeyOf = async ({ webContents, sessionId, keyCode }) => {
     nativeVirtualKeyCode: known.keyCode,
   }
   await dispatchKeyEventOf({
-    webContents,
+    page,
     sessionId,
     params: { ...base, type: 'keyDown', ...(known.text === undefined ? {} : { text: known.text }) },
   })
-  await dispatchKeyEventOf({ webContents, sessionId, params: { ...base, type: 'keyUp' } })
+  await dispatchKeyEventOf({ page, sessionId, params: { ...base, type: 'keyUp' } })
   return true
 }
 
-export const dispatchBackspaceOf = async ({ webContents, sessionId }) =>
-  dispatchKeyOf({ webContents, sessionId, keyCode: 'Backspace' })
+export const dispatchBackspaceOf = async ({ page, sessionId }) =>
+  dispatchKeyOf({ page, sessionId, keyCode: 'Backspace' })
 
-export const focusedInputSessionOf = async ({ webContents }) => {
-  if (cdpStateOf(webContents) !== 'attached') return undefined
-  const frameState = await frameStateOf({ webContents })
+export const focusedInputSessionOf = async ({ page }) => {
+  if (cdpStateOf(page) !== 'attached') return undefined
+  const frameState = await frameStateOf({ page })
   if (frameState.mainFrameId === undefined) return undefined
   for (const sessionId of [...frameState.cdp.childSessions]) {
     try {

@@ -24,8 +24,8 @@ const failedFirst = (entries) => {
   return [...failed, ...rest]
 }
 
-export const consoleAction = ({ webContents, input }) => {
-  const log = eventLogOf({ webContents })
+export const consoleAction = ({ page, input }) => {
+  const log = eventLogOf({ page })
   const entries = log.consoleSince(0)
   const clear = input?.clear === true
   if (clear) log.clearConsole()
@@ -38,8 +38,8 @@ export const consoleAction = ({ webContents, input }) => {
   return { message: `${text}${note}` }
 }
 
-export const networkAction = ({ webContents, input }) => {
-  const log = eventLogOf({ webContents })
+export const networkAction = ({ page, input }) => {
+  const log = eventLogOf({ page })
   const filter = typeof input?.text === 'string' ? input.text : ''
   const entries = log.networkSince(0).filter((entry) => filter === '' || entry.url.includes(filter))
   if (entries.length === 0) {

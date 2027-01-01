@@ -67,11 +67,11 @@ const tagOf = async ({ frameState, node }) => {
   return name === '' ? shown : `${shown} "${name}"`
 }
 
-const describedOf = async ({ webContents, frameState, frameId, coverers }) => {
+const describedOf = async ({ page, frameState, frameId, coverers }) => {
   const loaderId = frameState.frames.get(frameId)?.loaderId
   const shown = coverers.filter((node) => node.ignored !== true)
   const recordOf = (node) =>
-    knownRefOf({ webContents, frameId, loaderId, backendNodeId: node.backendDOMNodeId })
+    knownRefOf({ page, frameId, loaderId, backendNodeId: node.backendDOMNodeId })
   const spokenOf = (node) => {
     const record = recordOf(node)
     const name = nameOf(node)
@@ -97,14 +97,14 @@ const holdersOf = async ({ frameState, record, hitFrameId, owners }) => {
   return new Set(chain.map((node) => Number(node.backendDOMNodeId)))
 }
 
-const coverOf = async ({ webContents, frameState, record, hitBackend, hitFrame, owners }) => {
+const coverOf = async ({ page, frameState, record, hitBackend, hitFrame, owners }) => {
   if (!Number.isFinite(hitBackend)) return ''
   const hitFrameId = hitFrame ?? frameState.mainFrameId
   const chain = await axChainOf({ frameState, sessionId: undefined, backendNodeId: hitBackend })
   const holders = await holdersOf({ frameState, record, hitFrameId, owners })
   const shared = chain.findIndex((node) => holders.has(Number(node.backendDOMNodeId)))
   const coverers = shared === -1 ? chain : chain.slice(0, shared)
-  return await describedOf({ webContents, frameState, frameId: hitFrameId, coverers })
+  return await describedOf({ page, frameState, frameId: hitFrameId, coverers })
 }
 
 export const coveredMessageOf = async ({ ref, ...found }) => {

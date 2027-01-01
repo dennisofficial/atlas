@@ -31,20 +31,20 @@ const verbOf = ({ button, count }) => {
   return 'Clicked'
 }
 
-export const pressAt = async ({ webContents, point, button, count, guard }) => {
+export const pressAt = async ({ page, point, button, count, guard }) => {
   let held = false
   try {
     for (let step = 1; step <= count; step += 1) {
       guard.check()
       await dispatchAt({
-        webContents,
+        page,
         type: 'mouseDown',
         point,
         extra: { button, clickCount: step },
       })
       held = true
       await dispatchAt({
-        webContents,
+        page,
         type: 'mouseUp',
         point,
         extra: { button, clickCount: step },
@@ -52,9 +52,9 @@ export const pressAt = async ({ webContents, point, button, count, guard }) => {
       held = false
     }
   } finally {
-    if (held && !destroyedOf(webContents)) {
+    if (held && !destroyedOf(page)) {
       await dispatchAt({
-        webContents,
+        page,
         type: 'mouseUp',
         point,
         extra: { button, clickCount: count },
@@ -63,13 +63,13 @@ export const pressAt = async ({ webContents, point, button, count, guard }) => {
   }
 }
 
-export const clickAt = async ({ webContents, input, signal, onPointer, animate, aim }) => {
-  const guard = createGuard({ webContents, signal })
+export const clickAt = async ({ page, input, signal, onPointer, animate, aim }) => {
+  const guard = createGuard({ page, signal })
   try {
     guard.check()
-    const start = await pointOf({ webContents, x: input?.x, y: input?.y, signal, input })
+    const start = await pointOf({ page, x: input?.x, y: input?.y, signal, input })
     guard.check()
-    await movePointer({ webContents, point: start, signal, onPointer, guard, animate })
+    await movePointer({ page, point: start, signal, onPointer, guard, animate })
     guard.check()
     announce({ onPointer, phase: 'click', point: start })
     await leadDelay({ ms: CLICK_LEAD_MS, animate, signal })
@@ -78,23 +78,23 @@ export const clickAt = async ({ webContents, input, signal, onPointer, animate, 
     guard.check()
     if (!sameSpot(point, start)) {
       announce({ onPointer, phase: 'move', point })
-      await dispatchAt({ webContents, type: 'mouseMove', point })
+      await dispatchAt({ page, type: 'mouseMove', point })
       announce({ onPointer, phase: 'click', point })
     }
-    await pressAt({ webContents, point, button: buttonOf(input), count: countOf(input), guard })
+    await pressAt({ page, point, button: buttonOf(input), count: countOf(input), guard })
     return { message: `Clicked ${Math.round(point.x)}, ${Math.round(point.y)}`, point }
   } finally {
     guard.release()
   }
 }
 
-export const hoverAt = async ({ webContents, input, signal, onPointer, animate }) => {
-  const guard = createGuard({ webContents, signal })
+export const hoverAt = async ({ page, input, signal, onPointer, animate }) => {
+  const guard = createGuard({ page, signal })
   try {
     guard.check()
-    const point = await pointOf({ webContents, x: input?.x, y: input?.y, signal, input })
+    const point = await pointOf({ page, x: input?.x, y: input?.y, signal, input })
     guard.check()
-    await movePointer({ webContents, point, signal, onPointer, guard, animate })
+    await movePointer({ page, point, signal, onPointer, guard, animate })
     guard.check()
     return { message: `Moved to ${Math.round(point.x)}, ${Math.round(point.y)}`, point }
   } finally {

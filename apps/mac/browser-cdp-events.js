@@ -219,8 +219,8 @@ const holdingOf = (log) => {
   return [...log.inflight.values()].filter((entry) => now - entry.startedAt < STALE_REQUEST_MS)
 }
 
-const logOf = (webContents) => {
-  const known = logs.get(webContents)
+const logOf = (page) => {
+  const known = logs.get(page)
   if (known !== undefined) return known
   const log = {
     seq: 0,
@@ -233,13 +233,13 @@ const logOf = (webContents) => {
     alerts: [],
     subscribers: new Set(),
   }
-  logs.set(webContents, log)
+  logs.set(page, log)
   return log
 }
 
-export const noteCdpEvent = ({ webContents, method, params, sessionId }) => {
-  if (webContents === undefined || webContents === null) return
-  const log = logOf(webContents)
+export const noteCdpEvent = ({ page, method, params, sessionId }) => {
+  if (page === undefined || page === null) return
+  const log = logOf(page)
   noteMessage({ log, method, params, sessionId })
   noteDialog({ log, method, params, sessionId })
   for (const handler of log.subscribers) {
@@ -249,8 +249,8 @@ export const noteCdpEvent = ({ webContents, method, params, sessionId }) => {
   }
 }
 
-export const eventLogOf = ({ webContents }) => {
-  const log = logOf(webContents)
+export const eventLogOf = ({ page }) => {
+  const log = logOf(page)
   return {
     mark: () => log.seq,
     consoleSince: (marker = 0) => log.console.filter((entry) => entry.seq > marker),

@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 
-import { runBrowserAction } from '../browser-action.js'
+import { runPageAction } from '../browser-action.js'
 import { refFor } from '../browser-cdp-refs.js'
-import { fakeContents, signInContents } from './browser-action-fixture.js'
+import { fakePage, signInPage } from './browser-action-fixture.js'
 
 const bytesOf = (text) => Buffer.from(text).toString('base64')
 
@@ -13,15 +13,15 @@ const fileOf = ({ name, text, mimeType = 'text/plain' }) => ({
 })
 
 const withRef = (fake) =>
-  refFor({ webContents: fake.contents, frameId: 'F1', loaderId: 'L1', backendNodeId: 40 })
+  refFor({ page: fake.page, frameId: 'F1', loaderId: 'L1', backendNodeId: 40 })
 
 describe('upload', () => {
   test('sets the files on a file input', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     fake.state.nodeInfo = { 40: { nodeName: 'INPUT', attributes: ['type', 'file', 'id', 'doc'] } }
     const ref = withRef(fake)
-    const result = await runBrowserAction({
-      webContents: fake.contents,
+    const result = await runPageAction({
+      page: fake.page,
       input: { action: 'upload', ref },
       files: [fileOf({ name: 'a.pdf', text: 'one' }), fileOf({ name: 'b.png', text: 'two' })],
       animate: false,
@@ -35,11 +35,11 @@ describe('upload', () => {
   })
 
   test('refuses when the request carries no files', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     fake.state.nodeInfo = { 40: { nodeName: 'INPUT', attributes: ['type', 'file'] } }
     const ref = withRef(fake)
-    const result = await runBrowserAction({
-      webContents: fake.contents,
+    const result = await runPageAction({
+      page: fake.page,
       input: { action: 'upload', ref },
       files: [],
     })
@@ -47,9 +47,9 @@ describe('upload', () => {
   })
 
   test('refuses without a ref', async () => {
-    const fake = signInContents()
-    const result = await runBrowserAction({
-      webContents: fake.contents,
+    const fake = signInPage()
+    const result = await runPageAction({
+      page: fake.page,
       input: { action: 'upload' },
       files: [fileOf({ name: 'a.txt', text: 'one' })],
     })
@@ -60,11 +60,11 @@ describe('upload', () => {
   })
 
   test('carries a name with a path off the temp directory', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     fake.state.nodeInfo = { 40: { nodeName: 'INPUT', attributes: ['type', 'file'] } }
     const ref = withRef(fake)
-    await runBrowserAction({
-      webContents: fake.contents,
+    await runPageAction({
+      page: fake.page,
       input: { action: 'upload', ref },
       files: [fileOf({ name: '../../escape.txt', text: 'one' })],
       animate: false,
@@ -77,10 +77,10 @@ describe('upload', () => {
 
 describe('back, forward and reload', () => {
   const run = (fake, action) =>
-    runBrowserAction({ webContents: fake.contents, input: { action }, animate: false })
+    runPageAction({ page: fake.page, input: { action }, animate: false })
 
   test('goes back through the native history', async () => {
-    const fake = fakeContents()
+    const fake = fakePage()
     fake.state.canGoBack = true
     fake.state.url = 'https://example.com/previous'
     const result = await run(fake, 'back')
@@ -90,7 +90,7 @@ describe('back, forward and reload', () => {
   })
 
   test('goes forward through the native history', async () => {
-    const fake = fakeContents()
+    const fake = fakePage()
     fake.state.canGoForward = true
     const result = await run(fake, 'forward')
     expect(result.ok).toBe(true)
@@ -98,14 +98,14 @@ describe('back, forward and reload', () => {
   })
 
   test('reloads', async () => {
-    const fake = fakeContents()
+    const fake = fakePage()
     const result = await run(fake, 'reload')
     expect(result.ok).toBe(true)
     expect(fake.state.history).toEqual(['reload'])
   })
 
   test('says when there is no history to move through', async () => {
-    const fake = fakeContents()
+    const fake = fakePage()
     expect(await run(fake, 'back')).toEqual({
       ok: false,
       message: 'There is no page to go back to.',

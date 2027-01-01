@@ -1,7 +1,5 @@
-import { BrowserActionError } from './browser-action-page.js'
+import { BrowserActionError, destroyedOf } from './browser-action-page.js'
 import { eventLogOf, noteCdpEvent } from './browser-cdp-events.js'
-
-export const CDP_VERSION = '1.3'
 
 export const CDP_DOMAINS = [
   'Page.enable',
@@ -26,17 +24,8 @@ const watched = new WeakSet()
 
 const unavailable = () => new BrowserActionError('The page could not be read')
 
-const debuggerOf = (webContents) => {
-  if (webContents === undefined || webContents === null) return undefined
-  try {
-    return webContents.debugger
-  } catch {
-    return undefined
-  }
-}
-
-export const cdpStateOf = (webContents) => {
-  const known = sessions.get(webContents)
+export const cdpStateOf = (page) => {
+  const known = sessions.get(page)
   if (known === undefined || known.state !== STATE.Attached) return STATE.Detached
   return STATE.Attached
 }
@@ -44,14 +33,10 @@ export const cdpStateOf = (webContents) => {
 const sendOf =
   (record) =>
   async (method, params = {}, sessionId) => {
-    const debugger_ = debuggerOf(record.webContents)
-    if (debugger_ === undefined) throw unavailable()
     try {
-      return sessionId === undefined
-        ? await debugger_.sendCommand(method, params)
-        : await debugger_.sendCommand(method, params, sessionId)
+      return await record.page.send({ method, params, sessionId })
     } catch (error) {
-      if (record.state !== STATE.Attached) throw unavailable()
+      if (record.state !== STATE.Attached || destroyedOf(record.page)) throw unavailable()
       throw error
     }
   }
@@ -87,21 +72,14 @@ const prepareChild = ({ record, sessionId }) => {
 }
 
 const releaseListeners = (record) => {
-  const debugger_ = debuggerOf(record.webContents)
-  if (debugger_ === undefined) return
-  try {
-    debugger_.removeListener('message', record.handleMessage)
-    debugger_.removeListener('detach', record.handleDetach)
-  } catch {
-    return
-  }
+  for (const release of record.releases.splice(0)) release()
 }
 
 const handleDetachOf = (record) => () => {
   record.state = STATE.Detached
   record.childSessions.clear()
   record.childPrep.clear()
-  sessions.delete(record.webContents)
+  sessions.delete(record.page)
   releaseListeners(record)
   for (const handler of record.handlers) {
     try {
@@ -131,59 +109,60 @@ const acceptAlertOf = ({ record, sessionId }) => {
   answerAnywhere({ record, accept: true, sessionId }).catch(() => undefined)
 }
 
-const handleMessageOf = (record) => (_event, method, params, sessionId) => {
-  noteCdpEvent({ webContents: record.webContents, method, params, sessionId })
-  if (method === 'Page.javascriptDialogOpening' && params?.type === 'alert')
-    acceptAlertOf({ record, sessionId })
-  if (method === 'Target.attachedToTarget' && typeof params?.sessionId === 'string') {
-    record.childSessions.add(params.sessionId)
-    prepareChild({ record, sessionId: params.sessionId })
+const handleMessageOf =
+  (record) =>
+  ({ method, params, sessionId }) => {
+    noteCdpEvent({ page: record.page, method, params, sessionId })
+    if (method === 'Page.javascriptDialogOpening' && params?.type === 'alert')
+      acceptAlertOf({ record, sessionId })
+    if (method === 'Target.attachedToTarget' && typeof params?.sessionId === 'string') {
+      record.childSessions.add(params.sessionId)
+      prepareChild({ record, sessionId: params.sessionId })
+    }
+    if (method === 'Target.detachedFromTarget' && typeof params?.sessionId === 'string') {
+      record.childSessions.delete(params.sessionId)
+      record.childPrep.delete(params.sessionId)
+    }
+    for (const handler of record.handlers) {
+      try {
+        handler({ method, params, sessionId })
+      } catch {}
+    }
   }
-  if (method === 'Target.detachedFromTarget' && typeof params?.sessionId === 'string') {
-    record.childSessions.delete(params.sessionId)
-    record.childPrep.delete(params.sessionId)
-  }
-  for (const handler of record.handlers) {
-    try {
-      handler({ method, params, sessionId })
-    } catch {}
-  }
-}
 
-const attachOf = async (webContents) => {
-  const debugger_ = debuggerOf(webContents)
-  if (debugger_ === undefined) throw unavailable()
+const attachOf = async (page) => {
+  if (destroyedOf(page)) throw unavailable()
   const record = {
-    webContents,
+    page,
     state: STATE.Attached,
     childSessions: new Set(),
     childPrep: new Map(),
     handlers: new Set(),
+    releases: [],
     send: undefined,
-    handleMessage: undefined,
-    handleDetach: undefined,
   }
   record.send = sendOf(record)
-  record.handleMessage = handleMessageOf(record)
-  record.handleDetach = handleDetachOf(record)
-  sessions.set(webContents, record)
+  sessions.set(page, record)
   try {
-    if (debugger_.isAttached() !== true) debugger_.attach(CDP_VERSION)
+    record.releases.push(
+      page.onMessage(handleMessageOf(record)),
+      page.onDetach(handleDetachOf(record)),
+    )
+    page.attach()
   } catch (error) {
-    sessions.delete(webContents)
+    sessions.delete(page)
+    releaseListeners(record)
     throw new BrowserActionError(
       `The page could not be inspected: ${error instanceof Error ? error.message : String(error)}`,
     )
   }
-  debugger_.on('message', record.handleMessage)
-  debugger_.on('detach', record.handleDetach)
-  if (!watched.has(webContents)) {
-    watched.add(webContents)
-    webContents.once?.('destroyed', () => {
-      const current = sessions.get(webContents)
+  if (!watched.has(page)) {
+    watched.add(page)
+    page.onDestroyed(() => {
+      const current = sessions.get(page)
       if (current !== undefined) {
         current.state = STATE.Detached
-        sessions.delete(webContents)
+        sessions.delete(page)
         releaseListeners(current)
       }
     })
@@ -193,7 +172,7 @@ const attachOf = async (webContents) => {
   } catch (error) {
     if (record.state === STATE.Attached) {
       record.state = STATE.Detached
-      sessions.delete(webContents)
+      sessions.delete(page)
       releaseListeners(record)
     }
     if (error instanceof BrowserActionError) throw error
@@ -202,19 +181,19 @@ const attachOf = async (webContents) => {
   return record
 }
 
-export const cdpOf = async (webContents) => {
-  const known = sessions.get(webContents)
+export const cdpOf = async (page) => {
+  const known = sessions.get(page)
   if (known !== undefined && known.state === STATE.Attached) return known
-  return attachOf(webContents)
+  return attachOf(page)
 }
 
-export const sendCdp = async ({ webContents, method, params = {}, sessionId }) => {
-  const record = await cdpOf(webContents)
+export const sendCdp = async ({ page, method, params = {}, sessionId }) => {
+  const record = await cdpOf(page)
   return record.send(method, params, sessionId)
 }
 
-export const subscribeCdp = async ({ webContents, handler }) => {
-  const record = await cdpOf(webContents)
+export const subscribeCdp = async ({ page, handler }) => {
+  const record = await cdpOf(page)
   record.handlers.add(handler)
   return () => record.handlers.delete(handler)
 }
@@ -225,9 +204,9 @@ export const settleChildSessions = async (record) => {
   await Promise.all(pending)
 }
 
-export const answerDialog = async ({ webContents, accept, text }) => {
-  const record = await cdpOf(webContents)
-  const log = eventLogOf({ webContents })
+export const answerDialog = async ({ page, accept, text }) => {
+  const record = await cdpOf(page)
+  const log = eventLogOf({ page })
   const dialog = log.dialog()
   const answered = await answerAnywhere({
     record,
@@ -243,11 +222,9 @@ export const answerDialog = async ({ webContents, accept, text }) => {
   return true
 }
 
-export const detachCdp = (webContents) => {
-  const debugger_ = debuggerOf(webContents)
-  if (debugger_ === undefined) return
+export const detachCdp = (page) => {
   try {
-    if (debugger_.isAttached() === true) debugger_.detach()
+    page.detach()
   } catch {
     return
   }

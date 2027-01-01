@@ -23,6 +23,7 @@ import { screenshotOf } from './browser-action-shot.js'
 import { withLines } from './browser-action-settle.js'
 import { eventLogOf } from './browser-cdp-events.js'
 import { oneLine } from './browser-line.js'
+import { pageOf } from './browser-page.js'
 import { WAIT_DEFAULT_MS } from './browser-action-wait.js'
 import {
   clickAction,
@@ -88,9 +89,9 @@ const OBSERVED = new Set([
 
 const ALERT_CAP = 240
 
-const successOf = ({ webContents, message, jpeg }) => {
+const successOf = ({ page, message, jpeg }) => {
   const result = { ok: true, message }
-  const host = hostOf(safeUrlOf(webContents))
+  const host = hostOf(safeUrlOf(page))
   if (host !== '') result.host = host
   if (typeof jpeg === 'string' && jpeg !== '') result.jpeg = jpeg
   return result
@@ -111,7 +112,7 @@ const clampedInputOf = ({ input, budgetMs }) => {
 }
 
 const performOf = async (args) => {
-  const { webContents, input, signal, files, closeTab } = args
+  const { page, input, signal, files, closeTab } = args
   switch (input?.action) {
     case EBrowserAction.Tabs:
       throw new BrowserActionError('Tabs is resolved by the bridge')
@@ -119,15 +120,15 @@ const performOf = async (args) => {
       throw new BrowserActionError('Batch is resolved by the bridge')
     case EBrowserAction.Snapshot:
     case EBrowserAction.Inspect:
-      return snapshotOf({ webContents, input, signal })
+      return snapshotOf({ page, input, signal })
     case EBrowserAction.Read:
-      return readAction({ webContents, input, signal })
+      return readAction({ page, input, signal })
     case EBrowserAction.Screenshot:
-      return screenshotOf({ webContents, signal })
+      return screenshotOf({ page, signal })
     case EBrowserAction.Navigate:
       return navigateAction(args)
     case EBrowserAction.Open:
-      return openAction({ webContents, signal })
+      return openAction({ page, signal })
     case EBrowserAction.Click:
       return clickAction(args)
     case EBrowserAction.Hover:
@@ -149,17 +150,17 @@ const performOf = async (args) => {
     case EBrowserAction.Reload:
       return historyStep(args)
     case EBrowserAction.Close:
-      return closeAction({ webContents, closeTab })
+      return closeAction({ page, closeTab })
     case EBrowserAction.Wait:
       return waitStep(args)
     case EBrowserAction.Eval:
-      return evalAction({ webContents, input, signal })
+      return evalAction({ page, input, signal })
     case EBrowserAction.Console:
-      return consoleAction({ webContents, input })
+      return consoleAction({ page, input })
     case EBrowserAction.Network:
-      return networkAction({ webContents, input })
+      return networkAction({ page, input })
     case EBrowserAction.Dialog:
-      return { message: await answerDialogAction({ webContents, input }) }
+      return { message: await answerDialogAction({ page, input }) }
     case EBrowserAction.Upload:
       return uploadStep({ ...args, files })
     default:
@@ -170,8 +171,8 @@ const performOf = async (args) => {
 const combinedOf = ({ signal, controller }) =>
   signal === undefined ? controller.signal : AbortSignal.any([signal, controller.signal])
 
-export const runBrowserAction = async ({
-  webContents,
+export const runPageAction = async ({
+  page,
   input,
   signal,
   onPointer,
@@ -180,30 +181,30 @@ export const runBrowserAction = async ({
   closeTab,
   budgetMs,
 } = {}) => {
-  if (destroyedOf(webContents)) {
+  if (destroyedOf(page)) {
     return { ok: false, message: 'The browser tab is not available' }
   }
   if (signal?.aborted === true) return { ok: false, message: 'Cancelled' }
   const action = input?.action
-  const log = eventLogOf({ webContents })
-  const guard = await dialogGuardOf({ webContents })
+  const log = eventLogOf({ page })
+  const guard = await dialogGuardOf({ page })
   const controller = new AbortController()
   const combined = combinedOf({ signal, controller })
   try {
     throwIfCancelled(combined)
-    const open = openDialogOf({ webContents })
+    const open = openDialogOf({ page })
     if (open !== undefined && !DIALOG_EXEMPT.has(action)) {
       return { ok: false, message: dialogLineOf(open) }
     }
-    const observe = OBSERVED.has(action) ? observeStartOf({ webContents }) : undefined
+    const observe = OBSERVED.has(action) ? observeStartOf({ page }) : undefined
     const beforeAlertLines = alertLinesOf(log.takeAlerts())
-    const resolved = await withLocatorRef({ webContents, input, signal: combined })
+    const resolved = await withLocatorRef({ page, input, signal: combined })
     let outcome
     try {
       const raced = await raceAbort({
         promise: guard.race(
           performOf({
-            webContents,
+            page,
             input: clampedInputOf({ input: resolved, budgetMs }),
             signal: combined,
             onPointer,
@@ -230,10 +231,10 @@ export const runBrowserAction = async ({
     throwIfCancelled(combined)
     const payload = typeof outcome === 'string' ? { message: outcome } : outcome
     const alertLines = [...beforeAlertLines, ...alertLinesOf(log.takeAlerts())]
-    const observeLines = observeReportOf({ webContents, observe, dialogLines: alertLines })
+    const observeLines = observeReportOf({ page, observe, dialogLines: alertLines })
     const message = withLines({ message: payload.message, lines: observeLines })
     return {
-      ...successOf({ webContents, ...payload, message }),
+      ...successOf({ page, ...payload, message }),
       ...(observeLines.length > 0 ? { observeLines } : {}),
     }
   } catch (error) {
@@ -243,3 +244,6 @@ export const runBrowserAction = async ({
     guard.release()
   }
 }
+
+export const runBrowserAction = ({ webContents, ...request } = {}) =>
+  runPageAction({ ...request, page: pageOf(webContents) })

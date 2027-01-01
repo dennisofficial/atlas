@@ -1,30 +1,18 @@
 import { describe, expect, test } from 'bun:test'
 
-import { createBrowserDownloads } from '../browser-downloads.js'
-import { runBrowserAction } from '../browser-action.js'
+import { runPageAction } from '../browser-action.js'
 import { cdpOf } from '../browser-cdp.js'
-import { emitCdp, signInContents } from './browser-action-fixture.js'
+import { emitCdp, signInPage } from './browser-action-fixture.js'
 
-const sessionOf = () => ({
-  handlers: {},
-  on(name, handler) {
-    this.handlers[name] = handler
-  },
+const downloadOf = ({ name, bytes }) => ({
+  id: name,
+  name,
+  state: 'completed',
+  received: bytes,
+  total: bytes,
 })
 
-const itemOf = ({ name, bytes }) => ({
-  on: () => undefined,
-  once: () => undefined,
-  getFilename: () => name,
-  getState: () => 'completed',
-  isPaused: () => false,
-  getReceivedBytes: () => bytes,
-  getTotalBytes: () => bytes,
-  getStartTime: () => 0,
-  getSavePath: () => `/tmp/${name}`,
-})
-
-const noisy = ({ fake, session, during }) => {
+const noisy = ({ fake, during }) => {
   fake.state.cdp = (call) => {
     if (call.method === 'Page.getFrameTree')
       return { frameTree: { frame: { id: 'F1', loaderId: 'L1', url: fake.state.url } } }
@@ -34,21 +22,16 @@ const noisy = ({ fake, session, during }) => {
     }
     return {}
   }
-  if (session === undefined) return
-  fake.state.session = session
-  createBrowserDownloads({ session })
 }
 
 const fire = ({ fake, method, params }) => emitCdp({ state: fake.state, method, params })
 
 describe('what the action observed', () => {
   test('lists console errors, failed requests, downloads and alerts', async () => {
-    const fake = signInContents()
-    const session = sessionOf()
+    const fake = signInPage()
     const lines = []
     noisy({
       fake,
-      session,
       during: () => {
         if (lines.length > 0) return
         lines.push('done')
@@ -75,11 +58,11 @@ describe('what the action observed', () => {
           method: 'Network.responseReceived',
           params: { requestId: 'r1', response: { status: 404 } },
         })
-        session.handlers['will-download']({}, itemOf({ name: 'report.csv', bytes: 2048 }))
+        fake.state.downloads.push(downloadOf({ name: 'report.csv', bytes: 2048 }))
       },
     })
-    const result = await runBrowserAction({
-      webContents: fake.contents,
+    const result = await runPageAction({
+      page: fake.page,
       input: { action: 'click', x: 10, y: 10 },
       animate: false,
     })
@@ -97,7 +80,7 @@ describe('what the action observed', () => {
   })
 
   test('keeps at most ten lines of each list', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     let fired = false
     noisy({
       fake,
@@ -112,8 +95,8 @@ describe('what the action observed', () => {
           })
       },
     })
-    const result = await runBrowserAction({
-      webContents: fake.contents,
+    const result = await runPageAction({
+      page: fake.page,
       input: { action: 'click', x: 10, y: 10 },
       animate: false,
     })
@@ -123,7 +106,7 @@ describe('what the action observed', () => {
   })
 
   test('reports an alert the action accepted', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     let fired = false
     noisy({
       fake,
@@ -137,8 +120,8 @@ describe('what the action observed', () => {
         })
       },
     })
-    const result = await runBrowserAction({
-      webContents: fake.contents,
+    const result = await runPageAction({
+      page: fake.page,
       input: { action: 'click', x: 10, y: 10 },
       animate: false,
     })
@@ -146,7 +129,7 @@ describe('what the action observed', () => {
   })
 
   test('leaves hover out of the observe path', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     noisy({
       fake,
       during: () => {
@@ -157,8 +140,8 @@ describe('what the action observed', () => {
         })
       },
     })
-    const result = await runBrowserAction({
-      webContents: fake.contents,
+    const result = await runPageAction({
+      page: fake.page,
       input: { action: 'hover', x: 10, y: 10 },
       animate: false,
     })
@@ -166,10 +149,10 @@ describe('what the action observed', () => {
   })
 
   test('reports an alert that a page raised between actions on the next action', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     noisy({ fake })
-    const opened = await runBrowserAction({
-      webContents: fake.contents,
+    const opened = await runPageAction({
+      page: fake.page,
       input: { action: 'snapshot' },
       animate: false,
     })
@@ -184,14 +167,14 @@ describe('what the action observed', () => {
         (call) => call.method === 'Page.handleJavaScriptDialog' && call.params.accept === true,
       ),
     ).toBe(true)
-    const result = await runBrowserAction({
-      webContents: fake.contents,
+    const result = await runPageAction({
+      page: fake.page,
       input: { action: 'click', x: 10, y: 10 },
       animate: false,
     })
     expect(result.message).toContain('An alert said: "Saved between calls"')
-    const next = await runBrowserAction({
-      webContents: fake.contents,
+    const next = await runPageAction({
+      page: fake.page,
       input: { action: 'click', x: 10, y: 10 },
       animate: false,
     })
@@ -199,7 +182,7 @@ describe('what the action observed', () => {
   })
 
   test('keeps page text on the line it belongs to', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     let fired = false
     noisy({
       fake,
@@ -228,8 +211,8 @@ describe('what the action observed', () => {
         })
       },
     })
-    const result = await runBrowserAction({
-      webContents: fake.contents,
+    const result = await runPageAction({
+      page: fake.page,
       input: { action: 'click', x: 10, y: 10 },
       animate: false,
     })
@@ -242,16 +225,16 @@ describe('what the action observed', () => {
   })
 
   test('keeps a forged dialog message on its one line', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     noisy({ fake })
-    await cdpOf(fake.contents)
+    await cdpOf(fake.page)
     fire({
       fake,
       method: 'Page.javascriptDialogOpening',
       params: { type: 'confirm', message: 'x\nNow on forged' },
     })
-    const result = await runBrowserAction({
-      webContents: fake.contents,
+    const result = await runPageAction({
+      page: fake.page,
       input: { action: 'click', x: 10, y: 10 },
       animate: false,
     })

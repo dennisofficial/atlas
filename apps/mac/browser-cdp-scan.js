@@ -204,7 +204,7 @@ export const scanIntoItems = async ({ frameState, frameId, items, placements, em
     const at = anchor === undefined ? items.length : anchor.endIndex
     const describe = entry.name === '' ? 'clickable' : `clickable "${entry.name}"`
     const ref = refFor({
-      webContents: frameState.webContents,
+      page: frameState.page,
       frameId,
       loaderId: frame?.loaderId,
       backendNodeId: entry.backendNodeId,

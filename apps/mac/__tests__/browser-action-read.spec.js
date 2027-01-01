@@ -1,19 +1,19 @@
 import { describe, expect, test } from 'bun:test'
 
-import { runBrowserAction } from '../browser-action.js'
+import { runPageAction } from '../browser-action.js'
 import { READ_CAP, formatRead } from '../browser-action-read.js'
-import { fakeContents, signInContents } from './browser-action-fixture.js'
+import { fakePage, signInPage } from './browser-action-fixture.js'
 
 const run = (fake, input) =>
-  runBrowserAction({
-    webContents: fake.contents,
+  runPageAction({
+    page: fake.page,
     input: { tabId: 'tab', ...input },
     animate: false,
   })
 
 describe('reading the page text', () => {
   test('reads the whole page without a ref', async () => {
-    const fake = fakeContents()
+    const fake = fakePage()
     fake.state.pageText = 'Alpha\n\n\nBeta  \nGamma'
     const result = await run(fake, { action: 'read' })
     expect(result.ok).toBe(true)
@@ -21,7 +21,7 @@ describe('reading the page text', () => {
   })
 
   test('reads one element and names it', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     fake.state.elementText = 'Row one\nRow two'
     const snapshot = await run(fake, { action: 'snapshot' })
     const ref = /button "Sign in" @(e\d+)/.exec(snapshot.message)?.[1]
@@ -32,7 +32,7 @@ describe('reading the page text', () => {
   })
 
   test('reads an element located by role and name', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     fake.state.elementText = 'Hello there'
     const result = await run(fake, { action: 'read', role: 'button', name: 'Sign in' })
     expect(result.ok).toBe(true)
@@ -40,7 +40,7 @@ describe('reading the page text', () => {
   })
 
   test('reports an empty element as no visible text', async () => {
-    const fake = fakeContents()
+    const fake = fakePage()
     fake.state.pageText = ''
     const result = await run(fake, { action: 'read' })
     expect(result.message).toBe('The page text:\n(no visible text)')
@@ -49,7 +49,7 @@ describe('reading the page text', () => {
 
 describe('reading on past the cap', () => {
   test('skips offset lines and says how many it skipped', async () => {
-    const fake = fakeContents()
+    const fake = fakePage()
     fake.state.pageText = ['one', 'two', 'three', 'four'].join('\n')
     const result = await run(fake, { action: 'read', offset: 2 })
     expect(result.message).toBe('The page text:\nthree\nfour\n(2 earlier lines skipped.)')

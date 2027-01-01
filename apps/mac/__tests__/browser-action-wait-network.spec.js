@@ -1,10 +1,10 @@
 import { describe, expect, setSystemTime, test } from 'bun:test'
 
-import { runBrowserAction } from '../browser-action.js'
+import { runPageAction } from '../browser-action.js'
 import { NETWORK_LIMIT, STALE_REQUEST_MS, eventLogOf } from '../browser-cdp-events.js'
-import { emitCdp, fakeContents } from './browser-action-fixture.js'
+import { emitCdp, fakePage } from './browser-action-fixture.js'
 
-const run = (fake, input) => runBrowserAction({ webContents: fake.contents, input, animate: false })
+const run = (fake, input) => runPageAction({ page: fake.page, input, animate: false })
 
 const idleWait = (fake, timeoutMs = 2000) =>
   run(fake, { action: 'wait', networkIdle: true, timeoutMs })
@@ -35,7 +35,7 @@ const requestedAgo = ({ fake, requestId, ms, type }) => {
 }
 
 const attached = async () => {
-  const fake = fakeContents()
+  const fake = fakePage()
   await run(fake, { action: 'snapshot' })
   return fake
 }
@@ -102,7 +102,7 @@ describe('waiting for the network to go quiet', () => {
     const fake = await attached()
     for (let index = 0; index < NETWORK_LIMIT + 100; index += 1)
       request({ fake, requestId: `worker-${index}` })
-    const log = eventLogOf({ webContents: fake.contents })
+    const log = eventLogOf({ page: fake.page })
     expect(log.inflight().length).toBeLessThanOrEqual(NETWORK_LIMIT)
   })
 

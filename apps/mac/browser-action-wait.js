@@ -85,8 +85,8 @@ const textInFrameOf = async ({ frameState, context, text }) => {
   }
 }
 
-const textPresentInPage = async ({ webContents, text }) => {
-  const frameState = await frameStateOf({ webContents })
+const textPresentInPage = async ({ page, text }) => {
+  const frameState = await frameStateOf({ page })
   const contexts = await contextsOf({ frameState })
   for (const context of contexts) {
     if (await textInFrameOf({ frameState, context, text })) return true
@@ -98,10 +98,10 @@ const connectedOnRef = function () {
   return this !== null && this !== undefined && this.isConnected === true
 }
 
-const refGoneOf = async ({ webContents, ref }) => {
+const refGoneOf = async ({ page, ref }) => {
   let target
   try {
-    target = await refTargetOf({ webContents, ref })
+    target = await refTargetOf({ page, ref })
   } catch {
     return true
   }
@@ -123,9 +123,9 @@ const refGoneOf = async ({ webContents, ref }) => {
   }
 }
 
-const urlIncludesOf = ({ webContents, text }) => {
+const urlIncludesOf = ({ page, text }) => {
   try {
-    return String(webContents.getURL?.() ?? '').includes(text)
+    return String(page.url() ?? '').includes(text)
   } catch {
     return false
   }
@@ -134,16 +134,16 @@ const urlIncludesOf = ({ webContents, text }) => {
 const waitingOnOf = (input) => {
   if (typeof input?.text === 'string') {
     const gone = input.gone === true
-    return async ({ webContents }) => {
-      const present = await textPresentInPage({ webContents, text: input.text })
+    return async ({ page }) => {
+      const present = await textPresentInPage({ page, text: input.text })
       return gone ? !present : present
     }
   }
   if (typeof input?.ref === 'string') {
-    return async ({ webContents }) => await refGoneOf({ webContents, ref: input.ref })
+    return async ({ page }) => await refGoneOf({ page, ref: input.ref })
   }
   if (typeof input?.urlIncludes === 'string') {
-    return async ({ webContents }) => urlIncludesOf({ webContents, text: input.urlIncludes })
+    return async ({ page }) => urlIncludesOf({ page, text: input.urlIncludes })
   }
   return undefined
 }
@@ -174,11 +174,11 @@ const busyUrlsOf = ({ log, marker }) => [
     .map((entry) => entry.url),
 ]
 
-const waitForNetworkIdle = async ({ webContents, input, signal }) => {
+const waitForNetworkIdle = async ({ page, input, signal }) => {
   const budget = timeoutOf(input)
   const startedAt = Date.now()
   const deadline = startedAt + budget
-  const log = eventLogOf({ webContents })
+  const log = eventLogOf({ page })
   const marker = log.mark()
   for (;;) {
     throwIfCancelled(signal)
@@ -193,9 +193,9 @@ const waitForNetworkIdle = async ({ webContents, input, signal }) => {
   }
 }
 
-export const waitAction = async ({ webContents, input, signal }) => {
+export const waitAction = async ({ page, input, signal }) => {
   if (input?.locatorAbsent === true) return { message: waitHeadOf({ input, ms: 0 }) }
-  if (input?.networkIdle === true) return await waitForNetworkIdle({ webContents, input, signal })
+  if (input?.networkIdle === true) return await waitForNetworkIdle({ page, input, signal })
   const budget = timeoutOf(input)
   const startedAt = Date.now()
   const check = waitingOnOf(input)
@@ -206,7 +206,7 @@ export const waitAction = async ({ webContents, input, signal }) => {
   const deadline = startedAt + budget
   for (;;) {
     throwIfCancelled(signal)
-    if (await check({ webContents })) {
+    if (await check({ page })) {
       return { message: waitHeadOf({ input, ms: Date.now() - startedAt }) }
     }
     if (Date.now() >= deadline) {

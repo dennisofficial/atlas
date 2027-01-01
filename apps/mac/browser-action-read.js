@@ -62,8 +62,8 @@ export const formatRead = ({ text, label, offset = 0, cap = READ_CAP }) => {
   return [head, body === '' ? EMPTY : body, ...notes].join('\n')
 }
 
-const pageTextOf = async ({ webContents, signal }) => {
-  const frameState = await frameStateOf({ webContents })
+const pageTextOf = async ({ page, signal }) => {
+  const frameState = await frameStateOf({ page })
   const frame = frameState.frames.get(frameState.mainFrameId)
   if (frame === undefined) throw new BrowserActionError('The page could not be read')
   try {
@@ -79,8 +79,8 @@ const pageTextOf = async ({ webContents, signal }) => {
   }
 }
 
-const refTextOf = async ({ webContents, ref, signal }) => {
-  const target = await refTargetOf({ webContents, ref })
+const refTextOf = async ({ page, ref, signal }) => {
+  const target = await refTargetOf({ page, ref })
   const objectId = await resolveObjectOf({
     frameState: target.frameState,
     record: target.record,
@@ -101,14 +101,14 @@ const refTextOf = async ({ webContents, ref, signal }) => {
   }
 }
 
-export const readAction = async ({ webContents, input, signal }) => {
+export const readAction = async ({ page, input, signal }) => {
   throwIfCancelled(signal)
   const ref = typeof input?.ref === 'string' ? input.ref : undefined
   const offset = Math.max(0, Math.floor(Number(input?.offset) || 0))
   const read =
     ref === undefined
-      ? { text: await pageTextOf({ webContents, signal }), describe: undefined }
-      : await refTextOf({ webContents, ref, signal })
+      ? { text: await pageTextOf({ page, signal }), describe: undefined }
+      : await refTextOf({ page, ref, signal })
   throwIfCancelled(signal)
   const label = ref === undefined ? undefined : `${ref} (${read.describe ?? 'element'})`
   return { message: formatRead({ text: read.text, label, offset }) }

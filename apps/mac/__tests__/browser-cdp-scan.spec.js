@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import { scanIntoItems } from '../browser-cdp-scan.js'
-import { fakeContents } from './browser-action-fixture.js'
+import { fakePage } from './browser-action-fixture.js'
 
 const treeWith = ({ attributes = [] } = {}) => ({
   nodeId: 1,
@@ -22,9 +22,9 @@ const treeWith = ({ attributes = [] } = {}) => ({
 })
 
 const scanState = ({ candidates = [], tree = treeWith(), emitted = new Set() } = {}) => {
-  const fake = fakeContents()
+  const fake = fakePage()
   const state = {
-    webContents: fake.contents,
+    page: fake.page,
     candidates,
     emitted,
     tree,
@@ -46,7 +46,7 @@ const scanState = ({ candidates = [], tree = treeWith(), emitted = new Set() } =
 const scanWith = async (state) =>
   scanIntoItems({
     frameState: {
-      webContents: state.webContents,
+      page: state.page,
       mainFrameId: 'F1',
       frames: new Map([
         [

@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 
-import { runBrowserAction } from '../browser-action.js'
-import { axTree, fakeContents } from './browser-action-fixture.js'
+import { runPageAction } from '../browser-action.js'
+import { axTree, fakePage } from './browser-action-fixture.js'
 
-const run = (fake, input) => runBrowserAction({ webContents: fake.contents, input, animate: false })
+const run = (fake, input) => runPageAction({ page: fake.page, input, animate: false })
 
 const pageOf = (children) =>
   axTree([{ role: 'RootWebArea', name: 'Accounts', backend: 1, children }])
@@ -48,8 +48,8 @@ const nativeSelect = () => ({
   ],
 })
 
-const contentsWith = (children) => {
-  const fake = fakeContents()
+const pageWith = (children) => {
+  const fake = fakePage()
   fake.state.ax = pageOf(children)
   return fake
 }
@@ -58,14 +58,14 @@ const refIn = (message, pattern) => new RegExp(`${pattern} @(e\\d+)`).exec(messa
 
 describe('options of a custom dropdown', () => {
   test('carry a ref and keep their selected and disabled states', async () => {
-    const fake = contentsWith([accounts()])
+    const fake = pageWith([accounts()])
     const { message } = await run(fake, { action: 'snapshot' })
     expect(message).toMatch(/ {2}- option "a@example\.com" @e\d+ selected/)
     expect(message).toMatch(/ {2}- option "b@example\.com" @e\d+ disabled/)
   })
 
   test('are listed when a group holds them', async () => {
-    const fake = contentsWith([
+    const fake = pageWith([
       {
         role: 'listbox',
         name: 'Accounts',
@@ -85,7 +85,7 @@ describe('options of a custom dropdown', () => {
   })
 
   test('are listed under a custom combobox with refs', async () => {
-    const fake = contentsWith([
+    const fake = pageWith([
       {
         role: 'combobox',
         name: 'Project',
@@ -98,13 +98,13 @@ describe('options of a custom dropdown', () => {
   })
 
   test('have a ref outside a listbox too', async () => {
-    const fake = contentsWith([option({ name: 'loose', backend: 40 })])
+    const fake = pageWith([option({ name: 'loose', backend: 40 })])
     const { message } = await run(fake, { action: 'snapshot' })
     expect(message).toMatch(/option "loose" @e\d+/)
   })
 
   test('take refs in a listbox that a select shows inline', async () => {
-    const fake = contentsWith([
+    const fake = pageWith([
       {
         role: 'listbox',
         name: 'Toppings',
@@ -117,7 +117,7 @@ describe('options of a custom dropdown', () => {
   })
 
   test('are clicked by a role and name locator', async () => {
-    const fake = contentsWith([accounts()])
+    const fake = pageWith([accounts()])
     const result = await run(fake, { action: 'click', role: 'option', name: 'a@example.com' })
     expect(result.ok).toBe(true)
     expect(result.message.split('\n')[0]).toMatch(/^Clicked e\d+ \(option "a@example\.com"\)\.$/)
@@ -126,7 +126,7 @@ describe('options of a custom dropdown', () => {
 
   test('are reachable by locator past the option limit of the snapshot', async () => {
     const names = [...Array.from({ length: 40 }, (_, index) => `Nigeria ${index}`), 'Niger']
-    const fake = contentsWith([
+    const fake = pageWith([
       {
         role: 'listbox',
         name: 'Countries',
@@ -141,7 +141,7 @@ describe('options of a custom dropdown', () => {
   })
 
   test('arrive in a change report with their refs', async () => {
-    const fake = contentsWith([{ role: 'button', name: 'Choose account', backend: 5 }])
+    const fake = pageWith([{ role: 'button', name: 'Choose account', backend: 5 }])
     fake.state.afterAx = pageOf([
       { role: 'button', name: 'Choose account', backend: 5 },
       accounts(),
@@ -155,7 +155,7 @@ describe('options of a custom dropdown', () => {
 
 describe('options of a native select popup', () => {
   test('stay without a ref, grouped ones included', async () => {
-    const fake = contentsWith([nativeSelect()])
+    const fake = pageWith([nativeSelect()])
     const { message } = await run(fake, { action: 'snapshot' })
     expect(message).toContain('- option "France" selected')
     expect(message).toContain('- option "Canada"')
@@ -163,7 +163,7 @@ describe('options of a native select popup', () => {
   })
 
   test('send a click locator to the select action', async () => {
-    const fake = contentsWith([nativeSelect()])
+    const fake = pageWith([nativeSelect()])
     const snapshot = await run(fake, { action: 'snapshot' })
     const select = refIn(snapshot.message, 'combobox "Country"')
     const result = await run(fake, { action: 'click', role: 'option', name: 'canada' })
@@ -175,14 +175,14 @@ describe('options of a native select popup', () => {
   })
 
   test('are named when the locator gives only a name', async () => {
-    const fake = contentsWith([nativeSelect()])
+    const fake = pageWith([nativeSelect()])
     const result = await run(fake, { action: 'click', name: 'Canada' })
     expect(result.ok).toBe(false)
     expect(result.message).toContain('That option is in a native select')
   })
 
   test('give way to a clickable option of the same name', async () => {
-    const fake = contentsWith([
+    const fake = pageWith([
       nativeSelect(),
       {
         role: 'listbox',

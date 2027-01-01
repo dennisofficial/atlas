@@ -16,8 +16,8 @@ const collectOf = ({ frameTree, sessionId, frames }) => {
     collectOf({ frameTree: child, sessionId, frames })
 }
 
-export const frameStateOf = async ({ webContents }) => {
-  const cdp = await cdpOf(webContents)
+export const frameStateOf = async ({ page }) => {
+  const cdp = await cdpOf(page)
   await settleChildSessions(cdp)
   const frames = new Map()
   for (const sessionId of [undefined, ...cdp.childSessions]) {
@@ -27,7 +27,7 @@ export const frameStateOf = async ({ webContents }) => {
     } catch {}
   }
   const mainFrameId = [...frames.values()].find((frame) => frame.parentId === undefined)?.frameId
-  return { cdp, webContents, frames, mainFrameId }
+  return { cdp, page, frames, mainFrameId }
 }
 
 export const frameOf = ({ frameState, frameId }) => frameState.frames.get(frameId)

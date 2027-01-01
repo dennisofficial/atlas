@@ -1,6 +1,6 @@
 import { createBatchRun } from './browser-control-batch.js'
 import { resultOf } from './browser-control-calls.js'
-import { hostOf } from './browser-control-input.js'
+import { hostOf } from './browser-page-url.js'
 
 const failureOf = (message) => ({ ok: false, message })
 

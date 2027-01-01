@@ -71,25 +71,25 @@ const guardOf = ({ log }) => {
   }
 }
 
-export const dialogGuardOf = async ({ webContents }) => {
+export const dialogGuardOf = async ({ page }) => {
   try {
-    await cdpOf(webContents)
+    await cdpOf(page)
   } catch {}
-  return guardOf({ log: eventLogOf({ webContents }) })
+  return guardOf({ log: eventLogOf({ page }) })
 }
-export const openDialogOf = ({ webContents }) => {
-  const dialog = eventLogOf({ webContents }).dialog()
+export const openDialogOf = ({ page }) => {
+  const dialog = eventLogOf({ page }).dialog()
   if (dialog === null || dialog.open !== true) return undefined
   return dialog
 }
 
-export const answerDialogAction = async ({ webContents, input }) => {
-  const log = eventLogOf({ webContents })
+export const answerDialogAction = async ({ page, input }) => {
+  const log = eventLogOf({ page })
   const dialog = log.dialog()
   if (dialog === null || dialog.open !== true) throw new BrowserActionError(NO_DIALOG_MESSAGE)
   const accept = input?.accept === true
   const text = typeof input?.text === 'string' ? input.text : ''
-  const answered = await answerDialog({ webContents, accept, text })
+  const answered = await answerDialog({ page, accept, text })
   if (answered !== true) throw new BrowserActionError('The dialog is no longer open')
   if (dialog.type === 'prompt' && accept && text !== '')
     return `Accepted the prompt dialog with "${text}".`

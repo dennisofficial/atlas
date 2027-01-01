@@ -5,10 +5,10 @@ export class BrowserActionError extends Error {
   }
 }
 
-export const destroyedOf = (webContents) => {
-  if (webContents === undefined || webContents === null) return true
+export const destroyedOf = (page) => {
+  if (page === undefined || page === null) return true
   try {
-    return webContents.isDestroyed()
+    return page.isDestroyed()
   } catch {
     return true
   }
@@ -82,30 +82,20 @@ export const raceAbort = ({ promise, signal }) => {
   })
 }
 
-export const createGuard = ({ webContents, signal }) => {
+export const createGuard = ({ page, signal }) => {
   let navigated = false
-  const onNavigate = (details, url, isInPlace, isMainFrame) => {
-    const mainFrame = typeof details?.isMainFrame === 'boolean' ? details.isMainFrame : isMainFrame
-    const sameDocument =
-      typeof details?.isSameDocument === 'boolean' ? details.isSameDocument : isInPlace
-    if (mainFrame === false || sameDocument === true) return
+  const unsubscribe = page.onNavigationStart(({ isMainFrame, isSameDocument }) => {
+    if (!isMainFrame || isSameDocument) return
     navigated = true
-  }
-  webContents.on?.('did-start-navigation', onNavigate)
+  })
   return {
     check: () => {
       throwIfCancelled(signal)
-      if (destroyedOf(webContents)) {
+      if (destroyedOf(page)) {
         throw new BrowserActionError('The browser tab is no longer available')
       }
       if (navigated) throw new BrowserActionError('The page navigated before the action ran')
     },
-    release: () => {
-      try {
-        webContents.removeListener?.('did-start-navigation', onNavigate)
-      } catch {
-        return
-      }
-    },
+    release: unsubscribe,
   }
 }

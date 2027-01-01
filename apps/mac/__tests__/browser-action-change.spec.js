@@ -1,14 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 
-import { runBrowserAction } from '../browser-action.js'
+import { runPageAction } from '../browser-action.js'
 import { newDocumentOf } from '../browser-action-settle.js'
-import {
-  axTree,
-  fakeContents,
-  methodCallsOf,
-  signInAx,
-  signInContents,
-} from './browser-action-fixture.js'
+import { axTree, fakePage, methodCallsOf, signInAx, signInPage } from './browser-action-fixture.js'
 
 const afterButton = () =>
   axTree([
@@ -50,10 +44,10 @@ const afterButton = () =>
 
 describe('what changed', () => {
   test('reports lines that arrived and left on the same document', async () => {
-    const { contents, state } = signInContents()
+    const { page, state } = signInPage()
     state.afterAx = afterButton()
-    const result = await runBrowserAction({
-      webContents: contents,
+    const result = await runPageAction({
+      page,
       input: { action: 'click', x: 10, y: 10 },
     })
     expect(result.message).toBe(
@@ -67,15 +61,15 @@ describe('what changed', () => {
   })
 
   test('keeps the ref of a node that stayed on the page', async () => {
-    const { contents, state } = signInContents()
+    const { page, state } = signInPage()
     state.afterAx = signInAx()
-    const first = await runBrowserAction({ webContents: contents, input: { action: 'snapshot' } })
-    const second = await runBrowserAction({ webContents: contents, input: { action: 'snapshot' } })
+    const first = await runPageAction({ page, input: { action: 'snapshot' } })
+    const second = await runPageAction({ page, input: { action: 'snapshot' } })
     expect(second.message).toBe(first.message)
   })
 
   test('reads a new document again once a blank app has painted', async () => {
-    const { contents, state } = fakeContents({ url: 'https://example.org/app' })
+    const { page, state } = fakePage({ url: 'https://example.org/app' })
     state.ax = []
     state.world = (call) => {
       if (call.name !== 'quietWhenSettled')
@@ -83,13 +77,13 @@ describe('what changed', () => {
       state.ax = signInAx()
       return { quiet: true }
     }
-    const message = await newDocumentOf({ webContents: contents })
+    const message = await newDocumentOf({ page })
     expect(message).toContain('button "Sign in"')
     expect(message).not.toContain('(no readable content)')
   })
 
   test('falls back to a fresh snapshot when most of the page changed', async () => {
-    const { contents, state } = signInContents()
+    const { page, state } = signInPage()
     state.afterAx = axTree([
       {
         role: 'RootWebArea',
@@ -98,29 +92,29 @@ describe('what changed', () => {
         children: [{ role: 'heading', name: 'Settings', backend: 2, props: { level: 1 } }],
       },
     ])
-    const result = await runBrowserAction({
-      webContents: contents,
+    const result = await runPageAction({
+      page,
       input: { action: 'click', x: 10, y: 10 },
     })
     expect(result.message).toBe('Clicked 10, 10.\nThe page changed:\n- heading "Settings" [h1]')
   })
 
   test('reports an SPA route change', async () => {
-    const { contents, state } = signInContents()
+    const { page, state } = signInPage()
     state.afterUrl = 'https://example.org/settings'
-    const result = await runBrowserAction({
-      webContents: contents,
+    const result = await runPageAction({
+      page,
       input: { action: 'click', x: 10, y: 10 },
     })
     expect(result.message.split('\n')[1]).toBe('URL: https://example.org/settings')
   })
 
   test('sees a navigation that starts during the action dispatch', async () => {
-    const { contents, state } = fakeContents({ url: 'https://example.com/next' })
+    const { page, state } = fakePage({ url: 'https://example.com/next' })
     state.navigateOn = 'main'
     state.title = 'Next page'
-    const result = await runBrowserAction({
-      webContents: contents,
+    const result = await runPageAction({
+      page,
       input: { action: 'click', x: 10, y: 10 },
     })
     expect(result.message).toBe(
@@ -129,9 +123,9 @@ describe('what changed', () => {
   })
 
   test('says nothing changed when the page is the same', async () => {
-    const { contents } = signInContents()
-    const result = await runBrowserAction({
-      webContents: contents,
+    const { page } = signInPage()
+    const result = await runPageAction({
+      page,
       input: { action: 'click', x: 10, y: 10 },
     })
     expect(result.message).toBe('Clicked 10, 10.\nNothing on the page changed.')
@@ -140,11 +134,11 @@ describe('what changed', () => {
 
 describe('the baseline cache', () => {
   test('a snapshot is the baseline of the next action when the page has not mutated', async () => {
-    const fake = signInContents()
-    await runBrowserAction({ webContents: fake.contents, input: { action: 'snapshot' } })
+    const fake = signInPage()
+    await runPageAction({ page: fake.page, input: { action: 'snapshot' } })
     const before = methodCallsOf(fake.state, 'Accessibility.getFullAXTree').length
-    await runBrowserAction({
-      webContents: fake.contents,
+    await runPageAction({
+      page: fake.page,
       input: { action: 'click', x: 10, y: 10 },
     })
     const during = methodCallsOf(fake.state, 'Accessibility.getFullAXTree').length - before
@@ -152,12 +146,12 @@ describe('the baseline cache', () => {
   })
 
   test('reads the page again once a mutation lands between actions', async () => {
-    const fake = signInContents()
-    await runBrowserAction({ webContents: fake.contents, input: { action: 'snapshot' } })
+    const fake = signInPage()
+    await runPageAction({ page: fake.page, input: { action: 'snapshot' } })
     fake.state.stamp = { url: fake.state.url, mutations: 3, nodes: 10 }
     const before = methodCallsOf(fake.state, 'Accessibility.getFullAXTree').length
-    await runBrowserAction({
-      webContents: fake.contents,
+    await runPageAction({
+      page: fake.page,
       input: { action: 'click', x: 10, y: 10 },
     })
     const during = methodCallsOf(fake.state, 'Accessibility.getFullAXTree').length - before
@@ -165,12 +159,12 @@ describe('the baseline cache', () => {
   })
 
   test('reads the page again when the URL changed', async () => {
-    const fake = signInContents()
-    await runBrowserAction({ webContents: fake.contents, input: { action: 'snapshot' } })
+    const fake = signInPage()
+    await runPageAction({ page: fake.page, input: { action: 'snapshot' } })
     fake.state.stamp = { url: 'https://example.org/elsewhere', mutations: 0, nodes: 10 }
     const before = methodCallsOf(fake.state, 'Accessibility.getFullAXTree').length
-    await runBrowserAction({
-      webContents: fake.contents,
+    await runPageAction({
+      page: fake.page,
       input: { action: 'click', x: 10, y: 10 },
     })
     const during = methodCallsOf(fake.state, 'Accessibility.getFullAXTree').length - before

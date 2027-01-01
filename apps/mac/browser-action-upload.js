@@ -29,11 +29,11 @@ const writeFilesOf = async ({ files }) => {
   return { dir, written }
 }
 
-const scheduleRemoval = ({ dir, webContents }) => {
+const scheduleRemoval = ({ dir, page }) => {
   const remove = () => rm(dir, { recursive: true, force: true }).catch(() => undefined)
   const timer = setTimeout(remove, KEEP_MS)
   timer.unref?.()
-  webContents.once?.('destroyed', () => {
+  page.onDestroyed(() => {
     clearTimeout(timer)
     remove()
   })
@@ -54,31 +54,29 @@ const isFileInputOf = (node) => {
   )
 }
 
-const setFilesOf = ({ webContents, sessionId, backendNodeId, paths }) =>
+const setFilesOf = ({ page, sessionId, backendNodeId, paths }) =>
   sendCdp({
-    webContents,
+    page,
     method: 'DOM.setFileInputFiles',
     params: { files: paths, backendNodeId },
     sessionId,
   })
 
-const chooserFilesOf = async ({ webContents, sessionId, paths, signal, click }) => {
+const chooserFilesOf = async ({ page, sessionId, paths, signal, click }) => {
   let assigned = false
   const unsubscribe = await subscribeCdp({
-    webContents,
+    page,
     handler: (event) => {
       if (event.method !== 'Page.fileChooserOpened') return
       const backendNodeId = Number(event.params?.backendNodeId)
       if (!Number.isFinite(backendNodeId)) return
       assigned = true
-      setFilesOf({ webContents, sessionId: event.sessionId, backendNodeId, paths }).catch(
-        () => undefined,
-      )
+      setFilesOf({ page, sessionId: event.sessionId, backendNodeId, paths }).catch(() => undefined)
     },
   })
   try {
     await sendCdp({
-      webContents,
+      page,
       method: 'Page.setInterceptFileChooserDialog',
       params: { enabled: true },
       sessionId,
@@ -88,7 +86,7 @@ const chooserFilesOf = async ({ webContents, sessionId, paths, signal, click }) 
     while (!assigned && Date.now() < deadline) await delay(50, signal)
   } finally {
     sendCdp({
-      webContents,
+      page,
       method: 'Page.setInterceptFileChooserDialog',
       params: { enabled: false },
       sessionId,
@@ -98,13 +96,13 @@ const chooserFilesOf = async ({ webContents, sessionId, paths, signal, click }) 
   if (!assigned) throw new BrowserActionError('That element did not open a file chooser')
 }
 
-export const uploadAction = async ({ webContents, input, files, signal, onPointer, animate }) => {
+export const uploadAction = async ({ page, input, files, signal, onPointer, animate }) => {
   const ref = input?.ref
   if (typeof ref !== 'string' || ref === '')
     throw new BrowserActionError('Supply the file input ref from the snapshot')
   if (!Array.isArray(files) || files.length === 0)
     throw new BrowserActionError('No files were sent to upload')
-  const target = await refTargetOf({ webContents, ref })
+  const target = await refTargetOf({ page, ref })
   const node = await target.frameState.cdp.send(
     'DOM.describeNode',
     { backendNodeId: target.record.backendNodeId, depth: 0 },
@@ -112,24 +110,24 @@ export const uploadAction = async ({ webContents, input, files, signal, onPointe
   )
   const { dir, written } = await writeFilesOf({ files })
   const paths = written.map((file) => file.path)
-  scheduleRemoval({ dir, webContents })
+  scheduleRemoval({ dir, page })
   if (isFileInputOf(node?.node)) {
     await setFilesOf({
-      webContents,
+      page,
       sessionId: target.sessionId,
       backendNodeId: target.record.backendNodeId,
       paths,
     })
   } else {
-    const point = await refPointOf({ webContents, ref, signal })
+    const point = await refPointOf({ page, ref, signal })
     await chooserFilesOf({
-      webContents,
+      page,
       sessionId: target.sessionId,
       paths,
       signal,
       click: () =>
         clickAt({
-          webContents,
+          page,
           input: { x: point.x, y: point.y, input: point.input },
           signal,
           onPointer,

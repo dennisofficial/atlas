@@ -1,9 +1,9 @@
 const laterOf = (state) => state.snapshots > 1
 
 export const emitNavigation = (state) => {
-  for (const handler of state.handlers['did-start-navigation'] ?? [])
+  for (const handler of [...(state.handlers.navigationStart ?? [])])
     handler({ url: state.url, isMainFrame: true, isSameDocument: false })
-  for (const handler of state.handlers['did-stop-loading'] ?? []) handler()
+  for (const handler of [...(state.handlers.loadStop ?? [])]) handler()
 }
 
 const frameOf = ({ state, frameId, loaderId, url, parentId, childFrames = [] }) => ({

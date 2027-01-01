@@ -7,7 +7,7 @@ import {
   inputSessionOf,
 } from '../browser-cdp-input.js'
 import { cdpOf } from '../browser-cdp.js'
-import { fakeContents } from './browser-action-fixture.js'
+import { fakePage } from './browser-action-fixture.js'
 
 const frameStateOf = () => {
   const frames = new Map([
@@ -33,10 +33,10 @@ describe('input targets', () => {
 
 describe('CDP input dispatch', () => {
   test('maps a click to mouse pressed and released events at local coordinates', async () => {
-    const { contents, state } = fakeContents()
+    const { page, state } = fakePage()
     state.cdp = () => ({})
     await dispatchMouseOf({
-      webContents: contents,
+      page,
       sessionId: 'S3',
       type: 'mouseDown',
       x: 100,
@@ -45,7 +45,7 @@ describe('CDP input dispatch', () => {
       clickCount: 1,
     })
     await dispatchMouseOf({
-      webContents: contents,
+      page,
       sessionId: 'S3',
       type: 'mouseUp',
       x: 100,
@@ -62,10 +62,10 @@ describe('CDP input dispatch', () => {
   })
 
   test('sends a wheel event into a frame', async () => {
-    const { contents, state } = fakeContents()
+    const { page, state } = fakePage()
     state.cdp = () => ({})
     await dispatchMouseOf({
-      webContents: contents,
+      page,
       sessionId: 'S3',
       type: 'mouseWheel',
       x: 10,
@@ -83,10 +83,10 @@ describe('CDP input dispatch', () => {
   })
 
   test('carries the pressed button on a drag move', async () => {
-    const { contents, state } = fakeContents()
+    const { page, state } = fakePage()
     state.cdp = () => ({})
     await dispatchMouseOf({
-      webContents: contents,
+      page,
       sessionId: 'S3',
       type: 'mouseMove',
       x: 30,
@@ -104,28 +104,24 @@ describe('CDP input dispatch', () => {
   })
 
   test('presses Enter with its text and releases the key', async () => {
-    const { contents, state } = fakeContents()
+    const { page, state } = fakePage()
     state.cdp = () => ({})
-    expect(await dispatchKeyOf({ webContents: contents, sessionId: 'S3', keyCode: 'Enter' })).toBe(
-      true,
-    )
+    expect(await dispatchKeyOf({ page, sessionId: 'S3', keyCode: 'Enter' })).toBe(true)
     const calls = state.cdpCalls.filter((call) => call.method === 'Input.dispatchKeyEvent')
     expect(calls.map((call) => call.params.type)).toEqual(['keyDown', 'keyUp'])
     expect(calls[0].params).toMatchObject({ key: 'Enter', windowsVirtualKeyCode: 13, text: '\r' })
-    expect(await dispatchKeyOf({ webContents: contents, sessionId: 'S3', keyCode: 'F13' })).toBe(
-      false,
-    )
+    expect(await dispatchKeyOf({ page, sessionId: 'S3', keyCode: 'F13' })).toBe(false)
   })
 })
 
 describe('the focused renderer', () => {
   test('stays on the WebContents path when no CDP session is attached', async () => {
-    const { contents } = fakeContents()
-    expect(await focusedInputSessionOf({ webContents: contents })).toBeUndefined()
+    const { page } = fakePage()
+    expect(await focusedInputSessionOf({ page })).toBeUndefined()
   })
 
   test('returns the frame session whose document holds focus', async () => {
-    const { contents, state } = fakeContents()
+    const { page, state } = fakePage()
     state.childSessions = ['S1']
     state.cdp = (call) => {
       if (call.method === 'Page.getFrameTree')
@@ -134,18 +130,18 @@ describe('the focused renderer', () => {
         return { result: { value: true } }
       return { result: { value: false } }
     }
-    await cdpOf(contents)
-    expect(await focusedInputSessionOf({ webContents: contents })).toBe('S1')
+    await cdpOf(page)
+    expect(await focusedInputSessionOf({ page })).toBe('S1')
   })
 
   test('stays on the WebContents path when the main document holds focus', async () => {
-    const { contents, state } = fakeContents()
+    const { page, state } = fakePage()
     state.childSessions = ['S1']
     state.cdp = (call) =>
       call.method === 'Page.getFrameTree'
         ? { frameTree: { frame: { id: 'F1', loaderId: 'L1', url: 'https://example.com/' } } }
         : { result: { value: false } }
-    await cdpOf(contents)
-    expect(await focusedInputSessionOf({ webContents: contents })).toBeUndefined()
+    await cdpOf(page)
+    expect(await focusedInputSessionOf({ page })).toBeUndefined()
   })
 })

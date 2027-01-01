@@ -34,9 +34,9 @@ const pageInfoOf = async ({ frameState }) => {
   return { title: '', url: frame?.url ?? '', scrollY: 0, scrollMax: 0 }
 }
 
-export const snapshotDataOf = async ({ webContents, scoped, optionLimit }) => {
+export const snapshotDataOf = async ({ page, scoped, optionLimit }) => {
   try {
-    const frameState = await frameStateOf({ webContents })
+    const frameState = await frameStateOf({ page })
     if (frameState.mainFrameId === undefined)
       throw new BrowserActionError('The page could not be read')
     const frameId = scoped?.frameId ?? frameState.mainFrameId
@@ -52,8 +52,8 @@ export const snapshotDataOf = async ({ webContents, scoped, optionLimit }) => {
       if (scoped === undefined) throw new BrowserActionError('The page could not be read')
       return { missing: true }
     }
-    const page = await pageInfoOf({ frameState })
-    return { items: built.items, ...page }
+    const info = await pageInfoOf({ frameState })
+    return { items: built.items, ...info }
   } catch (error) {
     if (error instanceof BrowserActionError) throw error
     throw new BrowserActionError('The page could not be read')

@@ -1,24 +1,23 @@
 import { describe, expect, test } from 'bun:test'
 
-import { runBrowserAction } from '../browser-action.js'
+import { runPageAction } from '../browser-action.js'
 import {
-  fakeContents,
-  fakeImage,
+  fakePage,
   inputTypesOf,
   navigateNow,
   pointerOf,
-  signInContents,
+  signInPage,
 } from './browser-action-fixture.js'
 
 const abortSoon = (controller) => setTimeout(() => controller.abort(), 5)
 
 describe('cancellation', () => {
   test('does nothing when the signal is already aborted', async () => {
-    const { contents, state } = fakeContents()
+    const { page, state } = fakePage()
     const controller = new AbortController()
     controller.abort()
-    const result = await runBrowserAction({
-      webContents: contents,
+    const result = await runPageAction({
+      page,
       input: { action: 'click', x: 10, y: 10 },
       signal: controller.signal,
     })
@@ -28,11 +27,11 @@ describe('cancellation', () => {
   })
 
   test('stops a click during the move lead before any real input', async () => {
-    const { contents, state } = fakeContents()
+    const { page, state } = fakePage()
     const controller = new AbortController()
     const pointer = pointerOf()
-    const result = await runBrowserAction({
-      webContents: contents,
+    const result = await runPageAction({
+      page,
       input: { action: 'click', x: 10, y: 10 },
       signal: controller.signal,
       onPointer: (event) => {
@@ -46,11 +45,11 @@ describe('cancellation', () => {
   })
 
   test('stops a hover before the pointer moves', async () => {
-    const { contents, state } = fakeContents()
+    const { page, state } = fakePage()
     const controller = new AbortController()
     abortSoon(controller)
-    const result = await runBrowserAction({
-      webContents: contents,
+    const result = await runPageAction({
+      page,
       input: { action: 'hover', x: 10, y: 10 },
       signal: controller.signal,
     })
@@ -59,12 +58,12 @@ describe('cancellation', () => {
   })
 
   test('stops a hover before the pointer moves when the size read never answers', async () => {
-    const { contents, state } = fakeContents()
+    const { page, state } = fakePage()
     state.world = (call) => (call.name === 'readViewport' ? new Promise(() => undefined) : null)
     const controller = new AbortController()
     abortSoon(controller)
-    const result = await runBrowserAction({
-      webContents: contents,
+    const result = await runPageAction({
+      page,
       input: { action: 'hover', x: 10, y: 10 },
       signal: controller.signal,
     })
@@ -73,11 +72,11 @@ describe('cancellation', () => {
   })
 
   test('stops a scroll before the wheel turns', async () => {
-    const { contents, state } = fakeContents()
+    const { page, state } = fakePage()
     const controller = new AbortController()
     abortSoon(controller)
-    const result = await runBrowserAction({
-      webContents: contents,
+    const result = await runPageAction({
+      page,
       input: { action: 'scroll', deltaY: 100 },
       signal: controller.signal,
     })
@@ -86,16 +85,16 @@ describe('cancellation', () => {
   })
 
   test('cancels a navigation that has not finished loading', async () => {
-    const { contents, state } = fakeContents()
+    const { page, state } = fakePage()
     state.holdLoad = true
     let stopped = false
-    contents.stop = () => {
+    page.stop = () => {
       stopped = true
     }
     const controller = new AbortController()
     abortSoon(controller)
-    const result = await runBrowserAction({
-      webContents: contents,
+    const result = await runPageAction({
+      page,
       input: { action: 'navigate', url: 'https://example.com/slow' },
       signal: controller.signal,
     })
@@ -105,19 +104,19 @@ describe('cancellation', () => {
   })
 
   test('does not stop a later manual navigation', async () => {
-    const { contents, state } = fakeContents()
+    const { page, state } = fakePage()
     state.holdLoad = true
     let stopped = false
-    contents.stop = () => {
+    page.stop = () => {
       stopped = true
     }
     const controller = new AbortController()
-    const result = runBrowserAction({
-      webContents: contents,
+    const result = runPageAction({
+      page,
       input: { action: 'navigate', url: 'https://example.com/slow' },
       signal: controller.signal,
     })
-    for (const handler of state.handlers['did-start-navigation'] ?? [])
+    for (const handler of state.handlers.navigationStart ?? [])
       handler({ isMainFrame: true, isSameDocument: false, url: 'https://example.com/manual' })
     controller.abort()
     expect((await result).ok).toBe(false)
@@ -125,11 +124,11 @@ describe('cancellation', () => {
   })
 
   test('does not claim a successful insertion before Chromium accepts it', async () => {
-    const { contents, state } = fakeContents()
+    const { page, state } = fakePage()
     const insert = Promise.withResolvers()
     state.cdp = ({ method }) => (method === 'Input.insertText' ? insert.promise : {})
-    const result = runBrowserAction({
-      webContents: contents,
+    const result = runPageAction({
+      page,
       input: { action: 'type', text: 'hello' },
     })
     insert.promise.catch(() => undefined)
@@ -138,14 +137,14 @@ describe('cancellation', () => {
   })
 
   test('drops a screenshot taken after cancellation', async () => {
-    const { contents, state } = fakeContents()
+    const { page, state } = fakePage()
     const controller = new AbortController()
     state.capture = async () => {
       controller.abort()
-      return fakeImage().image
+      return Buffer.from('jpeg-bytes')
     }
-    const result = await runBrowserAction({
-      webContents: contents,
+    const result = await runPageAction({
+      page,
       input: { action: 'screenshot' },
       signal: controller.signal,
     })
@@ -155,10 +154,10 @@ describe('cancellation', () => {
 
 describe('target stability', () => {
   test('stops a click when the page navigates during the lead', async () => {
-    const { contents, state } = fakeContents()
+    const { page, state } = fakePage()
     const pointer = pointerOf()
-    const result = await runBrowserAction({
-      webContents: contents,
+    const result = await runPageAction({
+      page,
       input: { action: 'click', x: 10, y: 10 },
       onPointer: (event) => {
         pointer(event)
@@ -170,9 +169,9 @@ describe('target stability', () => {
   })
 
   test('stops a click when the tab is destroyed during the lead', async () => {
-    const { contents, state } = fakeContents()
-    const result = await runBrowserAction({
-      webContents: contents,
+    const { page, state } = fakePage()
+    const result = await runPageAction({
+      page,
       input: { action: 'click', x: 10, y: 10 },
       onPointer: (event) => {
         if (event.phase === 'move') state.destroyed = true
@@ -182,22 +181,22 @@ describe('target stability', () => {
   })
 
   test('releases its navigation listener after success', async () => {
-    const { contents, state } = fakeContents()
-    await runBrowserAction({ webContents: contents, input: { action: 'click', x: 5, y: 5 } })
-    expect(state.handlers['did-start-navigation'] ?? []).toEqual([])
+    const { page, state } = fakePage()
+    await runPageAction({ page, input: { action: 'click', x: 5, y: 5 } })
+    expect(state.handlers.navigationStart ?? []).toEqual([])
   })
 
   test('releases its navigation listener after failure', async () => {
-    const { contents, state } = fakeContents({ size: { width: 10, height: 10 } })
-    await runBrowserAction({ webContents: contents, input: { action: 'hover', x: 50, y: 50 } })
-    expect(state.handlers['did-start-navigation'] ?? []).toEqual([])
+    const { page, state } = fakePage({ size: { width: 10, height: 10 } })
+    await runPageAction({ page, input: { action: 'hover', x: 50, y: 50 } })
+    expect(state.handlers.navigationStart ?? []).toEqual([])
   })
 
   test('keeps the click result when the page navigates afterwards', async () => {
-    const { contents, state } = fakeContents({ url: 'https://example.com/next' })
+    const { page, state } = fakePage({ url: 'https://example.com/next' })
     state.navigateOn = 'main'
-    const result = await runBrowserAction({
-      webContents: contents,
+    const result = await runPageAction({
+      page,
       input: { action: 'click', x: 5, y: 5 },
     })
     expect(result.ok).toBe(true)
@@ -214,13 +213,13 @@ describe('a page answer that never arrives', () => {
         : {}
 
   test('settles a page read on abort without reporting success', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     fake.state.cdp = hanging(fake.state, 'Accessibility.getFullAXTree')
     const controller = new AbortController()
     setTimeout(() => controller.abort(), 30)
     const startedAt = Date.now()
-    const result = await runBrowserAction({
-      webContents: fake.contents,
+    const result = await runPageAction({
+      page: fake.page,
       input: { action: 'snapshot' },
       signal: controller.signal,
       animate: false,
@@ -230,13 +229,13 @@ describe('a page answer that never arrives', () => {
   })
 
   test('settles an eval on abort', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     fake.state.cdp = hanging(fake.state, 'Runtime.evaluate')
     const controller = new AbortController()
     setTimeout(() => controller.abort(), 30)
     const startedAt = Date.now()
-    const result = await runBrowserAction({
-      webContents: fake.contents,
+    const result = await runPageAction({
+      page: fake.page,
       input: { action: 'eval', script: 'new Promise(() => {})' },
       signal: controller.signal,
       animate: false,

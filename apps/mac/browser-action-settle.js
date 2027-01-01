@@ -47,19 +47,15 @@ export const quietWhenSettled = ({ quietMs, capMs }) =>
     })
   })
 
-const isMainFrameStart = (details) =>
-  details?.isMainFrame !== false && details?.isSameDocument !== true
-
-export const navigationWatch = ({ webContents }) => {
+export const navigationWatch = ({ page }) => {
   let navigated = false
   const waits = new Set()
-  const onStart = (details) => {
-    if (!isMainFrameStart(details)) return
+  const unsubscribe = page.onNavigationStart(({ isMainFrame, isSameDocument }) => {
+    if (!isMainFrame || isSameDocument) return
     navigated = true
     for (const settle of waits) settle()
     waits.clear()
-  }
-  if (typeof webContents.on === 'function') webContents.on('did-start-navigation', onStart)
+  })
   return {
     within: ({ ms, signal }) =>
       new Promise((resolve, reject) => {
@@ -90,30 +86,26 @@ export const navigationWatch = ({ webContents }) => {
       }),
     release: () => {
       waits.clear()
-      webContents.removeListener?.('did-start-navigation', onStart)
+      unsubscribe()
     },
   }
 }
 
-export const waitForStopLoading = ({ webContents, signal, capMs = LOAD_CAP_MS }) =>
+export const waitForStopLoading = ({ page, signal, capMs = LOAD_CAP_MS }) =>
   new Promise((resolve) => {
-    if (typeof webContents.isLoading === 'function' && webContents.isLoading() === false) {
-      resolve(false)
-      return
-    }
-    if (typeof webContents.on !== 'function') {
+    if (page.isLoading() === false) {
       resolve(false)
       return
     }
     let done = false
     let timer
-    const onStop = () => finish(false)
+    let unsubscribe
     const onAbort = () => finish(true)
     const finish = (value) => {
       if (done) return
       done = true
       clearTimeout(timer)
-      webContents.removeListener?.('did-stop-loading', onStop)
+      unsubscribe?.()
       signal?.removeEventListener?.('abort', onAbort)
       resolve(value)
     }
@@ -121,15 +113,15 @@ export const waitForStopLoading = ({ webContents, signal, capMs = LOAD_CAP_MS })
       finish(true)
       return
     }
-    webContents.on('did-stop-loading', onStop)
+    unsubscribe = page.onLoadStop(() => finish(false))
     timer = setTimeout(() => finish(true), capMs)
     signal?.addEventListener?.('abort', onAbort, { once: true })
   })
 
-const domQuietOf = async ({ webContents, signal }) => {
+const domQuietOf = async ({ page, signal }) => {
   try {
     const outcome = await runInWorld({
-      webContents,
+      page,
       fn: quietWhenSettled,
       args: [{ quietMs: QUIET_MS, capMs: QUIET_CAP_MS }],
       signal,
@@ -141,21 +133,21 @@ const domQuietOf = async ({ webContents, signal }) => {
   }
 }
 
-export const settleAfterAction = async ({ webContents, signal, watch }) => {
-  const quiet = domQuietOf({ webContents, signal })
+export const settleAfterAction = async ({ page, signal, watch }) => {
+  const quiet = domQuietOf({ page, signal })
   quiet.catch(() => undefined)
   const navigated = await watch.within({ ms: NAVIGATION_WINDOW_MS, signal })
   if (navigated) {
-    const stillLoading = await waitForStopLoading({ webContents, signal })
+    const stillLoading = await waitForStopLoading({ page, signal })
     return { newDocument: true, stillLoading }
   }
   const settled = await quiet
   return { newDocument: false, stillLoading: settled === false }
 }
 
-const urlOf = (webContents) => {
+const urlOf = (page) => {
   try {
-    return webContents.getURL?.() ?? ''
+    return page.url() ?? ''
   } catch {
     return ''
   }
@@ -167,18 +159,15 @@ const isBlank = (data) =>
   !Array.isArray(data.items) ||
   visibleItemsOf({ items: data.items, full: false }).length === 0
 
-export const newDocumentOf = async ({ webContents, signal }) => {
-  let data = await snapshotDataOf({ webContents })
-  if (isBlank(data) && (await domQuietOf({ webContents, signal })))
-    data = await snapshotDataOf({ webContents })
-  await rememberSnapshot({ webContents, data, signal })
+export const newDocumentOf = async ({ page, signal }) => {
+  let data = await snapshotDataOf({ page })
+  if (isBlank(data) && (await domQuietOf({ page, signal }))) data = await snapshotDataOf({ page })
+  await rememberSnapshot({ page, data, signal })
   const title = oneLine(
-    data !== null && typeof data.title === 'string' && data.title !== ''
-      ? data.title
-      : urlOf(webContents),
+    data !== null && typeof data.title === 'string' && data.title !== '' ? data.title : urlOf(page),
   )
   const url =
-    data !== null && typeof data.url === 'string' && data.url !== '' ? data.url : urlOf(webContents)
+    data !== null && typeof data.url === 'string' && data.url !== '' ? data.url : urlOf(page)
   return `Now on ${title} — ${oneLine(url)}\n${formatSnapshot({ data, full: false, cap: CHANGE_CAP, header: false })}`
 }
 
@@ -188,21 +177,21 @@ const routeLineOf = ({ before, after }) => {
   return undefined
 }
 
-const settledMessageOf = async ({ webContents, signal, head, before, watch }) => {
+const settledMessageOf = async ({ page, signal, head, before, watch }) => {
   let settled
   try {
-    settled = await settleAfterAction({ webContents, signal, watch })
+    settled = await settleAfterAction({ page, signal, watch })
   } catch (error) {
     if (signal?.aborted === true) throw error
     return head
   }
-  if (settled.newDocument) return `${head}\n${await newDocumentOf({ webContents, signal })}`
+  if (settled.newDocument) return `${head}\n${await newDocumentOf({ page, signal })}`
   if (before === undefined) return settled.stillLoading ? `${head}\n${STILL_LOADING}` : head
   let after
   try {
-    const data = await snapshotDataOf({ webContents })
+    const data = await snapshotDataOf({ page })
     after = comparableOf(data)
-    await rememberSnapshot({ webContents, data, signal })
+    await rememberSnapshot({ page, data, signal })
   } catch {
     return settled.stillLoading ? `${head}\n${STILL_LOADING}` : head
   }
@@ -213,7 +202,7 @@ const settledMessageOf = async ({ webContents, signal, head, before, watch }) =>
   if (change.kind !== 'fallback') {
     parts.push(change.text)
   } else {
-    const data = await snapshotDataOf({ webContents })
+    const data = await snapshotDataOf({ page })
     parts.push(change.text, foldedChangeOf({ data, before: before.lines }))
   }
   if (settled.stillLoading) parts.push(STILL_LOADING)
@@ -223,11 +212,11 @@ const settledMessageOf = async ({ webContents, signal, head, before, watch }) =>
 export const withLines = ({ message, lines }) =>
   lines.length === 0 ? message : `${message}\n${lines.join('\n')}`
 
-export const withObserved = ({ webContents, observe, dialogLines = [], message }) =>
-  withLines({ message, lines: observeReportOf({ webContents, observe, dialogLines }) })
+export const withObserved = ({ page, observe, dialogLines = [], message }) =>
+  withLines({ message, lines: observeReportOf({ page, observe, dialogLines }) })
 
 export const messageAfterAction = async ({
-  webContents,
+  page,
   signal,
   head,
   before,
@@ -237,10 +226,10 @@ export const messageAfterAction = async ({
 }) => {
   let message
   try {
-    message = await settledMessageOf({ webContents, signal, head, before, watch })
+    message = await settledMessageOf({ page, signal, head, before, watch })
   } catch (error) {
     if (signal?.aborted === true) throw error
     message = head
   }
-  return withObserved({ webContents, observe, dialogLines, message })
+  return withObserved({ page, observe, dialogLines, message })
 }

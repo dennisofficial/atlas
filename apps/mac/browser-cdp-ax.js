@@ -79,7 +79,7 @@ export const axFrameOf = async ({
 
   const refOfNode = ({ node, describe }) =>
     refFor({
-      webContents: frameState.webContents,
+      page: frameState.page,
       frameId,
       loaderId: frame.loaderId,
       backendNodeId: node.backendDOMNodeId,

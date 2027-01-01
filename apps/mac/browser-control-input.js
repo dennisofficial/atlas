@@ -40,16 +40,6 @@ export const httpUrlOf = (value) => {
   }
 }
 
-export const pageUrlOf = (webContents) => {
-  try {
-    return new URL(webContents.getURL())
-  } catch {
-    return undefined
-  }
-}
-
-export const hostOf = (webContents) => pageUrlOf(webContents)?.hostname ?? ''
-
 export const inputProblemOf = (input) => {
   if (typeof input !== 'object' || input === null) return 'The browser input is missing'
   const { action } = input

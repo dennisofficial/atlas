@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 
-import { runBrowserAction } from '../browser-action.js'
+import { runPageAction } from '../browser-action.js'
 import { WAIT_CAP_MS, WAIT_DEFAULT_MS, textPresent } from '../browser-action-wait.js'
-import { axTree, fakeContents, methodCallsOf, signInContents } from './browser-action-fixture.js'
+import { axTree, fakePage, methodCallsOf, signInPage } from './browser-action-fixture.js'
 
-const run = (fake, input) => runBrowserAction({ webContents: fake.contents, input, animate: false })
+const run = (fake, input) => runPageAction({ page: fake.page, input, animate: false })
 
 const withTextCountdown = ({ fake, polls }) => {
   let seen = 0
@@ -23,11 +23,11 @@ describe('the wait budget', () => {
   })
 
   test('clamps a wait to the budget the batch has left', async () => {
-    const fake = fakeContents()
+    const fake = fakePage()
     withTextCountdown({ fake, polls: 1000 })
     const startedAt = Date.now()
-    const result = await runBrowserAction({
-      webContents: fake.contents,
+    const result = await runPageAction({
+      page: fake.page,
       input: { action: 'wait', text: 'Never', timeoutMs: 5000 },
       budgetMs: 60,
       animate: false,
@@ -61,7 +61,7 @@ describe('the text match', () => {
 
 describe('wait', () => {
   test('waits for text to appear and reports what changed', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     const polls = withTextCountdown({ fake, polls: 3 })
     fake.state.afterAx = axTree([
       {
@@ -78,7 +78,7 @@ describe('wait', () => {
   })
 
   test('reports the change the wait revealed', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     withTextCountdown({ fake, polls: 2 })
     fake.state.afterAx = axTree([
       {
@@ -97,7 +97,7 @@ describe('wait', () => {
   })
 
   test('waits for text to leave', async () => {
-    const fake = fakeContents()
+    const fake = fakePage()
     let seen = 0
     fake.state.evaluate = ({ params }) =>
       String(params.expression).includes('textPresent')
@@ -109,10 +109,10 @@ describe('wait', () => {
   })
 
   test('waits for a ref to leave the page', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     const { refFor } = await import('../browser-cdp-refs.js')
     const ref = refFor({
-      webContents: fake.contents,
+      page: fake.page,
       frameId: 'F1',
       loaderId: 'L1',
       backendNodeId: 40,
@@ -128,10 +128,10 @@ describe('wait', () => {
   })
 
   test('a ref the DOM still describes is gone only once the document dropped it', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     const { refFor } = await import('../browser-cdp-refs.js')
     const ref = refFor({
-      webContents: fake.contents,
+      page: fake.page,
       frameId: 'F1',
       loaderId: 'L1',
       backendNodeId: 40,
@@ -146,7 +146,7 @@ describe('wait', () => {
   })
 
   test('waits for a URL substring', async () => {
-    const fake = fakeContents({ url: 'https://example.com/saved' })
+    const fake = fakePage({ url: 'https://example.com/saved' })
     const result = await run(fake, { action: 'wait', urlIncludes: '/saved' })
     expect(result.ok).toBe(true)
     expect(result.message.split('\n')[0]).toMatch(
@@ -155,14 +155,14 @@ describe('wait', () => {
   })
 
   test('pauses when it is given no condition', async () => {
-    const fake = fakeContents()
+    const fake = fakePage()
     const result = await run(fake, { action: 'wait', timeoutMs: 40 })
     expect(result.ok).toBe(true)
     expect(result.message.split('\n')[0]).toBe('Waited 40 ms for the page.')
   })
 
   test('fails a timeout with what it waited for', async () => {
-    const fake = fakeContents()
+    const fake = fakePage()
     withTextCountdown({ fake, polls: 1000 })
     const result = await run(fake, { action: 'wait', text: 'Never', timeoutMs: 100 })
     expect(result).toEqual({
@@ -172,12 +172,12 @@ describe('wait', () => {
   })
 
   test('stops on abort', async () => {
-    const fake = fakeContents()
+    const fake = fakePage()
     withTextCountdown({ fake, polls: 1000 })
     const controller = new AbortController()
     setTimeout(() => controller.abort(), 40)
-    const result = await runBrowserAction({
-      webContents: fake.contents,
+    const result = await runPageAction({
+      page: fake.page,
       input: { action: 'wait', text: 'Never', timeoutMs: 5000 },
       signal: controller.signal,
       animate: false,

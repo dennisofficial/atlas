@@ -109,8 +109,8 @@ const hitIsInsideOf = async ({ frameState, record, sessionId, hitBackend }) => {
   }
 }
 
-export const refPointOf = async ({ webContents, ref, signal, keepScroll = false }) => {
-  const target = await refTargetOf({ webContents, ref })
+export const refPointOf = async ({ page, ref, signal, keepScroll = false }) => {
+  const target = await refTargetOf({ page, ref })
   const { record, frameState, sessionId } = target
   const local = await localCentreOf({
     frameState,
@@ -125,7 +125,7 @@ export const refPointOf = async ({ webContents, ref, signal, keepScroll = false 
   const y = local.y + offset.y
   const viewport =
     (await frameViewportOf({ frameState, frameId: frameState.mainFrameId })) ??
-    (await viewportOf({ webContents, signal }))
+    (await viewportOf({ page, signal }))
   if (x < 0 || y < 0 || x >= viewport.width || y >= viewport.height)
     throw new BrowserActionError(`Ref ${ref} has no visible area`)
   const scroll = await mainScrollOf({ frameState })
@@ -146,7 +146,7 @@ export const refPointOf = async ({ webContents, ref, signal, keepScroll = false 
     if (!accepted)
       throw new BrowserActionError(
         await coveredMessageOf({
-          webContents,
+          page,
           frameState,
           record,
           ref,
@@ -167,8 +167,8 @@ export const refPointOf = async ({ webContents, ref, signal, keepScroll = false 
   }
 }
 
-export const focusRef = async ({ webContents, ref, signal, select }) => {
-  const { record, frameState, sessionId } = await refTargetOf({ webContents, ref })
+export const focusRef = async ({ page, ref, signal, select }) => {
+  const { record, frameState, sessionId } = await refTargetOf({ page, ref })
   const objectId = await resolveObjectOf({ frameState, record, sessionId })
   const outcome = await callOnRef({
     frameState,
@@ -186,8 +186,8 @@ export const focusRef = async ({ webContents, ref, signal, select }) => {
   }
 }
 
-export const refValueOf = async ({ webContents, ref, signal, limit = VALUE_LIMIT }) => {
-  const { record, frameState, sessionId } = await refTargetOf({ webContents, ref })
+export const refValueOf = async ({ page, ref, signal, limit = VALUE_LIMIT }) => {
+  const { record, frameState, sessionId } = await refTargetOf({ page, ref })
   const objectId = await resolveObjectOf({ frameState, record, sessionId })
   const outcome = await callOnRef({
     frameState,
@@ -203,8 +203,8 @@ export const refValueOf = async ({ webContents, ref, signal, limit = VALUE_LIMIT
   }
 }
 
-export const selectRefOption = async ({ webContents, ref, text, signal }) => {
-  const { record, frameState, sessionId } = await refTargetOf({ webContents, ref })
+export const selectRefOption = async ({ page, ref, text, signal }) => {
+  const { record, frameState, sessionId } = await refTargetOf({ page, ref })
   const objectId = await resolveObjectOf({ frameState, record, sessionId })
   const outcome = await callOnRef({
     frameState,
@@ -227,8 +227,8 @@ export const selectRefOption = async ({ webContents, ref, text, signal }) => {
   return { label: typeof outcome?.label === 'string' ? outcome.label : text }
 }
 
-export const scrollRefIntoView = async ({ webContents, ref, signal }) => {
-  const { record, frameState, sessionId } = await refTargetOf({ webContents, ref })
+export const scrollRefIntoView = async ({ page, ref, signal }) => {
+  const { record, frameState, sessionId } = await refTargetOf({ page, ref })
   const objectId = await resolveObjectOf({ frameState, record, sessionId })
   const outcome = await callOnRef({
     frameState,
@@ -240,4 +240,4 @@ export const scrollRefIntoView = async ({ webContents, ref, signal }) => {
   return { x: Number(outcome?.x) || 0, y: Number(outcome?.y) || 0 }
 }
 
-export const frameStateFor = (webContents) => frameStateOf({ webContents })
+export const frameStateFor = (page) => frameStateOf({ page })

@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 
-import { runBrowserAction } from '../browser-action.js'
+import { runPageAction } from '../browser-action.js'
 import { dragPath, dragTo } from '../browser-action-drag.js'
-import { emitCdp, signInContents } from './browser-action-fixture.js'
+import { emitCdp, signInPage } from './browser-action-fixture.js'
 import { cdpDefaultOf } from './browser-action-fixture-cdp.js'
 
 const refOf = (message, pattern) => new RegExp(pattern).exec(message)?.[1]
@@ -31,9 +31,9 @@ const cdpOfMethod = (state, method) => state.cdpCalls.filter((call) => call.meth
 
 describe('drag', () => {
   test('presses, moves in steps and releases at the end point', async () => {
-    const fake = signInContents()
-    const result = await runBrowserAction({
-      webContents: fake.contents,
+    const fake = signInPage()
+    const result = await runPageAction({
+      page: fake.page,
       input: { action: 'drag', x: 10, y: 10, toX: 200, toY: 110 },
       animate: false,
     })
@@ -52,15 +52,15 @@ describe('drag', () => {
   })
 
   test('drags from a ref to a point and names the ref', async () => {
-    const fake = signInContents()
-    const snapshot = await runBrowserAction({
-      webContents: fake.contents,
+    const fake = signInPage()
+    const snapshot = await runPageAction({
+      page: fake.page,
       input: { action: 'snapshot' },
     })
     const ref = refOf(snapshot.message, 'button "Sign in" @(e\\d+)')
     fake.state.point = { x: 120, y: 240 }
-    const result = await runBrowserAction({
-      webContents: fake.contents,
+    const result = await runPageAction({
+      page: fake.page,
       input: { action: 'drag', ref, toX: 300, toY: 320 },
       animate: false,
     })
@@ -77,7 +77,7 @@ describe('drag', () => {
   })
 
   test('refuses a drag between two renderers', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     const frame = { id: 'F3', loaderId: 'L3', url: 'https://frame.example/' }
     fake.state.childSessions = ['S3']
     fake.state.sessionTrees = { S3: { frame } }
@@ -89,14 +89,14 @@ describe('drag', () => {
     fake.state.point = { x: 120, y: 240 }
     const { refFor } = await import('../browser-cdp-refs.js')
     const ref = refFor({
-      webContents: fake.contents,
+      page: fake.page,
       frameId: 'F3',
       loaderId: 'L3',
       backendNodeId: 40,
       describe: 'button "In frame"',
     })
-    const result = await runBrowserAction({
-      webContents: fake.contents,
+    const result = await runPageAction({
+      page: fake.page,
       input: { action: 'drag', ref, toX: 20, toY: 20 },
       animate: false,
     })
@@ -104,11 +104,11 @@ describe('drag', () => {
   })
 
   test('completes an intercepted drag at the drop point, then releases the mouse', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     const data = { items: [{ mimeType: 'text/plain', data: 'card' }], dragOperationsMask: -1 }
     intercepting({ fake, data })
-    const result = await runBrowserAction({
-      webContents: fake.contents,
+    const result = await runPageAction({
+      page: fake.page,
       input: { action: 'drag', x: 10, y: 10, toX: 200, toY: 110 },
       animate: false,
     })
@@ -124,12 +124,12 @@ describe('drag', () => {
   })
 
   test('dispatches the drop in the frame-local viewport of the frame session', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     const data = { items: [{ mimeType: 'text/plain', data: 'card' }], dragOperationsMask: -1 }
     intercepting({ fake, data })
     const from = { x: 120, y: 240, input: { sessionId: 'S3', x: 20, y: 40 } }
     const to = { x: 420, y: 300, input: { sessionId: 'S3', x: 200, y: 110 } }
-    await dragTo({ webContents: fake.contents, from, to, animate: false })
+    await dragTo({ page: fake.page, from, to, animate: false })
     const drops = cdpOfMethod(fake.state, 'Input.dispatchDragEvent')
     expect(
       drops.map((call) => [call.params.type, call.params.x, call.params.y, call.sessionId]),
@@ -141,7 +141,7 @@ describe('drag', () => {
   })
 
   test('waits for the drop of a draggable source that starts late', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     const data = { items: [{ mimeType: 'text/plain', data: 'card' }], dragOperationsMask: -1 }
     fake.state.cdp = (call) => {
       if (call.method === 'Input.setInterceptDrags' && call.params.enabled === true)
@@ -153,14 +153,14 @@ describe('drag', () => {
     }
     const from = { x: 80, y: 300 }
     const to = { x: 440, y: 300 }
-    await dragTo({ webContents: fake.contents, from, to, animate: false, draggable: true })
+    await dragTo({ page: fake.page, from, to, animate: false, draggable: true })
     expect(
       cdpOfMethod(fake.state, 'Input.dispatchDragEvent').map((call) => call.params.type),
     ).toEqual(['dragEnter', 'dragOver', 'drop'])
   })
 
   test('completes the drop of a draggable ref', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     const data = { items: [{ mimeType: 'text/plain', data: 'card' }], dragOperationsMask: -1 }
     const base = cdpDefaultOf(fake.state)
     fake.state.cdp = (call) => {
@@ -176,14 +176,14 @@ describe('drag', () => {
         )
       return base(call)
     }
-    const snapshot = await runBrowserAction({
-      webContents: fake.contents,
+    const snapshot = await runPageAction({
+      page: fake.page,
       input: { action: 'snapshot' },
     })
     const ref = refOf(snapshot.message, 'button "Sign in" @(e\\d+)')
     fake.state.point = { x: 120, y: 240 }
-    const result = await runBrowserAction({
-      webContents: fake.contents,
+    const result = await runPageAction({
+      page: fake.page,
       input: { action: 'drag', ref, toX: 300, toY: 320 },
       animate: false,
     })
@@ -194,7 +194,7 @@ describe('drag', () => {
   })
 
   test('cancels an intercepted drag whose drop the page rejects', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     const data = { items: [{ mimeType: 'text/plain', data: 'card' }], dragOperationsMask: -1 }
     intercepting({ fake, data })
     const answer = fake.state.cdp
@@ -204,8 +204,8 @@ describe('drag', () => {
         return new Error('Not attached to a drag')
       return {}
     }
-    await runBrowserAction({
-      webContents: fake.contents,
+    await runPageAction({
+      page: fake.page,
       input: { action: 'drag', x: 10, y: 10, toX: 200, toY: 110 },
       animate: false,
     })
@@ -215,10 +215,10 @@ describe('drag', () => {
   })
 
   test('leaves the drag alone when the page starts none', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     intercepting({ fake })
-    await runBrowserAction({
-      webContents: fake.contents,
+    await runPageAction({
+      page: fake.page,
       input: { action: 'drag', x: 10, y: 10, toX: 200, toY: 110 },
       animate: false,
     })

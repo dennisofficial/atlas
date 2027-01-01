@@ -1,14 +1,14 @@
 import { describe, expect, test } from 'bun:test'
 
-import { runBrowserAction } from '../browser-action.js'
+import { runPageAction } from '../browser-action.js'
 import { cdpOf } from '../browser-cdp.js'
-import { emitCdp, fakeContents, signInContents } from './browser-action-fixture.js'
+import { emitCdp, fakePage, signInPage } from './browser-action-fixture.js'
 
-const run = (fake, input) => runBrowserAction({ webContents: fake.contents, input, animate: false })
+const run = (fake, input) => runPageAction({ page: fake.page, input, animate: false })
 
 const attached = async () => {
-  const fake = signInContents()
-  await cdpOf(fake.contents)
+  const fake = signInPage()
+  await cdpOf(fake.page)
   return fake
 }
 
@@ -16,7 +16,7 @@ const dialogLine = 'A confirm dialog is open: "Delete this?". Answer it with dia
 
 describe('eval', () => {
   test('returns the value as JSON', async () => {
-    const fake = fakeContents()
+    const fake = fakePage()
     fake.state.evaluate = () => ({ result: { type: 'object', value: { saved: true } } })
     const result = await run(fake, { action: 'eval', script: 'window.state' })
     expect(result).toEqual({
@@ -27,7 +27,7 @@ describe('eval', () => {
   })
 
   test('awaits a promise and reports its value', async () => {
-    const fake = fakeContents()
+    const fake = fakePage()
     fake.state.evaluate = (call) => {
       expect(call.params.awaitPromise).toBe(true)
       expect(call.params.returnByValue).toBe(true)
@@ -40,7 +40,7 @@ describe('eval', () => {
   })
 
   test('reports an undefined result', async () => {
-    const fake = fakeContents()
+    const fake = fakePage()
     fake.state.evaluate = () => ({ result: { type: 'undefined' } })
     expect((await run(fake, { action: 'eval', script: 'void 0' })).message).toBe(
       'Eval returned: undefined',
@@ -48,7 +48,7 @@ describe('eval', () => {
   })
 
   test('reports an exception with its line', async () => {
-    const fake = fakeContents()
+    const fake = fakePage()
     fake.state.evaluate = () => ({
       exceptionDetails: { text: 'Uncaught', lineNumber: 4, exception: { value: 'boom' } },
     })
@@ -57,7 +57,7 @@ describe('eval', () => {
   })
 
   test('caps a large result', async () => {
-    const fake = fakeContents()
+    const fake = fakePage()
     fake.state.evaluate = () => ({ result: { type: 'string', value: 'x'.repeat(9000) } })
     const result = await run(fake, { action: 'eval', script: 'big()' })
     expect(result.ok).toBe(true)
@@ -209,7 +209,7 @@ describe('dialogs', () => {
   })
 
   test('accepts an alert at once and reports it in the action', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     let fired = false
     fake.state.cdp = (call) => {
       if (call.method === 'Page.getFrameTree')
@@ -240,7 +240,7 @@ describe('dialogs', () => {
   })
 
   test('settles a running action when a confirm opens, without hanging', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     let fired = false
     fake.state.cdp = (call) => {
       if (call.method === 'Page.getFrameTree')

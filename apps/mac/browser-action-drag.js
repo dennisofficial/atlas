@@ -36,23 +36,23 @@ export const dragPath = ({ from, to, steps = STEPS }) =>
     pointBetween({ from, to, progress: (index + 1) / steps }),
   )
 
-export const dragSourceOf = async ({ webContents, ref, point, signal }) => {
-  if (ref !== undefined) return draggableRefOf({ webContents, ref })
-  return draggablePointOf({ webContents, point, signal })
+export const dragSourceOf = async ({ page, ref, point, signal }) => {
+  if (ref !== undefined) return draggableRefOf({ page, ref })
+  return draggablePointOf({ page, point, signal })
 }
 
-export const dragTo = async ({ webContents, from, to, signal, onPointer, animate, draggable }) => {
+export const dragTo = async ({ page, from, to, signal, onPointer, animate, draggable }) => {
   if (mixedFramesOf({ from, to })) {
     throw new BrowserActionError('Drag between frames is not supported')
   }
-  const guard = createGuard({ webContents, signal })
+  const guard = createGuard({ page, signal })
   const target = localTargetOf(to)
   let intercept
   let dropped = false
   try {
     guard.check()
     intercept = await dragInterceptOf({
-      webContents,
+      page,
       sessionId: sessionOf(from),
       waitMs: draggable === true ? DROP_WAIT_MS : 0,
     })
@@ -61,13 +61,13 @@ export const dragTo = async ({ webContents, from, to, signal, onPointer, animate
       y: from.y,
       ...(from.input === undefined ? {} : { input: from.input }),
     }
-    await movePointer({ webContents, point: start, signal, onPointer, guard, animate })
+    await movePointer({ page, point: start, signal, onPointer, guard, animate })
     guard.check()
     announce({ onPointer, phase: 'click', point: start })
     await leadDelay({ ms: 40, animate, signal })
     guard.check()
     await dispatchAt({
-      webContents,
+      page,
       type: 'mouseDown',
       point: start,
       extra: { button: 'left', clickCount: 1 },
@@ -77,7 +77,7 @@ export const dragTo = async ({ webContents, from, to, signal, onPointer, animate
       for (const point of dragPath({ from: start, to })) {
         guard.check()
         await dispatchAt({
-          webContents,
+          page,
           type: 'mouseMove',
           point,
           extra: { button: 'left', buttons: 1 },
@@ -87,15 +87,14 @@ export const dragTo = async ({ webContents, from, to, signal, onPointer, animate
       dropped = await intercept.completeAt(target)
       guard.check()
       await dispatchAt({
-        webContents,
+        page,
         type: 'mouseUp',
         point: to,
         extra: { button: 'left', clickCount: 1 },
       })
       held = false
     } finally {
-      if (held)
-        await dispatchAt({ webContents, type: 'mouseUp', point: to, extra: { button: 'left' } })
+      if (held) await dispatchAt({ page, type: 'mouseUp', point: to, extra: { button: 'left' } })
     }
     return { point: to }
   } finally {

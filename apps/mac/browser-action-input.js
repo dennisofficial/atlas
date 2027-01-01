@@ -1,4 +1,3 @@
-import { asAgentPointer } from './browser-agent-input.js'
 import { BrowserActionError, createGuard, delay } from './browser-action-page.js'
 import { viewportOf } from './browser-action-world.js'
 import {
@@ -7,7 +6,6 @@ import {
   dispatchTextOf,
   focusedInputSessionOf,
 } from './browser-cdp-input.js'
-import { pageScaleOf } from './pane-emulation.js'
 
 export const MOVE_LEAD_MS = 120
 export const CLICK_LEAD_MS = 20
@@ -21,11 +19,11 @@ export const announce = ({ onPointer, phase, point }) => {
   }
 }
 
-export const pointOf = async ({ webContents, x, y, signal, input }) => {
+export const pointOf = async ({ page, x, y, signal, input }) => {
   if (!Number.isFinite(x) || !Number.isFinite(y)) {
     throw new BrowserActionError('A position on the page is required')
   }
-  const size = await viewportOf({ webContents, signal })
+  const size = await viewportOf({ page, signal })
   if (x < 0 || y < 0 || x >= size.width || y >= size.height) {
     throw new BrowserActionError('The position is outside the page viewport')
   }
@@ -34,28 +32,17 @@ export const pointOf = async ({ webContents, x, y, signal, input }) => {
 
 export const centerOf = (size) => ({ x: size.width / 2, y: size.height / 2 })
 
-const sendAt = ({ webContents, type, point, extra }) => {
-  const zoom = pageScaleOf(webContents)
-  return asAgentPointer({
-    contents: webContents,
-    send: () =>
-      webContents.sendInputEvent({
-        type,
-        x: Math.round(point.x * zoom),
-        y: Math.round(point.y * zoom),
-        ...extra,
-      }),
-  })
-}
+const sendAt = ({ page, type, point, extra }) =>
+  page.sendMouse({ type, x: point.x, y: point.y, ...extra })
 
-export const dispatchAt = async ({ webContents, type, point, extra }) => {
+export const dispatchAt = async ({ page, type, point, extra }) => {
   const local = point.input
   if (local === undefined) {
-    await sendAt({ webContents, type, point, extra })
+    await sendAt({ page, type, point, extra })
     return
   }
   await dispatchMouseOf({
-    webContents,
+    page,
     sessionId: local.sessionId,
     type,
     x: local.x,
@@ -73,11 +60,11 @@ export const leadDelay = async ({ ms, animate, signal }) => {
   await delay(ms, signal)
 }
 
-export const movePointer = async ({ webContents, point, signal, onPointer, guard, animate }) => {
+export const movePointer = async ({ page, point, signal, onPointer, guard, animate }) => {
   announce({ onPointer, phase: 'move', point })
   await leadDelay({ ms: MOVE_LEAD_MS, animate, signal })
   guard.check()
-  await dispatchAt({ webContents, type: 'mouseMove', point })
+  await dispatchAt({ page, type: 'mouseMove', point })
 }
 
 export const sameSpot = (a, b) =>
@@ -85,7 +72,7 @@ export const sameSpot = (a, b) =>
 
 const invert = (delta) => (delta === 0 ? 0 : -delta)
 
-export const scrollBy = async ({ webContents, input, signal, onPointer, animate }) => {
+export const scrollBy = async ({ page, input, signal, onPointer, animate }) => {
   const deltaX = Number(input?.deltaX ?? 0)
   const deltaY = Number(input?.deltaY ?? 0)
   if (!Number.isFinite(deltaX) || !Number.isFinite(deltaY)) {
@@ -94,31 +81,21 @@ export const scrollBy = async ({ webContents, input, signal, onPointer, animate 
   if (deltaX === 0 && deltaY === 0) {
     throw new BrowserActionError('A scroll distance is required')
   }
-  const guard = createGuard({ webContents, signal })
+  const guard = createGuard({ page, signal })
   try {
     guard.check()
     const point =
       input?.x === undefined || input?.y === undefined
-        ? centerOf(await viewportOf({ webContents, signal }))
-        : await pointOf({ webContents, x: input.x, y: input.y, signal, input })
+        ? centerOf(await viewportOf({ page, signal }))
+        : await pointOf({ page, x: input.x, y: input.y, signal, input })
     guard.check()
-    await movePointer({ webContents, point, signal, onPointer, guard, animate })
+    await movePointer({ page, point, signal, onPointer, guard, animate })
     guard.check()
-    const zoom = pageScaleOf(webContents)
     if (point.input === undefined)
-      await sendAt({
-        webContents,
-        type: 'mouseWheel',
-        point,
-        extra: {
-          deltaX: invert(deltaX) * zoom,
-          deltaY: invert(deltaY) * zoom,
-          canScroll: true,
-        },
-      })
+      await sendAt({ page, type: 'mouseWheel', point, extra: { deltaX, deltaY } })
     else
       await dispatchMouseOf({
-        webContents,
+        page,
         sessionId: point.input.sessionId,
         type: 'mouseWheel',
         x: point.input.x,
@@ -132,29 +109,29 @@ export const scrollBy = async ({ webContents, input, signal, onPointer, animate 
   }
 }
 
-export const insertText = ({ webContents, text, input }) =>
-  dispatchTextOf({ webContents, sessionId: input?.sessionId, text })
+export const insertText = ({ page, text, input }) =>
+  dispatchTextOf({ page, sessionId: input?.sessionId, text })
 
-export const clearText = async ({ webContents, input }) => {
+export const clearText = async ({ page, input }) => {
   const sessionId = input?.sessionId
   if (sessionId === undefined) {
-    if (typeof webContents.delete === 'function') webContents.delete()
+    await page.deleteSelection()
     return
   }
-  await dispatchBackspaceOf({ webContents, sessionId })
+  await dispatchBackspaceOf({ page, sessionId })
 }
 
-export const typeText = async ({ webContents, input, signal }) => {
+export const typeText = async ({ page, input, signal }) => {
   const text = input?.text
   if (typeof text !== 'string' || text === '') {
     throw new BrowserActionError('Text is required')
   }
-  const guard = createGuard({ webContents, signal })
+  const guard = createGuard({ page, signal })
   try {
     guard.check()
-    const sessionId = await focusedInputSessionOf({ webContents })
+    const sessionId = await focusedInputSessionOf({ page })
     guard.check()
-    await insertText({ webContents, text, input: { sessionId } })
+    await insertText({ page, text, input: { sessionId } })
     return `Typed ${text.length} character${text.length === 1 ? '' : 's'}`
   } finally {
     guard.release()

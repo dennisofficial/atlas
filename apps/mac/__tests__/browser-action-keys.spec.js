@@ -1,26 +1,26 @@
 import { describe, expect, test } from 'bun:test'
 
-import { runBrowserAction } from '../browser-action.js'
+import { runPageAction } from '../browser-action.js'
 import { macEditCommandOf, pressKey } from '../browser-action-keys.js'
 import { cdpOf } from '../browser-cdp.js'
-import { fakeContents } from './browser-action-fixture.js'
+import { fakePage } from './browser-action-fixture.js'
 
-const run = (fake, input) => runBrowserAction({ webContents: fake.contents, input, animate: false })
+const run = (fake, input) => runPageAction({ page: fake.page, input, animate: false })
 
 const press = async (name) => {
-  const fake = fakeContents()
+  const fake = fakePage()
   const result = await run(fake, { action: 'press', key: name })
   return { result, keys: fake.state.keys }
 }
 
 const pressOnFake = async ({ fake, platform, key }) => {
-  await cdpOf(fake.contents)
-  const result = await pressKey({ webContents: fake.contents, input: { key }, platform })
+  await cdpOf(fake.page)
+  const result = await pressKey({ page: fake.page, input: { key }, platform })
   return { result }
 }
 
 const pressOn = async ({ platform, key }) => {
-  const fake = fakeContents()
+  const fake = fakePage()
   const { result } = await pressOnFake({ fake, platform, key })
   const calls = fake.state.cdpCalls.filter((call) => call.method === 'Input.dispatchKeyEvent')
   return { result, calls, inputs: fake.state.inputs, keys: fake.state.keys }
@@ -117,7 +117,7 @@ describe('press chords on the page', () => {
   })
 
   test('rejects a key it cannot parse', async () => {
-    const fake = fakeContents()
+    const fake = fakePage()
     const result = await run(fake, { action: 'press', key: 'Hyper+x' })
     expect(result).toEqual({ ok: false, message: 'That key is not supported' })
     expect(fake.state.keys).toEqual([])
@@ -126,7 +126,7 @@ describe('press chords on the page', () => {
 
 describe('press chords inside a frame', () => {
   const framed = () => {
-    const fake = fakeContents()
+    const fake = fakePage()
     fake.state.childSessions = ['S1']
     fake.state.cdp = (call) => {
       if (call.method === 'Page.getFrameTree')

@@ -1,4 +1,5 @@
-import { httpUrlOf, pageUrlOf } from './browser-control-input.js'
+import { httpUrlOf } from './browser-control-input.js'
+import { pageUrlOf } from './browser-page-url.js'
 import { sessionIdOfPane } from './pane-command.js'
 import { partitionOfProfile } from './pane-profile.js'
 import { tabIdOf } from './pane-state.js'

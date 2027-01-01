@@ -130,10 +130,10 @@ const resolveOf = ({ input, items, options }) => {
   throw missingErrorOf({ input, candidates, options })
 }
 
-export const locatorRefOf = async ({ webContents, input, signal }) => {
+export const locatorRefOf = async ({ page, input, signal }) => {
   if (!hasLocatorOf(input)) return undefined
   if (signal?.aborted === true) throw new BrowserActionError('Cancelled')
-  const data = await snapshotDataOf({ webContents, optionLimit: SCOPED_OPTION_LIMIT })
+  const data = await snapshotDataOf({ page, optionLimit: SCOPED_OPTION_LIMIT })
   return resolveOf({ input, items: actionableOf(data), options: nativeOptionsOf(data) })
 }
 
@@ -141,10 +141,10 @@ export const locatorLabelOf = describeOf
 
 const isGoneWait = (input) => input?.action === 'wait' && input?.gone === true
 
-export const withLocatorRef = async ({ webContents, input, signal }) => {
+export const withLocatorRef = async ({ page, input, signal }) => {
   let ref
   try {
-    ref = await locatorRefOf({ webContents, input, signal })
+    ref = await locatorRefOf({ page, input, signal })
   } catch (error) {
     if (error instanceof LocatorMissingError && isGoneWait(input))
       return { ...input, locatorAbsent: true }

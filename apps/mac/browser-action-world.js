@@ -1,7 +1,5 @@
 import { BrowserActionError } from './browser-action-page.js'
 
-export const WORLD_ID = 1077
-
 export const WORLD_TIMEOUT_MS = 5000
 
 const cancel = () => new BrowserActionError('Cancelled')
@@ -35,14 +33,11 @@ const raceOf = ({ promise, signal, timeoutMs }) =>
     )
   })
 
-export const runInWorld = async ({ webContents, fn, args = [], signal }) => {
+export const runInWorld = async ({ page, fn, args = [], signal }) => {
   const code = `globalThis.atlasPageCall = ${JSON.stringify(fn.name)};(${fn.toString()}).apply(null, ${JSON.stringify(args)})`
   let run
   try {
-    run =
-      typeof webContents.executeJavaScriptInIsolatedWorld === 'function'
-        ? webContents.executeJavaScriptInIsolatedWorld(WORLD_ID, [{ code }])
-        : webContents.executeJavaScript(code, true)
+    run = page.evaluate(code)
   } catch {
     throw scriptError()
   }
@@ -50,8 +45,8 @@ export const runInWorld = async ({ webContents, fn, args = [], signal }) => {
   return value ?? null
 }
 
-export const viewportOf = async ({ webContents, signal }) => {
-  const size = await runInWorld({ webContents, fn: readViewport, signal })
+export const viewportOf = async ({ page, signal }) => {
+  const size = await runInWorld({ page, fn: readViewport, signal })
   const width = Number(size?.width)
   const height = Number(size?.height)
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {

@@ -1,180 +1,102 @@
-export { axTree, fakeImage, signInAx } from './browser-action-fixture-ax.js'
+export { axTree, signInAx } from './browser-action-fixture-ax.js'
 
 import { signInAx } from './browser-action-fixture-ax.js'
-import { cdpDefaultOf } from './browser-action-fixture-cdp.js'
-import { emitNavigation } from './browser-action-fixture-cdp.js'
+import { cdpDefaultOf, emitNavigation } from './browser-action-fixture-cdp.js'
 
-export const fakeContents = ({
-  url = 'https://example.com/dashboard?secret=1',
-  zoom = 1,
-  size = { width: 800, height: 600 },
-} = {}) => {
-  const state = {
-    url,
-    zoom,
-    size,
-    destroyed: false,
-    inputs: [],
-    focused: 0,
-    typed: [],
-    keys: [],
-    deleted: 0,
-    handlers: {},
-    loads: [],
-    scripts: [],
-    worldCodes: [],
-    worldCalls: [],
-    snapshots: 0,
-    ax: [],
-    afterAx: undefined,
-    title: 'Fixture',
-    quiet: true,
-    navigateOn: 'subframe',
-    afterUrl: undefined,
-    afterTitle: undefined,
-    world: undefined,
-    capture: async () => fakeImage().image,
-    loadError: undefined,
-    holdLoad: false,
-    execute: undefined,
-    attached: false,
-    attachCalls: 0,
-    detachCalls: 0,
-    cdpCalls: [],
-    cdp: undefined,
-    loaderId: 'L1',
-    frameId: 'F1',
-    history: [],
-    canGoBack: false,
-    canGoForward: false,
+export const fakeCapture = () => {
+  const state = { size: undefined, quality: undefined }
+  const capture = async ({ width, height, quality }) => {
+    state.size = { width, height }
+    state.quality = quality
+    return Buffer.from('jpeg-bytes')
   }
-  const listenersOf = (name) => (state.handlers[name] ??= [])
-  const debuggerListeners = {}
-  const debuggerOn = (name) => (debuggerListeners[name] ??= [])
-  state.debuggerListeners = debuggerOn
-  const emitDebugger = (name, ...args) => {
-    for (const handler of [...debuggerOn(name)]) handler(...args)
+  return { capture, state }
+}
+
+const initialStateOf = ({ url, size }) => ({
+  url,
+  size,
+  destroyed: false,
+  inputs: [],
+  typed: [],
+  keys: [],
+  deleted: 0,
+  handlers: {},
+  loads: [],
+  worldCodes: [],
+  worldCalls: [],
+  snapshots: 0,
+  ax: [],
+  afterAx: undefined,
+  title: 'Fixture',
+  quiet: true,
+  navigateOn: 'subframe',
+  afterUrl: undefined,
+  afterTitle: undefined,
+  world: undefined,
+  capture: fakeCapture().capture,
+  loadError: undefined,
+  holdLoad: false,
+  attached: false,
+  attachCalls: 0,
+  detachCalls: 0,
+  cdpCalls: [],
+  cdp: undefined,
+  loaderId: 'L1',
+  frameId: 'F1',
+  history: [],
+  canGoBack: false,
+  canGoForward: false,
+  downloads: [],
+})
+
+const emit = ({ state, name, event }) => {
+  for (const handler of [...(state.handlers[name] ?? [])]) handler(event)
+}
+
+const listen = ({ state, name, handler }) => {
+  const list = (state.handlers[name] ??= [])
+  list.push(handler)
+  return () => {
+    const index = list.indexOf(handler)
+    if (index >= 0) list.splice(index, 1)
   }
-  const debugger_ = {
-    isAttached: () => state.attached,
-    attach: () => {
-      state.attachCalls += 1
-      if (state.attached) throw new Error('Debugger is already attached to the target')
-      state.attached = true
-      queueMicrotask(() => {
-        for (const sessionId of state.childSessions ?? [])
-          emitDebugger(
-            'message',
-            {},
-            'Target.attachedToTarget',
-            { sessionId, targetInfo: { type: 'iframe', targetId: sessionId } },
-            '',
-          )
-      })
-    },
-    detach: () => {
-      state.detachCalls += 1
-      state.attached = false
-      emitDebugger('detach', {}, 'target closed')
-    },
-    on: (name, handler) => {
-      debuggerOn(name).push(handler)
-    },
-    removeListener: (name, handler) => {
-      const list = debuggerOn(name)
-      const index = list.indexOf(handler)
-      if (index >= 0) list.splice(index, 1)
-    },
-    sendCommand: async (method, params = {}, sessionId) => {
-      if (!state.attached) throw new Error('Debugger is not attached to the target')
-      const call = { method, params, sessionId }
-      state.cdpCalls.push(call)
-      if (method === 'Input.insertText') state.typed.push(params.text)
-      if (method === 'Input.dispatchKeyEvent') {
-        const { type, key, modifiers, text } = params
-        state.keys.push({ type, key, modifiers, ...(text === undefined ? {} : { text }) })
-      }
-      if (state.cdp !== undefined) {
-        const answer = state.cdp(call)
-        if (answer instanceof Error) throw answer
-        return answer
-      }
-      return cdpDefaultOf(state)(call)
-    },
+}
+
+const attachChildren = (state) => {
+  for (const sessionId of state.childSessions ?? [])
+    emitCdp({
+      state,
+      method: 'Target.attachedToTarget',
+      params: { sessionId, targetInfo: { type: 'iframe', targetId: sessionId } },
+      sessionId: '',
+    })
+}
+
+const sendOf =
+  (state) =>
+  async ({ method, params, sessionId }) => {
+    if (!state.attached) throw new Error('Debugger is not attached to the target')
+    const call = { method, params, sessionId }
+    state.cdpCalls.push(call)
+    if (method === 'Input.insertText') state.typed.push(params.text)
+    if (method === 'Input.dispatchKeyEvent') {
+      const { type, key, modifiers, text } = params
+      state.keys.push({ type, key, modifiers, ...(text === undefined ? {} : { text }) })
+    }
+    if (state.cdp !== undefined) {
+      const answer = state.cdp(call)
+      if (answer instanceof Error) throw answer
+      return answer
+    }
+    return cdpDefaultOf(state)(call)
   }
-  const contents = {
-    debugger: debugger_,
-    get session() {
-      return state.session
-    },
-    isDestroyed: () => state.destroyed,
-    getURL: () => state.url,
-    getZoomFactor: () => state.zoom,
-    isLoading: () => state.holdLoad,
-    navigationHistory: {
-      canGoBack: () => state.canGoBack === true,
-      canGoForward: () => state.canGoForward === true,
-      goBack: () => {
-        state.history.push('back')
-        queueMicrotask(() => emitNavigation(state))
-      },
-      goForward: () => {
-        state.history.push('forward')
-        queueMicrotask(() => emitNavigation(state))
-      },
-    },
-    reload: () => {
-      state.history.push('reload')
-      queueMicrotask(() => emitNavigation(state))
-    },
-    on: (name, handler) => {
-      listenersOf(name).push(handler)
-      if (name !== 'did-start-navigation') return
-      queueMicrotask(() => handler({ isMainFrame: false, isSameDocument: false }))
-    },
-    once: (name, handler) => {
-      listenersOf(name).push(handler)
-    },
-    removeListener: (name, handler) => {
-      const list = listenersOf(name)
-      const index = list.indexOf(handler)
-      if (index >= 0) list.splice(index, 1)
-    },
-    sendInputEvent: (event) => {
-      state.inputs.push(event)
-      if (state.navigateOn !== 'main' || event.type !== 'mouseUp') return
-      for (const handler of listenersOf('did-start-navigation'))
-        handler({ isMainFrame: true, isSameDocument: false })
-    },
-    focus: () => {
-      state.focused += 1
-    },
-    delete: () => {
-      state.deleted += 1
-    },
-    loadURL: (nextUrl) => {
-      state.loads.push(nextUrl)
-      if (state.loadError !== undefined) return Promise.reject(new Error(state.loadError))
-      if (state.holdLoad) return new Promise(() => undefined)
-      state.url = nextUrl
-      return Promise.resolve()
-    },
-    capturePage: () => state.capture(),
-    executeJavaScript: (script) => {
-      state.scripts.push(script)
-      if (state.execute !== undefined) return Promise.resolve(state.execute(script))
-      return Promise.resolve(null)
-    },
-    executeJavaScriptInIsolatedWorld: (_worldId, scripts) => {
-      const code = Array.isArray(scripts) ? scripts.map((script) => script.code).join('\n') : ''
-      state.worldCodes.push(code)
-      const call = callOf(code)
-      state.worldCalls.push(call)
-      const answers = state.world === undefined ? worldDefault(state, call) : state.world(call)
-      return Promise.resolve(answers)
-    },
-  }
-  return { contents, state }
+
+const moveThroughHistory = ({ state, step, allowed }) => {
+  if (allowed !== true) return false
+  state.history.push(step)
+  queueMicrotask(() => emitNavigation(state))
+  return true
 }
 
 const worldDefault = (state, { name }) => {
@@ -192,15 +114,83 @@ const callOf = (code) => {
   return { name, args }
 }
 
-export const emitCdp = ({ state, method, params = {}, sessionId }) => {
-  for (const handler of state.debuggerListeners?.('message') ?? [])
-    handler({}, method, params, sessionId)
+const pageFor = (state) => ({
+  url: () => state.url,
+  isDestroyed: () => state.destroyed,
+  onDestroyed: (handler) => {
+    listen({ state, name: 'destroyed', handler })
+  },
+  attach: () => {
+    if (state.attached) return
+    state.attachCalls += 1
+    state.attached = true
+    queueMicrotask(() => attachChildren(state))
+  },
+  detach: () => {
+    if (!state.attached) return
+    state.detachCalls += 1
+    state.attached = false
+    emit({ state, name: 'detach' })
+  },
+  send: sendOf(state),
+  onMessage: (handler) => listen({ state, name: 'message', handler }),
+  onDetach: (handler) => listen({ state, name: 'detach', handler }),
+  evaluate: async (code) => {
+    state.worldCodes.push(code)
+    const call = callOf(code)
+    state.worldCalls.push(call)
+    return state.world === undefined ? worldDefault(state, call) : state.world(call)
+  },
+  sendMouse: (event) => {
+    state.inputs.push(event)
+    if (state.navigateOn !== 'main' || event.type !== 'mouseUp') return
+    emit({ state, name: 'navigationStart', event: { isMainFrame: true, isSameDocument: false } })
+  },
+  deleteSelection: () => {
+    state.deleted += 1
+  },
+  capture: (options) => state.capture(options),
+  load: (url) => {
+    state.loads.push(url)
+    if (state.loadError !== undefined) return Promise.reject(new Error(state.loadError))
+    if (state.holdLoad) return new Promise(() => undefined)
+    state.url = url
+    return Promise.resolve()
+  },
+  stop: () => undefined,
+  reload: () => {
+    state.history.push('reload')
+    queueMicrotask(() => emitNavigation(state))
+  },
+  goBack: async () => moveThroughHistory({ state, step: 'back', allowed: state.canGoBack }),
+  goForward: async () =>
+    moveThroughHistory({ state, step: 'forward', allowed: state.canGoForward }),
+  isLoading: () => state.holdLoad,
+  onNavigationStart: (handler) => {
+    queueMicrotask(() => handler({ isMainFrame: false, isSameDocument: false }))
+    return listen({ state, name: 'navigationStart', handler })
+  },
+  onLoadStop: (handler) => listen({ state, name: 'loadStop', handler }),
+  downloads: () => [...state.downloads],
+})
+
+export const fakePage = ({
+  url = 'https://example.com/dashboard?secret=1',
+  size = { width: 800, height: 600 },
+} = {}) => {
+  const state = initialStateOf({ url, size })
+  return { page: pageFor(state), state }
 }
 
-export const navigateNow = ({ state }) => {
-  for (const handler of state.handlers['did-start-navigation'] ?? [])
-    handler({ url: state.url, isSameDocument: false, isMainFrame: true })
-}
+export const emitCdp = ({ state, method, params = {}, sessionId }) =>
+  emit({ state, name: 'message', event: { method, params, sessionId } })
+
+export const navigateNow = ({ state }) =>
+  emit({
+    state,
+    name: 'navigationStart',
+    event: { url: state.url, isSameDocument: false, isMainFrame: true },
+  })
 
 export const inputTypesOf = (state) => state.inputs.map((event) => event.type)
 
@@ -211,8 +201,8 @@ export const pointerOf = () => {
   return pointer
 }
 
-export const signInContents = () => {
-  const fake = fakeContents({ url: 'https://example.org/login' })
+export const signInPage = () => {
+  const fake = fakePage({ url: 'https://example.org/login' })
   fake.state.ax = signInAx()
   fake.state.title = 'Sign in'
   return fake

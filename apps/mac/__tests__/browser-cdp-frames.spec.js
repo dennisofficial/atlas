@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import { coordinateRootOf, frameOffsetOf, mainScrollOf, quadRectOf } from '../browser-cdp-frames.js'
-import { fakeContents } from './browser-action-fixture.js'
+import { fakePage } from './browser-action-fixture.js'
 
 const frameStateOf = () => {
   const frames = new Map([
@@ -59,12 +59,11 @@ describe('frame offsets', () => {
   })
 
   test('reads the main document scroll for a hit test', async () => {
-    const { contents, state } = fakeContents()
+    const { state } = fakePage()
     const frameState = frameStateOf()
     frameState.cdp.send = async () => ({ result: { value: { x: 0, y: 2670 } } })
     expect(await mainScrollOf({ frameState })).toEqual({ x: 0, y: 2670 })
     expect(state.cdpCalls).toEqual([])
-    expect(contents.debugger).toBeDefined()
   })
 
   test('takes the first quad as a rectangle', () => {

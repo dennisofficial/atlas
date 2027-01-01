@@ -198,21 +198,21 @@ export const changeOf = ({ before, after }) => {
   return { kind: 'changed', text: parts.join('\n') }
 }
 
-export const snapshotOf = async ({ webContents, input, signal }) => {
+export const snapshotOf = async ({ page, input, signal }) => {
   if (signal?.aborted === true) throw new BrowserActionError('Cancelled')
   const raw = input?.ref
   const scope = typeof raw === 'string' ? raw.replace(/^@/, '') : null
   const scoped =
     scope === null
       ? undefined
-      : await refTargetOf({ webContents, ref: scope }).then((target) => ({
+      : await refTargetOf({ page, ref: scope }).then((target) => ({
           frameId: target.record.frameId,
           backendNodeId: target.record.backendNodeId,
         }))
-  const data = await snapshotDataOf({ webContents, scoped })
+  const data = await snapshotDataOf({ page, scoped })
   if (data !== null && typeof data === 'object' && data.missing === true)
     throw new BrowserActionError(staleRefMessage(scope))
-  if (scoped === undefined) await rememberSnapshot({ webContents, data, signal })
+  if (scoped === undefined) await rememberSnapshot({ page, data, signal })
   return { message: formatSnapshot({ data, full: input?.full === true, offset: input?.offset }) }
 }
 
@@ -233,9 +233,9 @@ export function atlasStamp() {
 
 const stamps = new WeakMap()
 
-const stampOf = async ({ webContents, signal }) => {
+const stampOf = async ({ page, signal }) => {
   try {
-    const value = await runInWorld({ webContents, fn: atlasStamp, signal })
+    const value = await runInWorld({ page, fn: atlasStamp, signal })
     if (value === null || typeof value !== 'object') return undefined
     return {
       url: String(value.url),
@@ -250,29 +250,29 @@ const stampOf = async ({ webContents, signal }) => {
 const unchanged = ({ cached, stamp }) =>
   cached.url === stamp.url && cached.mutations === stamp.mutations && cached.nodes === stamp.nodes
 
-export const rememberSnapshot = async ({ webContents, data, signal }) => {
-  const stamp = await stampOf({ webContents, signal })
+export const rememberSnapshot = async ({ page, data, signal }) => {
+  const stamp = await stampOf({ page, signal })
   if (stamp === undefined || data === null || typeof data !== 'object') {
-    stamps.delete(webContents)
+    stamps.delete(page)
     return
   }
-  stamps.set(webContents, { stamp, comparable: comparableOf(data) })
+  stamps.set(page, { stamp, comparable: comparableOf(data) })
 }
 
-export const cachedComparableOf = async ({ webContents, signal }) => {
-  const cached = stamps.get(webContents)
+export const cachedComparableOf = async ({ page, signal }) => {
+  const cached = stamps.get(page)
   if (cached === undefined) return undefined
-  const stamp = await stampOf({ webContents, signal })
+  const stamp = await stampOf({ page, signal })
   if (stamp === undefined || !unchanged({ cached: cached.stamp, stamp })) return undefined
   return cached.comparable
 }
 
-export const baselineOf = async ({ webContents, signal }) => {
+export const baselineOf = async ({ page, signal }) => {
   try {
-    const cached = await cachedComparableOf({ webContents, signal })
+    const cached = await cachedComparableOf({ page, signal })
     if (cached !== undefined) return cached
-    const data = await snapshotDataOf({ webContents })
-    await rememberSnapshot({ webContents, data, signal })
+    const data = await snapshotDataOf({ page })
+    await rememberSnapshot({ page, data, signal })
     return comparableOf(data)
   } catch {
     return undefined

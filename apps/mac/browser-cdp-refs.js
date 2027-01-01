@@ -5,17 +5,17 @@ const tables = new WeakMap()
 
 export const staleRefMessage = (ref) => `Ref ${ref} is no longer on the page. Take a new snapshot.`
 
-const tableOf = (webContents) => {
-  const known = tables.get(webContents)
+const tableOf = (page) => {
+  const known = tables.get(page)
   if (known !== undefined) return known
   const table = { next: 1, byRef: new Map(), byNode: new Map() }
-  tables.set(webContents, table)
+  tables.set(page, table)
   return table
 }
 
-export const refFor = ({ webContents, frameId, loaderId, backendNodeId, describe }) => {
+export const refFor = ({ page, frameId, loaderId, backendNodeId, describe }) => {
   if (!Number.isFinite(Number(backendNodeId))) return undefined
-  const table = tableOf(webContents)
+  const table = tableOf(page)
   const key = `${frameId}:${backendNodeId}`
   const known = table.byNode.get(key)
   if (known !== undefined) {
@@ -38,18 +38,18 @@ export const refFor = ({ webContents, frameId, loaderId, backendNodeId, describe
   return ref
 }
 
-export const refRecordOf = ({ webContents, ref }) => tableOf(webContents).byRef.get(ref)
+export const refRecordOf = ({ page, ref }) => tableOf(page).byRef.get(ref)
 
-export const knownRefOf = ({ webContents, frameId, loaderId, backendNodeId }) => {
-  const table = tableOf(webContents)
+export const knownRefOf = ({ page, frameId, loaderId, backendNodeId }) => {
+  const table = tableOf(page)
   const record = table.byRef.get(table.byNode.get(`${frameId}:${backendNodeId}`))
   return record?.loaderId === loaderId ? record : undefined
 }
 
-export const refTargetOf = async ({ webContents, ref }) => {
-  const record = refRecordOf({ webContents, ref })
+export const refTargetOf = async ({ page, ref }) => {
+  const record = refRecordOf({ page, ref })
   if (record === undefined) throw new BrowserActionError(staleRefMessage(ref))
-  const frameState = await frameStateOf({ webContents })
+  const frameState = await frameStateOf({ page })
   const frame = frameState.frames.get(record.frameId)
   if (frame === undefined || frame.loaderId !== record.loaderId)
     throw new BrowserActionError(staleRefMessage(ref))
@@ -113,6 +113,6 @@ export const callOnRefWithNode = async ({
   return answer?.result?.value
 }
 
-export const resetRefs = (webContents) => {
-  tables.delete(webContents)
+export const resetRefs = (page) => {
+  tables.delete(page)
 }

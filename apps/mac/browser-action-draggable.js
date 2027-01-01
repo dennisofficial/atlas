@@ -12,9 +12,9 @@ const atlasDraggableAt = ({ x, y }) => {
   return target.draggable === true || target.closest('[draggable="true"]') !== null
 }
 
-export const draggableRefOf = async ({ webContents, ref }) => {
+export const draggableRefOf = async ({ page, ref }) => {
   try {
-    const { record, frameState, sessionId } = await refTargetOf({ webContents, ref })
+    const { record, frameState, sessionId } = await refTargetOf({ page, ref })
     const objectId = await resolveObjectOf({ frameState, record, sessionId })
     const answer = await callOnRef({
       frameState,
@@ -28,10 +28,10 @@ export const draggableRefOf = async ({ webContents, ref }) => {
   }
 }
 
-export const draggablePointOf = async ({ webContents, point, signal }) => {
+export const draggablePointOf = async ({ page, point, signal }) => {
   if (point.input !== undefined) return false
   const answer = await runInWorld({
-    webContents,
+    page,
     fn: atlasDraggableAt,
     args: [{ x: Math.round(point.x), y: Math.round(point.y) }],
     signal,

@@ -1,18 +1,18 @@
 import { describe, expect, test } from 'bun:test'
 
-import { runBrowserAction } from '../browser-action.js'
+import { runPageAction } from '../browser-action.js'
 import {
   axTree,
-  fakeContents,
-  fakeImage,
+  fakePage,
+  fakeCapture,
   methodCallsOf,
-  signInContents,
+  signInPage,
 } from './browser-action-fixture.js'
 
 describe('snapshot', () => {
   test('lists controls, headings and landmarks from the accessibility tree', async () => {
-    const { contents } = signInContents()
-    const result = await runBrowserAction({ webContents: contents, input: { action: 'snapshot' } })
+    const { page } = signInPage()
+    const result = await runPageAction({ page, input: { action: 'snapshot' } })
     expect(result.ok).toBe(true)
     expect(result.message).toBe(
       [
@@ -32,14 +32,14 @@ describe('snapshot', () => {
   })
 
   test('adds page text in full view and scopes to a ref', async () => {
-    const { contents, state } = signInContents()
-    const full = await runBrowserAction({
-      webContents: contents,
+    const { page, state } = signInPage()
+    const full = await runPageAction({
+      page,
       input: { action: 'snapshot', full: true },
     })
     expect(full.message).toContain('text: Atlas loads MCP servers')
-    const scoped = await runBrowserAction({
-      webContents: contents,
+    const scoped = await runPageAction({
+      page,
       input: { action: 'snapshot', ref: '@e4', full: true },
     })
     expect(scoped.ok).toBe(true)
@@ -50,7 +50,7 @@ describe('snapshot', () => {
   })
 
   test('gives the one link inside a heading its own ref', async () => {
-    const fake = fakeContents()
+    const fake = fakePage()
     fake.state.ax = axTree([
       {
         role: 'RootWebArea',
@@ -88,8 +88,8 @@ describe('snapshot', () => {
         ],
       },
     ])
-    const result = await runBrowserAction({
-      webContents: fake.contents,
+    const result = await runPageAction({
+      page: fake.page,
       input: { action: 'snapshot' },
     })
     expect(result.message.split('\n').slice(2)).toEqual([
@@ -101,34 +101,34 @@ describe('snapshot', () => {
       '- heading "Installation Permalink" [h2]',
       '  - link "Permalink" @e4',
     ])
-    const clicked = await runBrowserAction({
-      webContents: fake.contents,
+    const clicked = await runPageAction({
+      page: fake.page,
       input: { action: 'snapshot', ref: 'e1' },
     })
     expect(clicked.ok).toBe(true)
   })
 
   test('keeps inspect working as an alias of snapshot', async () => {
-    const { contents } = signInContents()
-    const result = await runBrowserAction({ webContents: contents, input: { action: 'inspect' } })
+    const { page } = signInPage()
+    const result = await runPageAction({ page, input: { action: 'inspect' } })
     expect(result.message).toBe(
-      (await runBrowserAction({ webContents: contents, input: { action: 'snapshot' } })).message,
+      (await runPageAction({ page, input: { action: 'snapshot' } })).message,
     )
   })
 
   test('reports the scroll position and an empty page', async () => {
-    const { contents, state } = signInContents()
+    const { page, state } = signInPage()
     state.ax = []
     state.scrollMax = 900
-    const result = await runBrowserAction({ webContents: contents, input: { action: 'snapshot' } })
+    const result = await runPageAction({ page, input: { action: 'snapshot' } })
     expect(result.message).toContain('Scrolled 0 of 900')
     expect(result.message).toContain('(no readable content)')
   })
 
   test('reports a ref that is not in the ref table', async () => {
-    const { contents } = signInContents()
-    const gone = await runBrowserAction({
-      webContents: contents,
+    const { page } = signInPage()
+    const gone = await runPageAction({
+      page,
       input: { action: 'snapshot', ref: 'e7' },
     })
     expect(gone).toEqual({
@@ -138,30 +138,30 @@ describe('snapshot', () => {
   })
 
   test('fails when the accessibility tree cannot be read', async () => {
-    const { contents, state } = fakeContents()
+    const { page, state } = fakePage()
     state.cdp = (call) =>
       call.method === 'Accessibility.getFullAXTree'
         ? new Error('no accessibility tree')
         : { frameTree: { frame: { id: 'F1', loaderId: 'L1', url: 'https://example.com/' } } }
-    const result = await runBrowserAction({ webContents: contents, input: { action: 'snapshot' } })
+    const result = await runPageAction({ page, input: { action: 'snapshot' } })
     expect(result).toEqual({ ok: false, message: 'The page could not be read' })
   })
 
   test('attaches the debugger once and keeps it for the next snapshot', async () => {
-    const { contents, state } = signInContents()
-    await runBrowserAction({ webContents: contents, input: { action: 'snapshot' } })
-    await runBrowserAction({ webContents: contents, input: { action: 'snapshot' } })
+    const { page, state } = signInPage()
+    await runPageAction({ page, input: { action: 'snapshot' } })
+    await runPageAction({ page, input: { action: 'snapshot' } })
     expect(state.attachCalls).toBe(1)
     expect(state.attached).toBe(true)
     expect(methodCallsOf(state, 'Accessibility.getFullAXTree').length).toBe(2)
   })
 
   test('re-attaches after a forced debugger detach', async () => {
-    const { contents, state } = signInContents()
-    await runBrowserAction({ webContents: contents, input: { action: 'snapshot' } })
-    contents.debugger.detach()
+    const { page, state } = signInPage()
+    await runPageAction({ page, input: { action: 'snapshot' } })
+    page.detach()
     expect(state.attached).toBe(false)
-    const again = await runBrowserAction({ webContents: contents, input: { action: 'snapshot' } })
+    const again = await runPageAction({ page, input: { action: 'snapshot' } })
     expect(again.ok).toBe(true)
     expect(state.attachCalls).toBe(2)
   })
@@ -202,7 +202,7 @@ describe('iframes', () => {
     ])
 
   const withFrame = () => {
-    const fake = fakeContents({ url: 'https://example.com/app' })
+    const fake = fakePage({ url: 'https://example.com/app' })
     fake.state.ax = outerAx()
     fake.state.frameTree = frameTree
     fake.state.frameAx = { F2: innerAx() }
@@ -211,8 +211,8 @@ describe('iframes', () => {
   }
 
   test('inlines a same-process iframe under its iframe line', async () => {
-    const { contents } = withFrame()
-    const result = await runBrowserAction({ webContents: contents, input: { action: 'snapshot' } })
+    const { page } = withFrame()
+    const result = await runPageAction({ page, input: { action: 'snapshot' } })
     expect(result.message).toBe(
       [
         'Page: Fixture',
@@ -243,8 +243,8 @@ describe('iframes', () => {
       ]),
     }
     fake.state.frameIds = { 3: 'F9' }
-    const result = await runBrowserAction({
-      webContents: fake.contents,
+    const result = await runPageAction({
+      page: fake.page,
       input: { action: 'snapshot' },
     })
     expect(result.message).toContain('- iframe "Same frame" @e2')
@@ -252,7 +252,7 @@ describe('iframes', () => {
   })
 
   test('does not read a frame nested deeper than four', async () => {
-    const fake = fakeContents({ url: 'https://example.com/app' })
+    const fake = fakePage({ url: 'https://example.com/app' })
     fake.state.ax = axTree([
       {
         role: 'RootWebArea',
@@ -298,8 +298,8 @@ describe('iframes', () => {
       ]),
       F5: axTree([{ role: 'RootWebArea', name: 'Inner 5', backend: 41, children: [] }]),
     }
-    const result = await runBrowserAction({
-      webContents: fake.contents,
+    const result = await runPageAction({
+      page: fake.page,
       input: { action: 'snapshot' },
     })
     expect(result.message).toContain('iframe "Frame 1"')
@@ -312,16 +312,16 @@ describe('iframes', () => {
 
 describe('screenshot', () => {
   test('returns a JPEG resized to the CSS viewport', async () => {
-    const { contents, state } = fakeContents({ size: { width: 800, height: 450 } })
-    const shot = fakeImage({ width: 1600, height: 900 })
-    state.capture = async () => shot.image
-    const result = await runBrowserAction({
-      webContents: contents,
+    const { page, state } = fakePage({ size: { width: 800, height: 450 } })
+    const shot = fakeCapture()
+    state.capture = shot.capture
+    const result = await runPageAction({
+      page,
       input: { action: 'screenshot' },
     })
     expect(result.ok).toBe(true)
     expect(result.message).toBe('Captured 800x450 viewport')
-    expect(shot.state.resized).toEqual({ width: 800, height: 450 })
+    expect(shot.state.size).toEqual({ width: 800, height: 450 })
     expect(shot.state.quality).toBe(80)
     expect(result.jpeg).toBe(Buffer.from('jpeg-bytes').toString('base64'))
   })

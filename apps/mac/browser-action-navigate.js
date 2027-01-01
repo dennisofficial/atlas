@@ -4,29 +4,22 @@ import {
   httpUrlOf,
   throwIfCancelled,
 } from './browser-action-page.js'
-import { isShownWithoutFinish } from './pane-load.js'
 
 const LOAD_TIMEOUT_MS = 30_000
 
-export const navigateTo = async ({ webContents, input, signal }) => {
+export const navigateTo = async ({ page, input, signal }) => {
   const url = httpUrlOf(input?.url)
   throwIfCancelled(signal)
-  if (destroyedOf(webContents)) {
+  if (destroyedOf(page)) {
     throw new BrowserActionError('The browser tab is no longer available')
   }
   let started = false
   let replaced = false
-  const handleStart = (details) => {
-    if (!details.isMainFrame || details.isSameDocument) return
-    if (started || details.url !== url) replaced = true
+  const unsubscribe = page.onNavigationStart((navigation) => {
+    if (!navigation.isMainFrame || navigation.isSameDocument) return
+    if (started || navigation.url !== url) replaced = true
     started = true
-  }
-  let committed = false
-  const handleCommit = () => {
-    committed = true
-  }
-  webContents.on('did-start-navigation', handleStart)
-  webContents.on('did-navigate', handleCommit)
+  })
   let timer
   let onAbort
   const timeout = new Promise((resolve, reject) => {
@@ -44,22 +37,19 @@ export const navigateTo = async ({ webContents, input, signal }) => {
     signal?.addEventListener?.('abort', onAbort, { once: true })
   })
   try {
-    await Promise.race([webContents.loadURL(url), timeout, aborted])
+    await Promise.race([page.load(url), timeout, aborted])
   } catch (error) {
     if (error instanceof BrowserActionError) {
-      if (!replaced && !destroyedOf(webContents)) webContents.stop()
+      if (!replaced && !destroyedOf(page)) page.stop()
       throw error
     }
-    if (!isShownWithoutFinish({ error, committed })) {
-      throw new BrowserActionError('The page could not be loaded')
-    }
+    throw new BrowserActionError('The page could not be loaded')
   } finally {
     clearTimeout(timer)
-    webContents.removeListener('did-start-navigation', handleStart)
-    webContents.removeListener('did-navigate', handleCommit)
+    unsubscribe()
     signal?.removeEventListener?.('abort', onAbort)
   }
-  if (destroyedOf(webContents)) {
+  if (destroyedOf(page)) {
     throw new BrowserActionError('The browser tab is no longer available')
   }
   return 'Page loaded'

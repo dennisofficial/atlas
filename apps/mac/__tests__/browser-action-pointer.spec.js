@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 
-import { runBrowserAction } from '../browser-action.js'
+import { runPageAction } from '../browser-action.js'
 import {
-  fakeContents,
+  fakePage,
   inputTypesOf,
   methodCallsOf,
   pointerOf,
-  signInContents,
+  signInPage,
 } from './browser-action-fixture.js'
 
 const refOf = (message, pattern) => {
@@ -15,9 +15,9 @@ const refOf = (message, pattern) => {
 }
 
 const withRef = async (pattern) => {
-  const fake = signInContents()
-  const snapshot = await runBrowserAction({
-    webContents: fake.contents,
+  const fake = signInPage()
+  const snapshot = await runPageAction({
+    page: fake.page,
     input: { action: 'snapshot' },
   })
   return { ...fake, ref: refOf(snapshot.message, pattern) }
@@ -25,9 +25,9 @@ const withRef = async (pattern) => {
 
 describe('navigate', () => {
   test('loads an HTTP URL and reports the page it landed on', async () => {
-    const { contents, state } = fakeContents()
-    const result = await runBrowserAction({
-      webContents: contents,
+    const { page, state } = fakePage()
+    const result = await runPageAction({
+      page,
       input: { action: 'navigate', url: 'https://stripe.com/dashboard' },
     })
     expect(result.ok).toBe(true)
@@ -39,10 +39,10 @@ describe('navigate', () => {
   })
 
   test('rejects non-HTTP URLs without loading', async () => {
-    const { contents, state } = fakeContents()
+    const { page, state } = fakePage()
     for (const url of ['file:///etc/passwd', 'javascript:alert(1)', 'not a url', '']) {
-      const result = await runBrowserAction({
-        webContents: contents,
+      const result = await runPageAction({
+        page,
         input: { action: 'navigate', url },
       })
       expect(result.ok).toBe(false)
@@ -51,10 +51,10 @@ describe('navigate', () => {
   })
 
   test('reports a failed load', async () => {
-    const { contents, state } = fakeContents()
+    const { page, state } = fakePage()
     state.loadError = 'ERR_NAME_NOT_RESOLVED'
-    const result = await runBrowserAction({
-      webContents: contents,
+    const result = await runPageAction({
+      page,
       input: { action: 'navigate', url: 'https://missing.invalid' },
     })
     expect(result).toEqual({ ok: false, message: 'The page could not be loaded' })
@@ -62,11 +62,11 @@ describe('navigate', () => {
 })
 
 describe('click and hover', () => {
-  test('moves, pulses and clicks at CSS coordinates scaled by zoom', async () => {
-    const { contents, state } = fakeContents({ zoom: 2 })
+  test('moves, pulses and clicks at CSS coordinates', async () => {
+    const { page, state } = fakePage()
     const pointer = pointerOf()
-    const result = await runBrowserAction({
-      webContents: contents,
+    const result = await runPageAction({
+      page,
       input: { action: 'click', x: 10, y: 20 },
       onPointer: pointer,
     })
@@ -77,17 +77,17 @@ describe('click and hover', () => {
       { phase: 'click', x: 10, y: 20 },
     ])
     expect(state.inputs).toEqual([
-      { type: 'mouseMove', x: 20, y: 40 },
-      { type: 'mouseDown', x: 20, y: 40, button: 'left', clickCount: 1 },
-      { type: 'mouseUp', x: 20, y: 40, button: 'left', clickCount: 1 },
+      { type: 'mouseMove', x: 10, y: 20 },
+      { type: 'mouseDown', x: 10, y: 20, button: 'left', clickCount: 1 },
+      { type: 'mouseUp', x: 10, y: 20, button: 'left', clickCount: 1 },
     ])
   })
 
   test('clicks a ref at its resolved point', async () => {
-    const { contents, state, ref } = await withRef('button "Sign in" @(e\\d+)')
+    const { page, state, ref } = await withRef('button "Sign in" @(e\\d+)')
     state.point = { x: 120, y: 240 }
-    const result = await runBrowserAction({
-      webContents: contents,
+    const result = await runPageAction({
+      page,
       input: { action: 'click', ref: `@${ref}` },
       onPointer: pointerOf(),
     })
@@ -97,14 +97,14 @@ describe('click and hover', () => {
   })
 
   test('aims again at the ref right before it presses, without scrolling twice', async () => {
-    const { contents, state, ref } = await withRef('button "Sign in" @(e\\d+)')
+    const { page, state, ref } = await withRef('button "Sign in" @(e\\d+)')
     state.points = [
       { x: 120, y: 240 },
       { x: 120, y: 90 },
     ]
     const pointer = pointerOf()
-    const result = await runBrowserAction({
-      webContents: contents,
+    const result = await runPageAction({
+      page,
       input: { action: 'click', ref },
       onPointer: pointer,
     })
@@ -121,15 +121,15 @@ describe('click and hover', () => {
   })
 
   test('does not press when the ref is covered by the time it would', async () => {
-    const { contents, state, ref } = await withRef('button "Sign in" @(e\\d+)')
+    const { page, state, ref } = await withRef('button "Sign in" @(e\\d+)')
     state.points = [
       { x: 120, y: 240 },
       { x: 120, y: 90 },
     ]
     state.hits = [{ target: true }, { backendNodeId: 777 }]
     state.overlaps = false
-    const result = await runBrowserAction({
-      webContents: contents,
+    const result = await runPageAction({
+      page,
       input: { action: 'click', ref },
     })
     expect(result).toEqual({ ok: false, message: `Ref ${ref} is covered by another element` })
@@ -137,10 +137,10 @@ describe('click and hover', () => {
   })
 
   test('reports a ref with no visible area', async () => {
-    const { contents, state, ref } = await withRef('button "Sign in" @(e\\d+)')
+    const { page, state, ref } = await withRef('button "Sign in" @(e\\d+)')
     state.point = { error: 'no area' }
-    const result = await runBrowserAction({
-      webContents: contents,
+    const result = await runPageAction({
+      page,
       input: { action: 'click', ref },
     })
     expect(result).toEqual({ ok: false, message: `Ref ${ref} has no visible area` })
@@ -148,9 +148,9 @@ describe('click and hover', () => {
   })
 
   test('rejects a point outside the viewport', async () => {
-    const { contents, state } = fakeContents({ size: { width: 800, height: 600 } })
-    const result = await runBrowserAction({
-      webContents: contents,
+    const { page, state } = fakePage({ size: { width: 800, height: 600 } })
+    const result = await runPageAction({
+      page,
       input: { action: 'click', x: 800, y: 10 },
     })
     expect(result).toEqual({ ok: false, message: 'The position is outside the page viewport' })
@@ -158,15 +158,15 @@ describe('click and hover', () => {
   })
 
   test('rejects a missing position', async () => {
-    const { contents } = fakeContents()
-    const result = await runBrowserAction({ webContents: contents, input: { action: 'click' } })
+    const { page } = fakePage()
+    const result = await runPageAction({ page, input: { action: 'click' } })
     expect(result).toEqual({ ok: false, message: 'A position on the page is required' })
   })
 
   test('hover moves without pressing and does not read the page again', async () => {
-    const { contents, state } = fakeContents()
-    const result = await runBrowserAction({
-      webContents: contents,
+    const { page, state } = fakePage()
+    const result = await runPageAction({
+      page,
       input: { action: 'hover', x: 50, y: 60 },
     })
     expect(result.message).toBe('Moved to 50, 60.')
@@ -175,9 +175,9 @@ describe('click and hover', () => {
   })
 
   test('keeps working when the pointer callback throws', async () => {
-    const { contents, state } = fakeContents()
-    const result = await runBrowserAction({
-      webContents: contents,
+    const { page, state } = fakePage()
+    const result = await runPageAction({
+      page,
       input: { action: 'click', x: 5, y: 5 },
       onPointer: () => {
         throw new Error('pointer failed')

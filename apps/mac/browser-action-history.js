@@ -18,40 +18,32 @@ const noHistory = (action) =>
     ? 'There is no page to go back to.'
     : 'There is no page to go forward to.'
 
-const moveOf = ({ webContents, action }) => {
-  const history = webContents.navigationHistory
-  if (action === EHistoryAction.Back) {
-    if (history === undefined || history.canGoBack() !== true)
-      throw new BrowserActionError(noHistory(action))
-    history.goBack()
+const moveOf = async ({ page, action }) => {
+  if (action === EHistoryAction.Reload) {
+    page.reload()
     return
   }
-  if (action === EHistoryAction.Forward) {
-    if (history === undefined || history.canGoForward() !== true)
-      throw new BrowserActionError(noHistory(action))
-    history.goForward()
-    return
-  }
-  webContents.reload()
+  const moved = action === EHistoryAction.Back ? await page.goBack() : await page.goForward()
+  if (moved !== true) throw new BrowserActionError(noHistory(action))
 }
 
-export const historyAction = async ({ webContents, input, signal }) => {
+export const historyAction = async ({ page, input, signal }) => {
   throwIfCancelled(signal)
   const action = input?.action
   if (!KNOWN.has(action)) throw new BrowserActionError('That browser action is not supported')
-  if (destroyedOf(webContents)) {
+  if (destroyedOf(page)) {
     throw new BrowserActionError('The browser tab is no longer available')
   }
-  const watch = navigationWatch({ webContents })
+  const watch = navigationWatch({ page })
   try {
-    moveOf({ webContents, action })
+    await moveOf({ page, action })
     const started = await watch.within({ ms: START_MS, signal })
-    if (started) await waitForStopLoading({ webContents, signal, capMs: LOAD_CAP_MS })
+    if (started) await waitForStopLoading({ page, signal, capMs: LOAD_CAP_MS })
     throwIfCancelled(signal)
-    if (destroyedOf(webContents)) {
+    if (destroyedOf(page)) {
       throw new BrowserActionError('The browser tab is no longer available')
     }
-    return { message: await newDocumentOf({ webContents, signal }) }
+    return { message: await newDocumentOf({ page, signal }) }
   } finally {
     watch.release()
   }

@@ -1,4 +1,3 @@
-import { downloadsOf } from './browser-downloads.js'
 import { EEventKind, eventLogOf } from './browser-cdp-events.js'
 import { oneLine } from './browser-line.js'
 
@@ -55,15 +54,15 @@ const downloadLinesOf = ({ observe, now }) => {
   return lines
 }
 
-const downloadsMarkOf = (webContents) => {
+const downloadsMarkOf = (page) => {
   const marks = new Map()
-  for (const entry of downloadsOf(webContents?.session)) marks.set(entry.id, entry.state)
+  for (const entry of page.downloads()) marks.set(entry.id, entry.state)
   return marks
 }
 
-export const observeStartOf = ({ webContents }) => {
-  const log = eventLogOf({ webContents })
-  return { mark: log.mark(), downloads: downloadsMarkOf(webContents) }
+export const observeStartOf = ({ page }) => {
+  const log = eventLogOf({ page })
+  return { mark: log.mark(), downloads: downloadsMarkOf(page) }
 }
 
 const listOf = ({ title, lines }) => {
@@ -72,20 +71,17 @@ const listOf = ({ title, lines }) => {
   return [title, ...kept, ...(rest > 0 ? [`(${rest} more)`] : [])].join('\n')
 }
 
-export const observeReportOf = ({ webContents, observe, dialogLines = [] }) => {
+export const observeReportOf = ({ page, observe, dialogLines = [] }) => {
   const lines = []
   if (observe !== undefined) {
-    const log = eventLogOf({ webContents })
+    const log = eventLogOf({ page })
     const errors = log.consoleSince(observe.mark).filter(isErrorOf)
     if (errors.length > 0)
       lines.push(listOf({ title: 'Console errors:', lines: errors.map(consoleLineOf) }))
     const failed = log.networkSince(observe.mark).filter(isFailedOf)
     if (failed.length > 0)
       lines.push(listOf({ title: 'Failed requests:', lines: failed.map(requestLineOf) }))
-    const downloads = downloadLinesOf({
-      observe,
-      now: downloadsOf(webContents?.session),
-    })
+    const downloads = downloadLinesOf({ observe, now: page.downloads() })
     if (downloads.length > 0)
       lines.push(listOf({ title: 'Downloads:', lines: downloads.map((line) => `- ${line}`) }))
   }

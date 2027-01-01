@@ -12,32 +12,32 @@ const DISPATCH = 'Input.dispatchDragEvent'
 
 const DROP_TYPES = ['dragEnter', 'dragOver', 'drop']
 
-const quietSend = async ({ webContents, method, params, sessionId }) => {
+const quietSend = async ({ page, method, params, sessionId }) => {
   try {
-    await sendCdp({ webContents, method, params, sessionId })
+    await sendCdp({ page, method, params, sessionId })
     return true
   } catch {
     return false
   }
 }
 
-const drainedOf = ({ webContents, sessionId }) =>
+const drainedOf = ({ page, sessionId }) =>
   quietSend({
-    webContents,
+    page,
     method: 'Runtime.evaluate',
     params: { expression: '1', returnByValue: true },
     sessionId,
   })
 
-const dragEventOf = ({ webContents, sessionId, type, x, y, data }) =>
+const dragEventOf = ({ page, sessionId, type, x, y, data }) =>
   quietSend({
-    webContents,
+    page,
     method: DISPATCH,
     params: { type, x: Math.round(x), y: Math.round(y), data },
     sessionId,
   })
 
-export const dragInterceptOf = async ({ webContents, sessionId, waitMs = 0 }) => {
+export const dragInterceptOf = async ({ page, sessionId, waitMs = 0 }) => {
   let dragged
   let waiters = []
   const arrivedOf = () => new Promise((resolve) => waiters.push(resolve))
@@ -47,7 +47,7 @@ export const dragInterceptOf = async ({ webContents, sessionId, waitMs = 0 }) =>
     for (const resolve of pending) resolve()
   }
   const unsubscribe = await subscribeCdp({
-    webContents,
+    page,
     handler: (event) => {
       if (event.method !== INTERCEPTED) return
       dragged = event.params?.data
@@ -55,14 +55,14 @@ export const dragInterceptOf = async ({ webContents, sessionId, waitMs = 0 }) =>
     },
   })
   const enabled = await quietSend({
-    webContents,
+    page,
     method: INTERCEPT,
     params: { enabled: true },
     sessionId,
   })
   const takeOf = async ({ wait }) => {
     if (enabled !== true) return undefined
-    await drainedOf({ webContents, sessionId })
+    await drainedOf({ page, sessionId })
     if (wait && dragged === undefined) {
       const arrived = arrivedOf()
       let timer
@@ -82,7 +82,7 @@ export const dragInterceptOf = async ({ webContents, sessionId, waitMs = 0 }) =>
     waited = true
     if (data === undefined) return false
     for (const type of DROP_TYPES) {
-      const sent = await dragEventOf({ webContents, sessionId, type, x, y, data })
+      const sent = await dragEventOf({ page, sessionId, type, x, y, data })
       if (sent) continue
       dragged = data
       return false
@@ -92,12 +92,12 @@ export const dragInterceptOf = async ({ webContents, sessionId, waitMs = 0 }) =>
   const cancelAt = async ({ x, y }) => {
     const data = await takeOf({ wait: !waited })
     if (data === undefined) return
-    await dragEventOf({ webContents, sessionId, type: 'dragCancel', x, y, data })
+    await dragEventOf({ page, sessionId, type: 'dragCancel', x, y, data })
   }
   const release = async () => {
     unsubscribe()
     if (enabled !== true) return
-    await quietSend({ webContents, method: INTERCEPT, params: { enabled: false }, sessionId })
+    await quietSend({ page, method: INTERCEPT, params: { enabled: false }, sessionId })
   }
   return { cancelAt, completeAt, release }
 }

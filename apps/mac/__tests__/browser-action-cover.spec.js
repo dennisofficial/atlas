@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 
-import { runBrowserAction } from '../browser-action.js'
-import { axTree, fakeContents } from './browser-action-fixture.js'
+import { runPageAction } from '../browser-action.js'
+import { axTree, fakePage } from './browser-action-fixture.js'
 
-const run = (fake, input) => runBrowserAction({ webContents: fake.contents, input, animate: false })
+const run = (fake, input) => runPageAction({ page: fake.page, input, animate: false })
 
 const chainOf = (links) =>
   links.map((link, index) => ({
@@ -18,7 +18,7 @@ const chainOf = (links) =>
 const ROOT = { backend: 1, role: 'RootWebArea' }
 
 const coveredBy = async ({ overlay, chain, nodeInfo }) => {
-  const fake = fakeContents()
+  const fake = fakePage()
   fake.state.ax = axTree([
     {
       role: 'RootWebArea',

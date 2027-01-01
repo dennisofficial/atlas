@@ -1,25 +1,25 @@
 import { describe, expect, test } from 'bun:test'
 
-import { runBrowserAction } from '../browser-action.js'
+import { runPageAction } from '../browser-action.js'
 import { clickHeadOf, clickSettingsOf } from '../browser-action-click.js'
-import { inputTypesOf, signInContents } from './browser-action-fixture.js'
+import { inputTypesOf, signInPage } from './browser-action-fixture.js'
 
 const refOf = (message, pattern) => new RegExp(pattern).exec(message)?.[1]
 
 const withRef = async (pattern) => {
-  const fake = signInContents()
-  const snapshot = await runBrowserAction({
-    webContents: fake.contents,
+  const fake = signInPage()
+  const snapshot = await runPageAction({
+    page: fake.page,
     input: { action: 'snapshot' },
   })
   return { ...fake, ref: refOf(snapshot.message, pattern) }
 }
 
-const run = (fake, input) => runBrowserAction({ webContents: fake.contents, input, animate: false })
+const run = (fake, input) => runPageAction({ page: fake.page, input, animate: false })
 
 describe('click buttons and counts', () => {
   test('right-clicks with the right button', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     const result = await run(fake, { action: 'click', x: 10, y: 20, button: 'right' })
     expect(result.ok).toBe(true)
     expect(result.message.split('\n')[0]).toBe('Right-clicked 10, 20.')
@@ -34,7 +34,7 @@ describe('click buttons and counts', () => {
   })
 
   test('double-clicks with an increasing click count', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     const result = await run(fake, { action: 'click', x: 10, y: 20, count: 2 })
     expect(result.message.split('\n')[0]).toBe('Double-clicked 10, 20.')
     expect(
@@ -43,7 +43,7 @@ describe('click buttons and counts', () => {
   })
 
   test('triple-clicks', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     const result = await run(fake, { action: 'click', x: 10, y: 20, count: 3 })
     expect(result.message.split('\n')[0]).toBe('Triple-clicked 10, 20.')
     expect(
@@ -52,7 +52,7 @@ describe('click buttons and counts', () => {
   })
 
   test('middle-clicks', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     const result = await run(fake, { action: 'click', x: 10, y: 20, button: 'middle' })
     expect(result.message.split('\n')[0]).toBe('Middle-clicked 10, 20.')
     expect(fake.state.inputs.at(-1)).toMatchObject({ type: 'mouseUp', button: 'middle' })
@@ -67,7 +67,7 @@ describe('click buttons and counts', () => {
   })
 
   test('right double-click says how many times', async () => {
-    const fake = signInContents()
+    const fake = signInPage()
     const result = await run(fake, {
       action: 'click',
       x: 1,
