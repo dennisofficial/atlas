@@ -33,5 +33,6 @@ export const movedItems = <T extends { number: number }>(args: {
     (item) => item.number === (isBefore ? place.before : place.after),
   )
   if (neighbour === -1) return items
-  return others.toSpliced(isBefore ? neighbour : neighbour + 1, 0, moved)
+  const at = isBefore ? neighbour : neighbour + 1
+  return [...others.slice(0, at), moved, ...others.slice(at)]
 }
