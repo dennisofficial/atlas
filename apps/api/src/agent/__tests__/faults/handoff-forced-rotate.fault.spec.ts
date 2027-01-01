@@ -8,6 +8,7 @@ import type { RotationSettings } from '@dltech/atlas-core'
 import type { HostKnobs, HostProcess } from '../../testing/fault-rig'
 import {
   describeHandoff,
+  UNSETTLED_DRAIN_ABORT_CAP_MS,
   waitUntil,
   type HandoffContext,
   type HandoffScenario,
@@ -58,7 +59,12 @@ const forcedRotation = ({
   rotation: RotationSettings
 }): HandoffScenario => {
   const file = join(tmpdir(), `atlas-forced-rotate-${kind}-${RUN}.jsonl`)
-  const knobs: HostKnobs = { modelRequestsFile: file, scriptedContextWindow: WINDOW, rotation }
+  const knobs: HostKnobs = {
+    modelRequestsFile: file,
+    scriptedContextWindow: WINDOW,
+    rotation,
+    drainAbortCapMs: UNSETTLED_DRAIN_ABORT_CAP_MS,
+  }
   return {
     name: `a forced rotation of a ${kind} main thread lands once mid-turn`,
     prompt: PROMPT,

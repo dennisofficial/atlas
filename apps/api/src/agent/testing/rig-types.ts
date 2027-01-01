@@ -23,6 +23,7 @@ export type HostKnobs = {
   daemonUrls?: Record<string, string>
   appendRetryMs?: number
   drainCapMs?: number
+  drainAbortCapMs?: number
   pingMs?: number
   poolMax?: number
   noRing?: boolean

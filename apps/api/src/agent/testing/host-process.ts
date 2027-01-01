@@ -18,6 +18,7 @@ import {
   SessionHolder,
   systemTimers,
   DRAIN_IN_FLIGHT_CAP_MS,
+  DRAIN_STREAM_ABORT_CAP_MS,
   type CommandOutputPort,
   type NotifyDispatch,
 } from '@dltech/atlas-host'
@@ -52,6 +53,7 @@ import type { JobsProjectDispatcher } from '../../_core/ports/job-dispatcher'
 import { podResizeHandlerOf } from '../../_lib/pod-resize/pod-resize-handler'
 import { HopLog } from './rig-hops'
 import { startHostProbe } from './rig-probe'
+import { rigHolderTimersOf } from './rig-timers'
 import { numberEnv, requireEnv } from './rig-env'
 
 const daemonUrls = (): Record<string, string> | undefined => {
@@ -241,11 +243,15 @@ const main = async (): Promise<void> => {
       sessionId,
     })
   }
+  let shuttingDown = false
   const holder = new SessionHolder({
     presence,
     plane,
     bus,
-    timers,
+    timers: rigHolderTimersOf({
+      draining: () => shuttingDown,
+      drainAbortCapMs: numberEnv('DRAIN_ABORT_CAP_MS', DRAIN_STREAM_ABORT_CAP_MS),
+    }),
     runtimes: observeGate.runtimesOf(
       rigRuntimeFactoryOf({
         sandboxHomeParent,
@@ -306,7 +312,6 @@ const main = async (): Promise<void> => {
   }
   log.info({ source: 'host-process', message: `started hostId=${hostId} label=${holderLabel}` })
 
-  let shuttingDown = false
   const shutdown = async (): Promise<void> => {
     if (shuttingDown) process.exit(1)
     shuttingDown = true
