@@ -45,6 +45,8 @@ in the operator's Cloud skills replaces it.
 - The `factory` tool stores a receipt for on, off and change, so a replayed call writes nothing.
 - A template job that is listed with `enabled: false`, or whose data source is missing, is not
   created. Adding it later creates it paused.
+- A missing data source only blocks the step from off to on, in `turnOn` and in `routines.update`. A
+  job that is already on stays on, and `missingSources` of the view says what is gone.
 - A job repeats, so a one-time schedule is refused for a factory job.
 - A job name stands in a heading of the prompt, so a name with a line break is refused.
 - Turning off keeps the jobs, their folders, backlogs and KPIs. A scheduled run of a job then advances

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { EJobKind, JOB_TEMPLATES } from '@dltech/atlas-core'
 
+import { routineUpdateOf } from '../../routine-service'
 import {
   type FactoryConformanceParams,
   type FactoryHarness,
@@ -80,6 +81,36 @@ export function describeControlPlaneFactoryRepeats(params: FactoryConformancePar
         '2026-11-02T18:00:00.000Z',
       ])
       expect((await routineOfKind(EJobKind.Speed)).timezone).toBe('America/New_York')
+    })
+
+    it('blocks only the step from off to on while a data source is missing', async () => {
+      await turnOn(harness, { jobs: [] })
+      const added = await harness.plane.factory.addJob({
+        ...SCOPE,
+        timezone: 'UTC',
+        job: { kind: EJobKind.Database },
+      })
+      const listed = { kind: EJobKind.Database, cron: '0 3 * * *', enabled: true }
+
+      await turnOn(harness, { jobs: [listed] })
+      const paused = await routineOfKind(EJobKind.Database)
+      expect([paused.enabled, paused.cron]).toEqual([false, '0 3 * * *'])
+
+      await harness.store.transact(async (tx) => {
+        const row = await tx.lockRoutine(added.routineId)
+        if (row === undefined) throw new Error('no job')
+        await tx.updateRoutine({ ...row, enabled: true })
+      })
+      await turnOn(harness, { jobs: [{ ...listed, cron: '0 4 * * *' }] })
+      const running = await routineOfKind(EJobKind.Database)
+      expect([running.enabled, running.cron]).toEqual([true, '0 4 * * *'])
+
+      const updated = await routineUpdateOf({
+        plane: harness.plane,
+        userId: USER,
+        input: { routineId: added.routineId, enabled: true },
+      })
+      expect(updated.enabled).toBe(true)
     })
 
     it('turns on a new listed job that does not say whether it is on', async () => {
