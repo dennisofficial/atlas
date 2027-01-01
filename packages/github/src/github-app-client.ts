@@ -84,13 +84,18 @@ export class GithubAppClient {
 
   async mintInstallationToken(args: {
     installationId: bigint
-    repositories?: readonly string[] | undefined
+    repositoryIds?: readonly number[] | undefined
+    permissions?: GithubAppPermissions | undefined
   }): Promise<GithubAppToken> {
+    const narrowed = {
+      ...(args.repositoryIds === undefined ? {} : { repository_ids: args.repositoryIds }),
+      ...(args.permissions === undefined ? {} : { permissions: args.permissions }),
+    }
     const response = await this.request({
       method: 'POST',
       path: `/app/installations/${args.installationId}/access_tokens`,
       token: this.signJwt(),
-      ...(args.repositories === undefined ? {} : { body: { repositories: args.repositories } }),
+      ...(Object.keys(narrowed).length === 0 ? {} : { body: narrowed }),
     })
     const body = (await response.json()) as {
       token: string

@@ -110,7 +110,7 @@ describe('a bot session', () => {
   }, 60_000)
 
   it('fails to prepare with the refusal and hands the pod no other token', async () => {
-    github.repos['acme/widgets'] = { installation: null, push: true }
+    github.repos['acme/widgets'] = { id: 1, installation: null, push: true }
     const runtime = await runtimeFor(EPublisher.AtlasBot)
 
     expect(await runtime.prepare()).toEqual({

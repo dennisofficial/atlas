@@ -1,14 +1,10 @@
 import { normalizedPrRepo } from '@dltech/atlas-core'
 
-import type { GithubAppClient, GithubAppPermissions, GithubAppToken } from './github-app-client'
-import { EGithubCallSource } from './github-call-log'
-import { githubFetch } from './github-fetch'
+import type { GithubAppClient, GithubAppToken } from './github-app-client'
+import { missingPublishingPermissionOf, publishingPermissionsOf } from './github-bot-permissions'
+import { provePush, type GithubPushProof } from './github-bot-proof'
 
-const GITHUB_API = 'https://api.github.com'
-const REQUEST_TIMEOUT_MS = 15_000
 const MINIMUM_LIFETIME_MS = 30 * 60 * 1_000
-const REQUIRED_PERMISSIONS = ['contents', 'pull_requests'] as const
-const DENIED_STATUSES: readonly number[] = [401, 403, 404]
 
 export type GithubBotAccess = ({ ok: true } & GithubAppToken) | { ok: false; reason: string }
 
@@ -25,31 +21,7 @@ const refused = (args: { repo: string; why: string }): GithubBotAccess => ({
   reason: `The Atlas bot cannot publish to ${args.repo}: ${args.why}`,
 })
 
-const missingPermissionOf = (permissions: GithubAppPermissions): string | undefined =>
-  REQUIRED_PERMISSIONS.find((name) => permissions[name] !== 'write')
-
 const ownerOf = (repo: string): string => repo.split('/')[0] ?? ''
-const nameOf = (repo: string): string => repo.split('/')[1] ?? ''
-
-const userCanPush = async (args: { repo: string; token: string }): Promise<boolean> => {
-  const response = await githubFetch({
-    source: EGithubCallSource.RepoAccess,
-    url: `${GITHUB_API}/repos/${args.repo}`,
-    init: {
-      headers: {
-        authorization: `Bearer ${args.token}`,
-        accept: 'application/vnd.github+json',
-        'x-github-api-version': '2022-11-28',
-      },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    },
-  })
-  if (DENIED_STATUSES.includes(response.status)) return false
-  if (!response.ok)
-    throw new Error(`github answered ${response.status} for GET /repos/${args.repo}`)
-  const body = (await response.json()) as { permissions?: { push?: boolean } }
-  return body.permissions?.push === true
-}
 
 export class GithubBot {
   private readonly held = new Map<string, Extract<GithubBotAccess, { ok: true }>>()
@@ -110,20 +82,21 @@ export class GithubBot {
         why: `your Atlas Cloud account has no GitHub connection. Connect GitHub, so Atlas can confirm that you have push access to ${primary}.`,
       })
     }
-    if (!(await userCanPush({ repo: primary, token: userToken }))) {
+    const proven = await provePush({ repo: primary, token: userToken })
+    if (proven === null) {
       return refused({
         repo: primary,
         why: `your GitHub account has no push access to ${primary}, and the Atlas bot only publishes where you can push yourself.`,
       })
     }
-    const installation = await this.client.repoInstallation({ repo: primary })
+    const installation = await this.client.repoInstallation({ repo: proven.fullName })
     if (installation === null) {
       return refused({
         repo: primary,
         why: `the Atlas GitHub App is not installed on ${primary}. Install it there with the contents: write and pull_requests: write permissions.`,
       })
     }
-    const missing = missingPermissionOf(installation.permissions)
+    const missing = missingPublishingPermissionOf(installation.permissions)
     if (missing !== undefined) {
       return refused({
         repo: primary,
@@ -131,31 +104,33 @@ export class GithubBot {
       })
     }
     const alongside = await this.sharingInstallation({
-      primary,
+      owners: [ownerOf(primary), ownerOf(proven.fullName)],
       repos: others,
       installationId: installation.installationId,
       userToken,
     })
     const token = await this.client.mintInstallationToken({
       installationId: installation.installationId,
-      repositories: [primary, ...alongside].map(nameOf),
+      repositoryIds: [...new Set([proven, ...alongside].map((proof) => proof.id))],
+      permissions: publishingPermissionsOf(installation.permissions),
     })
     return { ok: true, ...token }
   }
 
   private async sharingInstallation(args: {
-    primary: string
+    owners: readonly string[]
     repos: readonly string[]
     installationId: bigint
     userToken: string
-  }): Promise<string[]> {
-    const shared: string[] = []
+  }): Promise<GithubPushProof[]> {
+    const shared: GithubPushProof[] = []
     for (const repo of args.repos) {
-      if (ownerOf(repo) !== ownerOf(args.primary)) continue
-      if (!(await userCanPush({ repo, token: args.userToken }))) continue
-      const installation = await this.client.repoInstallation({ repo })
+      if (!args.owners.includes(ownerOf(repo))) continue
+      const proven = await provePush({ repo, token: args.userToken })
+      if (proven === null) continue
+      const installation = await this.client.repoInstallation({ repo: proven.fullName })
       if (installation?.installationId !== args.installationId) continue
-      shared.push(repo)
+      shared.push(proven)
     }
     return shared
   }

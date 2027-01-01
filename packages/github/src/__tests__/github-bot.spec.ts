@@ -21,21 +21,97 @@ const access = (repos: readonly string[] = ['acme/widgets'], userId = 'user-1') 
   github.bot.access({ userId, userToken: async () => github.userToken, repos })
 
 describe('GithubBot.access', () => {
-  it('mints a token limited to the repository asked for', async () => {
+  it('mints a token limited to the repository asked for, by its id', async () => {
     const granted = await access()
 
     expect(granted).toMatchObject({ ok: true, token: 'inst-1' })
-    expect(github.mints).toEqual([{ installationId: '11', repositories: ['widgets'] }])
+    expect(github.mints).toMatchObject([{ installationId: '11', repositoryIds: [1] }])
+    expect(github.mints[0]?.repositories).toBeUndefined()
+  })
+
+  it('mints for the repository the access check answered for, when GitHub redirects', async () => {
+    github.repos['acme/widgets'] = { id: 1, installation: 11, push: true, movedTo: 'newco/vault' }
+    github.repos['newco/vault'] = { id: 900, installation: 22, push: true }
+
+    const granted = await access()
+
+    expect(granted.ok).toBe(true)
+    expect(github.calls).toContain('GET /repos/newco/vault/installation')
+    expect(github.mints).toMatchObject([{ installationId: '22', repositoryIds: [900] }])
+    expect(github.mints[0]?.repositories).toBeUndefined()
   })
 
   it('adds the other repositories of the same installation the user can push to', async () => {
-    github.repos['acme/gadgets'] = { installation: 11, push: true }
-    github.repos['acme/readonly'] = { installation: 11, push: false }
-    github.repos['other/thing'] = { installation: 22, push: true }
+    github.repos['acme/gadgets'] = { id: 2, installation: 11, push: true }
+    github.repos['acme/readonly'] = { id: 3, installation: 11, push: false }
+    github.repos['other/thing'] = { id: 4, installation: 22, push: true }
 
     await access(['acme/widgets', 'acme/gadgets', 'acme/readonly', 'other/thing'])
 
-    expect(github.mints).toEqual([{ installationId: '11', repositories: ['widgets', 'gadgets'] }])
+    expect(github.mints).toMatchObject([{ installationId: '11', repositoryIds: [1, 2] }])
+  })
+
+  it('leaves out another repository that moved to an installation it does not share', async () => {
+    github.repos['acme/gadgets'] = { id: 2, installation: 11, push: true, movedTo: 'newco/gadgets' }
+    github.repos['newco/gadgets'] = { id: 2, installation: 22, push: true }
+
+    await access(['acme/widgets', 'acme/gadgets'])
+
+    expect(github.mints).toMatchObject([{ installationId: '11', repositoryIds: [1] }])
+  })
+
+  it('keeps the other repositories of an organisation that was renamed', async () => {
+    github.repos['acme/widgets'] = { id: 1, installation: 11, push: true, movedTo: 'newco/widgets' }
+    github.repos['newco/widgets'] = { id: 1, installation: 11, push: true }
+    github.repos['acme/gadgets'] = { id: 2, installation: 11, push: true, movedTo: 'newco/gadgets' }
+    github.repos['newco/gadgets'] = { id: 2, installation: 11, push: true }
+
+    await access(['acme/widgets', 'acme/gadgets'])
+
+    expect(github.mints).toMatchObject([{ installationId: '11', repositoryIds: [1, 2] }])
+  })
+
+  it('asks for the permissions publishing needs, out of those the installation has', async () => {
+    github.permissions = {
+      checks: 'read',
+      contents: 'write',
+      issues: 'write',
+      metadata: 'read',
+      pull_requests: 'write',
+      repository_hooks: 'write',
+      statuses: 'write',
+    }
+
+    await access()
+
+    expect(github.mints[0]?.permissions).toEqual({
+      checks: 'read',
+      contents: 'write',
+      issues: 'write',
+      metadata: 'read',
+      pull_requests: 'write',
+      statuses: 'read',
+    })
+  })
+
+  it('asks for actions and workflows only from an installation that has them', async () => {
+    github.permissions = {
+      actions: 'write',
+      contents: 'write',
+      issues: 'read',
+      pull_requests: 'write',
+      workflows: 'write',
+    }
+
+    await access()
+
+    expect(github.mints[0]?.permissions).toEqual({
+      actions: 'read',
+      contents: 'write',
+      issues: 'read',
+      pull_requests: 'write',
+      workflows: 'write',
+    })
   })
 
   it('reuses a token with more than half an hour left, and mints again below that', async () => {
@@ -64,7 +140,7 @@ describe('GithubBot.access', () => {
   })
 
   it('refuses a repository without the App, naming it and the permissions it needs', async () => {
-    github.repos['acme/widgets'] = { installation: null, push: true }
+    github.repos['acme/widgets'] = { id: 1, installation: null, push: true }
 
     const refused = await access()
 
@@ -86,7 +162,7 @@ describe('GithubBot.access', () => {
   })
 
   it('refuses a repository the user cannot push to, whatever the App can do', async () => {
-    github.repos['acme/widgets'] = { installation: 11, push: false }
+    github.repos['acme/widgets'] = { id: 1, installation: 11, push: false }
 
     const refused = await access()
 

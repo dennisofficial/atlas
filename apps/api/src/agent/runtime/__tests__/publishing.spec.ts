@@ -86,8 +86,8 @@ describe('publishing as the operator', () => {
 
 describe('publishing as the Atlas bot', () => {
   it('reads an installation token for the workspace repositories it may push to', async () => {
-    github.repos['acme/gadgets'] = { installation: 11, push: true }
-    github.repos['other/thing'] = { installation: 22, push: true }
+    github.repos['acme/gadgets'] = { id: 2, installation: 11, push: true }
+    github.repos['other/thing'] = { id: 3, installation: 22, push: true }
     const bot = publishing({
       workspace: workspaceOf({
         additionalRepos: [{ repo: 'acme/gadgets' }, { repo: 'other/thing' }],
@@ -95,11 +95,11 @@ describe('publishing as the Atlas bot', () => {
     })
 
     expect(await bot.github.read({ userId: 'user-1' })).toBe('inst-1')
-    expect(github.mints).toEqual([{ installationId: '11', repositories: ['widgets', 'gadgets'] }])
+    expect(github.mints).toMatchObject([{ installationId: '11', repositoryIds: [1, 2] }])
   })
 
   it('fails the read with the refusal, never with another token', async () => {
-    github.repos['acme/widgets'] = { installation: null, push: true }
+    github.repos['acme/widgets'] = { id: 1, installation: null, push: true }
 
     await expect(publishing().github.read({ userId: 'user-1' })).rejects.toThrow(
       /cannot publish to acme\/widgets.*not installed/,
@@ -144,16 +144,16 @@ describe('publishing as the Atlas bot', () => {
   })
 
   it('answers the pod with a token for the repository it names', async () => {
-    github.repos['acme/gadgets'] = { installation: 11, push: true }
+    github.repos['acme/gadgets'] = { id: 2, installation: 11, push: true }
 
     const access = await publishing().bot?.access({ repo: 'acme/gadgets' })
 
     expect(access).toEqual({ ok: true, token: 'inst-1', permissions: github.permissions })
-    expect(github.mints).toEqual([{ installationId: '11', repositories: ['gadgets'] }])
+    expect(github.mints).toMatchObject([{ installationId: '11', repositoryIds: [2] }])
   })
 
   it('answers the pod with the reason when the bot is refused', async () => {
-    github.repos['acme/widgets'] = { installation: 11, push: false }
+    github.repos['acme/widgets'] = { id: 1, installation: 11, push: false }
 
     expect(await publishing().bot?.access({ repo: 'acme/widgets' })).toEqual({
       ok: false,

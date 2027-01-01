@@ -13,18 +13,38 @@ const { privateKey } = generateKeyPairSync('rsa', {
 const HOUR_MS = 60 * 60 * 1_000
 const USER_TOKEN = 'user-token'
 
-export type FakeBotRepo = { installation: number | null; push: boolean }
+export type FakeBotRepo = {
+  id: number
+  installation: number | null
+  push: boolean
+  movedTo?: string | undefined
+}
+
+export type FakeBotMint = {
+  installationId: string
+  repositories?: string[] | undefined
+  repositoryIds?: number[] | undefined
+  permissions?: Record<string, string> | undefined
+}
 
 export function fakeBotGithub() {
   const original = globalThis.fetch
   const calls: string[] = []
-  const mints: { installationId: string; repositories: string[] }[] = []
+  const mints: FakeBotMint[] = []
   const expiries = new Map<string, number>()
   const state = {
-    repos: { 'acme/widgets': { installation: 11, push: true } } as Record<string, FakeBotRepo>,
+    repos: {
+      'acme/widgets': { id: 1, installation: 11, push: true },
+    } as Record<string, FakeBotRepo>,
     permissions: { contents: 'write', pull_requests: 'write' } as Record<string, string>,
     userToken: USER_TOKEN,
     outage: false,
+  }
+
+  const followed = (asked: string): { fullName: string; repo: FakeBotRepo } | undefined => {
+    const fullName = state.repos[asked]?.movedTo ?? asked
+    const repo = state.repos[fullName]
+    return repo === undefined ? undefined : { fullName, repo }
   }
 
   globalThis.fetch = (async (target: Parameters<typeof fetch>[0], init?: RequestInit) => {
@@ -39,15 +59,24 @@ export function fakeBotGithub() {
 
     const installation = path.match(/^\/repos\/(.+)\/installation$/)
     if (installation !== null) {
-      const id = state.repos[installation[1] ?? '']?.installation ?? null
+      const id = followed(installation[1] ?? '')?.repo.installation ?? null
       return id === null
         ? Response.json({}, { status: 404 })
         : Response.json({ id, permissions: state.permissions })
     }
     const minted = path.match(/^\/app\/installations\/(\d+)\/access_tokens$/)
     if (minted !== null) {
-      const body = JSON.parse(String(init?.body ?? '{}')) as { repositories?: string[] }
-      mints.push({ installationId: minted[1] ?? '', repositories: body.repositories ?? [] })
+      const body = JSON.parse(String(init?.body ?? '{}')) as {
+        repositories?: string[]
+        repository_ids?: number[]
+        permissions?: Record<string, string>
+      }
+      mints.push({
+        installationId: minted[1] ?? '',
+        ...(body.repositories === undefined ? {} : { repositories: body.repositories }),
+        ...(body.repository_ids === undefined ? {} : { repositoryIds: body.repository_ids }),
+        ...(body.permissions === undefined ? {} : { permissions: body.permissions }),
+      })
       const expiresAt = Date.now() + HOUR_MS
       expiries.set(`inst-${mints.length}`, expiresAt)
       return Response.json({
@@ -58,10 +87,14 @@ export function fakeBotGithub() {
     }
     const repo = path.match(/^\/repos\/([^/]+\/[^/]+)$/)
     if (repo !== null && bearer === state.userToken) {
-      const found = state.repos[repo[1] ?? '']
+      const found = followed(repo[1] ?? '')
       return found === undefined
         ? Response.json({}, { status: 404 })
-        : Response.json({ permissions: { push: found.push } })
+        : Response.json({
+            id: found.repo.id,
+            full_name: found.fullName,
+            permissions: { push: found.repo.push },
+          })
     }
     if (path === '/app') return Response.json({ slug: 'atlas-by-dl' })
     if (path === '/users/atlas-by-dl[bot]') return Response.json({ id: 302646805 })
