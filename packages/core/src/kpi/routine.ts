@@ -82,6 +82,21 @@ export type ImportedKpiPoints =
   | { ok: true; points: { at: Date; value: number }[] }
   | { ok: false; reason: string }
 
+export const instantAfter = ({ at, previous }: { at: Date; previous: Date | undefined }): Date =>
+  previous === undefined || at > previous ? at : new Date(previous.getTime() + 1)
+
+const inDistinctOrder = (
+  points: readonly { at: Date; value: number }[],
+): { at: Date; value: number }[] => {
+  let previous: Date | undefined
+  return points
+    .toSorted((left, right) => left.at.getTime() - right.at.getTime())
+    .map(({ at, value }) => {
+      previous = instantAfter({ at, previous })
+      return { at: previous, value }
+    })
+}
+
 export const importedKpiPointsOf = ({
   points,
   now,
@@ -103,5 +118,5 @@ export const importedKpiPointsOf = ({
   const future = points.find((_, index) => (imported[index]?.at.getTime() ?? 0) > latest)
   if (future !== undefined) return { ok: false, reason: `points: ${future.at} is in the future` }
 
-  return { ok: true, points: imported }
+  return { ok: true, points: inDistinctOrder(imported) }
 }
