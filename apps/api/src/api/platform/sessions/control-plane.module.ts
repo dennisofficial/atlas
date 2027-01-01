@@ -28,6 +28,8 @@ import { mediaStoreProvider } from './media-store.provider'
 import { ChangesService } from './changes.service'
 import { BacklogRouter } from './backlog.router'
 import { BacklogService } from './backlog.service'
+import { FactoryRouter } from './factory.router'
+import { FactoryService } from './factory.service'
 import { MediaRouter } from './media.router'
 import { MediaService } from './media.service'
 import { DbProjectAccess, ProjectAccess } from './project-access'
@@ -123,6 +125,8 @@ export const controlPlaneProvider: Provider = {
     RoutinesRouter,
     BacklogService,
     BacklogRouter,
+    FactoryService,
+    FactoryRouter,
     TerminalService,
     TerminalRouter,
     PresenceRegistry,

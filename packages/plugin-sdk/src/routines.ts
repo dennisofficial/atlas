@@ -6,6 +6,7 @@ import type {
   RoutineUpdateInput,
 } from '@dltech/atlas-protocol'
 
+import { EMPTY_FACTORY, type PodFactory } from './factory'
 import { EMPTY_ROUTINE_KPIS, type PodRoutineKpis } from './routine-kpis'
 
 export type PodRoutineInput = Omit<RoutineCreateInput, 'projectId'>
@@ -18,6 +19,7 @@ export type PodRoutines = {
   remove(args: { routineId: string }): Promise<RoutineRemoveOutput>
   run(args: { routineId: string }): Promise<RoutineRunOutput>
   kpis: PodRoutineKpis
+  factory: PodFactory
 }
 
 const noRoutines = (): never => {
@@ -32,4 +34,5 @@ export const EMPTY_ROUTINES: PodRoutines = Object.freeze({
   remove: async () => noRoutines(),
   run: async () => noRoutines(),
   kpis: EMPTY_ROUTINE_KPIS,
+  factory: EMPTY_FACTORY,
 })

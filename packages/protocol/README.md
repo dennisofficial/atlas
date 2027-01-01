@@ -230,6 +230,12 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - `routineKpiSchema`, `RoutineKpi`: one KPI of a routine with its newest points, oldest first, and a
   `target` that is a number or `null`. A routine carries them in the optional `kpis`.
   `routineKpiRemoveInputSchema` and `routineKpiRemoveOutputSchema`: remove one by `key`.
+- `factoryViewSchema`, `factoryListOutputSchema`, `factoryListInputSchema`, `factoryReadInputSchema`,
+  `factoryTurnOnInputSchema`, `factoryProjectInputSchema`, `factoryUpdateInputSchema`,
+  `factoryAddJobInputSchema`, `factoryJobInputSchema`, `factoryRepositorySchema`,
+  `factoryJobSchema`, `factoryRunSchema`, `factoryProjectSummarySchema` and
+  `factoryFailedJobSchema`: the `factory` router. A routine of a job carries `jobKind`.
+  `routinePromptOutputSchema` answers what a run of a routine is told.
 - `browserWorkspaceStateSchema`, `BrowserWorkspaceState`, `browserTabSchema` and `BrowserTabState`:
   the tab workspace of a session. A tab has at least one history entry, and its `index` names one.
   A tab also has a `viewport`: `full`, or a `fixed` width and height. `BROWSER_NEW_TAB_URL` is the

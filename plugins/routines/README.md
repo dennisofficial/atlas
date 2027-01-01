@@ -1,15 +1,17 @@
 # @dltech/atlas-plugin-routines
 
-The `routine` and `routine_kpi` tools. A routine is a saved prompt that runs on a cron, repeating or
-one time, in a new session each time.
+The `routine`, `routine_kpi` and `factory` tools. A routine is a saved prompt that runs on a cron,
+repeating or one time, in a new session each time.
 `routine` lists, reads, creates, changes, deletes and runs the routines of this session's project.
 `routine_kpi` keeps the numbers a routine is judged by.
+`factory` reads and changes the software factory of this session's project.
 The API composes them as the `routines` plugin.
 
 ## Owns
 
 - The `routine` tool and its input schema, with six actions.
 - The `routine_kpi` tool and its input schema, with five actions.
+- The `factory` tool and its input schema, with five actions.
 - The rules between their fields: what each action needs, and when an update changes nothing.
 - The descriptions the model reads for each action.
 
@@ -18,6 +20,7 @@ The API composes them as the `routines` plugin.
 - The routine store, the cron parser and the scheduler. The `PodRoutines` port reaches them, and
   the control plane implements them.
 - The KPI store and the limit of three KPIs per routine. `PodRoutines.kpis` reaches them.
+- The factory settings, its jobs and the prompt of a run. `PodRoutines.factory` reaches them.
 - The session that a run starts. `run` asks for it and returns its id.
 
 ## Entry points
@@ -25,25 +28,26 @@ The API composes them as the `routines` plugin.
 | Import                                  | Use it for                                         |
 | --------------------------------------- | -------------------------------------------------- |
 | `@dltech/atlas-plugin-routines/core`    | `routinesCoreSlots`: no events, views or commands. |
-| `@dltech/atlas-plugin-routines/pod`     | `routinesPod`: the two tools.                      |
+| `@dltech/atlas-plugin-routines/pod`     | `routinesPod`: the three tools.                    |
 | `@dltech/atlas-plugin-routines/control` | `routinesControl`, an empty control slot.          |
 | `@dltech/atlas-plugin-routines/client`  | `routinesClient`, a client slot with no hooks.     |
 
 ## Capabilities
 
-- `ROUTINE_TOOLS`: the list that holds `routine` and `routine_kpi`.
+- `ROUTINE_TOOLS`: the list that holds `routine`, `routine_kpi` and `factory`.
 - `routinesPod`: the tools, with the `PodRoutines` port of the pod context.
 
 ## Plugin contributions
 
 ### Pod tier (`routinesPod`)
 
-| Kind       | Name                     | What it adds                                                                                              |
-| ---------- | ------------------------ | --------------------------------------------------------------------------------------------------------- |
-| Tool       | `routine`                | The six actions below.                                                                                    |
-| Tool       | `routine_kpi`            | The five KPI actions below.                                                                               |
-| Prompt     | `routines.schedule`      | Tells the main thread how to schedule a new session, one time or repeating. See `references/routines.md`. |
-| Child deny | `routine`, `routine_kpi` | A sub-agent cannot call the tools.                                                                        |
+| Kind       | Name                                | What it adds                                                                                              |
+| ---------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Tool       | `routine`                           | The six actions below.                                                                                    |
+| Tool       | `routine_kpi`                       | The five KPI actions below.                                                                               |
+| Tool       | `factory`                           | The five factory actions below.                                                                           |
+| Prompt     | `routines.schedule`                 | Tells the main thread how to schedule a new session, one time or repeating. See `references/routines.md`. |
+| Child deny | `routine`, `routine_kpi`, `factory` | A sub-agent cannot call the tools.                                                                        |
 
 `routine` takes one `action`:
 
@@ -70,6 +74,20 @@ that routine. Anywhere else, pass `routineId`.
 | `remove` | `key`                                                 | Delete the KPI and its history.                                                 |
 
 It refuses a field that the action does not take, so no value is dropped without a word.
+
+`factory` takes one `action`. One job is changed, run or deleted with `routine`.
+
+| Action    | Needs                             | What it does                                                            |
+| --------- | --------------------------------- | ----------------------------------------------------------------------- |
+| `read`    | nothing                           | Show whether it is on, its policies, limit, jobs and missing sources.   |
+| `on`      | `timezone`                        | Turn it on. Create or change the listed `jobs`.                         |
+| `off`     | nothing                           | Stop scheduled runs. Jobs and history stay.                             |
+| `change`  | `repositories` or `openWorkLimit` | Set the merge policy of repositories, or the limit on open work.        |
+| `add_job` | `timezone`, `kind`                | Add one job. A custom job also needs `name`, `instructions` and `cron`. |
+
+`on` without `jobs` creates the jobs that start on, but only for a project that never had a factory.
+A project that had one keeps its jobs and gets no new job. A listed job that exists stays on or
+paused unless the call passes `enabled`. A replayed `on`, `off` or `change` writes nothing.
 
 ## Usage
 

@@ -10,6 +10,7 @@ model Routine {
   enabled       Boolean               @default(true)
   once          Boolean               @default(false)
   publisher     String                @default("operator")
+  jobKind       String?
   modelRef      String?
   modelEffort   String?
   modelFast     Boolean?
@@ -23,4 +24,5 @@ model Routine {
 
   @@index([enabled, nextRunAt], map: "V2Routine_enabled_nextRunAt_idx_a011dd38")
   @@index([userId], map: "V2Routine_userId_idx_a489d58a")
+  @@index([projectId, jobKind], where: sql`("jobKind" <> 'custom')`, unique: true, name: "Routine_project_template_job")
 }

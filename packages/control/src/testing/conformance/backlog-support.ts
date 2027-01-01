@@ -33,6 +33,7 @@ export const backlogRoutine = (routineId: string): RoutineRow => ({
   timezone: 'UTC',
   once: false,
   publisher: EPublisher.Operator,
+  jobKind: null,
   enabled: true,
   modelRef: null,
   modelEffort: null,

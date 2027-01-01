@@ -4,6 +4,7 @@ import type { SessionChange } from '@dltech/atlas-protocol'
 import type { BacklogTx } from './backlog-port'
 import type { CheckpointRead, CheckpointTx, ReadCheckpointsParams } from './checkpoint-port'
 import type { ContentTx } from './content-port'
+import type { FactoryTx } from './factory-port'
 import type { McpTaskTx } from './mcp-task-port'
 import type { PullRequestTx } from './pull-request-port'
 import type {
@@ -29,6 +30,7 @@ import type { ThreadTx } from './thread-port'
 
 export * from './checkpoint-port'
 export * from './content-port'
+export * from './factory-port'
 export * from './pull-request-port'
 export * from './routine-kpi-port'
 export * from './session-port'
@@ -85,7 +87,8 @@ export interface ControlTx
     SubscriptionTx,
     McpTaskTx,
     BacklogTx,
-    RoutineKpiTx {
+    RoutineKpiTx,
+    FactoryTx {
   readLease(sessionId: string): Promise<Lease | undefined>
   readLeases(sessionIds: readonly string[]): Promise<Lease[]>
   leasesHeldBy(params: { hostId: number; limit: number }): Promise<Lease[]>

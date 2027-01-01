@@ -35,6 +35,7 @@ const routineOf = (params: {
   timezone: 'UTC',
   once: params.once ?? false,
   publisher: EPublisher.Operator,
+  jobKind: null,
   enabled: params.enabled ?? true,
   modelRef: 'anthropic/claude-sonnet-4-6',
   modelEffort: 'high',

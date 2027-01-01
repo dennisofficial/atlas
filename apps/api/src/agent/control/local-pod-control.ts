@@ -21,6 +21,7 @@ import { receiptOf } from './control-receipt'
 import { gatewayKeyOf } from './gateway-key'
 import { localArtifactsOf } from './local-artifacts-control'
 import { localBacklogOf } from './local-backlog-control'
+import { localFactoryOf } from './local-factory-control'
 import { localMemoryOf } from './local-memory-control'
 import { localRoutineKpisOf } from './local-routine-kpi-control'
 import { localSubscriptionsOf } from './local-subscriptions-control'
@@ -151,6 +152,7 @@ export const localPodControlOf = (args: {
         }
       },
       kpis: localRoutineKpisOf({ db: args.db, plane: args.plane }),
+      factory: localFactoryOf({ db: args.db, plane: args.plane }),
     },
     subscriptions: localSubscriptionsOf({ db: args.db, plane: args.plane }),
     gateway: {

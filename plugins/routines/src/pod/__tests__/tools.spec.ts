@@ -13,10 +13,11 @@ const created = {
 }
 
 describe('the routine tool', () => {
-  it('declares its two tools, both denied to a child', () => {
+  it('declares its three tools, all denied to a child', () => {
     const { ctx } = rig()
-    expect(routinesPod.tools?.(ctx).map((tool) => tool.name)).toEqual(['routine', 'routine_kpi'])
-    expect(routinesPod.childDeny).toEqual(['routine', 'routine_kpi'])
+    const names = ['routine', 'routine_kpi', 'factory']
+    expect(routinesPod.tools?.(ctx).map((tool) => tool.name)).toEqual(names)
+    expect(routinesPod.childDeny).toEqual(names)
   })
 
   it('writes, and only the two read actions are concurrency safe', () => {

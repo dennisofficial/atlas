@@ -14,6 +14,7 @@ export const rowOf = (patch: Partial<RoutineRow> = {}): RoutineRow => ({
   timezone: 'Europe/London',
   once: false,
   publisher: EPublisher.Operator,
+  jobKind: null,
   enabled: true,
   modelRef: null,
   modelEffort: null,
@@ -47,7 +48,7 @@ export const fakePlane = (rows: readonly RoutineRow[] = []) => {
       routines.delete(routineId)
       return true
     },
-    listRoutineRuns: async () => [],
+    listRoutineRunsWithStates: async () => [],
     readEffectReceipt: async () => undefined,
     listRoutines: async ({ userId, projectId }) =>
       [...routines.values()].filter(

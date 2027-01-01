@@ -40,6 +40,20 @@ export class RoutineKpiRefusedError extends Error {
   }
 }
 
+export class FactoryNotFoundError extends Error {
+  constructor() {
+    super('project not found')
+    this.name = 'FactoryNotFoundError'
+  }
+}
+
+export class FactoryRefusedError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'FactoryRefusedError'
+  }
+}
+
 export class LeaseConflictError extends Error {
   constructor(sessionId: string) {
     super(`lease for ${sessionId} changed concurrently`)

@@ -166,6 +166,21 @@ const ROUTINE_KPI_METHODS = [
   'announceRoutines',
 ] as const
 
+const FACTORY_METHODS = [
+  'readFactoryProject',
+  'readOwnedFactoryProjects',
+  'lockFactoryProject',
+  'writeFactoryProject',
+  'listProjectRoutines',
+  'listFactoryRoutines',
+  'latestRoutineRuns',
+  'readMainThreads',
+  'factoryBacklogCounts',
+  'oldestBacklogDecisions',
+  'readAccessNames',
+  'readUserSetting',
+] as const
+
 const COORDINATION_METHODS = [
   'readLease',
   'readLeases',
@@ -225,6 +240,7 @@ type ControlTxMethod =
   | (typeof MCP_TASK_METHODS)[number]
   | (typeof BACKLOG_METHODS)[number]
   | (typeof ROUTINE_KPI_METHODS)[number]
+  | (typeof FACTORY_METHODS)[number]
   | (typeof COORDINATION_METHODS)[number]
 
 describe('control port surface', () => {
@@ -260,6 +276,7 @@ describe('control port surface', () => {
       ...MCP_TASK_METHODS,
       ...BACKLOG_METHODS,
       ...ROUTINE_KPI_METHODS,
+      ...FACTORY_METHODS,
       ...COORDINATION_METHODS,
     ]
     expect(new Set(all).size).toBe(all.length)

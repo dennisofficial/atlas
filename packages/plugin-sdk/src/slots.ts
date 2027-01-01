@@ -84,6 +84,13 @@ export type {
 } from './backlog'
 export { EMPTY_ROUTINES } from './routines'
 export type { PodRoutineInput, PodRoutines } from './routines'
+export { EMPTY_FACTORY } from './factory'
+export type {
+  PodFactory,
+  PodFactoryAddJobInput,
+  PodFactoryChangeInput,
+  PodFactoryTurnOnInput,
+} from './factory'
 export { EMPTY_ROUTINE_KPIS } from './routine-kpis'
 export type {
   PodRoutineKpiChangeInput,

@@ -102,6 +102,23 @@ const routinesStub: PodControlClient['routines'] = {
       throw new Error('this test removes no routine KPI')
     },
   },
+  factory: {
+    read: async () => {
+      throw new Error('this test reads no factory')
+    },
+    turnOn: async () => {
+      throw new Error('this test turns no factory on')
+    },
+    turnOff: async () => {
+      throw new Error('this test turns no factory off')
+    },
+    change: async () => {
+      throw new Error('this test changes no factory')
+    },
+    addJob: async () => {
+      throw new Error('this test adds no factory job')
+    },
+  },
 }
 
 const backlogStub: PodControlClient['backlog'] = {

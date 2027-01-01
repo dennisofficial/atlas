@@ -35,6 +35,8 @@ export {
   BacklogInvalidError,
   BacklogItemNotFoundError,
   BacklogNotFoundError,
+  FactoryNotFoundError,
+  FactoryRefusedError,
   LeaseConflictError,
   MainThreadOnlyKindError,
   RoutineKpiRefusedError,
@@ -43,6 +45,13 @@ export {
 export { RoutineKpis } from './routine-kpis'
 export type { RoutineKpiRemoval, RoutineKpiScope } from './routine-kpis'
 export type { RoutineKpiDraft, RoutineKpiPatch } from './routine-kpi-ops'
+export { Factory } from './factory'
+export type {
+  FactoryAddJobRequest,
+  FactoryChangeRequest,
+  FactoryTurnOnRequest,
+} from './factory-ops'
+export type { FactoryScope } from './factory-project'
 export { Backlog, BACKLOG_LIST_LIMIT } from './backlog'
 export type { BacklogListRequest } from './backlog'
 export { backlogChangesOf } from './backlog-changes'

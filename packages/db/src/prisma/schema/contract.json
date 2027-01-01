@@ -7054,6 +7054,13 @@
                   "kind": "scalar"
                 }
               },
+              "factory": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/jsonb@1",
+                  "kind": "scalar"
+                }
+              },
               "groupId": {
                 "nullable": true,
                 "type": {
@@ -7332,6 +7339,9 @@
                 },
                 "description": {
                   "column": "description"
+                },
+                "factory": {
+                  "column": "factory"
                 },
                 "groupId": {
                   "column": "groupId"
@@ -8405,6 +8415,13 @@
                   "kind": "scalar"
                 }
               },
+              "jobKind": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "lastRunAt": {
                 "nullable": true,
                 "type": {
@@ -8558,6 +8575,9 @@
                 },
                 "id": {
                   "column": "id"
+                },
+                "jobKind": {
+                  "column": "jobKind"
                 },
                 "lastRunAt": {
                   "column": "lastRunAt"
@@ -18136,6 +18156,11 @@
                   },
                   "nullable": false
                 },
+                "factory": {
+                  "codecId": "pg/jsonb@1",
+                  "dataType": "pg/jsonb",
+                  "nullable": true
+                },
                 "groupId": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -19118,6 +19143,11 @@
                   "dataType": "pg/text",
                   "nullable": false
                 },
+                "jobKind": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "lastRunAt": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
@@ -19208,6 +19238,16 @@
               },
               "foreignKeys": [],
               "indexes": [
+                {
+                  "columns": [
+                    "projectId",
+                    "jobKind"
+                  ],
+                  "name": "Routine_project_template_job_b0c30f38",
+                  "prefix": "Routine_project_template_job",
+                  "unique": true,
+                  "where": "(\"jobKind\" <> 'custom')"
+                },
                 {
                   "columns": [
                     "enabled",
@@ -21817,7 +21857,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "136f5de03973d95df02bbfe8d132686d1831d30f212b9b711c7ba0c5aed25c4b"
+    "storageHash": "2e50f729a78a11e1fe81857ba8254dd5e4c018ca08b665879bcf89c5a2e44db6"
   },
   "execution": {
     "executionHash": "1124237bcf45298eece68dafe258a92a511a43333fd13b5b31c1bbd762b8ee25",

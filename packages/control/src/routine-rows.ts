@@ -1,4 +1,4 @@
-import type { EPublisher } from '@dltech/atlas-core'
+import type { EJobKind, EPublisher } from '@dltech/atlas-core'
 
 export type RoutineRow = {
   routineId: string
@@ -10,6 +10,7 @@ export type RoutineRow = {
   timezone: string
   once: boolean
   publisher: EPublisher
+  jobKind: EJobKind | null
   enabled: boolean
   modelRef: string | null
   modelEffort: string | null

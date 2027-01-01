@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { EMergePolicy, FACTORY_MERGE_POLICY_SETTING } from '../../factory/settings'
 import type { CloudSettingEntry } from './setting-entry'
 import { ESettingConsumer, settingEntry } from './setting-entry'
 import {
@@ -77,6 +78,11 @@ export const WEB_ONLY_SETTING_ENTRIES = [
   }),
   webEntry({ key: 'web.notifications.timezone', schema: z.string(), fallback: '' }),
   webEntry({ key: 'web.routine.timezone', schema: z.string(), fallback: '' }),
+  webEntry({
+    key: FACTORY_MERGE_POLICY_SETTING,
+    schema: z.enum(EMergePolicy),
+    fallback: EMergePolicy.Manual,
+  }),
   webEntry({
     key: 'speech.voice',
     schema: z.enum(ESpeechVoice),

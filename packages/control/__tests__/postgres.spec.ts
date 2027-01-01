@@ -17,6 +17,10 @@ import {
   describeControlPlaneChanges,
   describeControlPlaneContextFiles,
   describeControlPlaneContextRestore,
+  describeControlPlaneFactory,
+  describeControlPlaneFactoryReads,
+  describeControlPlaneFactoryRepeats,
+  describeControlPlaneFactoryRuns,
   describeControlPlaneClaimCommands,
   describeControlPlaneClaimNext,
   describeControlPlaneClaims,
@@ -175,6 +179,36 @@ describeControlPlaneContextFiles(conformanceParams)
 describeControlPlaneContextRestore(conformanceParams)
 describeControlPlaneViews(conformanceParams)
 describeControlPlaneWorktreeChanges(conformanceParams)
+
+const factoryParams = {
+  ...conformanceParams,
+  setProjectRepos: async (params: { projectId: string; repos: string[] }) => {
+    const [repo, ...others] = params.repos
+    await testDb().pool.query(
+      'UPDATE "public"."Project" SET "repo" = $2, "additionalRepos" = $3 WHERE "id" = $1',
+      [params.projectId, repo, JSON.stringify(others.map((name) => ({ repo: name })))],
+    )
+  },
+  addAccessName: async (params: { projectId: string; name: string }) => {
+    await testDb().pool.query(
+      `INSERT INTO "public"."ProjectAccessGrant" ("id", "projectId", "name", "createdAt", "updatedAt")
+       VALUES ($1, $2, $1, now(), now())`,
+      [params.name, params.projectId],
+    )
+  },
+  setUserSetting: async (params: { userId: string; key: string; value: string }) => {
+    await testDb().pool.query(
+      `INSERT INTO "public"."CloudSetting" ("id", "userId", "key", "value", "createdAt", "updatedAt")
+       VALUES ($2, $1, $2, $3, now(), now())`,
+      [params.userId, params.key, params.value],
+    )
+  },
+}
+
+describeControlPlaneFactory(factoryParams)
+describeControlPlaneFactoryReads(factoryParams)
+describeControlPlaneFactoryRepeats(factoryParams)
+describeControlPlaneFactoryRuns(factoryParams)
 
 describeControlPlaneRoutines({
   ...conformanceParams,

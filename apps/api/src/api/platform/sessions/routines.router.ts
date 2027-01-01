@@ -15,6 +15,8 @@ import {
   routineListInputSchema,
   type RoutineListOutput,
   routineListOutputSchema,
+  type RoutinePromptOutput,
+  routinePromptOutputSchema,
   type RoutineRemoveOutput,
   routineRemoveOutputSchema,
   type RoutineRunOutput,
@@ -56,6 +58,14 @@ export class RoutinesRouter {
       routineId: input.routineId,
       limit: input.limit,
     })
+  }
+
+  @Query({ input: routineIdInputSchema, output: routinePromptOutputSchema })
+  runPrompt(
+    @Input() input: RoutineIdInput,
+    @Ctx() ctx: SessionTrpcCtx,
+  ): Promise<RoutinePromptOutput> {
+    return this.routines.runPrompt({ userId: ctx.auth.userId, routineId: input.routineId })
   }
 
   @Mutation({ input: routineCreateInputSchema, output: routineSchema })

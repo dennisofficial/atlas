@@ -3,6 +3,7 @@ import { backlogTxOf } from './memory-backlog-tx'
 import { checkpointTxOf } from './memory-checkpoint-tx'
 import { claimNeedingIn } from './memory-claim-next'
 import { contentTxOf } from './memory-content-tx'
+import { factoryTxOf } from './memory-factory-tx'
 import {
   allocateInboxIdIn,
   deleteInboxEntryIn,
@@ -151,6 +152,7 @@ export const controlTxOf = (scope: MemoryTxScope): ControlTx => ({
   ...mcpTaskTxOf(scope),
   ...backlogTxOf(scope),
   ...routineKpiTxOf(scope),
+  ...factoryTxOf(scope),
   ...leaseTxOf(scope),
   ...inboxTxOf(scope),
   ...routineTxOf(scope),

@@ -12,6 +12,7 @@ export const routineRowOf = (overrides: Partial<RoutineRow> = {}): RoutineRow =>
   timezone: 'UTC',
   once: false,
   publisher: EPublisher.Operator,
+  jobKind: null,
   enabled: true,
   modelRef: null,
   modelEffort: null,
@@ -53,6 +54,7 @@ export type WriteRecord = {
   advanced: Omit<AdvanceRoutineParams, 'lastSessionId'>[]
   runs: { routineId: string; scheduledFor: string; outcome: string; reason?: string | undefined }[]
   nextRunAt?: string | undefined
+  announced?: { userId: string; projectId: string }[] | undefined
 }
 
 export const runGraphOf = (params: {
@@ -73,6 +75,9 @@ export const runGraphOf = (params: {
       const won = params.advanced ?? advance.expectedNextRunAt === writes.nextRunAt
       if (won) writes.nextRunAt = advance.nextRunAt
       return won
+    },
+    announceRoutines: async (change) => {
+      writes.announced?.push(change)
     },
     insertRoutineRun: async (run) => {
       writes.runs.push({

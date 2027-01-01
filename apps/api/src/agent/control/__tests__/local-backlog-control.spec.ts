@@ -53,6 +53,7 @@ describe('localBacklogOf', () => {
       modelEffort: null,
       modelFast: null,
       publisher: EPublisher.Operator,
+      jobKind: null,
       nextRunAt: NOW,
       lastRunAt: null,
       lastSessionId: null,

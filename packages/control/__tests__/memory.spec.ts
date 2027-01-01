@@ -14,6 +14,10 @@ import {
   describeControlPlaneChanges,
   describeControlPlaneContextFiles,
   describeControlPlaneContextRestore,
+  describeControlPlaneFactory,
+  describeControlPlaneFactoryReads,
+  describeControlPlaneFactoryRepeats,
+  describeControlPlaneFactoryRuns,
   describeControlPlaneClaimCommands,
   describeControlPlaneClaimNext,
   describeControlPlaneClaims,
@@ -97,6 +101,20 @@ describeControlPlaneContextFiles(conformanceParams)
 describeControlPlaneContextRestore(conformanceParams)
 describeControlPlaneViews(conformanceParams)
 describeControlPlaneWorktreeChanges(conformanceParams)
+
+const factoryParams = {
+  ...conformanceParams,
+  setProjectRepos: async (params: { projectId: string; repos: string[] }) =>
+    store.setProjectRepos(params),
+  addAccessName: async (params: { projectId: string; name: string }) => store.addAccessName(params),
+  setUserSetting: async (params: { userId: string; key: string; value: string }) =>
+    store.setUserSetting(params),
+}
+
+describeControlPlaneFactory(factoryParams)
+describeControlPlaneFactoryReads(factoryParams)
+describeControlPlaneFactoryRepeats(factoryParams)
+describeControlPlaneFactoryRuns(factoryParams)
 
 describeControlPlaneRoutines({
   ...conformanceParams,

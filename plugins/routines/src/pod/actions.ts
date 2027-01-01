@@ -15,13 +15,16 @@ const nextRunOf = (routine: Routine): string =>
 
 const onceOf = (routine: Routine): string => (routine.once ? ', one time' : '')
 
+const jobOf = (routine: Routine): string =>
+  routine.jobKind ? `, factory job ${routine.jobKind}` : ''
+
 const publishedByOf = (routine: Routine): string =>
   routine.publisher === EPublisher.AtlasBot ? ', published by the Atlas bot' : ''
 
 const lineFor = (routine: Routine): string =>
   `${routine.routineId}  ${routine.name}  ${routine.cron} in ${routine.timezone}${onceOf(routine)}  ${stateOf(
     routine,
-  )}${publishedByOf(routine)}  next ${nextRunOf(routine)}  last session ${routine.lastSessionId ?? 'none'}`
+  )}${jobOf(routine)}${publishedByOf(routine)}  next ${nextRunOf(routine)}  last session ${routine.lastSessionId ?? 'none'}`
 
 const summaryOf = (routine: Routine) => ({
   routineId: routine.routineId,
@@ -30,6 +33,7 @@ const summaryOf = (routine: Routine) => ({
   timezone: routine.timezone,
   once: routine.once,
   publisher: routine.publisher,
+  ...(routine.jobKind ? { jobKind: routine.jobKind } : {}),
   enabled: routine.enabled,
   nextRunAt: routine.nextRunAt,
   lastSessionId: routine.lastSessionId,
@@ -51,6 +55,11 @@ const detailOf = (routine: Routine): ToolOutcome =>
         routine.lastSessionId ?? 'none'
       }.`,
       `Settings: ${settingsOf(routine)}.`,
+      ...(routine.jobKind
+        ? [
+            `Factory job ${routine.jobKind}: a run is told more than the prompt below, which holds only the operator's instructions.`,
+          ]
+        : []),
       `Prompt:\n${routine.prompt}`,
     ].join('\n'),
     output: routine,

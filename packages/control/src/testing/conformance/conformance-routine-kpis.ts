@@ -269,15 +269,16 @@ export function describeControlPlaneRoutineKpis(params: ConformanceParams): void
 
     it('announces each change to the project of the routine', async () => {
       const heard = () => params.routineChanges(PROJECT)
+      const before = await heard()
       await define('ci')
-      expect(await heard()).toBe(1)
+      expect(await heard()).toBe(before + 1)
       await record({ value: 3, sessionId: 's1' })
-      expect(await heard()).toBe(2)
+      expect(await heard()).toBe(before + 2)
       await plane.routineKpis.change({ ...ROUTINE, key: 'ci', patch: { label: 'Other' } })
       await plane.routineKpis.remove({ ...ROUTINE, key: 'ci' })
-      expect(await heard()).toBe(4)
+      expect(await heard()).toBe(before + 4)
       await plane.routineKpis.remove({ ...ROUTINE, key: 'ci' })
-      expect(await heard()).toBe(4)
+      expect(await heard()).toBe(before + 4)
     })
   })
 }

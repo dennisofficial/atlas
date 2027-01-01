@@ -35,6 +35,8 @@ import {
   type CheckpointWriteResult,
 } from './checkpoint-ops'
 import { onceInReceipt } from './effect-receipts'
+import { Factory } from './factory'
+import { statedRunsIn, type StatedRoutineRun } from './factory-run-states'
 import type { ViewChangeHook } from './view-hooks'
 import { readBlobIn } from './blob-ops'
 import { UnknownThreadError } from './errors'
@@ -191,6 +193,7 @@ const assertThreadOwner = (params: {
 
 export class ControlPlane {
   readonly backlog: Backlog
+  readonly factory: Factory
   readonly routineKpis: RoutineKpis
   private readonly store: ControlStorePort
   private readonly clock: (() => string) | undefined
@@ -213,6 +216,12 @@ export class ControlPlane {
     this.leases = new LeaseOps({ store: params.store })
     this.backlog = new Backlog({ store: params.store, nowIn: (tx) => this.nowIn(tx) })
     this.routineKpis = new RoutineKpis({ store: params.store, nowIn: (tx) => this.nowIn(tx) })
+    this.factory = new Factory({
+      store: params.store,
+      nowIn: (tx) => this.nowIn(tx),
+      catchUp: (stale) => this.viewCatchUp.enqueue(stale),
+      pluginViews: this.pluginViews,
+    })
     this.viewCatchUp = new ViewCatchUpQueue({
       store: params.store,
       eventSchema: params.eventSchema,
@@ -1307,6 +1316,15 @@ export class ControlPlane {
 
   async listRoutineRuns(params: ListRoutineRunsParams): Promise<RoutineRunRow[]> {
     return this.store.listRoutineRuns(params)
+  }
+
+  async listRoutineRunsWithStates(params: ListRoutineRunsParams): Promise<StatedRoutineRun[]> {
+    const rows = await this.store.listRoutineRuns(params)
+    const { runs, stale } = await this.store.transact(async (tx) =>
+      statedRunsIn({ tx, rows, now: await this.nowIn(tx), pluginViews: this.pluginViews }),
+    )
+    this.viewCatchUp.enqueue(stale)
+    return runs
   }
 
   private async requireSession(params: {
