@@ -1,5 +1,5 @@
 import type { ApiClient } from '@dltech/atlas-api-router'
-import { CLOSED_BACKLOG_STATES } from '@dltech/atlas-core'
+import { CLOSED_BACKLOG_STATES, EBacklogState } from '@dltech/atlas-core'
 import type {
   BacklogAddInput,
   BacklogAnswerInput,
@@ -29,6 +29,7 @@ export type BacklogApi = {
   list: (args: BacklogListArgs) => Promise<BacklogListOutput>
   closed: (args: BacklogListArgs) => Promise<BacklogListOutput>
   closedTotal: (args: BacklogListArgs) => Promise<number>
+  shipped: (args: { projectId: string; routineId: string }) => Promise<BacklogListOutput>
   read: (key: BacklogItemKey) => Promise<BacklogReadOutput>
   add: (input: BacklogAddInput) => Promise<BacklogItemView>
   update: (input: BacklogUpdateInput) => Promise<BacklogOutcome>
@@ -61,6 +62,8 @@ export const backlogApi = ({ api }: { api: ApiClient }): BacklogApi => {
     list: (args) => api.backlog.list.query({ projectId: args.projectId, ...filtersOf(args) }),
     closed: (args) => closedList(args),
     closedTotal: async (args) => (await closedList({ ...args, limit: 1 })).total,
+    shipped: ({ projectId, routineId }) =>
+      api.backlog.list.query({ projectId, routineId, states: [EBacklogState.Shipped] }),
     read: (key) => api.backlog.read.query(key),
     add: (input) => api.backlog.add.mutate(input),
     update: (input) => api.backlog.update.mutate(input),

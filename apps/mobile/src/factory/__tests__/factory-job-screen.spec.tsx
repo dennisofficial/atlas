@@ -104,6 +104,7 @@ mock.module('@dltech/atlas-ui-native', () => ({
 mock.module('expo-router', expoRouterMock)
 mock.module('../../backlog/use-backlog-client', () => ({ useBacklogClient: () => null }))
 mock.module('../../backlog/routine-backlog', () => ({
+  RoutineBacklogView: nothing,
   RoutineBacklog: ({ listedAbove = [] }: { listedAbove?: readonly number[] }) => {
     backlogHides.push(listedAbove)
     return null

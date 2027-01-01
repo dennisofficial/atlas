@@ -6,18 +6,20 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { ADD_ITEM_LABEL, EBacklogScope } from './backlog-empty-copy'
 import { BacklogList } from './backlog-list'
 import { backlogReorderRouteOf, newBacklogItemRouteOf } from './backlog-routes'
-import { useBacklogList } from './use-backlog-list'
+import { type IBacklogList, useBacklogList } from './use-backlog-list'
 
-export const RoutineBacklog = ({
-  projectId,
-  routineId,
-  listedAbove,
-}: {
+type TRoutineBacklogProps = {
   projectId: string
   routineId: string
   listedAbove?: readonly number[] | undefined
-}) => {
-  const backlog = useBacklogList({ projectId, routineId })
+}
+
+export const RoutineBacklogView = ({
+  projectId,
+  routineId,
+  backlog,
+  listedAbove,
+}: TRoutineBacklogProps & { backlog: IBacklogList }) => {
   const handleAdd = () => router.push(newBacklogItemRouteOf({ projectId, routineId }))
   const handleReorder = () => router.push(backlogReorderRouteOf({ projectId, routine: routineId }))
 
@@ -47,6 +49,11 @@ export const RoutineBacklog = ({
       />
     </View>
   )
+}
+
+export const RoutineBacklog = (props: TRoutineBacklogProps) => {
+  const backlog = useBacklogList(props)
+  return <RoutineBacklogView {...props} backlog={backlog} />
 }
 
 const styles = StyleSheet.create({

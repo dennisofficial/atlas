@@ -44,6 +44,16 @@ describe('mobile backlog API', () => {
     expect(requests[0]?.input).toEqual({ projectId: 'p1' })
   })
 
+  it('asks for the shipped items of one routine', async () => {
+    const { client, requests } = setupBacklog({ 'backlog.list': { items: [itemOf()], total: 4 } })
+    expect((await client.shipped({ projectId: 'p1', routineId: 'rt-1' })).total).toBe(4)
+    expect(requests[0]?.input).toEqual({
+      projectId: 'p1',
+      routineId: 'rt-1',
+      states: ['shipped'],
+    })
+  })
+
   it('counts the closed items without loading them all', async () => {
     const { client, requests } = setupBacklog({ 'backlog.list': { items: [itemOf()], total: 12 } })
     expect(await client.closedTotal({ projectId: 'p1' })).toBe(12)

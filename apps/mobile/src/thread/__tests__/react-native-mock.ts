@@ -49,6 +49,10 @@ export const expoRouterMock = () => ({
 })
 
 export const reactNativeMock = () => ({
+  Platform: {
+    OS: 'ios',
+    select: <T>(choices: { ios?: T; default?: T }) => choices.ios ?? choices.default,
+  },
   Alert: {
     alert: (title: string, message?: string) => void alerts.push({ title, message }),
   },
