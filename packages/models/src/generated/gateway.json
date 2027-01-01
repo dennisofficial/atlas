@@ -2040,9 +2040,9 @@
     ],
     "maxOutputTokens": 64000,
     "cost": {
-      "inputPerMillion": 0.75,
-      "outputPerMillion": 3.75,
-      "cacheReadPerMillion": 0.075
+      "inputPerMillion": 1.5,
+      "outputPerMillion": 7.5,
+      "cacheReadPerMillion": 0.15
     },
     "effort": {
       "minimal": "minimal",
@@ -2068,9 +2068,9 @@
     ],
     "maxOutputTokens": 65535,
     "cost": {
-      "inputPerMillion": 0.75,
-      "outputPerMillion": 3.75,
-      "cacheReadPerMillion": 0.075
+      "inputPerMillion": 1.5,
+      "outputPerMillion": 7.5,
+      "cacheReadPerMillion": 0.15
     },
     "effort": {
       "low": "low",
@@ -2095,9 +2095,9 @@
     ],
     "maxOutputTokens": 65535,
     "cost": {
-      "inputPerMillion": 0.75,
-      "outputPerMillion": 3.75,
-      "cacheReadPerMillion": 0.075
+      "inputPerMillion": 1.5,
+      "outputPerMillion": 7.5,
+      "cacheReadPerMillion": 0.15
     },
     "effort": {
       "low": "low",
@@ -2983,25 +2983,6 @@
       "high": "high",
       "xhigh": "xhigh",
       "max": "max"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "gateway",
-      "modelId": "mistral/codestral"
-    },
-    "label": "Mistral Codestral",
-    "api": "ai-gateway",
-    "contextWindow": 128000,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text"
-    ],
-    "maxOutputTokens": 4000,
-    "cost": {
-      "inputPerMillion": 0.3,
-      "outputPerMillion": 0.9,
-      "cacheReadPerMillion": 0.03
     }
   },
   {
