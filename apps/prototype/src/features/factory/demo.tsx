@@ -1,7 +1,7 @@
 'use client'
 
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react'
 import { Button } from '@dltech/atlas-ui/components/button'
 import { usePrototype } from '@/proto/use-prototype'
@@ -85,7 +85,9 @@ function State({ children, day, clean }: { children: ReactNode; day: EDay; clean
   const [projects, setProjects] = useState(() => examples(day))
   const [embedded, setEmbedded] = useState(false)
   useEffect(() => setEmbedded(window.self !== window.top), [])
-  const projectId = useSearchParams().get('project') ?? (day === EDay.Overview ? '' : sample)
+  const routeProject = useParams<{ projectId?: string }>().projectId
+  const projectId =
+    useSearchParams().get('project') ?? routeProject ?? (day === EDay.Overview ? '' : sample)
   const current = projects.find((project) => project.id === projectId)
   const change = (next: Project) =>
     setProjects((all) => all.map((p) => (next.id === p.id ? next : p)))

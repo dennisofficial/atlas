@@ -1,6 +1,6 @@
 'use client'
 
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 import { Backlog } from './backlog'
@@ -45,9 +45,13 @@ function View() {
   const { current, href, change, controls } = useFactories()
   const router = useRouter()
   const search = useSearchParams()
-  const job = current?.settings.jobs.find((item) => item.name === search.get('job'))
+  const routeJob = useParams<{ routineId?: string }>().routineId
+  const jobName =
+    search.get('job') ?? (routeJob === undefined ? null : decodeURIComponent(routeJob))
+  const job = current?.settings.jobs.find((item) => item.name === jobName)
   const [runs, setRuns] = useState(false)
-  const [edit, setEdit] = useState(false)
+  const pathname = usePathname()
+  const [edit, setEdit] = useState(() => pathname?.endsWith('/settings') === true)
   const handleHistory = () => setRuns(true)
   const handleCancel = () => (current?.off ? router.push(href()) : setEdit(false))
   return (
@@ -88,5 +92,6 @@ function View() {
 }
 
 export function FactoryPage() {
-  return <View key={useSearchParams().toString()} />
+  const pathname = usePathname()
+  return <View key={`${pathname}?${useSearchParams().toString()}`} />
 }
