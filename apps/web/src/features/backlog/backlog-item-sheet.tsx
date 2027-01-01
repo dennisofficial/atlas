@@ -38,21 +38,24 @@ function BacklogItem({ projectId, number }: { projectId: string; number: number 
   const [editing, setEditing] = useState(false)
   const handleEdit = () => setEditing(true)
   const handleEdited = () => setEditing(false)
+  const shown = query.data?.item
   return (
-    <QueryGate query={query} label={`item #${number}`} skeleton={<ItemSkeleton />}>
-      {({ item, entries }) => (
-        <>
-          <SheetHeader>
-            <SheetDescription>
-              <span className="mr-2 font-mono text-xs tabular-nums">#{item.number}</span>
-              <BacklogStateWord state={item.state} className="mr-2" />
-              {item.routineName === null ? null : (
-                <span className="text-xs wrap-break-word">{item.routineName}</span>
-              )}
-            </SheetDescription>
-            <SheetTitle className="text-pretty wrap-break-word">{item.title}</SheetTitle>
-          </SheetHeader>
-          {editing ? (
+    <>
+      <SheetHeader>
+        <SheetDescription>
+          <span className="mr-2 font-mono text-xs tabular-nums">#{number}</span>
+          {shown === undefined ? null : <BacklogStateWord state={shown.state} className="mr-2" />}
+          {shown?.routineName ? (
+            <span className="text-xs wrap-break-word">{shown.routineName}</span>
+          ) : null}
+        </SheetDescription>
+        <SheetTitle className="text-pretty wrap-break-word">
+          {shown?.title ?? `Backlog item #${number}`}
+        </SheetTitle>
+      </SheetHeader>
+      <QueryGate query={query} label={`item #${number}`} skeleton={<ItemSkeleton />}>
+        {({ item, entries }) =>
+          editing ? (
             <BacklogItemForm projectId={projectId} item={item} onDone={handleEdited} />
           ) : (
             <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4">
@@ -62,10 +65,10 @@ function BacklogItem({ projectId, number }: { projectId: string; number: number 
               ) : null}
               <BacklogItemBody item={item} entries={entries} />
             </div>
-          )}
-        </>
-      )}
-    </QueryGate>
+          )
+        }
+      </QueryGate>
+    </>
   )
 }
 

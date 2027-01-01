@@ -1,5 +1,6 @@
 import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from 'bun:test'
+import type { QueryClient } from '@tanstack/react-query'
 import { act, type ReactNode } from 'react'
 import type { Root } from 'react-dom/client'
 import * as realNavigation from 'next/navigation'
@@ -7,7 +8,7 @@ import * as realNavigation from 'next/navigation'
 import { EBacklogState } from '@dltech/atlas-core'
 import type { BacklogItemSummary } from '@dltech/atlas-protocol'
 
-import { fakeFetch, trpcOk } from '@/features/threads/data/__tests__/trpc-fake'
+import { fakeFetch, trpcFailure, trpcOk } from '@/features/threads/data/__tests__/trpc-fake'
 
 mock.module('next/navigation', () => ({
   ...realNavigation,
@@ -62,7 +63,7 @@ let container: HTMLDivElement | null = null
 const settle = (): Promise<void> =>
   act(async () => new Promise<void>((done) => setTimeout(done, 20)))
 
-const mount = async (children: ReactNode): Promise<HTMLElement> => {
+const mount = async (children: ReactNode, held?: QueryClient): Promise<HTMLElement> => {
   const { createTestQueryClient, TestQueryProvider } = await import(
     '@/lib/__tests__/query-test-provider'
   )
@@ -70,7 +71,7 @@ const mount = async (children: ReactNode): Promise<HTMLElement> => {
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
-  const client = createTestQueryClient()
+  const client = held ?? createTestQueryClient()
   await act(async () =>
     root?.render(<TestQueryProvider client={client}>{children}</TestQueryProvider>),
   )
@@ -145,6 +146,27 @@ describe('BacklogList', () => {
     expect(buttonOf(host, 'Add item')).toBeDefined()
   })
 
+  it('searches open and closed items, and says when the list is cut', async () => {
+    const { BacklogList } = await import('../backlog-list')
+    const calls = fakeFetch(() => trpcOk({ items: [itemOf()], total: 240 }))
+    const host = await mount(
+      <BacklogList projectId="p1" routineId={undefined} onOpen={() => {}} onAdd={() => {}} />,
+    )
+    expect(host.textContent).toContain('the first 1 of 240')
+    const input = host.querySelector<HTMLInputElement>('input[type="search"]')
+    if (input === null) throw new Error('no search field')
+    await act(async () => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      set?.call(input, 'flaky')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      await new Promise((done) => setTimeout(done, 260))
+    })
+    await settle()
+    const searched = calls.filter((call) => decodeURIComponent(call.url).includes('"flaky"'))
+    expect(searched).toHaveLength(2)
+    expect(searched.some((call) => call.url.includes('dropped'))).toBe(true)
+  })
+
   it('offers to clear the filter when only the filter is empty', async () => {
     const handleClearFilter = mock(() => {})
     const host = await mountList({
@@ -176,6 +198,76 @@ describe('BacklogDecision', () => {
       askedAt: AT,
       option: 'Yes',
     })
+  })
+})
+
+describe('useMoveBacklogItem', () => {
+  it('sends quick moves one after another and keeps the last order on screen', async () => {
+    const { createTestQueryClient } = await import('@/lib/__tests__/query-test-provider')
+    const { openBacklogKeyOf, refreshBacklog, useMoveBacklogItem } = await import(
+      '../data/backlog-api'
+    )
+    const scope = { projectId: 'p1', routineId: undefined }
+    const key = [openBacklogKeyOf(scope)]
+    const client = createTestQueryClient()
+    client.setQueryData(key, {
+      value: { items: [1, 2, 3].map((number) => itemOf({ number })), total: 3 },
+    })
+    const order = () =>
+      client
+        .getQueryData<{ value: { items: BacklogItemSummary[] } }>(key)
+        ?.value.items.map((item) => item.number)
+
+    const calls = fakeFetch(() => trpcOk({ ok: true, item: asking }))
+    const answered = globalThis.fetch
+    const first = Promise.withResolvers<void>()
+    globalThis.fetch = Object.assign(
+      async (...args: Parameters<typeof fetch>) => {
+        const reply = await answered(...args)
+        if (calls.length === 1) await first.promise
+        return reply
+      },
+      { preconnect: answered.preconnect },
+    )
+
+    function Mover() {
+      const move = useMoveBacklogItem({ scope, onFailure: () => {} })
+      const handleClick = () => {
+        move.mutate({ number: 3, place: { before: 1 } })
+        move.mutate({ number: 3, place: { before: 2 } })
+      }
+      return (
+        <button type="button" onClick={handleClick}>
+          move
+        </button>
+      )
+    }
+    const host = await mount(<Mover />, client)
+    await act(async () => buttonOf(host, 'move').click())
+    await settle()
+    expect(calls).toHaveLength(1)
+    expect(order()).toEqual([1, 3, 2])
+
+    await refreshBacklog({ client, projectId: 'p1' })
+    expect(client.getQueryState(key)?.isInvalidated).toBe(false)
+
+    first.resolve()
+    await settle()
+    expect(calls.map((call) => call.body)).toMatchObject([
+      { place: { before: 1 } },
+      { place: { before: 2 } },
+    ])
+    expect(client.getQueryState(key)?.isInvalidated).toBe(true)
+  })
+})
+
+describe('BacklogDecisions', () => {
+  it('says that the questions did not load, instead of showing none', async () => {
+    const { BacklogDecisions } = await import('../backlog-decisions')
+    fakeFetch(() => trpcFailure({ status: 500, message: 'down' }))
+    const host = await mount(<BacklogDecisions />)
+    expect(host.textContent).toContain('the questions that wait for you')
+    expect(buttonOf(host, 'Retry')).toBeDefined()
   })
 })
 

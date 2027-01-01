@@ -2,13 +2,26 @@
 
 import { useRouter } from 'next/navigation'
 
+import { LoadFailed } from '@/features/settings/data/shared/query-gate'
+import { EQueryState } from '@/lib/use-cloud-query'
+
 import { BacklogDecision } from './backlog-decision'
 import { backlogHrefOf } from './backlog-href'
 import { useBacklogDecisions } from './data/backlog-api'
 
 export function BacklogDecisions() {
   const router = useRouter()
-  const items = useBacklogDecisions().data?.items ?? []
+  const query = useBacklogDecisions()
+  if (query.state === EQueryState.Failed) {
+    return (
+      <LoadFailed
+        label="the questions that wait for you"
+        message={query.error.message}
+        onRetry={query.reload}
+      />
+    )
+  }
+  const items = query.data?.items ?? []
   if (items.length === 0) return null
   return (
     <section className="flex flex-col gap-2">

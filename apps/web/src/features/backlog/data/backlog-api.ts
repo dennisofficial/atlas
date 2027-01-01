@@ -17,56 +17,80 @@ import { api, cloudCall } from '@/lib/api-client'
 import { type CloudQuery, useCloudQuery } from '@/lib/use-cloud-query'
 
 type ItemKey = { projectId: string; number: number }
-type ListScope = { projectId: string; routineId: string | null | undefined }
+type ListScope = {
+  projectId: string
+  routineId: string | null | undefined
+  search?: string | undefined
+}
 
 const BACKLOG_PREFIX = 'backlog:'
+const MOVE_KEY = 'backlog-move'
 export const BACKLOG_DECISIONS_KEY = 'backlog-decisions'
 
 const projectPrefixOf = (projectId: string): string => `${BACKLOG_PREFIX}${projectId}:`
 
-const routineKeyOf = (routineId: string | null | undefined): string =>
-  routineId === undefined ? 'all' : `routine=${routineId ?? ''}`
+const listKeyOf = ({ routineId, search = '' }: ListScope): string =>
+  `${routineId === undefined ? 'all' : `routine=${routineId ?? ''}`}:${search}`
 
-export const openBacklogKeyOf = ({ projectId, routineId }: ListScope): string =>
-  `${projectPrefixOf(projectId)}open:${routineKeyOf(routineId)}`
+export const openBacklogKeyOf = (scope: ListScope): string =>
+  `${projectPrefixOf(scope.projectId)}open:${listKeyOf(scope)}`
 
-const closedBacklogKeyOf = ({ projectId, routineId }: ListScope): string =>
-  `${projectPrefixOf(projectId)}closed:${routineKeyOf(routineId)}`
+const closedBacklogKeyOf = (scope: ListScope): string =>
+  `${projectPrefixOf(scope.projectId)}closed:${listKeyOf(scope)}`
 
 const itemKeyOf = ({ projectId, number }: ItemKey): string =>
   `${projectPrefixOf(projectId)}item:${number}`
+
+const movesInFlight = (args: { client: QueryClient; projectId: string }): number =>
+  args.client.isMutating({ mutationKey: [MOVE_KEY, args.projectId] })
+
+const isOrderHeld = (args: { client: QueryClient; key: string }): boolean => {
+  const [, projectId = '', list] = args.key.split(':')
+  return list === 'open' && movesInFlight({ client: args.client, projectId }) > 0
+}
 
 export const refreshBacklog = (args: {
   client: QueryClient
   projectId: string | undefined
 }): Promise<void> => {
-  const prefix = args.projectId === undefined ? BACKLOG_PREFIX : projectPrefixOf(args.projectId)
-  return args.client.invalidateQueries({
-    predicate: ({ queryKey: [key] }) =>
-      key === BACKLOG_DECISIONS_KEY || (typeof key === 'string' && key.startsWith(prefix)),
+  const { client, projectId } = args
+  const prefix = projectId === undefined ? BACKLOG_PREFIX : projectPrefixOf(projectId)
+  return client.invalidateQueries({
+    predicate: ({ queryKey: [key] }) => {
+      if (key === BACKLOG_DECISIONS_KEY) return true
+      if (typeof key !== 'string' || !key.startsWith(prefix)) return false
+      return !isOrderHeld({ client, key })
+    },
   })
 }
 
-export function useOpenBacklog({ projectId, routineId }: ListScope): CloudQuery<BacklogListOutput> {
+const queryOf = (search: string | undefined): { query?: string } =>
+  search === undefined || search === '' ? {} : { query: search }
+
+export function useOpenBacklog(scope: ListScope): CloudQuery<BacklogListOutput> {
+  const { projectId, routineId, search } = scope
   const load = useCallback(
-    () => cloudCall(api.backlog.list.query({ projectId, routineId })),
-    [projectId, routineId],
+    () => cloudCall(api.backlog.list.query({ projectId, routineId, ...queryOf(search) })),
+    [projectId, routineId, search],
   )
-  return useCloudQuery({ key: openBacklogKeyOf({ projectId, routineId }), load })
+  return useCloudQuery({ key: openBacklogKeyOf(scope), load })
 }
 
-export function useClosedBacklog({
-  projectId,
-  routineId,
-}: ListScope): CloudQuery<BacklogListOutput> {
+export function useClosedBacklog(scope: ListScope): CloudQuery<BacklogListOutput> {
+  const { projectId, routineId, search } = scope
   const load = useCallback(
     () =>
       cloudCall(
-        api.backlog.list.query({ projectId, routineId, states: [...CLOSED_BACKLOG_STATES] }),
+        api.backlog.list.query({
+          projectId,
+          routineId,
+          states: [...CLOSED_BACKLOG_STATES],
+          ...queryOf(search),
+        }),
       ),
-    [projectId, routineId],
+    [projectId, routineId, search],
   )
-  return useCloudQuery({ key: closedBacklogKeyOf({ projectId, routineId }), load })
+  return useCloudQuery({ key: closedBacklogKeyOf(scope), load })
 }
 
 export function useBacklogItem({ projectId, number }: ItemKey): CloudQuery<BacklogReadOutput> {
@@ -130,25 +154,32 @@ export const useTalkAboutBacklogItem = () =>
 
 type CachedList = { value: BacklogListOutput }
 
-export function useMoveBacklogItem(scope: ListScope) {
+export function useMoveBacklogItem(args: {
+  scope: ListScope
+  onFailure: (failure: unknown) => void
+}) {
   const client = useQueryClient()
-  const { projectId } = scope
-  const queryKey = [openBacklogKeyOf(scope)]
+  const { projectId } = args.scope
+  const queryKey = [openBacklogKeyOf(args.scope)]
   return useMutation({
+    mutationKey: [MOVE_KEY, projectId],
+    scope: { id: `${MOVE_KEY}:${projectId}` },
     mutationFn: ({ number, place }: BacklogMove) =>
       accepted(cloudCall(api.backlog.update.mutate({ projectId, number, place }))),
     onMutate: async (move) => {
       await client.cancelQueries({ queryKey })
-      const before = client.getQueryData<CachedList>(queryKey)
-      if (before !== undefined) {
-        const items = [...movedItems({ items: before.value.items, move })]
-        client.setQueryData<CachedList>(queryKey, { value: { ...before.value, items } })
-      }
-      return { before }
+      const shown = client.getQueryData<CachedList>(queryKey)
+      if (shown === undefined) return
+      const items = [...movedItems({ items: shown.value.items, move })]
+      client.setQueryData<CachedList>(queryKey, { value: { ...shown.value, items } })
     },
-    onError: (_failure, _move, held) => {
-      if (held?.before !== undefined) client.setQueryData(queryKey, held.before)
+    onError: args.onFailure,
+    onSettled: () => {
+      if (movesInFlight({ client, projectId }) > 1) return
+      void client.invalidateQueries({
+        predicate: ({ queryKey: [key] }) =>
+          typeof key === 'string' && key.startsWith(projectPrefixOf(projectId)),
+      })
     },
-    onSettled: () => refreshBacklog({ client, projectId }),
   })
 }

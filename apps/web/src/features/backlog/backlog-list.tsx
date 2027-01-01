@@ -2,49 +2,39 @@
 
 import { DragDropProvider, type DragEndEvent } from '@dnd-kit/react'
 import { isSortable } from '@dnd-kit/react/sortable'
-import { ChevronRight, FilterX, ListTodo, Plus } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { SearchIcon } from 'lucide-react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
 import { backlogGroupsOf, backlogMoveOf, EBacklogGroup } from '@dltech/atlas-client/backlog'
 import type { BacklogItemSummary, BacklogListOutput } from '@dltech/atlas-protocol'
-import { Button } from '@dltech/atlas-ui/components/button'
 import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@dltech/atlas-ui/components/empty'
-import { Skeleton } from '@dltech/atlas-ui/components/skeleton'
-import { cn } from '@dltech/atlas-ui/lib/utils'
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '@dltech/atlas-ui/components/input-group'
 
 import { QueryGate } from '@/features/settings/data/shared/query-gate'
 import { messageOf } from '@/features/threads/data/message-of'
 
+import { BacklogClosed } from './backlog-closed'
 import { BacklogDecision } from './backlog-decision'
-import { BacklogRow, SortableBacklogRow } from './backlog-row'
-import { useClosedBacklog, useMoveBacklogItem, useOpenBacklog } from './data/backlog-api'
+import { NoOpenItems } from './backlog-empty'
+import {
+  BACKLOG_LIST_CLASS,
+  BacklogCutNote,
+  type BacklogListScope,
+  BacklogListSkeleton,
+} from './backlog-list-parts'
+import { SortableBacklogRow } from './backlog-row'
+import { useMoveBacklogItem, useOpenBacklog } from './data/backlog-api'
 
-const LIST_CLASS = 'divide-y divide-border overflow-hidden rounded-xl border border-border'
-const SKELETON_ROWS = [0, 1, 2]
+const SEARCH_DEBOUNCE_MS = 200
+const SEARCH_MAX = 400
 
-type Scope = { projectId: string; routineId: string | null | undefined }
 type Opening = { onOpen: (number: number) => void }
 
-function ListSkeleton() {
-  return (
-    <div className={LIST_CLASS}>
-      {SKELETON_ROWS.map((row) => (
-        <div key={row} className="flex items-center justify-between gap-4 px-3 py-3">
-          <Skeleton className="h-4 w-1/2" />
-          <Skeleton className="h-3 w-16" />
-        </div>
-      ))}
-    </div>
-  )
-}
+const handleMoveFailure = (failure: unknown) => toast.error(messageOf(failure))
 
 function Group({ title, count, children }: { title: string; count: number; children: ReactNode }) {
   return (
@@ -64,19 +54,18 @@ function OpenItems({
   scope,
   items,
   onOpen,
-}: { scope: Scope; items: readonly BacklogItemSummary[] } & Opening) {
-  const move = useMoveBacklogItem(scope)
+}: { scope: BacklogListScope; items: readonly BacklogItemSummary[] } & Opening) {
+  const move = useMoveBacklogItem({ scope, onFailure: handleMoveFailure })
   const handleDragEnd = (event: DragEndEvent) => {
     const { source } = event.operation
     if (event.canceled || !isSortable(source)) return
     const numbers = items.map((item) => item.number)
     const moved = backlogMoveOf({ numbers, number: Number(source.id), to: source.index })
-    if (moved === undefined) return
-    move.mutate(moved, { onError: (failure) => toast.error(messageOf(failure)) })
+    if (moved !== undefined) move.mutate(moved)
   }
   return (
     <DragDropProvider onDragEnd={handleDragEnd}>
-      <ol className={LIST_CLASS}>
+      <ol className={BACKLOG_LIST_CLASS}>
         {items.map((item, index) => (
           <SortableBacklogRow key={item.number} item={item} index={index} onOpen={onOpen} />
         ))}
@@ -85,93 +74,36 @@ function OpenItems({
   )
 }
 
-function ClosedItems({ scope, onOpen }: { scope: Scope } & Opening) {
-  const query = useClosedBacklog(scope)
+function OpenGroups({
+  scope,
+  list,
+  onOpen,
+}: { scope: BacklogListScope; list: BacklogListOutput } & Opening) {
+  const groups = new Map(backlogGroupsOf(list.items).map(({ group, items }) => [group, items]))
+  const decisions = groups.get(EBacklogGroup.Decisions) ?? []
+  const open = groups.get(EBacklogGroup.Open) ?? []
   return (
-    <QueryGate query={query} label="the closed items" skeleton={<ListSkeleton />}>
-      {({ items }) =>
-        items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nothing is shipped or dropped yet.</p>
-        ) : (
-          <ul className={LIST_CLASS}>
-            {items.map((item) => (
-              <BacklogRow key={item.number} item={item} onOpen={onOpen} />
+    <>
+      {decisions.length === 0 ? null : (
+        <Group title="Needs your decision" count={decisions.length}>
+          <div className="flex flex-col gap-3">
+            {decisions.map((item) => (
+              <BacklogDecision
+                key={`${item.number}:${item.decision?.askedAt}`}
+                item={item}
+                onOpenItem={() => onOpen(item.number)}
+              />
             ))}
-          </ul>
-        )
-      }
-    </QueryGate>
-  )
-}
-
-function Closed(props: { scope: Scope } & Opening) {
-  const [open, setOpen] = useState(false)
-  const handleToggle = () => setOpen((current) => !current)
-  return (
-    <section className="flex flex-col gap-2">
-      <button
-        type="button"
-        onClick={handleToggle}
-        aria-expanded={open}
-        className="flex w-fit items-center gap-1 rounded-sm text-sm text-muted-foreground outline-hidden hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <ChevronRight
-          className={cn('size-3.5 transition-transform', open && 'rotate-90')}
-          aria-hidden
-        />
-        Shipped and dropped
-      </button>
-      {open ? <ClosedItems {...props} /> : null}
-    </section>
-  )
-}
-
-function NothingOpen({
-  filtered,
-  onAdd,
-  onClearFilter,
-}: {
-  filtered: boolean
-  onAdd: () => void
-  onClearFilter?: (() => void) | undefined
-}) {
-  if (filtered && onClearFilter !== undefined) {
-    return (
-      <Empty variant="outline">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <FilterX />
-          </EmptyMedia>
-          <EmptyTitle>No open items with this filter</EmptyTitle>
-          <EmptyDescription>Other routines of this project can have open items.</EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
-          <Button size="sm" variant="outline" onClick={onClearFilter}>
-            Show all items
-          </Button>
-        </EmptyContent>
-      </Empty>
-    )
-  }
-  return (
-    <Empty variant="outline">
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <ListTodo />
-        </EmptyMedia>
-        <EmptyTitle>Nothing open in the backlog</EmptyTitle>
-        <EmptyDescription>
-          You and your agents share this list. Agents add what they find, take items to work on, and
-          ask you here when they need a decision.
-        </EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>
-        <Button size="sm" onClick={onAdd}>
-          <Plus data-icon="inline-start" />
-          Add item
-        </Button>
-      </EmptyContent>
-    </Empty>
+          </div>
+        </Group>
+      )}
+      {open.length === 0 ? null : (
+        <Group title="Open" count={open.length}>
+          <OpenItems scope={scope} items={open} onOpen={onOpen} />
+        </Group>
+      )}
+      <BacklogCutNote list={list} />
+    </>
   )
 }
 
@@ -181,56 +113,58 @@ export function BacklogList({
   onOpen,
   onAdd,
   onClearFilter,
-}: Scope & Opening & { onAdd: () => void; onClearFilter?: (() => void) | undefined }) {
-  const scope = { projectId, routineId }
+}: {
+  projectId: string
+  routineId: string | null | undefined
+  onAdd: () => void
+  onClearFilter?: (() => void) | undefined
+} & Opening) {
+  const [typed, setTyped] = useState('')
+  const [search, setSearch] = useState('')
+  const scope = { projectId, routineId, search }
   const query = useOpenBacklog(scope)
-  const renderOpen = ({ items, total }: BacklogListOutput) => {
-    if (items.length === 0) {
-      return (
-        <NothingOpen
-          filtered={routineId !== undefined}
-          onAdd={onAdd}
-          onClearFilter={onClearFilter}
-        />
-      )
-    }
-    const groups = new Map(backlogGroupsOf(items).map(({ group, items: held }) => [group, held]))
-    const decisions = groups.get(EBacklogGroup.Decisions) ?? []
-    const open = groups.get(EBacklogGroup.Open) ?? []
-    return (
-      <>
-        {decisions.length === 0 ? null : (
-          <Group title="Needs your decision" count={decisions.length}>
-            <div className="flex flex-col gap-3">
-              {decisions.map((item) => (
-                <BacklogDecision
-                  key={`${item.number}:${item.decision?.askedAt}`}
-                  item={item}
-                  onOpenItem={() => onOpen(item.number)}
-                />
-              ))}
-            </div>
-          </Group>
-        )}
-        {open.length === 0 ? null : (
-          <Group title="Open" count={open.length}>
-            <OpenItems scope={scope} items={open} onOpen={onOpen} />
-          </Group>
-        )}
-        {total > items.length ? (
-          <p className="text-xs text-muted-foreground">
-            The first {items.length} of {total} open items.
-          </p>
-        ) : null}
-      </>
-    )
+
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(typed.trim()), SEARCH_DEBOUNCE_MS)
+    return () => clearTimeout(timer)
+  }, [typed])
+
+  const handleClearSearch = () => {
+    setTyped('')
+    setSearch('')
   }
+
   return (
     <div className="flex flex-col gap-6">
-      <QueryGate query={query} label="the backlog" skeleton={<ListSkeleton />}>
-        {renderOpen}
+      <InputGroup>
+        <InputGroupAddon>
+          <SearchIcon aria-hidden />
+        </InputGroupAddon>
+        <InputGroupInput
+          type="search"
+          aria-label="Search the backlog"
+          placeholder="Search open, shipped and dropped items"
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+          maxLength={SEARCH_MAX}
+        />
+      </InputGroup>
+      <QueryGate query={query} label="the backlog" skeleton={<BacklogListSkeleton />}>
+        {(list) =>
+          list.items.length === 0 ? (
+            <NoOpenItems
+              search={search}
+              filtered={routineId !== undefined}
+              onAdd={onAdd}
+              onClearSearch={handleClearSearch}
+              onClearFilter={onClearFilter}
+            />
+          ) : (
+            <OpenGroups scope={scope} list={list} onOpen={onOpen} />
+          )
+        }
       </QueryGate>
-      <Closed scope={scope} onOpen={onOpen} />
+      <BacklogClosed scope={scope} onOpen={onOpen} />
     </div>
   )
 }
