@@ -120,10 +120,9 @@ mock.module('../../settings/settings-parts', () => ({
   NavRow: nothing,
   EActionTone: { Destructive: 'destructive' },
 }))
-const realStatusCard = { ...(await import('../factory-status-card')) }
-mock.module('../factory-status-card', () => ({ FactoryStatusCard: nothing }))
+const realStatusCard = { ...(await import('../../routine-parts/status-card')) }
+mock.module('../../routine-parts/status-card', () => ({ StatusCard: nothing }))
 mock.module('../use-factory-run-now', () => ({
-  handleOpenFactorySession: nothing,
   useFactoryRunNow: () => ({ starting: false, runNow: nothing }),
 }))
 mock.module('../use-factory-view', () => ({
@@ -139,8 +138,8 @@ mock.module('../use-factory-view', () => ({
     handleRefresh: nothing,
   }),
 }))
-mock.module('../job/factory-job-actions', () => ({
-  FactoryJobActions: ({ locked }: { locked: boolean }) => {
+mock.module('../../routine-parts/page-actions', () => ({
+  PageActions: ({ locked }: { locked: boolean }) => {
     resumeLocks.push(locked)
     return null
   },
@@ -171,7 +170,7 @@ beforeAll(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 })
 afterAll(async () => {
-  mock.module('../factory-status-card', () => realStatusCard)
+  mock.module('../../routine-parts/status-card', () => realStatusCard)
   await GlobalRegistrator.unregister()
 })
 beforeEach(() => {

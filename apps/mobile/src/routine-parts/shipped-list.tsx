@@ -7,12 +7,12 @@ import { GitMerge } from 'lucide-react-native'
 import { Pressable, StyleSheet, View } from 'react-native'
 
 import { backlogItemRouteOf } from '../backlog/backlog-routes'
-import { FactoryPartialNote } from './factory-partial-note'
-import { handleOpenFactorySession } from './use-factory-run-now'
+import { handleOpenSession } from './open-session'
+import { PartialNote } from './partial-note'
 
 const handleOpenShipped = (item: BacklogItemSummary) => {
   const sessionId = sessionToOpenOf(item)
-  if (sessionId !== undefined) return handleOpenFactorySession(sessionId)
+  if (sessionId !== undefined) return handleOpenSession(sessionId)
   router.push(backlogItemRouteOf({ projectId: item.projectId, number: item.number }))
 }
 
@@ -42,7 +42,7 @@ const ShippedRow = ({ item }: { item: BacklogItemSummary }) => {
   )
 }
 
-export const FactoryShipped = ({
+export const ShippedList = ({
   items,
   since,
   partial = null,
@@ -65,7 +65,7 @@ export const FactoryShipped = ({
       {items.map((item) => (
         <ShippedRow key={item.number} item={item} />
       ))}
-      <FactoryPartialNote words={partial} />
+      <PartialNote words={partial} />
     </View>
   )
 }

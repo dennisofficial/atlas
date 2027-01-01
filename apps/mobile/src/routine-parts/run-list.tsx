@@ -1,18 +1,20 @@
 import { CardList, CardRow, ETextTone, Spinner, useTheme } from '@dltech/atlas-ui-native'
 import { Pressable } from 'react-native'
 
-import { NoteRow } from '../../settings/note-row'
-import { handleOpenFactorySession } from '../use-factory-run-now'
-import { FactoryRunRow, type TFactoryRunLine } from './factory-run-row'
+import { NoteRow } from '../settings/note-row'
+import { handleOpenSession } from './open-session'
+import { RunRow, type TRunLine } from './run-row'
 
-export const FactoryRunList = ({
+export const RunList = ({
   runs,
   failed,
+  timeZone,
   showsJob = false,
   onRetry,
 }: {
-  runs: readonly TFactoryRunLine[] | null
+  runs: readonly TRunLine[] | null
   failed: boolean
+  timeZone: string
   showsJob?: boolean
   onRetry: () => void
 }) => {
@@ -34,10 +36,11 @@ export const FactoryRunList = ({
       ) : null}
       {runs !== null && runs.length === 0 ? <NoteRow text="No runs yet." /> : null}
       {(runs ?? []).map((run) => (
-        <FactoryRunRow
+        <RunRow
           key={run.runId}
           run={showsJob ? run : { ...run, jobName: undefined }}
-          onOpenSession={handleOpenFactorySession}
+          timeZone={timeZone}
+          onOpenSession={handleOpenSession}
         />
       ))}
     </CardList>

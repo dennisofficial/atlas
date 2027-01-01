@@ -33,9 +33,9 @@ const { semantic, EColorScheme } = await import('@dltech/atlas-ui/tokens')
 const { factoryStatusOf } = await import('@dltech/atlas-client/factory')
 const { ERoutineRunState } = await import('@dltech/atlas-client/routines')
 const { FactoryJobsSection } = await import('../factory-jobs-section')
-const { FactoryStatusCard } = await import('../factory-status-card')
+const { StatusCard } = await import('../../routine-parts/status-card')
 const { factoryProjectRowsOf } = await import('../list/factory-list-rows')
-const { FactoryRunRow } = await import('../runs/factory-run-row')
+const { RunRow } = await import('../../routine-parts/run-row')
 
 const AMBER = semantic[EColorScheme.Dark].warning
 const AT = '2027-01-01T08:00:00.000Z'
@@ -122,8 +122,9 @@ describe('a factory run that waits for the operator', () => {
 
   it('says so in amber in the run history', async () => {
     const host = await rendered(
-      <FactoryRunRow
+      <RunRow
         run={{ ...waitingRun, state: ERoutineRunState.Waiting }}
+        timeZone="UTC"
         onOpenSession={nothing}
       />,
     )
@@ -150,7 +151,12 @@ describe('a factory run that waits for the operator', () => {
     })
     if (status === null) throw new Error('no status')
     const host = await rendered(
-      <FactoryStatusCard status={status} onRetryJob={nothing} onOpenSession={nothing} />,
+      <StatusCard
+        status={status}
+        retryLabel="Retry job"
+        onRetry={nothing}
+        onOpenSession={nothing}
+      />,
     )
 
     expect(host.textContent).toContain('Dependencies is waiting for you')

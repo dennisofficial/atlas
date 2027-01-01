@@ -1,13 +1,9 @@
-import { router } from 'expo-router'
 import { useState } from 'react'
 
 import { alertBacklogFailure } from '../backlog/backlog-alerts'
+import { handleOpenSession } from '../routine-parts/open-session'
 import { notifyRoutinesChanged } from '../routines/routine-changes'
-import { sessionRouteOf } from '../routines/routine-routes'
 import type { FactoryApi } from './factory-api'
-
-export const handleOpenFactorySession = (sessionId: string) =>
-  router.push(sessionRouteOf({ sessionId }))
 
 export const useFactoryRunNow = (client: FactoryApi | null) => {
   const [starting, setStarting] = useState(false)
@@ -18,7 +14,7 @@ export const useFactoryRunNow = (client: FactoryApi | null) => {
     try {
       const { sessionId } = await client.routines.runNow({ routineId })
       notifyRoutinesChanged()
-      handleOpenFactorySession(sessionId)
+      handleOpenSession(sessionId)
     } catch (error) {
       alertBacklogFailure({ title: `Could not run ${name}`, error })
     } finally {

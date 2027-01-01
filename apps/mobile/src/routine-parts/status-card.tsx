@@ -16,8 +16,11 @@ import {
   CircleAlert,
   CircleCheck,
   CircleHelp,
+  CirclePause,
   Clock,
   History,
+  Pencil,
+  Play,
   RotateCcw,
 } from 'lucide-react-native'
 import { StyleSheet, View } from 'react-native'
@@ -34,23 +37,32 @@ const StatusMark = ({ kind }: { kind: EStatusKind }) => {
   if (kind === EStatusKind.FirstRun) {
     return <Icon icon={Clock} color={theme.mutedForeground} size={20} />
   }
+  if (kind === EStatusKind.Paused) {
+    return <Icon icon={CirclePause} color={theme.mutedForeground} size={20} />
+  }
   return <Icon icon={CircleCheck} color={theme.success} size={20} />
 }
 
-export const FactoryStatusCard = ({
+export const StatusCard = ({
   status,
   retrying = false,
+  retryLabel,
   nextRunWords,
-  onRetryJob,
+  onRetry,
   onOpenSession,
   onViewRuns,
+  onResume,
+  onEdit,
 }: {
   status: PageStatus
   retrying?: boolean
+  retryLabel: string
   nextRunWords?: string | undefined
-  onRetryJob: (routineId: string) => void
+  onRetry: (routineId: string) => void
   onOpenSession: (sessionId: string) => void
   onViewRuns?: (() => void) | undefined
+  onResume?: (() => void) | undefined
+  onEdit?: (() => void) | undefined
 }) => {
   const { kind, routineId, sessionId } = status
   const failed = kind === EStatusKind.Failed
@@ -71,10 +83,21 @@ export const FactoryStatusCard = ({
       <View style={styles.actions}>
         {failed && routineId !== null ? (
           <Button
-            label="Retry job"
+            label={retryLabel}
             icon={RotateCcw}
             loading={retrying}
-            onPress={() => onRetryJob(routineId)}
+            onPress={() => onRetry(routineId)}
+          />
+        ) : null}
+        {kind === EStatusKind.Paused && onResume !== undefined ? (
+          <Button label="Resume" icon={Play} variant={EButtonVariant.Outline} onPress={onResume} />
+        ) : null}
+        {kind === EStatusKind.Finished && onEdit !== undefined ? (
+          <Button
+            label="Edit schedule"
+            icon={Pencil}
+            variant={EButtonVariant.Outline}
+            onPress={onEdit}
           />
         ) : null}
         {quiet || sessionId === null ? null : (

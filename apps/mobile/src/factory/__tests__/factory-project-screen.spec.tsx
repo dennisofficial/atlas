@@ -76,16 +76,15 @@ mock.module('../../layout/tab-scroll', () => ({
 mock.module('../../layout/use-content-width', () => ({ useContentWidth: () => 390 }))
 mock.module('../../navigation/header-options', () => ({ pushedHeaderOptionsOf: () => ({}) }))
 const realJobsSection = { ...(await import('../factory-jobs-section')) }
-const realStatusCard = { ...(await import('../factory-status-card')) }
+const realStatusCard = { ...(await import('../../routine-parts/status-card')) }
 mock.module('../factory-jobs-section', () => ({ FactoryJobsSection: nothing }))
-mock.module('../factory-status-card', () => ({
-  FactoryStatusCard: ({ status }: { status: { title: string } }) =>
+mock.module('../../routine-parts/status-card', () => ({
+  StatusCard: ({ status }: { status: { title: string } }) =>
     createElement('span', null, status.title),
 }))
 mock.module('../project/factory-backlog', () => ({ FactoryBacklog: nothing }))
 mock.module('../project/factory-header-actions', () => ({ FactoryHeaderActions: nothing }))
 mock.module('../use-factory-run-now', () => ({
-  handleOpenFactorySession: nothing,
   useFactoryRunNow: () => ({ starting: false, runNow: nothing }),
 }))
 mock.module('../use-factory-view', () => ({
@@ -123,7 +122,7 @@ beforeAll(() => {
 })
 afterAll(async () => {
   mock.module('../factory-jobs-section', () => realJobsSection)
-  mock.module('../factory-status-card', () => realStatusCard)
+  mock.module('../../routine-parts/status-card', () => realStatusCard)
   await GlobalRegistrator.unregister()
 })
 

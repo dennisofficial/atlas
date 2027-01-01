@@ -18,28 +18,31 @@ import {
 } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { router, Stack } from 'expo-router'
-import { CalendarClock, CircleAlert } from 'lucide-react-native'
+import { CircleAlert } from 'lucide-react-native'
 import { StyleSheet, View } from 'react-native'
 
 import { RoutineBacklog } from '../../backlog/routine-backlog'
 import { TabScroll } from '../../layout/tab-scroll'
 import { useContentWidth } from '../../layout/use-content-width'
 import { pushedHeaderOptionsOf } from '../../navigation/header-options'
-import { RoutineKpiSection } from '../../routines/routine-kpi-section'
+import { DecisionsSection } from '../../routine-parts/decisions-section'
+import { handleOpenSession } from '../../routine-parts/open-session'
+import { PageActions } from '../../routine-parts/page-actions'
+import { PageHeading } from '../../routine-parts/page-heading'
+import { PageKpis } from '../../routine-parts/page-kpis'
+import { RunList } from '../../routine-parts/run-list'
+import { ShippedList } from '../../routine-parts/shipped-list'
+import { StaleNotice } from '../../routine-parts/stale-notice'
+import { StatusCard } from '../../routine-parts/status-card'
 import { ActionRow, EActionTone, NavRow } from '../../settings/settings-parts'
-import { FactoryDecisions } from '../factory-decisions'
 import { DEVICE_TIME_ZONE } from '../factory-device-zone'
 import { EFactoryPage } from '../factory-page-state'
-import { FactoryPageStatus, StaleNotice } from '../factory-page-status'
+import { FactoryPageStatus } from '../factory-page-status'
 import { factoryJobFormRouteOf, factoryPromptRouteOf } from '../factory-routes'
-import { FactoryShipped } from '../factory-shipped'
-import { FactoryStatusCard } from '../factory-status-card'
-import { FactoryRunList } from '../runs/factory-run-list'
 import { useFactoryRuns } from '../runs/use-factory-runs'
 import { useFactoryDecisions } from '../use-factory-decisions'
-import { handleOpenFactorySession, useFactoryRunNow } from '../use-factory-run-now'
+import { useFactoryRunNow } from '../use-factory-run-now'
 import { useFactoryView } from '../use-factory-view'
-import { FactoryJobActions } from './factory-job-actions'
 import { useFactoryJobChanges } from './use-factory-job-changes'
 
 export const NO_KPI_NOTE = 'No readings yet. The job can track up to three KPIs.'
@@ -101,20 +104,13 @@ export const FactoryJobScreen = ({
     const runName = () => void runNow({ routineId, name: routine.name })
     return (
       <>
-        <View style={styles.heading}>
-          <Text size={ETextRole.Lg} weight={EFontWeight.Semibold} accessibilityRole="header">
-            {routine.name}
-          </Text>
-          <View style={styles.schedule}>
-            <Icon icon={CalendarClock} color={theme.mutedForeground} size={14} />
-            <Text size={ETextRole.Sm} tone={ETextTone.Muted} style={styles.line}>
-              {factoryJobScheduleLineOf({ job: held, factoryOn })}
-            </Text>
-          </View>
-        </View>
-        <FactoryJobActions
+        <PageHeading
+          name={routine.name}
+          scheduleLine={factoryJobScheduleLineOf({ job: held, factoryOn })}
+        />
+        <PageActions
           enabled={routine.enabled}
-          factoryOn={factoryOn}
+          switchable={factoryOn}
           starting={starting}
           switching={changes.switching}
           locked={factoryJobSwitchLockedOf({
@@ -127,7 +123,7 @@ export const FactoryJobScreen = ({
           onToggle={() => void changes.toggle(held)}
         />
         {kind && missing !== null ? (
-          <View style={styles.schedule} accessible>
+          <View style={styles.missing} accessible>
             <Icon icon={CircleAlert} color={theme.warning} size={16} />
             <Text size={ETextRole.Sm} style={styles.line}>
               {missingSourceText({ kind, source: missing })}
@@ -140,7 +136,7 @@ export const FactoryJobScreen = ({
             onPress={() => router.push(factoryPromptRouteOf({ projectId, routineId }))}
           />
         </CardList>
-        <FactoryDecisions
+        <DecisionsSection
           items={decisions?.entries ?? []}
           total={decisions?.total ?? 0}
           partial={decisions?.partial ?? null}
@@ -148,14 +144,15 @@ export const FactoryJobScreen = ({
           reload={handleReload}
         />
         {status === null ? null : (
-          <FactoryStatusCard
+          <StatusCard
             status={status}
             retrying={starting}
-            onRetryJob={runName}
-            onOpenSession={handleOpenFactorySession}
+            retryLabel="Retry job"
+            onRetry={runName}
+            onOpenSession={handleOpenSession}
           />
         )}
-        <FactoryShipped
+        <ShippedList
           items={shown.shipped.filter((item) => item.routineId === routineId)}
           since={factory.since}
           partial={factoryJobShippedPartialOf({
@@ -163,21 +160,11 @@ export const FactoryJobScreen = ({
             total: shown.shippedTotal,
           })}
         />
-        {(routine.kpis?.length ?? 0) > 0 ? (
-          <RoutineKpiSection
-            kpis={routine.kpis}
-            onRemove={(key) => void changes.removeKpi({ routineId, key })}
-          />
-        ) : (
-          <View style={styles.kpis}>
-            <Text size={ETextRole.Base} weight={EFontWeight.Semibold} accessibilityRole="header">
-              KPIs
-            </Text>
-            <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-              {NO_KPI_NOTE}
-            </Text>
-          </View>
-        )}
+        <PageKpis
+          kpis={routine.kpis}
+          emptyWords={NO_KPI_NOTE}
+          onRemove={(key) => void changes.removeKpi({ routineId, key })}
+        />
         <RoutineBacklog
           projectId={projectId}
           routineId={routineId}
@@ -187,7 +174,12 @@ export const FactoryJobScreen = ({
           <Text size={ETextRole.Base} weight={EFontWeight.Semibold} accessibilityRole="header">
             Recent runs
           </Text>
-          <FactoryRunList runs={history.runs} failed={history.failed} onRetry={history.reload} />
+          <RunList
+            runs={history.runs}
+            failed={history.failed}
+            timeZone={DEVICE_TIME_ZONE}
+            onRetry={history.reload}
+          />
         </View>
         <CardList>
           <ActionRow
@@ -225,11 +217,7 @@ export const FactoryJobScreen = ({
 }
 
 const styles = StyleSheet.create({
-  heading: {
-    gap: space(1),
-    paddingHorizontal: space(1),
-  },
-  schedule: {
+  missing: {
     alignItems: 'center',
     flexDirection: 'row',
     gap: space(2),
@@ -237,10 +225,6 @@ const styles = StyleSheet.create({
   },
   line: {
     flexShrink: 1,
-  },
-  kpis: {
-    gap: space(1),
-    paddingHorizontal: space(1),
   },
   runs: {
     gap: space(2),

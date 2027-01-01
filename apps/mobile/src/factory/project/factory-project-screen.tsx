@@ -11,17 +11,19 @@ import { router, Stack } from 'expo-router'
 import { TabScroll } from '../../layout/tab-scroll'
 import { useContentWidth } from '../../layout/use-content-width'
 import { pushedHeaderOptionsOf } from '../../navigation/header-options'
-import { FactoryDecisions } from '../factory-decisions'
+import { DecisionsSection } from '../../routine-parts/decisions-section'
+import { handleOpenSession } from '../../routine-parts/open-session'
+import { ShippedList } from '../../routine-parts/shipped-list'
+import { StaleNotice } from '../../routine-parts/stale-notice'
+import { StatusCard } from '../../routine-parts/status-card'
 import { DEVICE_TIME_ZONE } from '../factory-device-zone'
 import { FactoryJobsSection } from '../factory-jobs-section'
 import { EFactoryPage } from '../factory-page-state'
-import { FactoryPageStatus, StaleNotice } from '../factory-page-status'
+import { FactoryPageStatus } from '../factory-page-status'
 import { factoryJobRouteOf, factoryRunsRouteOf, factorySettingsRouteOf } from '../factory-routes'
-import { FactoryShipped } from '../factory-shipped'
-import { FactoryStatusCard } from '../factory-status-card'
 import { FactorySetup } from '../setup/factory-setup'
 import { useFactoryDecisions } from '../use-factory-decisions'
-import { handleOpenFactorySession, useFactoryRunNow } from '../use-factory-run-now'
+import { useFactoryRunNow } from '../use-factory-run-now'
 import { useFactoryView } from '../use-factory-view'
 import { FactoryBacklog } from './factory-backlog'
 import { FactoryHeaderActions } from './factory-header-actions'
@@ -63,7 +65,7 @@ export const FactoryProjectScreen = ({ projectId }: { projectId: string }) => {
     const retried = shown.jobs.find((job) => job.routine.routineId === status?.routineId)
     return (
       <>
-        <FactoryDecisions
+        <DecisionsSection
           items={decisions?.entries ?? []}
           total={decisions?.total ?? 0}
           partial={decisions?.partial ?? null}
@@ -71,22 +73,23 @@ export const FactoryProjectScreen = ({ projectId }: { projectId: string }) => {
           reload={handleReload}
         />
         {status === null ? null : (
-          <FactoryStatusCard
+          <StatusCard
             status={status}
             retrying={starting}
+            retryLabel="Retry job"
             nextRunWords={
               next === null
                 ? undefined
                 : timeWordsOf({ iso: next, now, timeZone: DEVICE_TIME_ZONE })
             }
-            onRetryJob={(routineId) =>
+            onRetry={(routineId) =>
               void runNow({ routineId, name: retried?.routine.name ?? 'the job' })
             }
-            onOpenSession={handleOpenFactorySession}
+            onOpenSession={handleOpenSession}
             onViewRuns={handleRuns}
           />
         )}
-        <FactoryShipped
+        <ShippedList
           items={shown.shipped}
           since={factory.since}
           partial={factoryShippedPartialOf({

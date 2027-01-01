@@ -22,19 +22,17 @@ import { backlogItemRouteOf } from '../backlog/backlog-routes'
 import { DecisionCard } from '../backlog/decision-card'
 import { useBacklogAnswer } from '../backlog/use-backlog-answer'
 import { useBacklogClient } from '../backlog/use-backlog-client'
-import { sessionRouteOf } from '../routines/routine-routes'
-import { FactoryPartialNote } from './factory-partial-note'
+import { handleOpenSession } from './open-session'
+import { PartialNote } from './partial-note'
 
-export type TFactoryDecision = BacklogItemSummary & { projectName?: string | undefined }
+export type TDecision = BacklogItemSummary & { projectName?: string | undefined }
 
-const handleOpenSession = (sessionId: string) => router.push(sessionRouteOf({ sessionId }))
-
-const contextOf = (item: TFactoryDecision): string =>
+const contextOf = (item: TDecision): string =>
   [item.projectName, item.routineName]
     .filter((part) => part !== undefined && part !== null)
     .join(' · ')
 
-export const FactoryDecisions = ({
+export const DecisionsSection = ({
   items,
   total = items.length,
   partial = null,
@@ -42,7 +40,7 @@ export const FactoryDecisions = ({
   opensFirst = false,
   reload,
 }: {
-  items: readonly TFactoryDecision[]
+  items: readonly TDecision[]
   total?: number
   partial?: string | null
   showsProject?: boolean
@@ -59,7 +57,7 @@ export const FactoryDecisions = ({
 
   if (total === 0 && partial === null && answering.notice === null) return null
 
-  const renderItem = (item: TFactoryDecision) => {
+  const renderItem = (item: TDecision) => {
     const key = decisionKeyOf(item)
     if (key === activeKey) {
       return (
@@ -123,7 +121,7 @@ export const FactoryDecisions = ({
         />
       )}
       {items.length === 0 ? null : <CardList>{items.map(renderItem)}</CardList>}
-      <FactoryPartialNote words={partial} />
+      <PartialNote words={partial} />
     </View>
   )
 }

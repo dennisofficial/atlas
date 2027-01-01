@@ -7,7 +7,7 @@ const storedVisitOf = async ({ store, scope }: { store: JsonStore; scope: string
   return pageVisitFrom(typeof held === 'string' ? held : null)
 }
 
-export const recordFactoryVisit = async ({
+export const recordVisit = async ({
   store,
   scope,
   now,

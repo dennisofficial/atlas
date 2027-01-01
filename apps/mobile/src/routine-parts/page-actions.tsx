@@ -3,9 +3,9 @@ import { space } from '@dltech/atlas-ui/tokens'
 import { Play } from 'lucide-react-native'
 import { StyleSheet, View } from 'react-native'
 
-export const FactoryJobActions = ({
+export const PageActions = ({
   enabled,
-  factoryOn,
+  switchable,
   starting,
   switching,
   locked,
@@ -14,7 +14,7 @@ export const FactoryJobActions = ({
   onToggle,
 }: {
   enabled: boolean
-  factoryOn: boolean
+  switchable: boolean
   starting: boolean
   switching: boolean
   locked: boolean
@@ -31,7 +31,7 @@ export const FactoryJobActions = ({
       loading={starting}
       onPress={onRunNow}
     />
-    {factoryOn ? (
+    {switchable ? (
       <Button
         label={enabled ? 'Pause' : 'Resume'}
         variant={EButtonVariant.Ghost}

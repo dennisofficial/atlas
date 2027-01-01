@@ -19,9 +19,7 @@ import {
 } from 'lucide-react-native'
 import { Pressable, StyleSheet, View } from 'react-native'
 
-import { DEVICE_TIME_ZONE } from '../factory-device-zone'
-
-export type TFactoryRunLine = {
+export type TRunLine = {
   runId: string
   at: string
   state: ERoutineRunState
@@ -48,16 +46,18 @@ const RunMark = ({ state }: { state: ERoutineRunState }) => {
   return <Icon icon={Check} color={theme.success} size={16} />
 }
 
-export const FactoryRunRow = ({
+export const RunRow = ({
   run,
+  timeZone,
   onOpenSession,
 }: {
-  run: TFactoryRunLine
+  run: TRunLine
+  timeZone: string
   onOpenSession: (sessionId: string) => void
 }) => {
   const theme = useTheme()
   const { sessionId, jobName, state } = run
-  const when = dayTimeOf({ iso: run.at, now: Date.now(), timeZone: DEVICE_TIME_ZONE })
+  const when = dayTimeOf({ iso: run.at, now: Date.now(), timeZone })
   const word = ROUTINE_RUN_WORD[state]
   const reason =
     state === ERoutineRunState.Failed || state === ERoutineRunState.Skipped ? run.reason : null
