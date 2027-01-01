@@ -43,7 +43,7 @@ import {
 const WINDOW_WIDTH = 1280
 const WINDOW_HEIGHT = 820
 
-presentAsChrome(app)
+const electronUserAgent = presentAsChrome(app)
 const navigation = createPageNavigation({ ipcMain, log: (line) => console.error(line) })
 
 const { autoUpdater } = electronUpdater
@@ -272,7 +272,8 @@ const clicks = createClickWatcher({
 
 app.whenReady().then(async () => {
   controls.start()
-  profiles = setupBrowserProfiles({ app, dialog, ipcMain, windowNow, windowOf })
+  const windows = { windowNow, windowOf }
+  profiles = setupBrowserProfiles({ app, dialog, ipcMain, electronUserAgent, ...windows })
   if (app.isPackaged) {
     void apns.start()
     void clicks.start({ pushes: pushNotifications, app })
