@@ -34,6 +34,7 @@ import { PROJECTS_KEY } from '@/lib/cloud-keys'
 import { EQueryState, useCloudQuery } from '@/lib/use-cloud-query'
 
 import { useCreateRoutine, useRemoveRoutine, useUpdateRoutine } from './data/routines-api'
+import { RoutinePublisherField } from './routine-publisher-field'
 import { RoutineScheduleField } from './routine-schedule-field'
 
 const LABEL = 'flex flex-col gap-1.5 text-sm font-medium'
@@ -161,6 +162,11 @@ function RoutineForm({
             Account default follows your model setting at the moment each run starts.
           </FieldDescription>
         </Field>
+
+        <RoutinePublisherField
+          value={draft.publisher}
+          onChange={(publisher) => patch({ publisher })}
+        />
 
         <label className={LABEL} htmlFor="routine-prompt">
           Prompt

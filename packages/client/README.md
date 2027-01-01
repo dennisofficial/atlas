@@ -197,6 +197,7 @@ The headless client library that web, the TUI and the mobile app share.
 - `relativeOf({ from, to })`, `dateAt({ iso, timeZone })`, `clockAt({ iso, timeZone })`: the time labels.
 - `ROUTINE_RUN_OUTCOME_WORD`: the word of each run outcome.
 - `routineModelLineOf({ routine, models })`: the `RoutineModelLine`: the model label ("Account default" when none is pinned) and its effort and fast details.
+- `ROUTINE_PUBLISHER_LABEL`, `ROUTINE_PUBLISHER_NOTE`, `ROUTINE_PUBLISHER_OPTIONS`, `routinePublisherLabelOf(publisher)`: the words for who publishes a routine, the operator or the Atlas bot.
 - `routineCurrentRunOf({ routine, sessionState, now, timeZone })`: the live last session as a `RoutineCurrentRun`, with its "started 07:00, 3m ago" line, or `null`.
 - `ROUTINE_RECENT_RUN_LIMIT`: how many recent runs a routine detail shows.
 - `createRoutineRunWatch()`: `observe({ sessions, routines })` on each live sessions feed returns the routines to reload, those whose run appeared or settled since the last feed. The first feed is the baseline. `routineRunsOf(sessions)` and `routineFeedInvalidationsOf({ seen, runs, routines })` are its steps.
@@ -204,7 +205,7 @@ The headless client library that web, the TUI and the mobile app share.
 ### Edit a routine
 
 - `RoutineDraft`, `RoutineModelChoice`, `UNSET_ROUTINE_MODEL`, `NEW_ROUTINE_WHEN`, `draftOf(routine, { projectId, defaultTimezone })`: the form state of a new or existing routine. Set `once` on the draft for a routine that runs one time.
-- `scheduleOfDraft(draft)`, `modelPatchOf(choice)`, `routineSaveOf(draft)`: the cron to save as a `DraftSchedule`, the model fields, and the checked save body or the reason the form cannot save.
+- `scheduleOfDraft(draft)`, `modelPatchOf(choice)`, `routineSaveOf(draft)`: the cron to save as a `DraftSchedule`, the model fields, and the checked save body or the reason the form cannot save. The body holds `publisher` only when the draft changed it from `storedPublisher`, so a server that does not know the field still accepts a save.
 - `ESchedulePreset`, `ScheduleFields`, `DEFAULT_SCHEDULE_FIELDS`, `fieldsOfCron(cron)`, `cronOfFields(fields)`, `fieldsWithPreset`, `fieldsWithTime`, `timeOfFields`, `takesTimeOfDay`: the pick-from-a-list schedule, and the fields it starts from.
 - `schedulePhraseOf(fields)`, `scheduleChoiceItems`, `scheduleNumberOf({ next, fallback })`: the sentence a pick writes, the labelled choice lists, and the number a choice gives.
 - `ESchedulePreview`, `schedulePreviewOf({ cron, timezone, once?, from })`: the summary and next runs, or why there are none. Pass `once` to preview one run.

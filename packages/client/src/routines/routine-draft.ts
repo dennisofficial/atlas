@@ -1,3 +1,4 @@
+import { EPublisher } from '@dltech/atlas-core'
 import type { Routine } from '@dltech/atlas-protocol'
 import { parseScheduleText } from '@dltech/atlas-schedule'
 
@@ -21,6 +22,8 @@ export interface RoutineDraft {
   timezone: string
   once: boolean
   model: RoutineModelChoice
+  publisher: EPublisher
+  storedPublisher: EPublisher
 }
 
 export type DraftSchedule = { ok: true; cron: string } | { ok: false; reason: string }
@@ -34,11 +37,19 @@ export type RoutineSaveBody = {
   model: string | null
   effort: string | null
   fast: boolean | null
+  publisher?: EPublisher
 }
 
 export type RoutineSave = { ok: true; body: RoutineSaveBody } | { ok: false; reason: string }
 
 export const NEW_ROUTINE_WHEN = scheduleSummaryOf(cronOfFields(DEFAULT_SCHEDULE_FIELDS))
+
+const publisherFieldsOf = (
+  routine: Routine | undefined,
+): Pick<RoutineDraft, 'publisher' | 'storedPublisher'> => {
+  const publisher = routine?.publisher ?? EPublisher.Operator
+  return { publisher, storedPublisher: publisher }
+}
 
 export const draftOf = (
   routine: Routine | undefined,
@@ -54,6 +65,7 @@ export const draftOf = (
         timezone: args.defaultTimezone,
         once: false,
         model: UNSET_ROUTINE_MODEL,
+        ...publisherFieldsOf(routine),
       }
     : {
         projectId: routine.projectId,
@@ -67,6 +79,7 @@ export const draftOf = (
           routine.model === null
             ? UNSET_ROUTINE_MODEL
             : { id: routine.model, effort: routine.effort ?? '', fast: routine.fast === true },
+        ...publisherFieldsOf(routine),
       }
 
 export const scheduleOfDraft = (draft: RoutineDraft): DraftSchedule => {
@@ -105,6 +118,7 @@ export const routineSaveOf = (draft: RoutineDraft): RoutineSave => {
       timezone,
       once: draft.once,
       ...modelPatchOf(draft.model),
+      ...(draft.publisher === draft.storedPublisher ? {} : { publisher: draft.publisher }),
     },
   }
 }
