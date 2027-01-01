@@ -254,10 +254,13 @@ export const appendIn = async (params: {
     await runViewHooks({ ...moved, hooks: params.viewHooks })
     await endClaimsOfFailureIn({ ...moved, events: parsed.events })
   }
-  if (seat !== undefined && parsed.events.some((event) => event.type === 'branches-observed')) {
+  const observed =
+    seat === undefined ? [] : branchRowsOf({ sessionId: row.sessionId, events: parsed.events })
+  if (observed.length > 0) {
     await linkPullRequestOfBranchesIn({
       tx,
       sessionId: row.sessionId,
+      heads: observed,
       at: params.nowIn ?? (() => tx.now()),
     })
   }

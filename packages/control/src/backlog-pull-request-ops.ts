@@ -13,34 +13,15 @@ import {
 
 import { writeStepIn } from './backlog-tx-helpers'
 import type { ControlTx, PrHead, PrRef } from './port'
-import { linkedItemTrackingEndOf } from './tracked-pull-requests'
 
 const GITHUB: BacklogActor = { kind: EBacklogActor.Github }
 
-const trackIn = async (args: {
-  tx: ControlTx
-  userId: string
-  pullRequest: PrRef
-  at: string
-}): Promise<void> => {
-  await args.tx.upsertTrackingTarget({
-    userId: args.userId,
-    kind: 'pull-request',
-    repoFullName: args.pullRequest.repo,
-    branch: '',
-    prNumber: args.pullRequest.number,
-    liveUntil: linkedItemTrackingEndOf(args.at),
-  })
-}
-
 export const pullRequestLinkIn = async (args: {
   tx: ControlTx
-  userId: string
   pullRequest: PrRef
   by: BacklogActor
-  at: string
 }): Promise<BacklogChange> => {
-  const { tx, userId, by, at } = args
+  const { tx, by } = args
   const pullRequest = {
     repo: normalizedPrRepo(args.pullRequest.repo),
     number: args.pullRequest.number,
@@ -49,7 +30,6 @@ export const pullRequestLinkIn = async (args: {
   const stored = await tx.readPullRequestState(pullRequest)
   const state =
     stored === undefined ? EBacklogPullRequestState.Open : backlogPullRequestStateOf(stored)
-  await trackIn({ tx, userId, pullRequest, at })
   if (by.kind === EBacklogActor.Session) {
     await tx.insertSessionPullRequests([{ sessionId: by.sessionId, ...pullRequest }])
   }
@@ -64,9 +44,6 @@ const linkWaitingItemIn = async (args: {
 }): Promise<void> => {
   const { tx, waiting, pullRequest, at } = args
   const { projectId, number, sessionId } = waiting
-  const userId = await tx.readProjectOwner({ projectId })
-  if (userId === undefined) return
-  await trackIn({ tx, userId, pullRequest, at })
   await tx.lockBacklog(projectId)
   const before = await tx.readBacklogItem({ projectId, number })
   if (before === undefined || before.sessionId !== sessionId) return
@@ -87,19 +64,17 @@ const linkWaitingItemIn = async (args: {
 export const linkPullRequestOfBranchesIn = async (args: {
   tx: ControlTx
   sessionId: string
+  heads: readonly PrHead[]
   at: () => Promise<string>
 }): Promise<void> => {
-  const { tx, sessionId } = args
+  const { tx, sessionId, heads } = args
   const waiting = autoLinkTargetOf(await tx.backlogItemsHeldBy([sessionId]))
   if (waiting === undefined || waiting.claimedAt === null) return
+  await tx.lockPullRequestHeads(heads)
   const since = waiting.claimedAt
   const [found, ...others] = await tx.openPullRequestsOfBranches({ sessionId, since })
   if (found === undefined || others.length > 0) return
   const pullRequest = { repo: normalizedPrRepo(found.repo), number: found.number }
-  await tx.lockPullRequests(pullRequest.repo)
-  const state = await tx.readPullRequestState(pullRequest)
-  if (state === undefined) return
-  if (backlogPullRequestStateOf(state) !== EBacklogPullRequestState.Open) return
   if ((await tx.backlogItemsOfPullRequest(pullRequest)).length > 0) return
   await linkWaitingItemIn({ tx, waiting, pullRequest, at: await args.at() })
 }
@@ -136,6 +111,7 @@ export const followPullRequestIn = async (args: {
   const pullRequest = { repo: normalizedPrRepo(args.pullRequest.repo), number }
   const state = backlogPullRequestStateOf(args.pullRequest.state)
   if (previousState !== null && backlogPullRequestStateOf(previousState) === state) return
+  if (head !== null) await tx.lockPullRequestHeads([head])
   const linked = await tx.backlogItemsOfPullRequest(pullRequest)
   if (linked.length > 0) {
     await moveLinkedItemsIn({ tx, linked, pullRequest, state, at })

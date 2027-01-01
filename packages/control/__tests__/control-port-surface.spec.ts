@@ -106,6 +106,7 @@ const GITHUB_METHODS = [
   'upsertTrackingTarget',
   'releasePullRequestTracking',
   'lockPullRequests',
+  'lockPullRequestHeads',
   'readPullRequestState',
   'openPullRequestsOfBranches',
   'upsertSubscriptionLease',

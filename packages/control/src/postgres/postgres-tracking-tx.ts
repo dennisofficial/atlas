@@ -3,6 +3,7 @@ import type { Tx } from '@dltech/atlas-db'
 import type { PullRequestTx } from '../pull-request-port'
 import type { SubscriptionTx } from '../subscription-port'
 import {
+  lockPullRequestHeadsIn,
   lockPullRequestsIn,
   openPullRequestsOfBranchesIn,
   pullRequestStateIn,
@@ -52,6 +53,9 @@ export const pullRequestTxOf = (tx: Tx): PullRequestTx => ({
   },
   async lockPullRequests(repo) {
     await lockPullRequestsIn({ tx, repo })
+  },
+  async lockPullRequestHeads(heads) {
+    await lockPullRequestHeadsIn({ tx, heads })
   },
   async readPullRequestState(pullRequest) {
     return pullRequestStateIn({ tx, ...pullRequest })

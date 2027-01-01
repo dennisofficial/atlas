@@ -47,6 +47,7 @@ export const pullRequestTxOf = ({ state }: MemoryTxScope): PullRequestTx => ({
     releasePullRequestTrackingIn({ state, ...params })
   },
   async lockPullRequests() {},
+  async lockPullRequestHeads() {},
   async readPullRequestState({ repo, number }) {
     return prStateOf({ state, key: { repo: normalizedPrRepo(repo), number } })?.state
   },

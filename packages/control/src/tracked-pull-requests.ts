@@ -9,11 +9,6 @@ import type {
 
 const OPEN_STATES: ReadonlySet<string> = new Set(['open', 'draft'])
 
-const LINKED_ITEM_TRACKING_MS = 30 * 24 * 60 * 60_000
-
-export const linkedItemTrackingEndOf = (at: string): string =>
-  new Date(Date.parse(at) + LINKED_ITEM_TRACKING_MS).toISOString()
-
 const headKey = (head: { headRepo: string; branch: string }): string =>
   `${head.headRepo}\u0000${head.branch}`
 

@@ -1,4 +1,4 @@
-import { EBacklogPullRequestState, normalizedPrRepo } from '@dltech/atlas-core'
+import { normalizedPrRepo } from '@dltech/atlas-core'
 import type {
   ReleasePullRequestTrackingParams,
   SubscriptionDraft,
@@ -7,7 +7,6 @@ import type {
   TrackingTarget,
   WrittenSubscriptionRow,
 } from '../../port'
-import { linkedItemTrackingEndOf } from '../../tracked-pull-requests'
 import { trackingTargetKey, type State } from './memory-state'
 
 const subscriptionKeyOf = (key: SubscriptionKey): string =>
@@ -137,15 +136,7 @@ export const releasePullRequestTrackingIn = (
   })
   const held = params.state.trackingTargets.get(key)
   if (held === undefined) return
-  const keepsItem = [...params.state.backlog.values()].some(
-    ({ projectId, pullRequest }) =>
-      params.state.projects.get(projectId)?.ownerUserId === params.userId &&
-      pullRequest?.repo === repoFullName &&
-      pullRequest.number === params.prNumber &&
-      pullRequest.state === EBacklogPullRequestState.Open,
-  )
-  const liveUntil = keepsItem ? linkedItemTrackingEndOf(params.at) : params.at
-  params.state.trackingTargets.set(key, { ...held, liveUntil })
+  params.state.trackingTargets.set(key, { ...held, liveUntil: params.at })
 }
 
 export const deleteSubscriptionRowIfEndedBeforeIn = (params: {

@@ -157,7 +157,7 @@ throws `BacklogNotFoundError` when that user does not own the project. The rules
 - `read({ number })`: one item with its history, or `undefined`.
 - `add({ draft, place?, by })`: a `BacklogDraft` at the end of the list or at `place`.
 - `change({ number, changes, place?, pullRequest?, by })`: applies every `BacklogChange` or none of
-  them. `pullRequest` links one with the state it has now and tracks it.
+  them. `pullRequest` links one with the state it has now.
 - `followPullRequestIn({ tx, pullRequest, previousState, at })`: moves the items of a pull request in
   the transaction that stores its state, and links a new one to the item its session works on.
 - `claim({ number, sessionId, area?, by })`: one session wins, also when many ask at once.

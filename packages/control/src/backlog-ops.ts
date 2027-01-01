@@ -151,7 +151,7 @@ export const changeBacklogItemIn = async (args: {
   at: string
 }): Promise<BacklogWrite> => {
   const { tx, scope, number, place, pullRequest, by, at } = args
-  const { projectId, userId } = scope
+  const { projectId } = scope
   for (const change of args.changes) await prepareChangeIn({ tx, scope, change })
   if (pullRequest !== undefined && by.kind === EBacklogActor.Session) {
     await lockClaimantIn({ tx, scope, sessionId: by.sessionId })
@@ -159,7 +159,7 @@ export const changeBacklogItemIn = async (args: {
   const changes =
     pullRequest === undefined
       ? args.changes
-      : [await pullRequestLinkIn({ tx, userId, pullRequest, by, at }), ...args.changes]
+      : [await pullRequestLinkIn({ tx, pullRequest, by }), ...args.changes]
   await tx.lockBacklog(projectId)
   const held = await requireItemIn({ tx, scope, number })
   const step = steppedThrough({ item: held, changes, by, at })

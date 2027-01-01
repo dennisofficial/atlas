@@ -25,6 +25,7 @@ import { GithubHookLifecycleService } from './github-hook-lifecycle.service'
 import { githubLogOf } from './github-log'
 import { GithubRequestCoordinator } from './github-request-coordinator'
 import { readRepoTracking } from './github-repo-coverage'
+import { renewBacklogPullTargets } from './github-backlog-pull-targets'
 import { renewTrackedHeadTargets } from './github-tracked-head-renewal'
 import { parkedAttemptOf, refreshGithubQueue, type TargetAttempt } from './github-refresh-queue'
 import { ensurePullTarget } from './github-refresh-seed'
@@ -59,6 +60,7 @@ export class GithubPollSweeperService {
   async handlePoll(args: { limit?: number } = {}): Promise<void> {
     await this.endExpired()
     await renewTrackedHeadTargets({})
+    await renewBacklogPullTargets({})
     try {
       await withGithubRequestBudget({
         store: this.coordinator,
