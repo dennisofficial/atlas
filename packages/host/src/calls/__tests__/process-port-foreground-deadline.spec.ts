@@ -38,11 +38,14 @@ describe('a host that gives the foreground deadline to the daemon', () => {
     })
   })
 
-  it('keeps its own timer, and sends no deadline, to a daemon that does not declare it', () => {
+  it('sends the deadline before the link has told the host what the daemon can do', () => {
     const ops: CallOp[] = []
     const handle = spawned({ capabilities: [], ops })
 
-    expect(handle.foregroundDeadlineOwned).toBe(false)
-    expect(ops[0]).toEqual({ op: 'exec', argv: ['bash', '-c', 'true'], cwd: '/' })
+    expect(handle.foregroundDeadlineOwned).toBe(true)
+    expect(ops[0]).toMatchObject({
+      deadlineMs: FOREGROUND.timeoutMs,
+      shellId: FOREGROUND.shellId,
+    })
   })
 })
