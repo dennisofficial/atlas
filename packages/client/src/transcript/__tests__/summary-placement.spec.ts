@@ -104,8 +104,8 @@ describe('placing a summary where its range ends', () => {
   })
 })
 
-describe('placing an automatic summary where it ran', () => {
-  it('stays below work that ended after its range and before it landed', () => {
+describe('placing an automatic summary where its range ends', () => {
+  it('moves above work the agent still reads word for word', () => {
     const events = log([
       { type: 'user-said', text: 'first' },
       { type: 'assistant-said', parts: [{ type: 'text', text: 'one' }] },
@@ -114,10 +114,16 @@ describe('placing an automatic summary where it ran', () => {
       { type: 'assistant-said', parts: [{ type: 'text', text: 'three' }] },
     ])
 
-    expect(summariesAtTarget(events)).toEqual(events)
+    expect(shape(summariesAtTarget(events))).toEqual([
+      ['user-said', 1],
+      ['assistant-said', 2],
+      ['history-compacted', 4],
+      ['assistant-said', 3],
+      ['assistant-said', 5],
+    ])
   })
 
-  it('keeps its place when a later manual summary moves up to its own target', () => {
+  it('sits at its own cut when a later manual summary covers more', () => {
     const events = log([
       { type: 'user-said', text: 'first' },
       { type: 'user-said', text: 'second' },
@@ -128,8 +134,8 @@ describe('placing an automatic summary where it ran', () => {
 
     expect(shape(summariesAtTarget(events))).toEqual([
       ['user-said', 1],
-      ['user-said', 2],
       ['history-compacted', 3],
+      ['user-said', 2],
       ['history-compacted', 5],
       ['user-said', 4],
     ])

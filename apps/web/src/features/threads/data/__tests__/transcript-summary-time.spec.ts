@@ -17,7 +17,10 @@ const wire = (seq: number, body: Record<string, unknown>): WireEvent => ({
 })
 
 describe('a summary drawn at its target', () => {
-  it('keeps a later report below the summary it came after', () => {
+  it.each([
+    ['a manual', {}],
+    ['an automatic', { auto: true }],
+  ])('keeps a later report below %s summary it came after', (_name, origin) => {
     const events = eventsFromWire([
       wire(1, { type: 'user-said', text: 'first' }),
       wire(2, { type: 'assistant-said', parts: [{ type: 'text', text: 'one' }] }),
@@ -37,6 +40,7 @@ describe('a summary drawn at its target', () => {
         throughSeq: 2,
         summary: 'the first exchange',
         replaced: 2,
+        ...origin,
       }),
     ])
 

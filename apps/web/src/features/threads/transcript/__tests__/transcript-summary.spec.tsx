@@ -44,7 +44,7 @@ async function openSummary(automatic?: boolean) {
     '[data-slot="trace-collapsible-trigger"]',
   )
   expect(trigger?.textContent).toBe(
-    automatic ? 'Older context summarized automatically' : 'Older context summarized',
+    automatic ? 'Context above summarized automatically' : 'Context above summarized',
   )
   expect(container.textContent).not.toContain('orders.csv')
   await act(async () => trigger?.click())
@@ -64,7 +64,7 @@ describe('transcript summaries', () => {
 
   it('opens a manual summary under a short title instead of truncating it in the title', async () => {
     const view = await openSummary()
-    const box = view.querySelector('[aria-label="Older context summarized"]')
+    const box = view.querySelector('[aria-label="Context above summarized"]')
     expect(box?.querySelector('h1')?.textContent).toBe('Plan')
     expect(box?.textContent).toContain(request)
   })
