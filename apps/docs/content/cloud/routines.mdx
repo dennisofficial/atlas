@@ -18,6 +18,9 @@ keywords:
   - routine folder
   - scheduled session
   - monitor
+  - kpi
+  - metric
+  - sparkline
 ---
 
 A routine sends a prompt to a project on a schedule, or one time at a set time. Each run is its own session, so it has a sandbox, a transcript and a place to open a pull request. Routines are the way to make Atlas do work while you are not looking: a nightly check, a weekly report, a dependency sweep.
@@ -101,6 +104,25 @@ For example, add this to the prompt of a daily check:
 Read NOTES.md first. It lists the findings you already reported, so do not report them again.
 Before you finish, add today's findings to it.
 ```
+
+## Track KPIs
+
+A routine can keep up to three KPIs: the numbers you judge its work by. The routine page shows them above the backlog, each with its latest value, the change from the previous reading and a line of the last 24 readings.
+
+The agent defines them, so there is no form. Describe what to measure in a conversation or in the routine's prompt:
+
+```text
+Give this routine a KPI "Outdated direct dependencies", where lower is better and the target is 0.
+Measure it on every run.
+```
+
+- A KPI has a label, a better direction (lower or higher), and optionally a unit and a target.
+- A run of a routine with KPIs is told to record each value before it finishes, and to leave out a value it could not measure.
+- Each run keeps one reading per KPI. Recording again in the same run corrects it.
+- Ask the agent to include earlier readings when it defines a KPI, and it moves that history in.
+- To remove a KPI, open the menu on its row and choose **Remove**. This deletes its readings too.
+
+The agent uses the `routine_kpi` tool, with the actions `list`, `define`, `change`, `remove` and `record`. In a run of a routine the tool works on that routine. In any other session the agent names the routine, which must belong to the session's project. A sub-agent cannot call it.
 
 ## Run, pause, resume, edit
 

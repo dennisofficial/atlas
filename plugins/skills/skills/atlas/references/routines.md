@@ -38,6 +38,28 @@ Each routine has one folder that lasts between its runs: `$ATLAS_ROUTINE_DIR` in
 
 When two runs change one file, both versions stay. The other one is named like `NOTES.other-run-1a2b3c4d.md`. Merge it, then delete it.
 
+## Keep KPIs
+
+A routine has at most 3 KPIs, shown on its page. Use `routine_kpi`, with the actions `list`, `define`, `change`, `remove` and `record`. In a run, pass no `routineId`: it is this routine. In any other session, pass the `routineId` of a routine in this project.
+
+```json
+{
+  "action": "define",
+  "key": "outdated-deps",
+  "label": "Outdated direct dependencies",
+  "better": "lower",
+  "target": 0,
+  "points": [{ "at": "2027-01-01", "value": 19 }]
+}
+```
+
+- `define` takes `key`, `label` and `better`, and optionally `unit`, `target` and `points`. `points` moves earlier history in, so a number you already keep in `NOTES.md` needs no fresh start.
+- `record` takes `key` and `value`. A session holds one reading per KPI, so recording again replaces it.
+- `change` edits `label`, `unit`, `better` or `target`. A `null` target removes the target.
+- `remove` deletes the KPI and its readings.
+
+A run of a routine that has KPIs is told to record each one before it finishes. Record a measured value only, and leave out one you could not measure. The first `define` needs an ask, from the operator or from the routine's prompt.
+
 ## Change or stop a routine
 
 - `update` with `enabled: false` pauses. `delete` removes the routine and keeps its past sessions.
