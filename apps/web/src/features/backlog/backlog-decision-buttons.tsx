@@ -13,6 +13,7 @@ import { Textarea } from '@dltech/atlas-ui/components/textarea'
 import { sessionHref } from '@/features/shell/session-rows'
 
 import type { BacklogAnswer } from './backlog-decision-card'
+import { ANSWER_LABEL, EAnswerState } from './data/answer-latch'
 
 const ANSWER_BUTTON = 'h-auto min-h-8 whitespace-normal py-1 max-sm:min-h-11'
 
@@ -21,16 +22,17 @@ const optionsOf = ({ options, recommended }: BacklogDecision): readonly string[]
 
 function OwnWords({
   decision,
-  pending,
+  answerState,
   onAnswer,
   onCancel,
 }: {
   decision: BacklogDecision
-  pending: boolean
+  answerState: EAnswerState
   onAnswer: (answer: BacklogAnswer) => void
   onCancel: () => void
 }) {
   const [text, setText] = useState('')
+  const closed = answerState !== EAnswerState.Open
   const answer = backlogAnswerOf({ decision, choice: { option: null, text } })
   const handleText = (event: React.ChangeEvent<HTMLTextAreaElement>) => setText(event.target.value)
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -45,15 +47,15 @@ function OwnWords({
         placeholder="Answer in your own words"
         value={text}
         onChange={handleText}
-        disabled={pending}
+        disabled={closed}
         maxLength={BACKLOG_NOTE_MAX}
       />
       <div className="flex items-center justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" disabled={answer === undefined || pending}>
-          {pending ? 'Sending…' : 'Answer'}
+        <Button type="submit" disabled={answer === undefined || closed}>
+          {ANSWER_LABEL[answerState]}
         </Button>
       </div>
     </form>
@@ -64,14 +66,14 @@ export function BacklogDecisionButtons({
   item,
   context,
   trailing,
-  pending,
+  answerState,
   onAnswer,
   onOpenItem,
 }: {
   item: BacklogItemSummary
   context?: string | undefined
   trailing?: ReactNode
-  pending: boolean
+  answerState: EAnswerState
   onAnswer: (answer: BacklogAnswer) => void
   onOpenItem?: (() => void) | undefined
 }) {
@@ -117,7 +119,7 @@ export function BacklogDecisionButtons({
       {writing === true ? (
         <OwnWords
           decision={decision}
-          pending={pending}
+          answerState={answerState}
           onAnswer={onAnswer}
           onCancel={handleCancel}
         />
@@ -130,7 +132,7 @@ export function BacklogDecisionButtons({
                 key={option}
                 variant={recommended ? 'default' : 'outline'}
                 className={ANSWER_BUTTON}
-                disabled={pending}
+                disabled={answerState !== EAnswerState.Open}
                 onClick={handlePick(option)}
               >
                 {option}

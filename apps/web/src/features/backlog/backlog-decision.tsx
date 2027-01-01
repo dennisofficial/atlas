@@ -11,6 +11,7 @@ import { messageOf } from '@/features/threads/data/message-of'
 
 import { BacklogDecisionButtons } from './backlog-decision-buttons'
 import { type BacklogAnswer, BacklogDecisionCard } from './backlog-decision-card'
+import { useAnswerLatch } from './data/answer-latch'
 import { useAnswerBacklogItem } from './data/backlog-api'
 
 export enum EDecisionLook {
@@ -33,12 +34,15 @@ export function BacklogDecision({
 }) {
   const router = useRouter()
   const send = useAnswerBacklogItem()
+  const latch = useAnswerLatch(item)
   const { projectId, number } = item
 
   const handleAnswer = (answer: BacklogAnswer) => {
+    if (!latch.claim()) return
     send
       .mutateAsync({ projectId, number, ...answer })
       .then(({ sessionId }) => {
+        latch.accept()
         if (sessionId === null) {
           toast.success('Answer saved. The next session that takes the item reads it.')
           return
@@ -47,7 +51,10 @@ export function BacklogDecision({
           action: { label: 'Open session', onClick: () => router.push(sessionHref(sessionId)) },
         })
       })
-      .catch((failure: unknown) => toast.error(messageOf(failure)))
+      .catch((failure: unknown) => {
+        latch.release()
+        toast.error(messageOf(failure))
+      })
   }
 
   if (look === EDecisionLook.Buttons) {
@@ -56,7 +63,7 @@ export function BacklogDecision({
         item={item}
         context={context}
         trailing={trailing}
-        pending={send.isPending}
+        answerState={latch.state}
         onAnswer={handleAnswer}
         onOpenItem={onOpenItem}
       />
@@ -66,7 +73,7 @@ export function BacklogDecision({
     <BacklogDecisionCard
       item={item}
       context={context}
-      pending={send.isPending}
+      answerState={latch.state}
       onAnswer={handleAnswer}
       onOpenItem={onOpenItem}
     />
