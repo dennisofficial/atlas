@@ -85,7 +85,7 @@ export function describeControlPlaneBacklogAnswers(params: ConformanceParams): v
       expect(sent.filter(({ delivery }) => delivery !== null)).toHaveLength(1)
       expect(await backlog.messages('asker')).toHaveLength(1)
       const other = await answerAt({ askedAt: at, option: 'No' })
-      expect(other.outcome).toMatchObject({ ok: false, refusal: EBacklogRefusal.Held })
+      expect(other.outcome).toMatchObject({ ok: false, refusal: EBacklogRefusal.NotAsked })
       expect(await backlog.messages('asker')).toHaveLength(1)
     })
 
@@ -137,6 +137,8 @@ export function describeControlPlaneBacklogAnswers(params: ConformanceParams): v
       expect(message).toContain('My answer: Yes')
       expect(message).toContain('does not hold the item')
       expect(message).toContain('Claim it before you work on it')
+      expect((await answer('No')).outcome).toMatchObject({ refusal: EBacklogRefusal.NotAsked })
+      expect(await backlog.messages('asker')).toHaveLength(1)
     })
 
     it('refuses an answer to an older question, and a wrong option wakes nobody', async () => {

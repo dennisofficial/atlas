@@ -48,7 +48,10 @@ export const stepAnswer = ({
   const option = change.option ?? null
   const text = change.text ?? null
   const given = decision?.answer ?? null
-  if (given !== null && given.option === option && given.text === text) return unchanged(item)
+  if (given !== null) {
+    const isSame = given.option === option && given.text === text
+    return isSame ? unchanged(item) : refused(EBacklogRefusal.NotAsked)
+  }
   if (item.sessionId !== null) return refused(EBacklogRefusal.Held)
   if (isClosedBacklogState(item.state)) return refused(EBacklogRefusal.Closed)
   if (decision === null || !ANSWERABLE.includes(item.state))

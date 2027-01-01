@@ -115,9 +115,10 @@ Rules that the picture does not show:
   does not add to it.
 - A link of a pull request is never refused for the area or the limit: the work exists already.
 
-**An answer acts once.** The project lock covers the answer, the claim and the message. A second
-answer is refused, because the session already holds the item. When the area or the limit refuses
-the claim, the answer still reaches the session, and the message tells it to claim the item first.
+**An answer acts once.** The project lock covers the answer, the claim and the message. A question
+takes one answer: the same answer sent again changes nothing, and another one is refused. When the
+area or the limit refuses the claim, the answer still reaches the session, and the message tells it
+to claim the item first.
 
 **What counts as failed.** The session status `failed`, `start-failed` or `setup-failed`, with no
 turn open and no message waiting that will start the session again. The message of a failed start

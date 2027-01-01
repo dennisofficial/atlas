@@ -19,7 +19,7 @@ import {
   requireItemIn,
   writeStepIn,
 } from './backlog-tx-helpers'
-import { BacklogInvalidError } from './errors'
+import { BacklogAnswerOvertakenError, BacklogInvalidError } from './errors'
 import type { ControlSessionRow, ControlTx } from './port'
 import { archiveIn } from './session-ops'
 import { isReadableSession } from './session-rows'
@@ -151,8 +151,11 @@ export const answerBacklogItemIn = async (args: {
   const before = await requireItemIn({ tx, scope, number })
   requireSameQuestion({ item: before, askedAt })
   const step = answered(before)
+  const isOvertaken = !step.ok || step.item === before
+  if (isOvertaken && (awake?.restoredSessionIds.length ?? 0) > 0) {
+    throw new BacklogAnswerOvertakenError(number)
+  }
   if (!step.ok) {
-    if ((awake?.restoredSessionIds.length ?? 0) > 0) throw new BacklogInvalidError(QUESTION_CHANGED)
     return { write: { ok: false, item: before, refusal: step.refusal }, delivery: null }
   }
   if (step.item === before) return { write: { ok: true, item: before }, delivery: null }

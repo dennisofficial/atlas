@@ -41,6 +41,7 @@ import {
   backlogSummaryOf,
 } from './backlog-views'
 import { onceInReceipt } from './effect-receipts'
+import { BacklogAnswerOvertakenError } from './errors'
 import type { ControlStorePort, ControlTx, EffectReceiptKey } from './port'
 
 export const BACKLOG_LIST_LIMIT = 200
@@ -169,9 +170,14 @@ export class Backlog {
   async answer(
     args: { scope: BacklogScope; by: BacklogActor } & { request: BacklogAnswerRequest },
   ): Promise<{ outcome: BacklogOutcome; delivery: BacklogAnswerDelivery | null }> {
-    return this.inBacklog(args.scope, async ({ tx, at }) => {
-      const { write, delivery } = await answerBacklogItemIn({ tx, ...args, at })
-      return { outcome: await backlogOutcomeIn({ tx, write }), delivery }
+    const attempt = () =>
+      this.inBacklog(args.scope, async ({ tx, at }) => {
+        const { write, delivery } = await answerBacklogItemIn({ tx, ...args, at })
+        return { outcome: await backlogOutcomeIn({ tx, write }), delivery }
+      })
+    return attempt().catch((failure: unknown) => {
+      if (failure instanceof BacklogAnswerOvertakenError) return attempt()
+      throw failure
     })
   }
 
