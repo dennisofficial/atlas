@@ -9,9 +9,11 @@ export const backlogItemFixture = (patch: Partial<BacklogItemView>): BacklogItem
   routineName: null,
   problem: 'The spec fails one run in ten.',
   evidence: 'Run 4012 timed out.',
+  report: '',
   position: 1,
   state: EBacklogState.Found,
   reason: null,
+  basis: null,
   sessionId: null,
   holderTitle: null,
   claimedAt: null,
@@ -28,7 +30,7 @@ export const backlogItemFixture = (patch: Partial<BacklogItemView>): BacklogItem
 })
 
 export const backlogSummaryFixture = (item: BacklogItemView): BacklogItemSummary => {
-  const { problem: _problem, evidence: _evidence, ...summary } = item
+  const { problem: _problem, evidence: _evidence, report: _report, ...summary } = item
   return summary
 }
 
