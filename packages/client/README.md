@@ -239,7 +239,8 @@ Import from `@dltech/atlas-client/factory`.
 - `routineFilterOf(choice)`, `ofRoutine({ items, routineId })`, `ALL_ROUTINES`, `NO_ROUTINE`: the filter by routine.
 - `backlogMoveOf({ numbers, number, to })`, `movedItems({ items, move })`: the place to send for a drag, and the order to show until the server answers.
 - `BACKLOG_STATE_WORD`, `backlogMetaOf(item)`, `backlogEntryLineOf(entry)`, `backlogAnswerLineOf(decision)`, `backlogPullRequestUrlOf(pullRequest)`: the words of an item and of its history.
-- `backlogSessionsOf(item)`, `sessionToOpenOf(item)`: the sessions that worked on, asked about and found an item, each once with its roles, and the one that the talk action opens.
+- `backlogSessionsOf(item)`, `sessionToOpenOf(item)`: the sessions that worked on, asked about and found an item, each once with its roles, and the one to open. While a question is open, that is the session that asked.
+- `decisionOptionsOf(decision)`: the options of a question, the recommended one first.
 - `backlogDraftOf({ item?, routineId? })`, `backlogSaveOf(draft)`: the add and edit form, and the body to send or the reason it cannot save. `backlogEditOf({ before, after })` gives only the fields an edit changed, or `undefined`, so an edit does not overwrite a field that someone else changed.
 - `backlogActionsOf(item)`: whether the operator can start a session on an item, release it, drop it or reopen it.
 - `backlogAnswerOf({ decision, choice })`, `NO_ANSWER`: the answer to send, an option, own words or both, or `undefined` while there is none.
