@@ -15,7 +15,14 @@ import {
   startOtherDeviceStory,
 } from './factory-story-changes'
 import { STORY_BACKLOG, STORY_DECISIONS, storyList, storyView } from './factory-story-data'
-import { dependenciesJob, FAILED_JOBS, NEW_JOBS, storyAgo, storyDayAt } from './factory-story-jobs'
+import {
+  dependenciesJob,
+  FAILED_JOBS,
+  NEW_JOBS,
+  storyAgo,
+  storyDayAt,
+  WAITING_JOBS,
+} from './factory-story-jobs'
 import { FactoryStage, type StoryInput, type StoryReplies } from './factory-story-stage'
 
 export default {
@@ -157,6 +164,13 @@ export const FailedJob = project(() =>
     view: storyView({ jobs: [...FAILED_JOBS], shipped: [] }),
     list: storyList({ decisions: [], failed: true }),
     backlog: STORY_BACKLOG.filter((item) => item.pullRequest === null && item.sessionId === null),
+  }),
+)
+
+export const WaitingRun = project(() =>
+  repliesOf({
+    view: storyView({ jobs: [...WAITING_JOBS], shipped: [] }),
+    list: storyList({ decisions: [], parked: true }),
   }),
 )
 

@@ -1,6 +1,14 @@
 'use client'
 
-import { Check, ChevronDown, CircleAlert, CircleDot, CircleSlash, Play } from 'lucide-react'
+import {
+  Check,
+  ChevronDown,
+  CircleAlert,
+  CircleDot,
+  CircleSlash,
+  MessageCircleQuestion,
+  Play,
+} from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
@@ -12,6 +20,7 @@ import {
   factoryRunDetailOf,
 } from '@dltech/atlas-client/factory'
 import type { FactoryRun, RoutineRunRow } from '@dltech/atlas-protocol'
+import { cn } from '@dltech/atlas-ui/lib/utils'
 
 import { sessionHref } from '@/features/shell/session-rows'
 import { useSessions } from '@/features/shell/use-sessions'
@@ -24,6 +33,7 @@ export type FactoryRunLine = {
 
 const ICONS: Record<EFactoryRunState, { Icon: LucideIcon; tone: string }> = {
   [EFactoryRunState.Running]: { Icon: Play, tone: 'text-foreground' },
+  [EFactoryRunState.Waiting]: { Icon: MessageCircleQuestion, tone: 'text-warning' },
   [EFactoryRunState.Completed]: { Icon: Check, tone: 'text-success' },
   [EFactoryRunState.Failed]: { Icon: CircleAlert, tone: 'text-warning' },
   [EFactoryRunState.Skipped]: { Icon: CircleSlash, tone: 'text-foreground/70' },
@@ -32,6 +42,7 @@ const ICONS: Record<EFactoryRunState, { Icon: LucideIcon; tone: string }> = {
 
 const DETAIL: Record<EFactoryRunState, string | null> = {
   [EFactoryRunState.Running]: 'The session is working.',
+  [EFactoryRunState.Waiting]: 'The session stopped until you answer.',
   [EFactoryRunState.Completed]: 'The run finished. Its transcript has what it did.',
   [EFactoryRunState.Failed]: 'The run stopped before it finished.',
   [EFactoryRunState.Skipped]: 'No session started.',
@@ -73,7 +84,14 @@ function RunRow({
             {factoryDayTimeOf({ iso: run.at, now, timeZone })}
           </span>
         </span>
-        <span className="shrink-0 text-[13px]">{FACTORY_RUN_WORD[state]}</span>
+        <span
+          className={cn(
+            'shrink-0 text-[13px]',
+            state === EFactoryRunState.Waiting && 'text-warning',
+          )}
+        >
+          {FACTORY_RUN_WORD[state]}
+        </span>
         <ChevronDown
           aria-hidden
           className={`size-4 shrink-0 text-muted-foreground ${open ? 'rotate-180' : ''}`}

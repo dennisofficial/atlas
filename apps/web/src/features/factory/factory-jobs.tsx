@@ -2,10 +2,13 @@ import { ChevronRight } from 'lucide-react'
 import Link from 'next/link'
 
 import {
+  EFactoryRunState,
+  FACTORY_RUN_WORD,
   factoryJobNoteOf,
   headlineKpiOf,
   isFailedFactoryJob,
   isRunningFactoryJob,
+  isWaitingFactoryJob,
   listedFactoryJobsOf,
 } from '@dltech/atlas-client/factory'
 import type { FactoryJob } from '@dltech/atlas-protocol'
@@ -46,6 +49,7 @@ export function FactoryJobs({
           {listed.map((job) => {
             const { routineId, name } = job.routine
             const state = stateWordOf(job)
+            const waiting = isWaitingFactoryJob(job)
             return (
               <li key={routineId}>
                 <Link
@@ -58,6 +62,11 @@ export function FactoryJobs({
                       {factoryJobNoteOf({ job, now, timeZone })}
                       {state === null ? null : <span className="sr-only">. {state}</span>}
                     </span>
+                    {waiting ? (
+                      <span className="shrink-0 text-[13px] text-warning">
+                        {FACTORY_RUN_WORD[EFactoryRunState.Waiting]}
+                      </span>
+                    ) : null}
                   </span>
                   <FactoryKpiReading kpi={headlineKpiOf(job)} />
                   <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />

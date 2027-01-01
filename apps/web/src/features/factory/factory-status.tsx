@@ -1,6 +1,14 @@
 'use client'
 
-import { CircleAlert, CircleCheck, CirclePause, History, Play, RotateCcw } from 'lucide-react'
+import {
+  CircleAlert,
+  CircleCheck,
+  CirclePause,
+  History,
+  MessageCircleQuestion,
+  Play,
+  RotateCcw,
+} from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import Link from 'next/link'
 import { useId, type ReactNode } from 'react'
@@ -13,6 +21,7 @@ import { sessionHref } from '@/features/shell/session-rows'
 
 const ICONS: Record<EFactoryStatus, { Icon: LucideIcon; tone: string }> = {
   [EFactoryStatus.Failed]: { Icon: CircleAlert, tone: 'text-warning' },
+  [EFactoryStatus.Waiting]: { Icon: MessageCircleQuestion, tone: 'text-warning' },
   [EFactoryStatus.Running]: { Icon: Play, tone: 'text-foreground' },
   [EFactoryStatus.FirstRun]: { Icon: CircleCheck, tone: 'text-success' },
   [EFactoryStatus.Quiet]: { Icon: CircleCheck, tone: 'text-success' },
@@ -80,11 +89,12 @@ export function FactoryStatusCard({
   const { Icon, tone } = ICONS[status.kind]
   const failed = status.kind === EFactoryStatus.Failed
   const running = status.kind === EFactoryStatus.Running
+  const waiting = status.kind === EFactoryStatus.Waiting
   const { routineId, sessionId } = status
   const session =
-    (failed || running) && sessionId !== null ? (
+    (failed || running || waiting) && sessionId !== null ? (
       <Button
-        variant="outline"
+        variant={waiting ? 'default' : 'outline'}
         className={ACTION}
         nativeButton={false}
         render={<Link href={sessionHref(sessionId)} />}

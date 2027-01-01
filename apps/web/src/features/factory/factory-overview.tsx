@@ -7,6 +7,7 @@ import { useState } from 'react'
 import {
   EFactoryProjectState,
   factoryOldestDecisionsWordsOf,
+  factoryProjectAlertsOf,
   factoryProjectLineOf,
   factoryProjectStateOf,
   factoryTimeWordsOf,
@@ -90,7 +91,7 @@ export function FactoryOverview({
               const state = factoryProjectStateOf(summary)
               const hasRun = hasFactoryRunOf({ routines, projectId: summary.projectId })
               const next = summary.nextRunAt
-              const failed = state === EFactoryProjectState.On && summary.failedJobs.length > 0
+              const alerting = factoryProjectAlertsOf(summary)
               return (
                 <li key={summary.projectId}>
                   <Link
@@ -103,7 +104,7 @@ export function FactoryOverview({
                       <span
                         className={cn(
                           'text-[13px] wrap-anywhere',
-                          failed ? 'text-warning' : 'text-foreground/70',
+                          alerting ? 'text-warning' : 'text-foreground/70',
                         )}
                       >
                         {factoryProjectLineOf({ summary, hasRun })}

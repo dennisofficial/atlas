@@ -38,6 +38,7 @@ const SKELETON_ROWS = [0, 1, 2]
 const BADGE_TONE: Record<EFactoryBadge, string> = {
   [EFactoryBadge.Decisions]: 'text-warning',
   [EFactoryBadge.Failed]: 'text-warning',
+  [EFactoryBadge.Waiting]: 'text-warning',
   [EFactoryBadge.Off]: 'text-foreground/60',
 }
 

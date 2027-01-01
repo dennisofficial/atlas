@@ -1,4 +1,9 @@
-import { EBacklogPullRequestState, EBacklogState, EDataSource } from '@dltech/atlas-core'
+import {
+  EBacklogPullRequestState,
+  EBacklogState,
+  EDataSource,
+  ESessionStatus,
+} from '@dltech/atlas-core'
 import type { BacklogItemSummary, FactoryListOutput, FactoryView } from '@dltech/atlas-protocol'
 
 import { factoryItemFixture, factoryViewFixture } from './factory-fixtures'
@@ -173,17 +178,28 @@ const failedRun = (): ProjectSummary['lastRuns'][number] => ({
   state: null,
 })
 
+const parkedRun = (): ProjectSummary['lastRuns'][number] => ({
+  ...failedRun(),
+  runId: 'run-waiting',
+  outcome: 'started',
+  reason: null,
+  sessionId: 's-waiting',
+  state: ESessionStatus.WaitingForOperator,
+})
+
 export const storyList = (
   args: {
     decisions?: readonly BacklogItemSummary[]
     waiting?: number
     failed?: boolean
+    parked?: boolean
     unset?: boolean
   } = {},
 ): FactoryListOutput => {
   const decisions = args.decisions ?? STORY_DECISIONS.slice(0, 1)
   const waiting = args.waiting ?? decisions.length
   const runs = args.failed === true ? [failedRun()] : []
+  const parked = args.parked === true ? [parkedRun()] : []
   const meridian = decisionOf({
     number: 12,
     title: 'Old sign-in command',
@@ -200,7 +216,7 @@ export const storyList = (
         shipped: 2,
         inReview: 1,
         decisions: waiting,
-        lastRuns: runs,
+        lastRuns: [...runs, ...parked],
         failedJobs: runs.map(({ routineId, name, at, reason, sessionId }) => ({
           routineId,
           name,

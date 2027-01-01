@@ -1,4 +1,4 @@
-import { EJobKind, EKpiBetter } from '@dltech/atlas-core'
+import { EJobKind, EKpiBetter, ESessionStatus } from '@dltech/atlas-core'
 import type { FactoryJob, FactoryRun, RoutineKpi } from '@dltech/atlas-protocol'
 
 import { factoryJobFixture, factoryRunFixture } from './factory-fixtures'
@@ -107,6 +107,19 @@ export const FAILED_JOBS: readonly FactoryJob[] = [
       outcome: 'failed',
       reason: 'The package registry timed out. No PR was opened.',
       sessionId: 's-failed',
+    }),
+  },
+  simplifyJob,
+]
+
+export const WAITING_JOBS: readonly FactoryJob[] = [
+  testHealthJob,
+  {
+    ...dependenciesJob,
+    lastRun: storyRun({
+      at: storyDayAt({ days: 0, hour: 8 }),
+      sessionId: 's-waiting',
+      state: ESessionStatus.WaitingForOperator,
     }),
   },
   simplifyJob,

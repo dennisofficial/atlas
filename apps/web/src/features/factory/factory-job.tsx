@@ -9,6 +9,7 @@ import {
   factoryJobShippedPartialOf,
   factoryStatusOf,
   isRunningFactoryJob,
+  isWaitingFactoryJob,
   liveSessionStatesOf,
   timezoneCityOf,
   withLiveRunStates,
@@ -103,7 +104,11 @@ export function FactoryJobDetail({
     now,
     timeZone,
   })
-  const alerting = status?.kind === EFactoryStatus.Failed || status?.kind === EFactoryStatus.Running
+  const alerting =
+    status?.kind === EFactoryStatus.Failed ||
+    status?.kind === EFactoryStatus.Waiting ||
+    status?.kind === EFactoryStatus.Running
+  const unfinished = isRunningFactoryJob(job) || isWaitingFactoryJob(job)
   const missing =
     routine.jobKind === undefined || routine.jobKind === null
       ? null
@@ -128,7 +133,7 @@ export function FactoryJobDetail({
           <Button
             variant="outline"
             className="max-md:min-h-11"
-            disabled={starting || isRunningFactoryJob(job)}
+            disabled={starting || unfinished}
             onClick={() => runNow(routineId)}
           >
             <Play data-icon="inline-start" />
