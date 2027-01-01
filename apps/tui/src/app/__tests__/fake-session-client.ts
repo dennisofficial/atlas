@@ -46,6 +46,7 @@ import { eventSchema, eventTypes, views } from '../registered-plugins'
 import type { AuthRefusal, SessionClient } from '../session-client'
 import { createSessionStagedStore } from '../staged-store'
 import { fakeArtifacts } from './fake-artifacts'
+import { fakeBacklog, type FakeBacklog } from './fake-backlog'
 import type { ProjectChoice } from '../../ui/project-prompt-model'
 import type { RepoTrackingWireEntry } from '@dltech/atlas-core'
 import { reorderedProjects } from '../project-reorder'
@@ -168,6 +169,8 @@ export type FakeCalls = {
 
 export type FakeSessionClient = SessionClient & {
   calls: FakeCalls
+  backlog: FakeBacklog
+  pushBacklogChanged: (projectId: string) => void
   setProjects: (projects: readonly ProjectChoice[]) => void
   setModels: (models: ModelsReply) => void
   setCommands: (commands: readonly CommandEntry[]) => void
@@ -467,6 +470,7 @@ export const fakeSessionClient = (args: {
   let pollAnswers: readonly ProviderSignInPoll[] = [{ status: 'pending' } as ProviderSignInPoll]
   let mcpServers: readonly McpOauthServer[] = []
   const artifacts = fakeArtifacts()
+  const backlog = fakeBacklog()
   let mcpBegin = {
     outcome: 'redirect',
     authorizationUrl: 'https://mcp.example.test/authorize',
@@ -494,6 +498,8 @@ export const fakeSessionClient = (args: {
 
   const api: SessionApi = {
     post,
+    backlogList: backlog.backlogList,
+    backlogRead: backlog.backlogRead,
     archive: async (input) => {
       calls.archive.push(input)
       return { archivedAt: input.archived ? '2026-12-03T09:00:00.000Z' : null }
@@ -837,6 +843,13 @@ export const fakeSessionClient = (args: {
     apiUrl: 'https://api.example.test',
     api,
     calls,
+    backlog,
+    pushBacklogChanged: (projectId) => {
+      for (const subscription of fake.lists) {
+        if (subscription.closed) continue
+        subscription.handlers.handleFrame({ type: 'backlog-changed', id: nextId(), projectId })
+      }
+    },
     connection,
     staged: createSessionStagedStore(),
     subscribeCommandOutput: (input, handlers) => {
