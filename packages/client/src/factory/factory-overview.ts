@@ -30,7 +30,7 @@ const STATE_ORDER: readonly EFactoryProjectState[] = [
 export const orderedFactoryProjectsOf = (
   projects: readonly FactoryProjectSummary[],
 ): readonly FactoryProjectSummary[] =>
-  projects.toSorted(
+  [...projects].sort(
     (left, right) =>
       STATE_ORDER.indexOf(factoryProjectStateOf(left)) -
       STATE_ORDER.indexOf(factoryProjectStateOf(right)),

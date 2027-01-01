@@ -38,7 +38,7 @@ export const mergedFactoryRunsOf = (args: {
 }): readonly FactoryRunEntry[] =>
   args.jobs
     .flatMap(({ routineId, name, runs }) => runs.map((run) => ({ routineId, jobName: name, run })))
-    .toSorted((left, right) => Date.parse(right.run.at) - Date.parse(left.run.at))
+    .sort((left, right) => Date.parse(right.run.at) - Date.parse(left.run.at))
     .slice(0, args.limit)
 
 export const withLiveRunStates = (args: {

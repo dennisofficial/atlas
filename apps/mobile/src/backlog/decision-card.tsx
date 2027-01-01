@@ -36,6 +36,7 @@ export const DecisionCard = ({
   onAnswer,
   onOpenItem,
   onOpenSession,
+  flat = false,
 }: {
   item: BacklogItemSummary
   context?: string | undefined
@@ -43,6 +44,7 @@ export const DecisionCard = ({
   onAnswer: (args: { item: BacklogItemSummary; choice: BacklogAnswerChoice }) => void
   onOpenItem?: (() => void) | undefined
   onOpenSession?: ((sessionId: string) => void) | undefined
+  flat?: boolean
 }) => {
   const theme = useTheme()
   const key = decisionKeyOf(item)
@@ -63,9 +65,10 @@ export const DecisionCard = ({
   const handleSelect = (option: string | null) => handleChange({ option })
   const handleText = (text: string) => handleChange({ text })
   const handleSend = () => onAnswer({ item, choice })
+  const Frame = flat ? View : Card
 
   return (
-    <Card style={styles.card}>
+    <Frame style={flat ? styles.flat : styles.card}>
       {onOpenItem === undefined ? null : (
         <Pressable
           accessibilityRole="button"
@@ -129,13 +132,17 @@ export const DecisionCard = ({
           />
         </View>
       </View>
-    </Card>
+    </Frame>
   )
 }
 
 const styles = StyleSheet.create({
   card: {
     gap: space(3),
+  },
+  flat: {
+    gap: space(3),
+    padding: space(4),
   },
   heading: {
     alignItems: 'center',

@@ -1,7 +1,7 @@
 import { EFontWeight, ETextRole } from '@dltech/atlas-ui/tokens'
 import type { LucideIcon } from 'lucide-react-native'
 import type { ReactNode } from 'react'
-import { type Insets, Pressable, StyleSheet } from 'react-native'
+import { type Insets, Pressable, StyleSheet, useWindowDimensions } from 'react-native'
 
 import {
   EButtonSize,
@@ -49,6 +49,7 @@ export const Button = ({
 }: IButtonProps) => {
   const theme = useTheme()
   const dark = useIsDark()
+  const { fontScale } = useWindowDimensions()
   const iconOnly = isIconSize(size)
   return (
     <Pressable
@@ -64,7 +65,7 @@ export const Button = ({
         const colors = buttonColorsOf({ variant, theme, dark, pressed, disabled })
         return [
           styles.base,
-          buttonBoxOf(size),
+          buttonBoxOf(size, fontScale),
           round ? styles.round : null,
           stretch ? styles.stretch : null,
           {

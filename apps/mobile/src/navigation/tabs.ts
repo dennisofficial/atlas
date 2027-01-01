@@ -1,6 +1,7 @@
 export enum EAppTab {
   Sessions = 'sessions',
   Routines = 'routines',
+  Factory = 'factory',
   Projects = 'projects',
   Artifacts = 'artifacts',
 }
@@ -12,6 +13,7 @@ export const SESSIONS_HREF = '/sessions'
 export const APP_TAB_ITEMS: Record<EAppTab, TAppTabItem> = {
   [EAppTab.Sessions]: { tab: EAppTab.Sessions, label: 'Sessions', href: SESSIONS_HREF },
   [EAppTab.Routines]: { tab: EAppTab.Routines, label: 'Routines', href: '/routines' },
+  [EAppTab.Factory]: { tab: EAppTab.Factory, label: 'Factory', href: '/factory' },
   [EAppTab.Projects]: { tab: EAppTab.Projects, label: 'Projects', href: '/projects' },
   [EAppTab.Artifacts]: { tab: EAppTab.Artifacts, label: 'Artifacts', href: '/artifacts' },
 }

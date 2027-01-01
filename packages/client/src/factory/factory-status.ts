@@ -34,7 +34,7 @@ const jobStatusOf = (args: {
 })
 
 export const nextFactoryRunOf = (jobs: readonly FactoryJob[]): string | null => {
-  const due = jobs.flatMap((job) => (job.nextRunAt === null ? [] : [job.nextRunAt])).toSorted()
+  const due = jobs.flatMap((job) => (job.nextRunAt === null ? [] : [job.nextRunAt])).sort()
   return due[0] ?? null
 }
 
