@@ -1,3 +1,6 @@
+import type { FactoryJob } from '@dltech/atlas-protocol'
+
+import { scheduleSummaryOf } from '../routines/routine-schedule'
 import { EMergePolicy } from '@dltech/atlas-core'
 
 export const MERGE_POLICY_OPTIONS: readonly { value: EMergePolicy; label: string }[] = [
@@ -52,6 +55,18 @@ export const factoryTimeWordsOf = (args: { iso: string; now: number; timeZone: s
 
 export const factoryDayTimeOf = (args: { iso: string; now: number; timeZone: string }): string =>
   `${factoryDayWordOf(args)} · ${clockOf(args)}`
+
+export const factoryJobScheduleLineOf = ({
+  job,
+  factoryOn,
+}: {
+  job: FactoryJob
+  factoryOn: boolean
+}): string => {
+  if (!factoryOn) return 'Factory is off'
+  const { enabled, cron, timezone } = job.routine
+  return enabled ? `${scheduleSummaryOf(cron)} · ${timezoneCityOf(timezone)}` : 'Paused'
+}
 
 export const decisionsWaitingWordsOf = (count: number): string =>
   `${count} ${count === 1 ? 'decision' : 'decisions'} waiting`

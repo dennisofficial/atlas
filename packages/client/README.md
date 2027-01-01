@@ -224,6 +224,7 @@ Import from `@dltech/atlas-client/factory`.
 - `factoryRunStateOf(run)`, `FACTORY_RUN_WORD`, `mergedFactoryRunsOf({ jobs, limit })`, `withLiveRunStates({ jobs, states })`, `isFailedFactoryJob`, `isRunningFactoryJob`: runs, and the live session states that replace the ones in the snapshot.
 - `factoryRunDetailOf({ run, lastRun, sessions })`: the state and reason of one row of `routines.runs`, from the latest run of the factory view or else the live session.
 - `factoryJobDraftOf(job)`, `factoryJobBlockerOf({ draft, kind, missing })`, `factoryJobUpdateOf({ job, draft })`: the form of one job, and the `routines.update` input that holds only what changed, `null` when nothing did.
+- `factoryJobScheduleLineOf({ job, factoryOn })`: "Every day at 08:00 · City", "Paused" or "Factory is off".
 - `jobScheduleOf(cron)`, `jobCronOf({ cron, frequency, time })`, `jobScheduleShortOf(cron)`, `JOB_FREQUENCY_OPTIONS`: the three schedule choices of a job. Any other expression stays as it is.
 - `factorySetupDraftOf(view)`, `withJobChanged`, `withRepositoryPolicy`, `customJobRefusalOf`, `withCustomJobAdded`, `enabledJobCountOf`, `factorySetupBlockerOf({ draft, turningOn })`, `factoryTurnOnInputOf({ draft, projectId, timezone })`: the setup and settings form and the one call it sends. A paused job is sent with `enabled: false`, and an unchanged schedule is not sent, so a job keeps its timezone.
 - `isUnsupportedFactoryError(error)`: the API is older than the app and has no factory procedure.
