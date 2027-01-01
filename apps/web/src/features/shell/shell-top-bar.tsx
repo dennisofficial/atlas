@@ -9,7 +9,7 @@ import { AtlasMark } from './atlas-mark'
 import { ShellDisplayOptions } from './shell-display-options'
 import { EAppNav } from './shell-types'
 
-function DesktopWordmark() {
+export function DesktopWordmark() {
   return (
     <div data-desktop-wordmark="" className="items-center gap-2 text-sidebar-foreground">
       <AtlasMark aria-hidden="true" className="size-6 text-primary" />
@@ -18,7 +18,9 @@ function DesktopWordmark() {
   )
 }
 
-const COPY: Record<EAppNav, { search: string; create: string; href: string }> = {
+export type TopBarNav = Exclude<EAppNav, EAppNav.Factory>
+
+const COPY: Record<TopBarNav, { search: string; create: string; href: string }> = {
   [EAppNav.Threads]: {
     search: 'Search threads and projects',
     create: 'New thread',
@@ -41,7 +43,7 @@ const COPY: Record<EAppNav, { search: string; create: string; href: string }> = 
   },
 }
 
-export function ShellTopBar({ nav, onSearch }: { nav: EAppNav; onSearch: () => void }) {
+export function ShellTopBar({ nav, onSearch }: { nav: TopBarNav; onSearch: () => void }) {
   const copy = COPY[nav]
   return (
     <SidebarHeader>

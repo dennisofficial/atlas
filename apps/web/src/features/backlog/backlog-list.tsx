@@ -1,13 +1,10 @@
 'use client'
 
-import { DragDropProvider, type DragEndEvent } from '@dnd-kit/react'
-import { isSortable } from '@dnd-kit/react/sortable'
 import { SearchIcon } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
-import { toast } from 'sonner'
 
-import { backlogGroupsOf, backlogMoveOf, EBacklogGroup } from '@dltech/atlas-client/backlog'
-import type { BacklogItemSummary, BacklogListOutput } from '@dltech/atlas-protocol'
+import { backlogGroupsOf, EBacklogGroup } from '@dltech/atlas-client/backlog'
+import type { BacklogListOutput } from '@dltech/atlas-protocol'
 import {
   InputGroup,
   InputGroupAddon,
@@ -15,7 +12,6 @@ import {
 } from '@dltech/atlas-ui/components/input-group'
 
 import { QueryGate } from '@/features/settings/data/shared/query-gate'
-import { messageOf } from '@/features/threads/data/message-of'
 
 import { BacklogClosed } from './backlog-closed'
 import { BacklogDecision } from './backlog-decision'
@@ -26,15 +22,14 @@ import {
   type BacklogListScope,
   BacklogListSkeleton,
 } from './backlog-list-parts'
+import { BacklogOpenItems } from './backlog-open-items'
 import { SortableBacklogRow } from './backlog-row'
-import { useMoveBacklogItem, useOpenBacklog } from './data/backlog-api'
+import { useOpenBacklog } from './data/backlog-api'
 
 const SEARCH_DEBOUNCE_MS = 200
 const SEARCH_MAX = 400
 
 type Opening = { onOpen: (number: number) => void }
-
-const handleMoveFailure = (failure: unknown) => toast.error(messageOf(failure))
 
 function Group({ title, count, children }: { title: string; count: number; children: ReactNode }) {
   return (
@@ -47,30 +42,6 @@ function Group({ title, count, children }: { title: string; count: number; child
       </h2>
       {children}
     </section>
-  )
-}
-
-function OpenItems({
-  scope,
-  items,
-  onOpen,
-}: { scope: BacklogListScope; items: readonly BacklogItemSummary[] } & Opening) {
-  const move = useMoveBacklogItem({ scope, onFailure: handleMoveFailure })
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { source } = event.operation
-    if (event.canceled || !isSortable(source)) return
-    const numbers = items.map((item) => item.number)
-    const moved = backlogMoveOf({ numbers, number: Number(source.id), to: source.index })
-    if (moved !== undefined) move.mutate(moved)
-  }
-  return (
-    <DragDropProvider onDragEnd={handleDragEnd}>
-      <ol className={BACKLOG_LIST_CLASS}>
-        {items.map((item, index) => (
-          <SortableBacklogRow key={item.number} item={item} index={index} onOpen={onOpen} />
-        ))}
-      </ol>
-    </DragDropProvider>
   )
 }
 
@@ -99,7 +70,11 @@ function OpenGroups({
       )}
       {open.length === 0 ? null : (
         <Group title="Open" count={open.length}>
-          <OpenItems scope={scope} items={open} onOpen={onOpen} />
+          <BacklogOpenItems scope={scope} items={open} className={BACKLOG_LIST_CLASS}>
+            {(item, index) => (
+              <SortableBacklogRow key={item.number} item={item} index={index} onOpen={onOpen} />
+            )}
+          </BacklogOpenItems>
         </Group>
       )}
       <BacklogCutNote list={list} />

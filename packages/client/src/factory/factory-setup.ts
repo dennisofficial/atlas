@@ -28,13 +28,20 @@ export type FactorySetupJob = {
   instructions: string
   routineId: string | null
   savedCron: string | null
+  savedEnabled: boolean | null
 }
 
 export type FactorySetupDraft = {
   jobs: readonly FactorySetupJob[]
   repositories: readonly FactoryRepository[]
   openWorkLimit: string
+  savedRepositories: readonly FactoryRepository[]
+  savedOpenWorkLimit: string
 }
+
+export const factoryJobSwitchLockedOf = (
+  job: Pick<FactorySetupJob, 'missing' | 'enabled' | 'savedEnabled'>,
+): boolean => job.missing !== null && !job.enabled && job.savedEnabled !== true
 
 const existingJobOf = (args: {
   job: FactoryJob
@@ -49,11 +56,12 @@ const existingJobOf = (args: {
     name: routine.name,
     description: args.description,
     missing: args.missing,
-    enabled: routine.enabled && args.missing === null,
+    enabled: routine.enabled,
     cron: routine.cron,
     instructions,
     routineId: routine.routineId,
     savedCron: routine.cron,
+    savedEnabled: routine.enabled,
   }
 }
 
@@ -75,6 +83,7 @@ const templateJobsOf = (view: FactoryView): FactorySetupJob[] =>
       instructions: '',
       routineId: null,
       savedCron: null,
+      savedEnabled: null,
     }
   })
 
@@ -84,10 +93,13 @@ export const factorySetupDraftOf = (view: FactoryView): FactorySetupDraft => {
     .map((job) => existingJobOf({ job, description: job.instructions, missing: null }))
   const limit =
     view.factory === null ? (view.openWorkLimit ?? DEFAULT_OPEN_WORK_LIMIT) : view.openWorkLimit
+  const openWorkLimit = limit === null ? '' : String(limit)
   return {
     jobs: [...templateJobsOf(view), ...custom],
     repositories: view.repositories,
-    openWorkLimit: limit === null ? '' : String(limit),
+    openWorkLimit,
+    savedRepositories: view.repositories,
+    savedOpenWorkLimit: openWorkLimit,
   }
 }
 
@@ -142,6 +154,7 @@ export const withCustomJobAdded = (args: {
     instructions,
     routineId: null,
     savedCron: null,
+    savedEnabled: null,
   }
   return { ...args.draft, jobs: [...args.draft.jobs, job] }
 }
@@ -163,19 +176,33 @@ export const factorySetupBlockerOf = (args: {
   if (openWorkLimitOf(args.draft.openWorkLimit) === undefined) {
     return `The open work limit is a number from 1 to ${MAX_OPEN_WORK_LIMIT}.`
   }
-  return args.turningOn && enabledJobCountOf(args.draft) === 0 ? 'Turn on a job first.' : null
+  if (!args.turningOn) return null
+  if (args.draft.repositories.length === 0) return 'Connect a repository first.'
+  return enabledJobCountOf(args.draft) === 0 ? 'Turn on a job first.' : null
 }
 
 const jobInputOf = (job: FactorySetupJob): FactoryJobInput | null => {
   const custom = job.kind === EJobKind.Custom
   const name = custom ? { name: job.name } : {}
   if (job.routineId !== null) {
+    if (job.enabled === job.savedEnabled && job.cron === job.savedCron) return null
     const moved = job.cron === job.savedCron ? {} : { cron: job.cron }
     return { kind: job.kind, ...name, enabled: job.enabled, ...moved }
   }
   if (!custom && !job.enabled) return null
   const instructions = custom ? { instructions: job.instructions } : {}
   return { kind: job.kind, ...name, ...instructions, cron: job.cron, enabled: job.enabled }
+}
+
+const changedInputOf = (draft: FactorySetupDraft) => {
+  const saved = new Map(draft.savedRepositories.map(({ repo, policy }) => [repo, policy]))
+  const repositories = draft.repositories.filter(({ repo, policy }) => saved.get(repo) !== policy)
+  const limit = openWorkLimitOf(draft.openWorkLimit) ?? null
+  const kept = limit === openWorkLimitOf(draft.savedOpenWorkLimit)
+  return {
+    ...(repositories.length === 0 ? {} : { repositories }),
+    ...(kept ? {} : { openWorkLimit: limit }),
+  }
 }
 
 export const factoryTurnOnInputOf = (args: {
@@ -186,6 +213,5 @@ export const factoryTurnOnInputOf = (args: {
   projectId: args.projectId,
   timezone: args.timezone,
   jobs: args.draft.jobs.map(jobInputOf).filter((job) => job !== null),
-  repositories: [...args.draft.repositories],
-  openWorkLimit: openWorkLimitOf(args.draft.openWorkLimit) ?? null,
+  ...changedInputOf(args.draft),
 })

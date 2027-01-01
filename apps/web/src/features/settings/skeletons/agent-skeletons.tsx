@@ -56,6 +56,9 @@ export function BehaviourSkeleton() {
         <FieldsEditorSkeleton title="Routines">
           <SettingsRowSkeleton control={ERowControl.Input} lines={2} />
         </FieldsEditorSkeleton>
+        <FieldsEditorSkeleton title="Factory">
+          <SettingsRowSkeleton control={ERowControl.Select} lines={2} />
+        </FieldsEditorSkeleton>
       </SettingsStack>
       <SettingsStack title="Classifier">
         <FieldsEditorSkeleton title="Model">

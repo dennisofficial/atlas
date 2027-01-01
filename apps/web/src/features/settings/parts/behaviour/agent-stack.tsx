@@ -16,6 +16,7 @@ import type { AutosaveRun } from '../../layout/use-autosave'
 import { SaveFooter, SettingsRow, SettingsSection, SettingsStack } from '../../settings-layout'
 import { ChoiceSelect } from '../agent-choice-select'
 import { SettingFieldRows } from '../setting-fields'
+import { FactorySettingsSection } from './factory-settings-section'
 import {
   ATLAS_SETTINGS,
   ESettingId,
@@ -83,7 +84,7 @@ export function AgentStack({
   return (
     <SettingsStack
       title="Agent"
-      description="What the agent reads, draws with and starts routines in."
+      description="What the agent reads, draws with, and starts routines and factories with."
     >
       <SettingsSection title="Images">
         <SettingsRow
@@ -155,6 +156,7 @@ export function AgentStack({
           }
         />
       </SettingsSection>
+      <FactorySettingsSection values={values} save={save} run={run} />
     </SettingsStack>
   )
 }

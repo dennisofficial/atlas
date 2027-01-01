@@ -7,7 +7,7 @@ import { SidebarInset, SidebarProvider } from '@dltech/atlas-ui/components/sideb
 import { TooltipProvider } from '@dltech/atlas-ui/components/tooltip'
 
 import { FactoryProvider } from '@/features/factory/demo'
-import { activeNavOf, activeRoutineIdOf, activeThreadIdOf } from './active-route'
+import { activeNavOf, activeRoutineIdOf, activeThreadIdOf, FACTORY_PATH } from './active-route'
 import { AppSidebar } from './app-sidebar'
 import { AtlasMark } from './atlas-mark'
 import { PendingThreadProvider, usePendingThread } from './pending-thread'
@@ -56,7 +56,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const shell = <ShellFrame>{children}</ShellFrame>
   return (
     <PendingThreadProvider>
-      {pathname === '/factory' ? <FactoryProvider>{shell}</FactoryProvider> : shell}
+      {FACTORY_PATH.test(pathname) ? <FactoryProvider>{shell}</FactoryProvider> : shell}
     </PendingThreadProvider>
   )
 }

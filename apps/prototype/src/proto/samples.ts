@@ -20,6 +20,14 @@ export const PROTO_SAMPLES: Record<string, ProtoSample[]> = {
     { label: 'Skipped', path: '/routines/rte-dep-audit' },
     { label: 'Paused', path: '/routines/rte-inbox-triage' },
   ],
+  '/factory/[projectId]': [
+    { label: 'Harbor Hosting', path: '/factory/harbor' },
+    { label: 'Decisions', path: '/factory/harbor?variant=decisions' },
+  ],
+  '/factory/[projectId]/settings': [{ label: 'Harbor Hosting', path: '/factory/harbor/settings' }],
+  '/factory/[projectId]/jobs/[routineId]': [
+    { label: 'Dependencies', path: '/factory/harbor/jobs/Dependencies' },
+  ],
   '/projects/[projectId]/archived': [{ label: 'atlas', path: '/projects/atlas/archived' }],
   '/projects/[projectId]/backlog': [{ label: 'atlas', path: '/projects/atlas/backlog' }],
   '/projects/[projectId]/settings/overview': [

@@ -45,4 +45,20 @@ describe('the form of one job', () => {
       factoryJobBlockerOf({ draft, kind: EJobKind.Database, missing: EDataSource.Planetscale }),
     ).toBe('Database needs PlanetScale. Add an access grant or a secret that names it.')
   })
+
+  it('saves a change to a job that was already on when its source went missing', () => {
+    const draft = { ...factoryJobDraftOf(job), cron: '0 10 * * *' }
+    const missing = EDataSource.Planetscale
+    expect(
+      factoryJobBlockerOf({ draft, kind: EJobKind.Database, missing, savedEnabled: true }),
+    ).toBeNull()
+    expect(
+      factoryJobBlockerOf({
+        draft: { ...draft, enabled: false },
+        kind: EJobKind.Database,
+        missing,
+        savedEnabled: true,
+      }),
+    ).toBeNull()
+  })
 })

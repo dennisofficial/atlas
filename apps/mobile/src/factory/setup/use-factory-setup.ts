@@ -2,8 +2,10 @@ import {
   type FactorySetupDraft,
   factorySetupBlockerOf,
   factorySetupDraftOf,
+  type FactorySetupHeld,
   factoryTimezoneOf,
   factoryTurnOnInputOf,
+  heldFactoryEditOf,
   rebasedFactoryDraftOf,
 } from '@dltech/atlas-client/factory'
 import { routineSettingsFrom } from '@dltech/atlas-client/settings'
@@ -29,10 +31,12 @@ export type TFactorySetup = {
 export const useFactorySetup = (view: FactoryView): TFactorySetup => {
   const client = useFactoryClient()
   const settings = useSettings()
-  const [edited, setEdited] = useState<FactorySetupDraft | null>(null)
+  const [held, setHeld] = useState<FactorySetupHeld | null>(null)
   const [saving, setSaving] = useState(false)
   const fresh = useMemo(() => factorySetupDraftOf(view), [view])
-  const draft = useMemo(() => rebasedFactoryDraftOf({ fresh, edited }), [fresh, edited])
+  const draft = useMemo(() => rebasedFactoryDraftOf({ fresh, held }), [fresh, held])
+  const edit = (next: FactorySetupDraft) =>
+    setHeld((current) => heldFactoryEditOf({ fresh, held: current, next }))
   const timezone = factoryTimezoneOf({
     view,
     preferred: routineSettingsFrom(settings.values).timezone,
@@ -46,7 +50,7 @@ export const useFactorySetup = (view: FactoryView): TFactorySetup => {
     setSaving(true)
     try {
       await client.turnOn(factoryTurnOnInputOf({ draft, projectId, timezone }))
-      setEdited(null)
+      setHeld(null)
       notifyRoutinesChanged()
       notifyBacklogChanged(projectId)
       return true
@@ -58,5 +62,5 @@ export const useFactorySetup = (view: FactoryView): TFactorySetup => {
     }
   }
 
-  return { draft, timezone, blocker, saving, edit: setEdited, turnOn }
+  return { draft, timezone, blocker, saving, edit, turnOn }
 }

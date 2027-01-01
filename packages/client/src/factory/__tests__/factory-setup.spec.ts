@@ -5,6 +5,7 @@ import { EDataSource, EJobKind, EMergePolicy } from '@dltech/atlas-core'
 import {
   customJobRefusalOf,
   enabledJobCountOf,
+  factoryJobSwitchLockedOf,
   factorySetupBlockerOf,
   factorySetupDraftOf,
   factoryTurnOnInputOf,
@@ -46,6 +47,27 @@ describe('factorySetupDraftOf', () => {
     expect(draft.jobs.filter((job) => job.enabled).map((job) => job.name)).toEqual(['Changelog'])
     expect(draft.openWorkLimit).toBe('')
   })
+
+  it('shows a job that lost its data source as on, so it can be paused', () => {
+    const draft = factorySetupDraftOf(
+      viewOf({
+        factory: { enabled: true },
+        jobs: [jobOf({ kind: EJobKind.Database, name: 'Database' })],
+        missingSources: [EDataSource.Planetscale],
+      }),
+    )
+    const database = draft.jobs.find((job) => job.kind === EJobKind.Database)
+    if (database === undefined) throw new Error('no database job')
+    const paused = { ...database, enabled: false }
+
+    expect(database.enabled).toBe(true)
+    expect(factoryJobSwitchLockedOf(database)).toBe(false)
+    expect(factoryJobSwitchLockedOf(paused)).toBe(false)
+    expect(factoryJobSwitchLockedOf({ ...paused, savedEnabled: false })).toBe(true)
+    expect(
+      inputOf(withJobChanged({ draft, key: database.key, patch: { enabled: false } })).jobs,
+    ).toEqual([{ kind: EJobKind.Database, enabled: false }])
+  })
 })
 
 describe('factoryTurnOnInputOf', () => {
@@ -57,20 +79,18 @@ describe('factoryTurnOnInputOf', () => {
       { kind: EJobKind.Dependencies, cron: '0 8 * * *', enabled: true },
       { kind: EJobKind.Simplify, cron: '0 9 * * 1-5', enabled: true },
     ])
-    expect(input.openWorkLimit).toBe(3)
-    expect(input.repositories).toEqual([{ repo: REPO, policy: EMergePolicy.Manual }])
+    expect(input.openWorkLimit).toBeUndefined()
+    expect(input.repositories).toBeUndefined()
     expect(input.timezone).toBe('Europe/London')
   })
 
-  it('sends a paused job as off, or turning on would start it again', () => {
+  it('leaves an untouched job out, so a paused one stays paused', () => {
     const view = viewOf({
       factory: { enabled: true },
       jobs: [jobOf({ kind: EJobKind.TestHealth, enabled: false })],
     })
 
-    expect(inputOf(factorySetupDraftOf(view)).jobs).toEqual([
-      { kind: EJobKind.TestHealth, enabled: false },
-    ])
+    expect(inputOf(factorySetupDraftOf(view)).jobs).toEqual([])
   })
 
   it('leaves the schedule of an existing job alone unless the operator changed it', () => {
@@ -79,18 +99,15 @@ describe('factoryTurnOnInputOf', () => {
       jobs: [jobOf({ kind: EJobKind.TestHealth })],
     })
     const draft = factorySetupDraftOf(view)
-    const moved = withJobChanged({
-      draft,
-      key: draft.jobs[0]?.key ?? '',
-      patch: { cron: '30 6 * * *' },
-    })
+    const key = draft.jobs[0]?.key ?? ''
+    const moved = withJobChanged({ draft, key, patch: { cron: '30 6 * * *' } })
+    const paused = withJobChanged({ draft, key, patch: { enabled: false } })
 
-    expect(inputOf(draft).jobs[0]).toEqual({ kind: EJobKind.TestHealth, enabled: true })
-    expect(inputOf(moved).jobs[0]).toEqual({
-      kind: EJobKind.TestHealth,
-      enabled: true,
-      cron: '30 6 * * *',
-    })
+    expect(inputOf(draft).jobs).toEqual([])
+    expect(inputOf(paused).jobs).toEqual([{ kind: EJobKind.TestHealth, enabled: false }])
+    expect(inputOf(moved).jobs).toEqual([
+      { kind: EJobKind.TestHealth, enabled: true, cron: '30 6 * * *' },
+    ])
   })
 
   it('names a custom job and carries the instructions of a new one', () => {
@@ -124,6 +141,14 @@ describe('factoryTurnOnInputOf', () => {
 describe('what blocks a setup', () => {
   const draft = factorySetupDraftOf(viewOf())
   const off = { ...draft, jobs: draft.jobs.map((job) => ({ ...job, enabled: false })) }
+
+  it('needs a repository to turn the factory on, not to save one that is on', () => {
+    const bare = { ...draft, repositories: [] }
+    expect(factorySetupBlockerOf({ draft: bare, turningOn: true })).toBe(
+      'Connect a repository first.',
+    )
+    expect(factorySetupBlockerOf({ draft: bare, turningOn: false })).toBeNull()
+  })
 
   it('needs a job on to turn the factory on, not to save one that is on', () => {
     expect(enabledJobCountOf(off)).toBe(0)
