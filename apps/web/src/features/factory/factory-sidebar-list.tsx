@@ -20,11 +20,13 @@ import {
 import { Skeleton } from '@dltech/atlas-ui/components/skeleton'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
+import type { CloudApiError } from '@/lib/cloud-api'
 import { EQueryState } from '@/lib/use-cloud-query'
 
 import { useFactoryList } from './data/factory-api'
 import { useFactorySince } from './data/factory-since'
 import { factoryHref, factoryProjectHref } from './factory-href'
+import { isOlderApi } from './factory-states'
 
 const ROW_CLASS =
   'flex min-h-8 w-full items-center gap-3 rounded-md px-2 text-start outline-hidden hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring max-md:min-h-11'
@@ -128,6 +130,20 @@ export function FactoryProjectNav({
   )
 }
 
+function SidebarFailure({ error, onRetry }: { error: CloudApiError; onRetry: () => void }) {
+  if (isOlderApi(error)) {
+    return <p className="px-2 text-xs text-muted-foreground">Factory isn’t available yet.</p>
+  }
+  return (
+    <div className="flex flex-col items-start gap-1 px-2">
+      <p className="text-xs text-destructive">Projects did not load.</p>
+      <Button size="xs" variant="outline" onClick={onRetry}>
+        Try again
+      </Button>
+    </div>
+  )
+}
+
 export function FactorySidebarList({ activeProjectId }: { activeProjectId: string | null }) {
   const since = useFactorySince()
   const query = useFactoryList(since)
@@ -141,12 +157,7 @@ export function FactorySidebarList({ activeProjectId }: { activeProjectId: strin
         </div>
       ) : null}
       {query.state === EQueryState.Failed ? (
-        <div className="flex flex-col items-start gap-1 px-2">
-          <p className="text-xs text-destructive">Projects did not load.</p>
-          <Button size="xs" variant="outline" onClick={query.reload}>
-            Try again
-          </Button>
-        </div>
+        <SidebarFailure error={query.error} onRetry={query.reload} />
       ) : null}
       {query.state === EQueryState.Ready ? (
         <FactoryProjectNav projects={query.data.projects} activeProjectId={activeProjectId} />

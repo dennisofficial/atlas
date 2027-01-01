@@ -130,4 +130,16 @@ describe('FactoryOverviewRoute', () => {
 
     expect(host.textContent).toContain('Factory isn’t available yet')
   })
+
+  it('does not tell the sidebar of an older API that projects failed to load', async () => {
+    serveFactory({
+      'factory.list': () =>
+        trpcFailure({ status: 404, message: 'No procedure found on path "factory.list"' }),
+    })
+    const { FactorySidebarList } = await import('../factory-sidebar-list')
+    const host = await mountFactory(<FactorySidebarList activeProjectId={null} />)
+
+    expect(host.textContent).toContain('Factory isn’t available yet.')
+    expect(host.textContent).not.toContain('Projects did not load')
+  })
 })
