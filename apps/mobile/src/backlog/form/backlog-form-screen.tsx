@@ -1,10 +1,11 @@
 import { backlogDraftOf, type BacklogItemDraft } from '@dltech/atlas-client/backlog'
-import { Button, EButtonSize, EButtonVariant, Spinner, useTheme } from '@dltech/atlas-ui-native'
+import { Spinner, useTheme } from '@dltech/atlas-ui-native'
 import { router, Stack } from 'expo-router'
 import { useCallback, useRef, useState } from 'react'
-import { Platform, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import { TabScroll } from '../../layout/tab-scroll'
+import { modalCancelOptionsOf } from '../../navigation/modal-cancel'
 import { useModalDismissLock } from '../../projects/use-modal-dismiss-lock'
 import { EResourceState } from '../../settings/api-resource-state'
 import { FormMessage } from '../../settings/form-message'
@@ -18,34 +19,6 @@ import { useBacklogClient } from '../use-backlog-client'
 import { useProjectRoutines } from '../use-project-routines'
 import { BacklogFields } from './backlog-fields'
 import { saveBacklogDraft } from './backlog-save'
-
-const handleClose = () => router.back()
-
-const cancelOptionsOf = ({ disabled }: { disabled: boolean }) =>
-  Platform.OS === 'ios'
-    ? {
-        unstable_headerLeftItems: () => [
-          {
-            type: 'button' as const,
-            label: 'Cancel',
-            accessibilityLabel: 'Cancel',
-            icon: { type: 'sfSymbol' as const, name: 'xmark' as const },
-            onPress: handleClose,
-            disabled,
-          },
-        ],
-      }
-    : {
-        headerLeft: () => (
-          <Button
-            label="Cancel"
-            variant={EButtonVariant.Ghost}
-            size={EButtonSize.Sm}
-            disabled={disabled}
-            onPress={handleClose}
-          />
-        ),
-      }
 
 export const BacklogFormScreen = ({
   projectId,
@@ -102,7 +75,7 @@ export const BacklogFormScreen = ({
 
   return (
     <TabScroll avoidsKeyboard>
-      <Stack.Screen options={cancelOptionsOf({ disabled: saving })} />
+      <Stack.Screen options={modalCancelOptionsOf({ disabled: saving })} />
       <HeaderAction
         label={creating ? 'Add' : 'Save'}
         accessibilityLabel={creating ? 'Add item' : 'Save item'}
