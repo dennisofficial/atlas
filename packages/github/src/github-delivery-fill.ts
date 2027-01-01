@@ -22,6 +22,7 @@ export type RestFill =
 export type RestPull =
   | {
       kind: 'filled'
+      readAt: string
       pull: RestPullRequest
       mergeability: MergeabilitySample
       headSha: string
@@ -60,6 +61,7 @@ export async function tryRestPull(args: {
 
     return {
       kind: 'filled',
+      readAt: read.readAt,
       pull: read.pull,
       mergeability: read.mergeability,
       headSha: read.headSha,
@@ -107,6 +109,7 @@ export async function tryRestFill(args: {
     observedAt: null,
   }
   const protectionOf = (): BranchProtectionRead | null => held.protection
+  const startedAt = Date.now()
   try {
     const fields = await args.reads.readPullRequest({
       source: EGithubCallSource.DeliveryFill,
@@ -127,7 +130,7 @@ export async function tryRestFill(args: {
       fields: {
         ...fields,
         baseBranch: protectionOf()?.baseBranch ?? '',
-        updatedAt: new Date(held.observedAt ?? Date.now()),
+        updatedAt: new Date(held.observedAt ?? startedAt),
       },
       checks: collected,
       protection: protectionOf(),

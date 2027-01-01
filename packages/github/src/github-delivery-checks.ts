@@ -104,7 +104,12 @@ export class GithubDeliveryChecks {
             }),
           ]
 
-    const applied = await this.deps.store.applyChecks({ repoFullName, headSha, checks })
+    const applied = await this.deps.store.applyChecks({
+      repoFullName,
+      headSha,
+      checks,
+      head: { branch: args.branch, prNumbers: args.prNumbers },
+    })
     const deferred: number[] = []
     for (const prNumber of applied.awaitingSettle) {
       const settled = await this.settle({

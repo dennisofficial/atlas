@@ -15,6 +15,7 @@ export function observationReadOf(args: {
   const observedAt = new Date().toISOString()
 
   return {
+    readAt: observedAt,
     pull: {
       number: args.number,
       title: fields.title,

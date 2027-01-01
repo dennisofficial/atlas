@@ -21,6 +21,7 @@ export type PullObservationRead = Omit<PullRequestRead, 'fields'>
 
 export function pullObservationReadOf(read: PullRequestRead): PullObservationRead {
   return {
+    readAt: read.readAt,
     pull: read.pull,
     mergeability: read.mergeability,
     headSha: read.headSha,
@@ -30,6 +31,7 @@ export function pullObservationReadOf(read: PullRequestRead): PullObservationRea
 }
 
 export type PullRequestRead = {
+  readAt: string
   pull: RestPullRequest
   mergeability: MergeabilitySample
   headSha: string
@@ -47,12 +49,12 @@ export async function readPullRequestFill(args: {
   repo: string
   number: number
 }): Promise<PullRequestRead> {
+  const readAt = new Date().toISOString()
   const pull = await args.get<RestPullRequest>({
     source: args.source,
     token: args.token,
     path: `/repos/${args.owner}/${args.repo}/pulls/${args.number}`,
   })
-  const observedAt = new Date().toISOString()
   const head = await readHeadChecks({
     get: <T>(path: string) => args.get<T>({ source: args.source, token: args.token, path }),
     owner: args.owner,
@@ -67,8 +69,9 @@ export async function readPullRequestFill(args: {
     branch: pull.base.ref,
   })
   return {
+    readAt,
     pull,
-    mergeability: mergeabilitySampleOfRest({ pull, observedAt }),
+    mergeability: mergeabilitySampleOfRest({ pull, observedAt: readAt }),
     headSha: pull.head.sha,
     checks: head.checks,
     protection: { baseBranch: pull.base.ref, ...protection },

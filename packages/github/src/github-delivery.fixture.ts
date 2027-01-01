@@ -180,6 +180,7 @@ export function serviceWith(args: {
   coordinator?: GithubRequestCoordinator
   appTokens?: GithubInstallationTokens
   readPullRequest?: GithubUserReads['readPullRequest']
+  readPullRequestObservation?: GithubUserReads['readPullRequestObservation']
   readCheckAnnotations?: GithubUserReads['readCheckAnnotations']
   suites?: () => readonly CheckSuiteShape[]
 }): {
@@ -194,8 +195,10 @@ export function serviceWith(args: {
   const readPullRequest = withBaseBranch(args.readPullRequest ?? (async () => REST_FIELDS))
   const reads = {
     readPullRequest,
-    readPullRequestObservation: async (input: { number: number }) =>
-      observationReadOf({ fields: await readPullRequest(input as never), number: input.number }),
+    readPullRequestObservation:
+      args.readPullRequestObservation ??
+      (async (input: { number: number }) =>
+        observationReadOf({ fields: await readPullRequest(input as never), number: input.number })),
     readCheckAnnotations: args.readCheckAnnotations ?? (async () => []),
   } as unknown as GithubUserReads
   const fanout = new GithubPrFanoutService(new RecordingDrain())

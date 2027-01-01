@@ -97,6 +97,15 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 ### Pull-request state
 
 - `GithubPrStore` writes a folded pull-request row and appends its event.
+- `updated_at` has a resolution of one second, so two changes of one second can arrive in either
+  order. A webhook that differs from the stored row of that second in head, base or state queues a
+  read of the pull request now, and one more after `PULL_READ_AGAIN_AFTER_MS`. The answer of the
+  read that started last wins, for its mergeability too. A read that reopens a closed row of that
+  second queues both reads, because it can have started before the close. A check for a head that
+  no open pull request stores queues the same two reads for the pull requests on its branch or
+  number.
+- While a deploy runs, a trigger worker of the old version can use up these reads. The next change
+  of the pull request corrects the row.
 - `buildPrApplyWiring({ fanout, reads, budget, fillTokenOf })` builds the `store`, `dispatcher`
   and `mailbox` that apply a pull-request event to a thread.
 - The per-head verdict ledger announces a verdict once per settlement. The outbox holds a green

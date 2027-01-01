@@ -31,6 +31,11 @@ import {
 import { settlementSnapshotOf, snapshotOfLocked } from './github-pr-head-checks'
 import { reconcileOutboxEffectsOf } from './github-pr-reconcile-effects'
 import { foldStateOfRow, headChecksOf, type CheckIdentityRow } from './github-pr-row-fold'
+import {
+  disagreementReadEffectsOf,
+  queueUnstoredHeadReads,
+  type CheckedHead,
+} from './github-pull-reads'
 import { writePrProvenance, writePrStateRow } from './github-pr-state-row-write'
 import { deliverPrTransitions } from './github-pr-transition-push'
 
@@ -40,6 +45,7 @@ export type PrApplyArgs = {
   observations: readonly PrObservation[]
   recipients?: readonly string[]
   protection?: BranchProtectionRead
+  answersDisagreement?: boolean
 }
 
 export type PrApplyResult = {
@@ -150,6 +156,7 @@ export class GithubPrStore {
     repoFullName: string
     headSha: string
     checks: readonly CommitCheckInput[]
+    head?: CheckedHead
   }): Promise<PrChecksApplyResult> {
     const repoFullName = normalizedPrRepo(args.repoFullName)
     const write = await db.transaction(async (tx) => {
@@ -164,7 +171,13 @@ export class GithubPrStore {
       })
       const tally = commitChecksTallyOf(recorded)
       const affected = await affectedPrsBySha({ tx: scope, repoFullName, sha: args.headSha })
-      const outboxIds: string[] = []
+      const outboxIds = await queueUnstoredHeadReads({
+        tx: scope,
+        repoFullName,
+        headSha: args.headSha,
+        head: args.head,
+        matched: affected.length,
+      })
       const awaitingSettle: number[] = []
       for (const pr of affected) {
         if (await settlesSoon({ tx: scope, tally, pr, headSha: args.headSha })) {
@@ -212,10 +225,7 @@ export class GithubPrStore {
         prNumber: args.prNumber,
       }).first())
     const storedState = foldStateOfRow(stored)
-    const folded = foldPrObservations({
-      state: storedState,
-      observations: args.observations,
-    })
+    const folded = foldPrObservations({ state: storedState, observations: args.observations })
     if (folded.state === null || folded.state.pull === null) {
       return { applied: false, row: stored, changed: [], outboxIds: [] }
     }
@@ -233,11 +243,16 @@ export class GithubPrStore {
     const checked = withDerivedChecks({ derived: head.derived, state: folded.state })
     const state = checked.state
     if (state === null) return { applied: false, row: stored, changed: [], outboxIds: [] }
-    const rechecks = reconcileOutboxEffectsOf({
-      attempts: head.identities,
-      repoFullName: args.repoFullName,
-      headSha,
-    })
+    const followUps = [
+      ...reconcileOutboxEffectsOf({
+        attempts: head.identities,
+        repoFullName: args.repoFullName,
+        headSha,
+      }),
+      ...(args.answersDisagreement === true
+        ? []
+        : disagreementReadEffectsOf({ ...args, held: storedState?.pull ?? null })),
+    ]
     const checksStateMoved =
       (stored?.checksState ?? null) !== head.checksState ||
       (stored?.checksExpected ?? 0) !== head.missingRequiredContexts
@@ -249,7 +264,7 @@ export class GithubPrStore {
       ]),
     ]
     if (changed.length === 0) {
-      const outboxIds = await this.writeRechecks({ tx, args, rechecks })
+      const outboxIds = await this.writeFollowUps({ tx, args, followUps })
       if (!provenanceAdvancedBetween({ from: storedState, to: state })) {
         return { applied: false, row: stored, changed: [], outboxIds }
       }
@@ -285,22 +300,22 @@ export class GithubPrStore {
       tx,
       repoFullName: args.repoFullName,
       prNumber: args.prNumber,
-      effects: this.outboxEffectsOf({ args, row, subscribers, effects, rechecks }),
+      effects: this.outboxEffectsOf({ args, row, subscribers, effects, followUps }),
     })
 
     return { applied: true, row, changed, outboxIds }
   }
 
-  private async writeRechecks(args: {
+  private async writeFollowUps(args: {
     tx: PrScopeTx
     args: PrApplyArgs & { repoFullName: string }
-    rechecks: readonly PrOutboxEffect[]
+    followUps: readonly PrOutboxEffect[]
   }): Promise<readonly string[]> {
     return await GithubPrOutboxWriter.write({
       tx: args.tx,
       repoFullName: args.args.repoFullName,
       prNumber: args.args.prNumber,
-      effects: args.rechecks,
+      effects: args.followUps,
     })
   }
 
@@ -337,7 +352,7 @@ export class GithubPrStore {
     row: Row<'GithubPrState'>
     subscribers: readonly Row<'GithubSubscription'>[]
     effects: PrEffectCollector
-    rechecks: readonly PrOutboxEffect[]
+    followUps: readonly PrOutboxEffect[]
   }): readonly PrOutboxEffect[] {
     const frame = `${args.args.repoFullName}#${args.args.prNumber}:${args.row.version}`
     return [
@@ -350,7 +365,7 @@ export class GithubPrStore {
         dedupeKey: `fanout:${frame}`,
       },
       ...args.effects.all(),
-      ...args.rechecks,
+      ...args.followUps,
     ]
   }
 }

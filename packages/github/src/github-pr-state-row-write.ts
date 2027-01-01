@@ -5,52 +5,10 @@ import {
   sessionsTrackingHeadIn,
   sessionsTrackingPullRequestIn,
 } from '@dltech/atlas-control/postgres'
-import {
-  normalizedPrRepo,
-  type EStoredChecksState,
-  type MergeabilitySample,
-  type PrFoldState,
-  type PullSample,
-} from '@dltech/atlas-core'
+import { storedPrColumnsOf, type EStoredChecksState, type PrFoldState } from '@dltech/atlas-core'
 import type { Row } from '@dltech/atlas-db'
 
 import type { PrScopeTx } from './github-pr-lock'
-
-const instantDateOf = (iso: string | null): Date | null => (iso === null ? null : new Date(iso))
-
-function mergeabilityOfState(state: PrFoldState): MergeabilitySample | null {
-  const held = state.mergeability
-  const pull = state.pull
-  if (held === null || pull === null) return null
-
-  return held.headSha === pull.headSha && held.baseBranch === pull.baseBranch ? held : null
-}
-
-function mergeabilityFieldsOf(mergeability: MergeabilitySample | null) {
-  return {
-    mergeable: mergeability?.mergeable ?? null,
-    mergeClean: mergeability?.mergeClean ?? null,
-    mergeableHeadSha: mergeability?.headSha ?? null,
-    mergeableBaseRef: mergeability?.baseBranch ?? null,
-    mergeableObservedAt: mergeability === null ? null : new Date(mergeability.observedAt),
-  }
-}
-
-function pullFieldsOf(pull: PullSample) {
-  return {
-    title: pull.title,
-    url: pull.url,
-    state: pull.state,
-    headBranch: pull.headBranch,
-    headSha: pull.headSha,
-    headRepoFullName:
-      pull.headRepoFullName === null ? null : normalizedPrRepo(pull.headRepoFullName),
-    baseBranch: pull.baseBranch,
-    pullUpdatedAt: instantDateOf(pull.pullUpdatedAt),
-    closedAt: instantDateOf(pull.closedAt),
-    mergedAt: instantDateOf(pull.mergedAt),
-  }
-}
 
 export async function writePrProvenance(args: {
   tx: PrScopeTx
@@ -58,17 +16,22 @@ export async function writePrProvenance(args: {
   prNumber: number
   state: PrFoldState
 }): Promise<Row<'GithubPrState'> | null> {
-  const pull = args.state.pull
-  if (pull === null) return null
+  const columns = storedPrColumnsOf(args.state)
+  if (columns === null) return null
 
   return await args.tx.orm.public.GithubPrState.where({
     repoFullName: args.repoFullName,
     prNumber: args.prNumber,
   }).update({
-    pullUpdatedAt: instantDateOf(pull.pullUpdatedAt),
-    closedAt: instantDateOf(pull.closedAt),
-    mergedAt: instantDateOf(pull.mergedAt),
-    ...mergeabilityFieldsOf(mergeabilityOfState(args.state)),
+    pullUpdatedAt: columns.pullUpdatedAt,
+    pullReadAt: columns.pullReadAt,
+    closedAt: columns.closedAt,
+    mergedAt: columns.mergedAt,
+    mergeable: columns.mergeable,
+    mergeClean: columns.mergeClean,
+    mergeableHeadSha: columns.mergeableHeadSha,
+    mergeableBaseRef: columns.mergeableBaseRef,
+    mergeableObservedAt: columns.mergeableObservedAt,
   })
 }
 
@@ -83,12 +46,11 @@ export async function writePrStateRow(args: {
   autoMerge: boolean
   stored: Row<'GithubPrState'> | null
 }): Promise<Row<'GithubPrState'>> {
-  const pull = args.state.pull
-  if (pull === null) throw new Error('an applied fold always holds a pull')
+  const columns = storedPrColumnsOf(args.state)
+  if (columns === null) throw new Error('an applied fold always holds a pull')
   const checks = args.state.checks
   const fields = {
-    ...pullFieldsOf(pull),
-    ...mergeabilityFieldsOf(mergeabilityOfState(args.state)),
+    ...columns,
     checksRunning: checks?.running ?? 0,
     checksPassed: checks?.passed ?? 0,
     checksFailed: checks?.failed ?? 0,

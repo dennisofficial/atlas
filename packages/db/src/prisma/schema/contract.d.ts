@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'2e50f729a78a11e1fe81857ba8254dd5e4c018ca08b665879bcf89c5a2e44db6'>;
+  StorageHashBase<'70252a51091b14a965f441b170b616dcb332bf2185935c6654270ec04fa45962'>;
 export type ExecutionHash =
   ExecutionHashBase<'1124237bcf45298eece68dafe258a92a511a43333fd13b5b31c1bbd762b8ee25'>;
 export type ProfileHash =
@@ -671,6 +671,7 @@ export namespace Models {
     mergeableObservedAt: FieldOutputTypes['public']['GithubPrState']['mergeableObservedAt'];
     mergedAt: FieldOutputTypes['public']['GithubPrState']['mergedAt'];
     prNumber: FieldOutputTypes['public']['GithubPrState']['prNumber'];
+    pullReadAt: FieldOutputTypes['public']['GithubPrState']['pullReadAt'];
     pullUpdatedAt: FieldOutputTypes['public']['GithubPrState']['pullUpdatedAt'];
     repoFullName: FieldOutputTypes['public']['GithubPrState']['repoFullName'];
     state: FieldOutputTypes['public']['GithubPrState']['state'];
@@ -4174,6 +4175,13 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly pullReadAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
                 readonly pullUpdatedAt: {
@@ -12021,6 +12029,14 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly pullReadAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
               readonly pullUpdatedAt: {
                 readonly nullable: true;
                 readonly type: {
@@ -12083,6 +12099,7 @@ type ContractBase = Omit<
                 readonly mergeableObservedAt: { readonly column: 'mergeableObservedAt' };
                 readonly mergedAt: { readonly column: 'mergedAt' };
                 readonly prNumber: { readonly column: 'prNumber' };
+                readonly pullReadAt: { readonly column: 'pullReadAt' };
                 readonly pullUpdatedAt: { readonly column: 'pullUpdatedAt' };
                 readonly repoFullName: { readonly column: 'repoFullName' };
                 readonly state: { readonly column: 'state' };

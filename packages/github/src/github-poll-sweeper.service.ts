@@ -192,18 +192,9 @@ export class GithubPollSweeperService {
     return held
   }
 
-  private async recordPull(args: { repoFullName: string; pull: RestPullRequest }): Promise<void> {
-    await this.applyPull({
-      repoFullName: args.repoFullName,
-      pull: args.pull,
-      source: EPrSource.HeadDiscovery,
-    })
-  }
-
-  private applyPull(args: {
+  private async recordPull(args: {
     repoFullName: string
     pull: RestPullRequest
-    source: EPrSource
   }): Promise<unknown> {
     const observedAt = new Date().toISOString()
     const observation = pullObservationOfRest({
@@ -211,13 +202,14 @@ export class GithubPollSweeperService {
       pull: args.pull,
       updatedAt: args.pull.updated_at,
       observedAt,
-      source: args.source,
+      readAt: null,
+      source: EPrSource.HeadDiscovery,
     })
     if (observation === null) {
       this.logger.warn(
         `skipping the pull for ${args.repoFullName}#${args.pull.number}: incomplete fields`,
       )
-      return Promise.resolve()
+      return
     }
 
     return this.store.apply({
@@ -239,6 +231,7 @@ export class GithubPollSweeperService {
       pull: read.pull,
       updatedAt: read.pull.updated_at,
       observedAt,
+      readAt: read.readAt,
       source: args.source,
     })
     if (observation === null) {

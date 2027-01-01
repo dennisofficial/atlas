@@ -3,15 +3,13 @@ import {
   derivedChecksOf,
   ECheckOutcome,
   ECheckSource,
-  EPrSource,
-  EPrState,
   EStoredChecksState,
+  foldStateOfStoredPr,
   latestCheckAttempts,
   missingRequiredContextsOf,
   storedChecksStateOf,
   type CheckIdentity,
   type DerivedChecks,
-  type MergeabilitySample,
   type PrChecksSummary,
   type PrFoldState,
 } from '@dltech/atlas-core'
@@ -23,37 +21,7 @@ import type { PrScopeTx } from './github-pr-lock'
 export function foldStateOfRow(row: Row<'GithubPrState'> | null): PrFoldState | null {
   if (row === null) return null
 
-  return {
-    repoFullName: row.repoFullName,
-    prNumber: row.prNumber,
-    pull: pullOfRow({ row, pullUpdatedAt: row.pullUpdatedAt }),
-    mergeability: mergeabilityOfRow(row),
-    checks: checksOfRow(row),
-    version: row.version,
-  }
-}
-
-function pullOfRow(args: {
-  row: Row<'GithubPrState'>
-  pullUpdatedAt: Date | null
-}): PrFoldState['pull'] {
-  const row = args.row
-
-  return {
-    repoFullName: row.repoFullName,
-    prNumber: row.prNumber,
-    title: row.title,
-    url: row.url,
-    state: row.state as EPrState,
-    headBranch: row.headBranch,
-    headSha: row.headSha,
-    headRepoFullName: row.headRepoFullName,
-    baseBranch: row.baseBranch,
-    pullUpdatedAt: args.pullUpdatedAt?.toISOString() ?? null,
-    closedAt: row.closedAt?.toISOString() ?? null,
-    mergedAt: row.mergedAt?.toISOString() ?? null,
-    source: EPrSource.WebhookPull,
-  }
+  return { ...foldStateOfStoredPr(row), checks: checksOfRow(row) }
 }
 
 function checksOfRow(row: Row<'GithubPrState'>): PrChecksSummary | null {
@@ -67,24 +35,6 @@ function checksOfRow(row: Row<'GithubPrState'>): PrChecksSummary | null {
       ignored: row.checksIgnored,
     },
   })
-}
-
-function mergeabilityOfRow(row: Row<'GithubPrState'>): MergeabilitySample | null {
-  if (
-    row.mergeableHeadSha === null ||
-    row.mergeableBaseRef === null ||
-    row.mergeableObservedAt === null
-  ) {
-    return null
-  }
-
-  return {
-    headSha: row.mergeableHeadSha,
-    baseBranch: row.mergeableBaseRef,
-    mergeable: row.mergeable,
-    mergeClean: row.mergeClean,
-    observedAt: row.mergeableObservedAt.toISOString(),
-  }
 }
 
 export type CheckIdentityRow = {
