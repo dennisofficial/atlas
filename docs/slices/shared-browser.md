@@ -26,9 +26,8 @@ in one place at a time, and the operator is never blocked on his own Mac.
   sleeping Mac takes, and a socket can die without a close event, `docs/mac-browser-pane.md:29`), a
   socket drop mid-open (`caller-channels.ts:50,86-91`), the Mac answering `open-failed` with its own
   reason (`apps/mac/src/host/mac-mcp/runner.ts:103-105`, e.g. `:54-56`), or a relayed device with no
-  local holder (`caller-channels.ts:129-145`). That is why the overnight failure cannot be explained
-  from the transcript, and **this design cannot name it either** (§16). It replaces the guess with a
-  probe and with the reason in the message.
+  local holder (`caller-channels.ts:129-145`). The overnight failures were the first cause: both
+  `open` calls ended after 15.1 s, the channel limit. The message did not say so.
 - **Sign-in copying is a file and a question every time** (`apps/mac/sign-in-actions.js`,
   `packages/protocol/src/browser-sign-ins.ts:63-78`): a 6 MiB file in the sandbox, once per call.
 - **The Mac reads cookies the right way and we can reuse it:** `Network.getAllCookies` /
@@ -105,14 +104,20 @@ which he ruled out. So:
   carries the epoch it was taken at and is refused when it differs; a cloud holder is live while its
   session holder lease is (`docs/architecture.md:583-597`), so a dead session's browser lease is
   garbage the next acquirer sweeps, both rows being in one database.
-- **The Mac is available when it answers a probe, not when it looks connected.** Available means
-  three things in order: the relay has a device, the channel opens, and one cheap action answers
-  within 5 s. The probe is `tabs` — read-only and tabless already (`browser-action-rules.ts:13-15`)
-  — and its answer is what a handoff waits for. Presence alone is the signal that just failed.
+- **The Mac is available when it opens the channel for this call, not when it looks connected.** On
+  2027-01-01 a half-asleep Mac held its presence, let two `open` calls time out at the 15 s channel
+  limit, and answered a `tabs` between them after 5.5 s. So an earlier answer proves nothing about
+  the next call, and a separate probe would have passed. Nothing is sent before the channel opens, so
+  a call that gets no channel can run in the pod without a risk of running twice. The Mac also
+  reports `suspend` and `resume` from `powerMonitor` over the link, so a call does not wait for a Mac
+  that said it sleeps. A tab goes back to the Mac only after the operator uses Atlas there again.
 
-**When he opens a held site on his own Mac.** The Mac's cookie event on a shared host writes at the
-head with `writer: Mac`, and the lease row moves to `holder: Mac` at a new epoch. The cloud session
-learns it at its next commit (refused, §4) or next action (the probe answer names the Mac). It
+**When he opens a held site on his own Mac.** The signal is his own input in a tab of that site, as
+the Mac app already reports it for session moves (`apps/mac/operator-activity.js`). It is never a
+cookie event: a background tab writes cookies all day and would take the site from the agent each
+time. A cookie change without his input is committed (§4) and leaves the lease alone. On his input
+the lease row moves to `holder: Mac` at a new epoch. The cloud session
+learns it at its next commit (refused, §4) or next action. It
 flushes, drops that jar, keeps its tabs, and hands the site back. The agent reads one line: `The
 operator opened stripe.com on the Mac, so this session handed it back.`
 
@@ -123,7 +128,10 @@ it merges at **cookie granularity**, the only unit both sides agree on (`(domain
 1. Read the head revision and the base it was committed from.
 2. For each cookie the holder changed since the base, keep the head's value when it differs from the
    base, else take the holder's.
-3. Commit the merged jar against the new head, and report `merged: n` when `n > 0`.
+3. When both sides changed the same `httpOnly` cookie to different values, do not merge: two sign-ins
+   must never be mixed in one jar. The Mac's whole jar wins, and the cloud holder reloads from it.
+4. Otherwise commit the merged jar against the new head, and report `merged: n` when `n > 0`. This is
+   the common case, where one side renewed the session and the other changed an analytics cookie.
 
 Changes made by a holder that lost its lease take the same path, once: the merge is what makes a late
 write harmless. A colliding cookie is dropped and the result names the cookie names, never a value. A
@@ -187,8 +195,10 @@ visible on purpose.
 host that is `localhost`, `127.0.0.1`, `::1`, private, or the preview domain (`PREVIEW_DOMAIN`,
 `*.byatlas.dev`) is always the pod, because it only resolves inside the pod and a preview URL is a
 tunnel to this session's own sandbox (`docs/mac-browser-pane.md:172-176`); a shared scope whose lease
-this session holds is the pod; the Mac when the probe answers (§3); otherwise the pod, starting from
-the store when the scope is shared, and the result says so.
+this session holds is the pod; the Mac when it opens the channel (§3); otherwise the pod, starting
+from the store when the scope is shared, and the result says so. Only `open` with a url starts in
+another place by itself. An action on a tab that lives on an unavailable Mac fails and says so, until
+slice 4 moves tabs, so a signed-in task never goes on signed out without the agent knowing.
 
 **How the model is told.** Every result starts `On the Mac: …` or `In the sandbox: …`, and `tabs`
 lists each tab with its place. One sentence in the description replaces today's "It never opens a
@@ -221,7 +231,7 @@ engine is already a CDP client behind a thin `webContents` shape: `debugger.send
 
 ## 8. Moving tabs
 
-- **Only between tasks:** Mac → pod at a turn boundary when the Mac is gone or the probe fails;
+- **Only between tasks:** Mac → pod at a turn boundary when the Mac is gone or opens no channel;
   pod → Mac at a turn boundary or on an explicit `open` when the Mac answers. Never mid-action: the
   action in flight finishes or fails, and the move is recorded after it.
 - **What moves:** every tab of the session whose place is the other one, with its committed history
@@ -241,9 +251,9 @@ engine is already a CDP client behind a thin `webContents` shape: `debugger.send
   on first use, not at boot; the agent never starts it through bash.
 - **Memory.** One browser process per session, not per tab; a few hundred MB inside the pod's 4 GB
   default (`apps/api/src/agent/AGENTS.md:34-36`), and the profile dies with the stop.
-- **The image needs Xvfb and does not have it.** `infra/sandbox-image/Dockerfile` installs
-  Playwright's chromium and libraries and greps clean for `xvfb`, while the measured good launch used
-  it. Adding it is part of slice 1 and is a setup-breaking image change worth its own PR line.
+- **The image already has Xvfb**, as a dependency that `playwright install --with-deps chromium`
+  pulls in (`infra/sandbox-image/Dockerfile:168`). Name it in the apt list, so a Playwright update
+  cannot remove it.
 - **Restart.** A pod restart, a sleep or a crash kills Chrome; the next action starts it again and
   re-applies the scope's jars before navigating. That is why the store must serve a cold start at any
   moment (the measured overnight pod restart). The binary is the image's pinned Playwright chromium
@@ -297,20 +307,22 @@ uses a browser — the rejected "remote desktop" is a design where streaming _is
 
 ## 13. Slices
 
-Each is one reviewable PR that leaves `main` working, with tests and a live check.
+Each leaves `main` working, with tests and a live check. Slice 1 is three PRs: **1a** extracts the
+engine with no behaviour change, **1b** runs it on Chrome in the pod, **1c** connects the tool.
 
 **1 — a browser in the sandbox behind the same tool.** `packages/browser-engine` extracted from
 `apps/mac/browser-*.js` with the `BrowserPage` port and the Electron adapter (no Mac behaviour
 change); the daemon starts Xvfb and Chrome as a session service; the CDP adapter; the pod is chosen
-for localhost, private and preview hosts; every result names its place. Xvfb added to the image.
+for localhost, private and preview hosts, and for `open` when the Mac opens no channel; every result
+names its place.
 Tests: the engine suite against both adapters, a daemon spec that starts a page, a tool spec for the
 localhost rule. Live check: with the Mac asleep, open the preview URL and a public site in the
 sandbox, then snapshot, click and fill. _Afterwards:_ the agent browses while the Mac is asleep or
 closed, and can use its own dev server.
 
-**2 — the Mac is available when it answers, and a failure says why.** The probe (§3), one message per
+**2 — a sleeping Mac says so, and a failure says why.** The `suspend` and `resume` reports (§3), one message per
 cause instead of `BROWSER_UNAVAILABLE_MESSAGE` (`mac-browser-control.ts:126-127`), and the Mac's
-`open-failed` reason in the result. Tests: each cause gives its own sentence; a probe timeout is not
+`open-failed` reason in the result. Tests: each cause gives its own sentence; a Mac that reported `suspend` is not
 available. Live check: reproduce the overnight shape — sleep the Mac, call `open`, read the reason,
 wake it, call again. _Afterwards:_ a failure is readable from the transcript, and the rest of this
 design has its foundation.
@@ -340,8 +352,10 @@ only in local storage. _Afterwards:_ an app that does not keep its state in cook
 **6 — the live picture.** §10, web first, then iOS. Live check: watch a cloud tab from the web and
 click once in it. _Afterwards:_ he can watch or step into a cloud tab from the web and the phone.
 
-## 14. What only Dennis can decide
+## 14. Product defaults
 
+Dennis settled that he is never blocked on his own Mac. The rest are defaults to build with, and he
+can change each one before its slice ships.
 1. **He opens a held site on his own Mac mid-turn.** Recommend preempting at once; the session is
    told and re-acquires after the turn. The alternative is up to a minute of a Mac that ignores his
    click.
@@ -368,8 +382,8 @@ click once in it. _Afterwards:_ he can watch or step into a cloud tab from the w
 
 ## 16. What this could not establish
 
-- **Why that `open` failed while `tabs` answered.** The code discards the reason (§1), so the four
-  candidates are equally consistent with the report. Slice 2 makes the next occurrence answerable.
+- **Whether `powerMonitor` reports `resume` on a dark wake.** How macOS shows such a wake to Electron
+  is not tested. Slice 2's live check answers it.
 - **Whether Google signs in from cookies alone.** Measured for Stripe and GitHub only, and Google is
   the assumption behind "it just works everywhere".
 - **Whether Xvfb plus Chrome is stable for hours** on a 4 GB pod that also builds and tests (measured
