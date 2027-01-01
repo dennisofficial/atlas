@@ -1,6 +1,5 @@
-import { withLiveRunStates } from '@dltech/atlas-client/factory'
+import { liveSessionStatesOf, withLiveRunStates } from '@dltech/atlas-client/factory'
 import type { FactoryView, SessionSummary } from '@dltech/atlas-protocol'
-import type { ESessionStatus } from '@dltech/atlas-core'
 import { useMemo } from 'react'
 
 import { useAuth } from '../auth/auth-provider'
@@ -10,13 +9,6 @@ import { useFactoryResource } from './use-factory-resource'
 import { useFactoryVisit } from './use-factory-visit'
 
 const NO_SESSIONS: readonly SessionSummary[] = []
-
-const liveStatesOf = (sessions: readonly SessionSummary[]): ReadonlyMap<string, ESessionStatus> =>
-  new Map(
-    sessions.flatMap(({ sessionId, status }) =>
-      status?.state === undefined ? [] : [[sessionId, status.state] as const],
-    ),
-  )
 
 export const useFactoryView = (projectId: string) => {
   const client = useFactoryClient()
@@ -33,7 +25,7 @@ export const useFactoryView = (projectId: string) => {
   const sessions = live ?? NO_SESSIONS
   const view: FactoryView | null = useMemo(() => {
     if (data === null) return null
-    const jobs = withLiveRunStates({ jobs: data.jobs, states: liveStatesOf(sessions) })
+    const jobs = withLiveRunStates({ jobs: data.jobs, states: liveSessionStatesOf(sessions) })
     return { ...data, jobs: [...jobs] }
   }, [data, sessions])
   return { ...factory, client, view, sessions, since: visit?.since ?? null }

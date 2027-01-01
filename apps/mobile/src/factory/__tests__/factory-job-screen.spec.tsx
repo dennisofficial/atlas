@@ -1,16 +1,27 @@
-import { EDataSource, EJobKind, EPublisher } from '@dltech/atlas-core'
-import type { FactoryJob, FactoryView } from '@dltech/atlas-protocol'
+import {
+  EBacklogState,
+  EDataSource,
+  EJobKind,
+  EPublisher,
+  ESessionStatus,
+} from '@dltech/atlas-core'
+import type {
+  FactoryJob,
+  FactoryListOutput,
+  FactoryView,
+  RoutineRunRow,
+} from '@dltech/atlas-protocol'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, createElement, type ReactNode } from 'react'
 
+import { itemOf } from '../../backlog/__tests__/backlog-fixtures'
 import {
   expoRouterMock,
   lucideNativeMock,
   reactNativeMock,
   uiNativeMock,
 } from '../../thread/__tests__/react-native-mock'
-import { EResourceState } from '../../settings/api-resource-state'
 import { EFactoryPage } from '../factory-page-state'
 
 const AT = '2027-01-01T08:00:00.000Z'
@@ -50,18 +61,33 @@ const view: FactoryView = {
   openWorkLimit: 3,
   jobs: [job],
   shipped: [],
+  shippedTotal: 0,
   missingSources: [],
 }
 
-const decisions = {
-  client: null,
-  items: null as readonly { routineId: string }[] | null,
-  state: EResourceState.Loading,
-  settled: 0,
-  reload: mock(() => undefined),
-}
+const listOf = (waiting: number): FactoryListOutput => ({
+  projects: [
+    {
+      projectId: 'p1',
+      projectName: 'Harbor',
+      factory: { enabled: true },
+      shipped: 0,
+      inReview: 0,
+      decisions: waiting,
+      nextRunAt: null,
+      failedJobs: [],
+      lastRuns: [],
+    },
+  ],
+  decisions: [],
+  decisionsTotal: waiting,
+})
+
+let answer: () => Promise<FactoryListOutput> = async () => listOf(0)
+let history: readonly RoutineRunRow[] = []
+const list = mock(() => answer())
+const client = { list, routines: { runs: async () => [...history] } }
 const factoryReload = mock(() => undefined)
-const historyReload = mock(() => undefined)
 const backlogShows: boolean[] = []
 const resumeLocks: boolean[] = []
 
@@ -69,9 +95,14 @@ const nothing = () => null
 
 mock.module('react-native', reactNativeMock)
 mock.module('lucide-react-native', lucideNativeMock)
-mock.module('@dltech/atlas-ui-native', uiNativeMock)
+const Children = ({ children }: { children?: ReactNode }) => createElement('div', null, children)
+mock.module('@dltech/atlas-ui-native', () => ({
+  ...uiNativeMock(),
+  CardList: Children,
+  CardRow: Children,
+}))
 mock.module('expo-router', expoRouterMock)
-mock.module('../../backlog/decisions/use-decisions', () => ({ useDecisions: () => decisions }))
+mock.module('../../backlog/use-backlog-client', () => ({ useBacklogClient: () => null }))
 mock.module('../../backlog/routine-backlog', () => ({
   RoutineBacklog: ({ hidesDecisions = false }: { hidesDecisions?: boolean }) => {
     backlogShows.push(!hidesDecisions)
@@ -89,13 +120,7 @@ mock.module('../../settings/settings-parts', () => ({
   NavRow: nothing,
   EActionTone: { Destructive: 'destructive' },
 }))
-mock.module('../factory-decisions', () => ({ FactoryDecisions: nothing }))
-mock.module('../factory-shipped', () => ({ FactoryShipped: nothing }))
 mock.module('../factory-status-card', () => ({ FactoryStatusCard: nothing }))
-mock.module('../runs/factory-run-list', () => ({ FactoryRunList: nothing }))
-mock.module('../runs/use-factory-runs', () => ({
-  useFactoryRuns: () => ({ runs: [], failed: false, reload: historyReload }),
-}))
 mock.module('../use-factory-run-now', () => ({
   handleOpenFactorySession: nothing,
   useFactoryRunNow: () => ({ starting: false, runNow: nothing }),
@@ -104,7 +129,7 @@ mock.module('../use-factory-view', () => ({
   useFactoryView: () => ({
     view,
     page: EFactoryPage.Ready,
-    client: null,
+    client,
     sessions: [],
     since: null,
     stale: false,
@@ -132,7 +157,9 @@ const mounted = async () => {
   const host = document.createElement('div')
   const root = createRoot(host)
   await act(async () => root.render(<FactoryJobScreen projectId="p1" routineId="rt-deps" />))
+  await act(async () => {})
   return {
+    text: () => host.textContent ?? '',
     retry: () => host.querySelector<HTMLButtonElement>(RETRY),
     unmount: async () => act(async () => root.unmount()),
   }
@@ -146,9 +173,59 @@ afterAll(async () => {
   await GlobalRegistrator.unregister()
 })
 beforeEach(() => {
-  decisions.reload.mockClear()
+  answer = async () => listOf(0)
+  history = []
+  view.shipped = []
+  view.shippedTotal = 0
+  list.mockClear()
   factoryReload.mockClear()
   backlogShows.length = 0
+})
+
+describe('what a factory job counts', () => {
+  it('says older shipped work of the project did not load', async () => {
+    view.shipped = [itemOf({ state: EBacklogState.Shipped, routineId: 'rt-deps' })]
+    view.shippedTotal = 9
+    const screen = await mounted()
+    expect(screen.text()).toContain(
+      'Only the latest 1 of the 9 shipped items of this project are loaded.',
+    )
+    await screen.unmount()
+  })
+
+  it('says some decisions of the project did not load and keeps them in the backlog', async () => {
+    answer = async () => listOf(2)
+    const screen = await mounted()
+    expect(screen.text()).toContain('2 more decisions of this project are not loaded.')
+    expect(backlogShows.at(-1)).toBe(true)
+    await screen.unmount()
+  })
+})
+
+describe('the run history of a factory job', () => {
+  const runOf = (runId: string, at: string): RoutineRunRow => ({
+    runId,
+    scheduledFor: at,
+    outcome: 'started',
+    reason: null,
+    sessionId: `s-${runId}`,
+    at,
+    state: ESessionStatus.Idle,
+  })
+
+  it('says why an older run failed', async () => {
+    history = [
+      runOf('new', '2027-01-01T08:00:00.000Z'),
+      {
+        ...runOf('old', '2026-12-31T08:00:00.000Z'),
+        state: ESessionStatus.Failed,
+        reason: 'The tests did not start.',
+      },
+    ]
+    const screen = await mounted()
+    expect(screen.text()).toContain('The tests did not start.')
+    await screen.unmount()
+  })
 })
 
 describe('a factory job without its data source', () => {
@@ -172,35 +249,35 @@ describe('a factory job without its data source', () => {
 })
 
 describe('the decisions of a factory job', () => {
+  const offline = async (): Promise<FactoryListOutput> => {
+    throw new Error('offline')
+  }
+
   it('says the request failed and loads them again on a tap', async () => {
-    decisions.items = null
-    decisions.state = EResourceState.Failed
+    answer = offline
     const screen = await mounted()
     const retry = screen.retry()
     expect(retry).not.toBeNull()
+    list.mockClear()
     await act(async () => retry?.click())
-    expect(decisions.reload).toHaveBeenCalledTimes(1)
+    expect(list).toHaveBeenCalledTimes(1)
     expect(factoryReload).toHaveBeenCalledTimes(1)
     await screen.unmount()
   })
 
   it('shows no failure once they are there', async () => {
-    decisions.items = []
-    decisions.state = EResourceState.Ready
     const screen = await mounted()
     expect(screen.retry()).toBeNull()
     await screen.unmount()
   })
 
   it('leaves them in the backlog of the job while the list above is missing', async () => {
-    decisions.items = null
-    decisions.state = EResourceState.Failed
+    answer = offline
     const missing = await mounted()
     expect(backlogShows.at(-1)).toBe(true)
     await missing.unmount()
 
-    decisions.items = []
-    decisions.state = EResourceState.Ready
+    answer = async () => listOf(0)
     const there = await mounted()
     expect(backlogShows.at(-1)).toBe(false)
     await there.unmount()

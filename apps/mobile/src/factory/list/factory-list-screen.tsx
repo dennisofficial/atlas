@@ -94,24 +94,19 @@ export const FactoryListScreen = () => {
       )
     }
     const untouched = data.projects.every(({ factory: held }) => held === null)
-    const partial = factoryOldestDecisionsWordsOf({
-      shown: data.decisions.length,
-      total: data.decisionsTotal,
-    })
     return (
       <>
         {untouched ? <Intro /> : null}
         <FactoryDecisions
           items={data.decisions}
           total={data.decisionsTotal}
+          partial={factoryOldestDecisionsWordsOf({
+            shown: data.decisions.length,
+            total: data.decisionsTotal,
+          })}
           showsProject
           reload={reload}
         />
-        {partial === null ? null : (
-          <Text size={ETextRole.Xs} tone={ETextTone.Muted} style={styles.title}>
-            {partial}
-          </Text>
-        )}
         {untouched || data.decisions.length > 0 ? null : (
           <View style={styles.heading} accessible accessibilityRole="header">
             <Icon icon={CircleCheck} color={theme.success} size={20} />

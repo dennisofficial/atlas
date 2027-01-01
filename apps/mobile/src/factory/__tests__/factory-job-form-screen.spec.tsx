@@ -21,6 +21,7 @@ const viewOf = (over: { enabled: boolean; kind?: EJobKind }): FactoryView => ({
   repositories: [],
   openWorkLimit: 3,
   shipped: [],
+  shippedTotal: 0,
   missingSources: [EDataSource.Posthog],
   jobs: [
     {

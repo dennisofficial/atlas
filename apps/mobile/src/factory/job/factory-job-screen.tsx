@@ -1,5 +1,6 @@
 import {
   factoryJobScheduleLineOf,
+  factoryJobShippedPartialOf,
   factoryJobSwitchLockedOf,
   factoryStatusOf,
 } from '@dltech/atlas-client/factory'
@@ -20,13 +21,11 @@ import { router, Stack } from 'expo-router'
 import { CalendarClock, CircleAlert } from 'lucide-react-native'
 import { StyleSheet, View } from 'react-native'
 
-import { useDecisions } from '../../backlog/decisions/use-decisions'
 import { RoutineBacklog } from '../../backlog/routine-backlog'
 import { TabScroll } from '../../layout/tab-scroll'
 import { useContentWidth } from '../../layout/use-content-width'
 import { pushedHeaderOptionsOf } from '../../navigation/header-options'
 import { RoutineKpiSection } from '../../routines/routine-kpi-section'
-import { EResourceState } from '../../settings/api-resource-state'
 import { ActionRow, EActionTone, NavRow } from '../../settings/settings-parts'
 import { FactoryDecisions } from '../factory-decisions'
 import { DEVICE_TIME_ZONE } from '../factory-device-zone'
@@ -37,6 +36,7 @@ import { FactoryShipped } from '../factory-shipped'
 import { FactoryStatusCard } from '../factory-status-card'
 import { FactoryRunList } from '../runs/factory-run-list'
 import { useFactoryRuns } from '../runs/use-factory-runs'
+import { useFactoryDecisions } from '../use-factory-decisions'
 import { handleOpenFactorySession, useFactoryRunNow } from '../use-factory-run-now'
 import { useFactoryView } from '../use-factory-view'
 import { FactoryJobActions } from './factory-job-actions'
@@ -55,7 +55,11 @@ export const FactoryJobScreen = ({
   const theme = useTheme()
   const barWidth = useContentWidth()
   const factory = useFactoryView(projectId)
-  const decisions = useDecisions()
+  const { decisions, failed, reload } = useFactoryDecisions({
+    client: factory.client,
+    projectId,
+    routineId,
+  })
   const { starting, runNow } = useFactoryRunNow(factory.client)
   const changes = useFactoryJobChanges(factory.client)
   const { view, page } = factory
@@ -67,17 +71,16 @@ export const FactoryJobScreen = ({
     perJob: ROUTINE_RECENT_RUN_LIMIT,
     limit: ROUTINE_RECENT_RUN_LIMIT,
   })
-  const waiting = (decisions.items ?? []).filter((item) => item.routineId === routineId)
 
   const handleReload = () => {
     factory.reload()
-    decisions.reload()
+    reload()
     history.reload()
   }
 
   const handleRefresh = () => {
     factory.handleRefresh()
-    decisions.reload()
+    reload()
     history.reload()
   }
 
@@ -137,7 +140,13 @@ export const FactoryJobScreen = ({
             onPress={() => router.push(factoryPromptRouteOf({ projectId, routineId }))}
           />
         </CardList>
-        <FactoryDecisions items={waiting} opensFirst reload={handleReload} />
+        <FactoryDecisions
+          items={decisions?.entries ?? []}
+          total={decisions?.total ?? 0}
+          partial={decisions?.partial ?? null}
+          opensFirst
+          reload={handleReload}
+        />
         {status === null ? null : (
           <FactoryStatusCard
             status={status}
@@ -149,6 +158,10 @@ export const FactoryJobScreen = ({
         <FactoryShipped
           items={shown.shipped.filter((item) => item.routineId === routineId)}
           since={factory.since}
+          partial={factoryJobShippedPartialOf({
+            loaded: shown.shipped.length,
+            total: shown.shippedTotal,
+          })}
         />
         {(routine.kpis?.length ?? 0) > 0 ? (
           <RoutineKpiSection
@@ -168,7 +181,7 @@ export const FactoryJobScreen = ({
         <RoutineBacklog
           projectId={projectId}
           routineId={routineId}
-          hidesDecisions={decisions.items !== null}
+          hidesDecisions={decisions !== null && decisions.partial === null}
         />
         <View style={styles.runs}>
           <Text size={ETextRole.Base} weight={EFontWeight.Semibold} accessibilityRole="header">
@@ -205,10 +218,7 @@ export const FactoryJobScreen = ({
   return (
     <TabScroll refreshing={factory.refreshing} onRefresh={handleRefresh} avoidsKeyboard>
       <Stack.Screen options={pushedHeaderOptionsOf({ title: 'Job', barWidth })} />
-      <StaleNotice
-        stale={factory.stale || decisions.state === EResourceState.Failed}
-        onRetry={handleReload}
-      />
+      <StaleNotice stale={factory.stale || failed} onRetry={handleReload} />
       {renderBody()}
     </TabScroll>
   )

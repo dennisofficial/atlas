@@ -23,6 +23,7 @@ import { DecisionCard } from '../backlog/decision-card'
 import { useBacklogAnswer } from '../backlog/use-backlog-answer'
 import { useBacklogClient } from '../backlog/use-backlog-client'
 import { sessionRouteOf } from '../routines/routine-routes'
+import { FactoryPartialNote } from './factory-partial-note'
 
 export type TFactoryDecision = BacklogItemSummary & { projectName?: string | undefined }
 
@@ -36,12 +37,14 @@ const contextOf = (item: TFactoryDecision): string =>
 export const FactoryDecisions = ({
   items,
   total = items.length,
+  partial = null,
   showsProject = false,
   opensFirst = false,
   reload,
 }: {
   items: readonly TFactoryDecision[]
   total?: number
+  partial?: string | null
   showsProject?: boolean
   opensFirst?: boolean
   reload: () => void
@@ -54,7 +57,7 @@ export const FactoryDecisions = ({
   const active = items.find((item) => decisionKeyOf(item) === opened) ?? first
   const activeKey = active === undefined ? null : decisionKeyOf(active)
 
-  if (items.length === 0 && answering.notice === null) return null
+  if (total === 0 && partial === null && answering.notice === null) return null
 
   const renderItem = (item: TFactoryDecision) => {
     const key = decisionKeyOf(item)
@@ -104,7 +107,7 @@ export const FactoryDecisions = ({
 
   return (
     <View style={styles.section}>
-      {items.length === 0 ? null : (
+      {total === 0 ? null : (
         <View style={styles.heading} accessible accessibilityRole="header">
           <Icon icon={CircleHelp} color={theme.warning} size={18} />
           <Text size={ETextRole.Base} weight={EFontWeight.Semibold} style={styles.headingText}>
@@ -120,6 +123,7 @@ export const FactoryDecisions = ({
         />
       )}
       {items.length === 0 ? null : <CardList>{items.map(renderItem)}</CardList>}
+      <FactoryPartialNote words={partial} />
     </View>
   )
 }
