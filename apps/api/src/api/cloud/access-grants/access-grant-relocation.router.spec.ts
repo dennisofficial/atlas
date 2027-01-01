@@ -244,6 +244,29 @@ describe('access grants relocation between layers', () => {
     ).not.toBeNull()
   })
 
+  it('carries a repository path from a project to a group and back', async () => {
+    const projectId = await createProjectAs({ app, token: 'session-a' })
+    const project = projectScope(projectId)
+    const group = groupScope(groupId)
+    await api
+      .projectCall({
+        procedure: 'setFileMount',
+        input: { projectId, path: 'apps/api/.env', contents: 'v' },
+      })
+      .expect(200)
+    const files = [{ path: 'apps/api/.env' }]
+    const id = (await api.list({ scope: project }))[0]?.id ?? ''
+
+    const there = await api.moveGrant({ input: { scope: project, id, target: group } }).expect(200)
+    expect(await api.list({ scope: group })).toMatchObject([{ files }])
+
+    await api
+      .moveGrant({ input: { scope: group, id: savedId(there.body), target: project } })
+      .expect(200)
+    expect(await api.list({ scope: project })).toMatchObject([{ files }])
+    expect(await api.list({ scope: group })).toEqual([])
+  })
+
   it("refuses another user's project as the target", async () => {
     const projectId = await createProjectAs({ app, token: 'session-a' })
     await api.setSecret({ token: 'session-b', name: 'MINE', value: 'v' }).expect(200)
