@@ -6,6 +6,7 @@ import {
   CirclePause,
   History,
   MessageCircleQuestion,
+  Pencil,
   Play,
   RotateCcw,
 } from 'lucide-react'
@@ -31,7 +32,7 @@ const ICONS: Record<EStatusKind, { Icon: LucideIcon; tone: string }> = {
 
 const ACTION = 'max-md:min-h-11'
 
-function StatusCard({
+export function StatusCard({
   Icon,
   tone,
   title,
@@ -60,33 +61,24 @@ function StatusCard({
   )
 }
 
-export function FactoryOffStatus({ onTurnOn }: { onTurnOn: string }) {
-  return (
-    <StatusCard
-      Icon={CirclePause}
-      tone="text-foreground/70"
-      title="Factory is off"
-      description="Scheduled runs are stopped. The jobs, their backlogs and KPIs are kept."
-    >
-      <Button className={ACTION} nativeButton={false} render={<Link href={onTurnOn} />}>
-        Turn on
-      </Button>
-    </StatusCard>
-  )
-}
-
-export function FactoryStatusCard({
+export function RunStatusCard({
   status,
   nextRunWords,
   retrying,
+  retryLabel,
   onRetry,
   onRuns,
+  onResume,
+  onEdit,
 }: {
   status: PageStatus
   nextRunWords: string | null
   retrying: boolean
+  retryLabel: string
   onRetry: (routineId: string) => void
   onRuns?: (() => void) | undefined
+  onResume?: (() => void) | undefined
+  onEdit?: (() => void) | undefined
 }) {
   const { Icon, tone } = ICONS[status.kind]
   const failed = status.kind === EStatusKind.Failed
@@ -111,7 +103,19 @@ export function FactoryStatusCard({
         {failed && routineId !== null ? (
           <Button className={ACTION} disabled={retrying} onClick={() => onRetry(routineId)}>
             <RotateCcw data-icon="inline-start" />
-            Retry job
+            {retryLabel}
+          </Button>
+        ) : null}
+        {status.kind === EStatusKind.Paused && onResume !== undefined ? (
+          <Button variant="outline" className={ACTION} onClick={onResume}>
+            <Play data-icon="inline-start" />
+            Resume
+          </Button>
+        ) : null}
+        {status.kind === EStatusKind.Finished && onEdit !== undefined ? (
+          <Button variant="outline" className={ACTION} onClick={onEdit}>
+            <Pencil data-icon="inline-start" />
+            Edit schedule
           </Button>
         ) : null}
         {session ??

@@ -1,6 +1,5 @@
 'use client'
 
-import { CalendarClock, Play } from 'lucide-react'
 import { useState } from 'react'
 
 import {
@@ -11,56 +10,31 @@ import {
   isWaitingFactoryJob,
   withLiveRunStates,
 } from '@dltech/atlas-client/factory'
-import { EStatusKind, liveSessionStatesOf, timezoneCityOf } from '@dltech/atlas-client/routines'
-import { ROUTINE_RECENT_RUN_LIMIT, scheduleSummaryOf } from '@dltech/atlas-client/routines'
+import {
+  EStatusKind,
+  liveSessionStatesOf,
+  scheduleSummaryOf,
+  timezoneCityOf,
+} from '@dltech/atlas-client/routines'
 import { missingSourceOf } from '@dltech/atlas-core'
-import type { FactoryJob, FactoryListOutput, FactoryView } from '@dltech/atlas-protocol'
-import { Button } from '@dltech/atlas-ui/components/button'
+import type { FactoryListOutput, FactoryView } from '@dltech/atlas-protocol'
 
 import { BacklogAddSheet, BacklogItemSheet } from '@/features/backlog/backlog-item-sheet'
 import { BacklogRankedList } from '@/features/backlog/backlog-ranked'
-import { useRoutineRuns } from '@/features/routines/data/routines-api'
-import { QueryGate } from '@/features/settings/data/shared/query-gate'
+import { useOpenedItem } from '@/features/backlog/use-opened-item'
+import { DecisionsSection } from '@/features/routine-parts/decisions-section'
+import { KpiSection } from '@/features/routine-parts/kpi-section'
+import { PageHeading } from '@/features/routine-parts/page-heading'
+import { RecentRuns } from '@/features/routine-parts/recent-runs'
+import { ShippedList } from '@/features/routine-parts/shipped-list'
+import { RunStatusCard } from '@/features/routine-parts/status-card'
 import { useSessions } from '@/features/shell/use-sessions'
 import { type CloudQuery, EQueryState } from '@/lib/use-cloud-query'
 
-import { useOpenedItem, useRunJobNow } from './factory-actions'
+import { useRunJobNow } from './factory-actions'
 import { FactoryDecisionsPending } from './factory-decisions-pending'
-import { FactoryDecisionsSection } from './factory-decisions-section'
 import { FactoryJobEditSheet } from './factory-job-edit-sheet'
-import { FactoryJobKpis } from './factory-job-kpis'
-import { FactoryRunList } from './factory-run-list'
-import { FactoryShipped } from './factory-shipped'
 import { FactorySkeleton } from './factory-states'
-import { FactoryStatusCard } from './factory-status'
-
-function RecentRuns({
-  routineId,
-  lastRun,
-  now,
-  timeZone,
-}: {
-  routineId: string
-  lastRun: FactoryJob['lastRun']
-  now: number
-  timeZone: string
-}) {
-  const query = useRoutineRuns(routineId)
-  return (
-    <section aria-label="Recent runs" className="flex flex-col gap-1">
-      <h2 className="font-medium">Recent runs</h2>
-      <QueryGate query={query} label="the runs" skeleton={<FactorySkeleton />}>
-        {(runs) => (
-          <FactoryRunList
-            lines={runs.slice(0, ROUTINE_RECENT_RUN_LIMIT).map((run) => ({ run, lastRun }))}
-            now={now}
-            timeZone={timeZone}
-          />
-        )}
-      </QueryGate>
-    </section>
-  )
-}
 
 export function FactoryJobDetail({
   view,
@@ -114,57 +88,47 @@ export function FactoryJobDetail({
 
   return (
     <>
-      <section className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="text-xl font-medium tracking-tight wrap-anywhere">{routine.name}</h1>
-          <p className="flex items-center gap-1.5 text-[13px] text-foreground/75">
-            <CalendarClock aria-hidden className="size-4 shrink-0" />
-            {routine.enabled
-              ? `${scheduleSummaryOf(routine.cron)} · ${timezoneCityOf(routine.timezone)}`
-              : 'Paused'}
-          </p>
-        </div>
-        <div className="flex items-center gap-2 max-sm:w-full">
-          <Button variant="outline" className="max-md:min-h-11" onClick={() => setEditing(true)}>
-            Edit
-          </Button>
-          <Button
-            variant="outline"
-            className="max-md:min-h-11"
-            disabled={starting || unfinished}
-            onClick={() => runNow(routineId)}
-          >
-            <Play data-icon="inline-start" />
-            Run now
-          </Button>
-        </div>
-      </section>
+      <PageHeading
+        name={routine.name}
+        scheduleLine={
+          routine.enabled
+            ? `${scheduleSummaryOf(routine.cron)} · ${timezoneCityOf(routine.timezone)}`
+            : 'Paused'
+        }
+        runDisabled={starting || unfinished}
+        onEdit={() => setEditing(true)}
+        onRun={() => runNow(routineId)}
+      />
       <FactoryDecisionsPending list={list} />
       {decisions === null ? null : (
-        <FactoryDecisionsSection
+        <DecisionsSection
           decisions={decisions}
           labelOf={() => routine.name}
           onOpenItem={(entry) => item.open(entry.number)}
         />
       )}
       {status !== null && alerting ? (
-        <FactoryStatusCard
+        <RunStatusCard
           status={status}
           nextRunWords={null}
           retrying={starting}
+          retryLabel="Retry job"
           onRetry={runNow}
         />
       ) : null}
-      <FactoryShipped
+      <ShippedList
+        title={sinceVisit ? 'Shipped since your last visit' : 'Shipped'}
         items={shipped}
         partial={factoryJobShippedPartialOf({
           loaded: view.shipped.length,
           total: view.shippedTotal,
         })}
-        sinceVisit={sinceVisit}
         onOpenItem={(entry) => item.open(entry.number)}
       />
-      <FactoryJobKpis kpis={routine.kpis ?? []} />
+      <KpiSection
+        kpis={routine.kpis ?? []}
+        emptyWords="No readings yet. The job can track up to three KPIs."
+      />
       <BacklogRankedList
         projectId={projectId}
         routineId={routineId}
@@ -173,7 +137,13 @@ export function FactoryJobDetail({
         onOpen={item.open}
         onAdd={item.add}
       />
-      <RecentRuns routineId={routineId} lastRun={job.lastRun} now={now} timeZone={timeZone} />
+      <RecentRuns
+        routineId={routineId}
+        lastRun={job.lastRun}
+        now={now}
+        timeZone={timeZone}
+        skeleton={<FactorySkeleton />}
+      />
       <BacklogItemSheet projectId={projectId} number={item.opened} onClose={item.close} />
       <BacklogAddSheet
         projectId={projectId}

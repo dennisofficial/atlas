@@ -8,7 +8,7 @@ import { type CloudQuery, EQueryState } from '@/lib/use-cloud-query'
 export const hasRefreshFailed = (query: CloudQuery<unknown>): boolean =>
   query.state === EQueryState.Ready && query.refreshError !== undefined
 
-export function FactoryStaleNotice({
+export function StaleNotice({
   queries,
   words = 'This page could not be refreshed.',
   className,

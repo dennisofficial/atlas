@@ -25,7 +25,7 @@ import { cn } from '@dltech/atlas-ui/lib/utils'
 import { sessionHref } from '@/features/shell/session-rows'
 import { useSessions } from '@/features/shell/use-sessions'
 
-export type FactoryRunLine = {
+export type RunLine = {
   run: RoutineRunRow
   lastRun: FactoryRun | null
   jobName?: string | undefined
@@ -58,7 +58,7 @@ function RunRow({
   timeZone,
   onToggle,
 }: {
-  line: FactoryRunLine
+  line: RunLine
   state: ERoutineRunState
   reason: string | null
   open: boolean
@@ -114,12 +114,12 @@ function RunRow({
   )
 }
 
-export function FactoryRunList({
+export function RunList({
   lines,
   now,
   timeZone,
 }: {
-  lines: readonly FactoryRunLine[]
+  lines: readonly RunLine[]
   now: number
   timeZone: string
 }) {

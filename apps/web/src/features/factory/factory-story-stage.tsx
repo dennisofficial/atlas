@@ -4,13 +4,12 @@ import { type ReactNode, useEffect, useState } from 'react'
 import '@/app/desktop.css'
 import { AppShell } from '@/features/shell/app-shell'
 
+import { FACTORY_VISIT_KEY } from './data/factory-since'
 import { storyAgo } from './factory-story-jobs'
 
 export type StoryReplies = Partial<Record<string, (input: StoryInput) => unknown>>
 
 export type StoryInput = { routineId?: string; projectId?: string; states?: string[] }
-
-const VISIT_KEY = 'atlas:factory-visit'
 
 const DEFAULTS: StoryReplies = {
   'factory.list': () => ({ projects: [], decisions: [], decisionsTotal: 0 }),
@@ -63,7 +62,7 @@ export function FactoryStage({
     const live = window.fetch.bind(window)
     window.fetch = fakeFetchOf({ replies, live })
     window.localStorage.setItem(
-      VISIT_KEY,
+      FACTORY_VISIT_KEY,
       JSON.stringify({ since: storyAgo(24 * 60 * 60 * 1000), seenAt: storyAgo(0) }),
     )
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })

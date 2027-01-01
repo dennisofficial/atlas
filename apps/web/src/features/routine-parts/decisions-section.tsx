@@ -1,18 +1,22 @@
 'use client'
 
-import { decisionsWaitingWordsOf, type FactoryDecisions } from '@dltech/atlas-client/factory'
+import { decisionsWaitingWordsOf } from '@dltech/atlas-client/factory'
 import type { BacklogItemSummary } from '@dltech/atlas-protocol'
 
-import { DecisionsHeading, FactoryDecisionList } from './factory-decision-list'
-import { FactoryPartialNote } from './factory-partial-note'
+import { DecisionList, DecisionsHeading } from './decision-list'
+import { PartialNote } from './partial-note'
 
-export function FactoryDecisionsSection({
+export function DecisionsSection({
   decisions,
   labelOf,
   onOpenItem,
 }: {
-  decisions: FactoryDecisions
-  labelOf: (entry: FactoryDecisions['entries'][number]) => string | undefined
+  decisions: {
+    entries: readonly BacklogItemSummary[]
+    total: number
+    partial: string | null
+  }
+  labelOf: (entry: BacklogItemSummary) => string | undefined
   onOpenItem: (item: BacklogItemSummary) => void
 }) {
   if (decisions.total === 0 && decisions.partial === null) return null
@@ -24,7 +28,7 @@ export function FactoryDecisionsSection({
             count={decisions.total}
             title={decisionsWaitingWordsOf(decisions.total)}
           />
-          <FactoryDecisionList
+          <DecisionList
             startsOpen
             onOpenItem={onOpenItem}
             entries={decisions.entries.map((entry) => ({
@@ -35,7 +39,7 @@ export function FactoryDecisionsSection({
           />
         </>
       )}
-      <FactoryPartialNote words={decisions.partial} />
+      <PartialNote words={decisions.partial} />
     </section>
   )
 }

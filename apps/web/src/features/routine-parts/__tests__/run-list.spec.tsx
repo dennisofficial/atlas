@@ -4,8 +4,13 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test'
 import { ESessionStatus } from '@dltech/atlas-core'
 import type { FactoryRun, RoutineRunRow } from '@dltech/atlas-protocol'
 
-import { factoryRunFixture } from '../factory-fixtures'
-import { mountFactory, press, serveFactory, unmountFactory } from './factory-dom'
+import {
+  mountFactory,
+  press,
+  serveFactory,
+  unmountFactory,
+} from '@/features/factory/__tests__/factory-dom'
+import { factoryRunFixture } from '@/features/factory/factory-fixtures'
 
 beforeAll(() => {
   registerDom()
@@ -27,9 +32,9 @@ const row: RoutineRunRow = {
 
 const mountRun = async (lastRun: FactoryRun | null): Promise<HTMLElement> => {
   serveFactory({})
-  const { FactoryRunList } = await import('../factory-run-list')
+  const { RunList } = await import('../run-list')
   const host = await mountFactory(
-    <FactoryRunList
+    <RunList
       lines={[{ run: row, lastRun }]}
       now={Date.parse('2027-01-01T12:00:00.000Z')}
       timeZone="UTC"
@@ -41,7 +46,7 @@ const mountRun = async (lastRun: FactoryRun | null): Promise<HTMLElement> => {
   return host
 }
 
-describe('FactoryRunList', () => {
+describe('RunList', () => {
   it('says only that a run started when nothing says how it ended', async () => {
     const host = await mountRun(null)
 

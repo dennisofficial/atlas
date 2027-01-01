@@ -6,9 +6,9 @@ import { EQueryState } from '@/lib/use-cloud-query'
 
 import { useFactoryList } from './data/factory-api'
 import { useFactorySince } from './data/factory-since'
-import { FactoryFrame } from './factory-frame'
+import { PageFrame } from '@/features/routine-parts/page-frame'
 import { FactoryOverview } from './factory-overview'
-import { FactoryStaleNotice, hasRefreshFailed } from './factory-stale-notice'
+import { StaleNotice, hasRefreshFailed } from '@/features/routine-parts/stale-notice'
 import { FactoryFailure, FactorySkeleton } from './factory-states'
 
 export function FactoryOverviewRoute() {
@@ -19,8 +19,8 @@ export function FactoryOverviewRoute() {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 
   return (
-    <FactoryFrame crumbs={[{ label: 'Factory' }]}>
-      <FactoryStaleNotice queries={[query]} />
+    <PageFrame crumbs={[{ label: 'Factory' }]}>
+      <StaleNotice queries={[query]} />
       {query.state === EQueryState.Loading ? <FactorySkeleton /> : null}
       {query.state === EQueryState.Failed ? (
         <FactoryFailure error={query.error} what="the factory" onRetry={query.reload} />
@@ -34,6 +34,6 @@ export function FactoryOverviewRoute() {
           timeZone={timeZone}
         />
       ) : null}
-    </FactoryFrame>
+    </PageFrame>
   )
 }

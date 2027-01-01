@@ -7,18 +7,18 @@ import { Fragment, type ReactNode } from 'react'
 import { SidebarTrigger } from '@dltech/atlas-ui/components/sidebar'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
-export type FactoryCrumb = { label: string; href?: string | undefined }
+export type PageCrumb = { label: string; href?: string | undefined }
 
 const CRUMB_LINK =
   'flex min-h-11 min-w-0 items-center rounded-md text-foreground/70 outline-hidden hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring'
 
-export function FactoryFrame({
+export function PageFrame({
   crumbs,
   actions,
   headingCrumb = true,
   children,
 }: {
-  crumbs: readonly FactoryCrumb[]
+  crumbs: readonly PageCrumb[]
   actions?: ReactNode
   headingCrumb?: boolean
   children: ReactNode

@@ -3,7 +3,7 @@ import type { RoutineKpi } from '@dltech/atlas-protocol'
 import { changeClassOf, KpiTrend } from '@dltech/atlas-ui/ai/kpi-card'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
-export function FactoryKpiReading({ kpi }: { kpi: RoutineKpi | null }) {
+export function KpiReading({ kpi }: { kpi: RoutineKpi | null }) {
   if (kpi === null || kpi.points.length === 0) {
     return <span className="shrink-0 text-xs text-foreground/70">No readings yet</span>
   }

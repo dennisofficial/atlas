@@ -9,24 +9,23 @@ import type { BacklogItemSummary } from '@dltech/atlas-protocol'
 import { relativeTime } from '@/features/settings/data/personal/relative-time'
 import { sessionHref } from '@/features/shell/session-rows'
 
-import { FactoryPartialNote } from './factory-partial-note'
+import { PartialNote } from './partial-note'
 
 const TITLE_CLASS =
   'min-w-0 flex-1 rounded-sm text-start outline-hidden wrap-anywhere after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring'
 
-export function FactoryShipped({
+export function ShippedList({
+  title,
   items,
   partial,
-  sinceVisit,
   onOpenItem,
 }: {
+  title: string
   items: readonly BacklogItemSummary[]
   partial: string | null
-  sinceVisit: boolean
   onOpenItem: (item: BacklogItemSummary) => void
 }) {
   if (items.length === 0 && partial === null) return null
-  const title = sinceVisit ? 'Shipped since your last visit' : 'Shipped'
   return (
     <section aria-label={title} className="flex flex-col gap-1">
       <h2 className="font-medium">{title}</h2>
@@ -71,7 +70,7 @@ export function FactoryShipped({
           )
         })}
       </ul>
-      <FactoryPartialNote words={partial} />
+      <PartialNote words={partial} />
     </section>
   )
 }

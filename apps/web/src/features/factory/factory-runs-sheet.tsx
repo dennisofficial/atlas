@@ -12,7 +12,7 @@ import type { FactoryJob } from '@dltech/atlas-protocol'
 import { QueryGate } from '@/features/settings/data/shared/query-gate'
 
 import { useFactoryRuns } from './data/factory-api'
-import { FactoryRunList } from './factory-run-list'
+import { RunList } from '@/features/routine-parts/run-list'
 import { FactorySkeleton } from './factory-states'
 
 function History({
@@ -30,7 +30,7 @@ function History({
   return (
     <QueryGate query={query} label="the run history" skeleton={<FactorySkeleton />}>
       {(entries) => (
-        <FactoryRunList
+        <RunList
           lines={entries.map(({ routineId, jobName, run }) => ({
             run,
             jobName,

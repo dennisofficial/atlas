@@ -10,7 +10,7 @@ import { BacklogDecision, EDecisionLook } from '@/features/backlog/backlog-decis
 export const decisionKeyOf = (item: BacklogItemSummary): string =>
   `${item.projectId}:${item.number}:${item.decision?.askedAt ?? ''}`
 
-export type FactoryDecisionEntry = {
+export type DecisionEntry = {
   item: BacklogItemSummary
   eyebrow: string | undefined
   label: string | undefined
@@ -19,12 +19,12 @@ export type FactoryDecisionEntry = {
 const ROW_CLASS =
   'flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-start outline-hidden hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-5'
 
-export function FactoryDecisionList({
+export function DecisionList({
   entries,
   startsOpen,
   onOpenItem,
 }: {
-  entries: readonly FactoryDecisionEntry[]
+  entries: readonly DecisionEntry[]
   startsOpen: boolean
   onOpenItem: (item: BacklogItemSummary) => void
 }) {
