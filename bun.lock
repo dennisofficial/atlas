@@ -711,7 +711,6 @@
         "@dltech/atlas-core": "workspace:*",
         "@dltech/atlas-native-commands": "workspace:*",
         "@dltech/atlas-observability": "workspace:*",
-        "@dltech/atlas-plugin-operator": "workspace:*",
         "@dltech/atlas-plugin-sdk": "workspace:*",
         "@dltech/atlas-protocol": "workspace:*",
         "async-sema": "3.1.1",

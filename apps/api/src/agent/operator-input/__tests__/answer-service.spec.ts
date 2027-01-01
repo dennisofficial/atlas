@@ -1,5 +1,5 @@
+import { operatorAnswerPayloadSchema } from '@dltech/atlas-core'
 import { useTestDatabase } from '@dltech/atlas-db/testing'
-import { operatorAnswerPayloadSchema } from '@dltech/atlas-plugin-operator/core'
 import { describe, expect, it } from 'bun:test'
 
 import { OperatorAnswerService } from '../answer-service'

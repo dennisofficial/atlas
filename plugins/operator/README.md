@@ -5,15 +5,16 @@ Asks the operator for a value that only they have. The `operator_input` tool wri
 ## Owns
 
 - The two tools `operator_input` and `operator_shell_input`.
-- The request schema: the `input` kind and the `shell` kind.
 - The legacy events `operator-input-asked` and `operator-input-settled`, which only a replay of an
   older log lists.
 - The transcript fold that pairs the ask with its outcome and draws the card.
-- The answer payload that the client posts back: a sealed value, or a cancel.
 
 ## Does not own
 
-- The delivery of the answer to the parked call. `apps/api` owns the request registry and the inbox row.
+- The tool names and the schemas of the request, the answer payload and the outcome:
+  `@dltech/atlas-core`, because the plugin, the host and the API all read them.
+- The delivery of the answer to the parked call. `apps/api` posts the inbox row, and
+  `@dltech/atlas-host` delivers the value and closes the call.
 - The card that the operator taps. Each client draws it from the transcript entry.
 - The encryption of the value. The API supplies `seal` and reads the value from the file.
 
@@ -21,7 +22,7 @@ Asks the operator for a value that only they have. The `operator_input` tool wri
 
 | Import                                  | Use it for                                                                                                |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `@dltech/atlas-plugin-operator/core`    | The tool names, the request and outcome schemas, the two event schemas and the result texts.              |
+| `@dltech/atlas-plugin-operator/core`    | The two legacy event schemas and the text of a parked call.                                               |
 | `@dltech/atlas-plugin-operator/pod`     | `operatorPod`: the two tools and the prompt fragment.                                                     |
 | `@dltech/atlas-plugin-operator/control` | `operatorControl`: an empty control slot.                                                                 |
 | `@dltech/atlas-plugin-operator/client`  | `operatorClient`, the request fold, the pending selector, the answer receipt and the shared request copy. |
@@ -30,17 +31,10 @@ Asks the operator for a value that only they have. The `operator_input` tool wri
 
 ### Ask the operator
 
-- `OPERATOR_INPUT_TOOL` and `OPERATOR_SHELL_INPUT_TOOL` name the two tools. `OPERATOR_TOOL_NAMES` in
-  the core tier and `OPERATOR_TOOLS` in the pod tier hold both.
+- `OPERATOR_TOOLS`, from the pod tier: the names of the two tools.
 - `OperatorInputTool` and `OperatorShellInputTool`: the tool classes themselves, from the pod
   tier.
-- `EOperatorRequestKind`: the `input` and `shell` kinds. `operatorRequestSchema` is the request that the pod records. The `input` kind holds a prompt; the `shell` kind adds a `shellId`.
-
-### Read the outcome
-
-- `EOperatorRequestOutcome`: `delivered`, `cancelled`, `abandoned`, `expired` or `failed`.
-- `deliveredTextOf(args)`, `refusalTextOf(reason)` and `parkedTextOf()`: the model text for a delivered value, for a refusal and for a parked call.
-- `operatorAnswerPayloadSchema`: the payload that comes back, either `{ callId, sealedValue }` or `{ callId, cancel: true }`.
+- `parkedTextOf()`: the model text of a parked call.
 
 ## Plugin contributions
 

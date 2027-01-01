@@ -41,6 +41,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 - `eventsOfType({events, type})`: the events of one type, narrowed.
 - `openParkedCallsOf(events)`: the calls that still wait for a result.
+- `OPERATOR_INPUT_TOOL`, `OPERATOR_SHELL_INPUT_TOOL`, `OPERATOR_TOOL_NAMES`, `operatorRequestSchema`, `operatorAnswerPayloadSchema`, `operatorOutcomeSchema`, `EOperatorRequestKind`, `EOperatorRequestOutcome`: the parked calls that wait for the operator. They name the two tools, the request that a parked call carries (a prompt, and a `shellId` for the `shell` kind), the payload of the `operator-answer` inbox entry (`{ callId, sealedValue }` or `{ callId, cancel: true }`) and the outcome that the result records.
 - `latestResourceOf({events, resource})`: the newest value of a loaded resource.
 - `repeatsResourceIn({state, resource, fingerprint, value})`, `resourceScopeOf(fingerprint)`: whether a loaded value repeats the newest recorded one under the same cloud version and directory (the daemon instance and watch sequence do not count), so the host records a resource only when it changed. A `resource-loaded` value above `RESOURCE_SPILL_BYTES` (8 KiB) is stored as a blob reference by `spillBody`, whatever threshold the caller passes.
 - `repeatsLatestOf({events, draft})`: whether a draft repeats the body of the newest event of its type, so an announcement is not appended again.

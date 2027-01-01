@@ -2,7 +2,13 @@ import { hostViewsOf } from '@dltech/atlas-plugin-sdk'
 import { podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 import { describe, expect, it } from 'bun:test'
 
-import { isParkedOutcome, toThreadId } from '@dltech/atlas-core'
+import {
+  EOperatorRequestKind,
+  isParkedOutcome,
+  OPERATOR_INPUT_TOOL,
+  OPERATOR_SHELL_INPUT_TOOL,
+  toThreadId,
+} from '@dltech/atlas-core'
 import {
   EMPTY_CREW,
   EMPTY_ANALYTICS,
@@ -22,7 +28,6 @@ import {
 } from '@dltech/atlas-plugin-sdk'
 
 import { operatorPod } from '..'
-import { EOperatorRequestKind, OPERATOR_INPUT_TOOL, OPERATOR_SHELL_INPUT_TOOL } from '../../core'
 
 const SHELL_ID = 'shell-9f2c1a04'
 

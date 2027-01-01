@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 
 import {
+  EOperatorRequestKind,
   loopStateOf,
   stampDrafts,
   toCallId,
@@ -13,7 +14,6 @@ import {
   type InboxEntry,
   type JsonValue,
 } from '@dltech/atlas-core'
-import { EOperatorRequestKind } from '@dltech/atlas-plugin-operator/core'
 import { ECallFailure, ECallStatus, type CallOp, type CallResult } from '@dltech/atlas-protocol'
 
 import type { RemoteCalls } from '../../calls/remote-calls'
