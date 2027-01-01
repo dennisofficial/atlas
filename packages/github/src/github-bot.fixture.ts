@@ -1,8 +1,8 @@
 import { generateKeyPairSync } from 'node:crypto'
 
-import { GithubAppClient } from '../github-app-client'
-import { GithubBot } from '../github-bot'
-import { GithubConfig } from '../github-config'
+import { GithubAppClient } from './github-app-client'
+import { GithubBot } from './github-bot'
+import { GithubConfig } from './github-config'
 
 const { privateKey } = generateKeyPairSync('rsa', {
   modulusLength: 2048,
@@ -19,6 +19,7 @@ export function fakeBotGithub() {
   const original = globalThis.fetch
   const calls: string[] = []
   const mints: { installationId: string; repositories: string[] }[] = []
+  const expiries = new Map<string, number>()
   const state = {
     repos: { 'acme/widgets': { installation: 11, push: true } } as Record<string, FakeBotRepo>,
     permissions: { contents: 'write', pull_requests: 'write' } as Record<string, string>,
@@ -47,9 +48,11 @@ export function fakeBotGithub() {
     if (minted !== null) {
       const body = JSON.parse(String(init?.body ?? '{}')) as { repositories?: string[] }
       mints.push({ installationId: minted[1] ?? '', repositories: body.repositories ?? [] })
+      const expiresAt = Date.now() + HOUR_MS
+      expiries.set(`inst-${mints.length}`, expiresAt)
       return Response.json({
         token: `inst-${mints.length}`,
-        expires_at: new Date(Date.now() + HOUR_MS).toISOString(),
+        expires_at: new Date(expiresAt).toISOString(),
         permissions: state.permissions,
       })
     }
@@ -70,6 +73,7 @@ export function fakeBotGithub() {
   return Object.assign(state, {
     calls,
     mints,
+    expiries,
     bot: botWith(new GithubConfig({ appId: '4242', appPrivateKey: privateKey })),
     unconfigured: botWith(new GithubConfig({})),
     restore: () => {

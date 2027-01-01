@@ -21,6 +21,7 @@ import type { CallOp, CallResult, DaemonEventFrame, LiveFrame } from '@dltech/at
 
 import type { PodAnalytics } from './analytics'
 import type { PodArtifacts } from './artifacts'
+import type { PodBot } from './bot'
 import type { PodCrew } from './crew'
 import { MacOfflineError, type PodMcpProxyChannel, type PodMcpProxyTransport } from './mcp-proxy'
 import type { PodMemory } from './memory'
@@ -206,6 +207,7 @@ export type PodSubAgent = {
 
 export type PluginPodContext = {
   subAgent?: PodSubAgent | undefined
+  bot?: PodBot | undefined
   sessionId: string
   workspaceDirectory?: string | null | undefined
   additionalRepoDirectories?: readonly string[] | undefined

@@ -78,7 +78,9 @@ A `PodSlot` declares:
 `ctx` is a `PluginPodContext`. It gives `sessionId`, `workspaceDirectory`, `additionalRepoDirectories` (the clones of the project's additional repositories), `env()`, `append(drafts)`,
 `notify(event, {key})`, `view(name)`, `history()`, `events()`, `call(op)`, `live(frame)`, `onDaemonEvent(listener)`,
 `daemonCapabilities()`, `log`, and the capabilities `control`, `crew`, `messages`, `classifier`,
-`analytics`, `sessions`, `worktrees`, `resources`. `ctx.callAnswer(key)` asks the daemon whether it still runs a call, finished it or never saw it, and is `undefined` when the daemon did not answer. `ctx.daemonCapabilities()` names the op groups the
+`analytics`, `sessions`, `worktrees`, `resources`. `ctx.bot` is a `PodBot`, set only in a session
+whose publisher is the Atlas bot: `bot.access({repo})` answers an installation token scoped to that
+repository with the permissions it holds, or `{ok: false, reason}` to show the model as it is. `ctx.callAnswer(key)` asks the daemon whether it still runs a call, finished it or never saw it, and is `undefined` when the daemon did not answer. `ctx.daemonCapabilities()` names the op groups the
 daemon of this pod advertises, such as `mcp.request`; read it at call time, because the link says
 hello after the first call. `ctx.analytics.capture({event, properties, links})` sends one product event for the
 session's user. The host adds `session_id` and `thread_id`, or with `links: EAnalyticsLinks.Hashed`

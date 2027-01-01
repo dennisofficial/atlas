@@ -1,4 +1,4 @@
-import type { EEffort, ModelRef } from '@dltech/atlas-core'
+import type { EEffort, EPublisher, ModelRef } from '@dltech/atlas-core'
 import type { ClassifierConfig } from '@dltech/atlas-classifier'
 import type { SandboxConfig } from '@dltech/atlas-pods/config/sandbox-config'
 
@@ -38,6 +38,7 @@ export type SkillIndexEntry = { name: string; description: string; scope: SkillS
 export type AgentHostConfig = {
   userId: string
   projectId: string | null
+  publisher?: EPublisher | undefined
   model: ModelConfig
   models: ModelSource
   classifier: ClassifierConfig

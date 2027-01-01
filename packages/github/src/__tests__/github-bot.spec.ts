@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, setSystemTime } from 'bun:test'
 
-import { fakeBotGithub, type FakeBotGithub } from './github-bot.fixture'
+import { fakeBotGithub, type FakeBotGithub } from '../github-bot.fixture'
 
 const NOW = new Date('2027-01-01T10:00:00.000Z')
 const minutes = (count: number): Date => new Date(NOW.getTime() + count * 60_000)

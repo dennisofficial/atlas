@@ -1,5 +1,6 @@
 import { RandomIds } from './runtime/random-ids'
 import { composeCommands } from '@dltech/atlas-commands'
+import { GithubAppClient, GithubBot, GithubConfig } from '@dltech/atlas-github'
 import {
   PanelDemand,
   SessionHolder,
@@ -118,6 +119,7 @@ export const composeAgentHost = (args: ComposeAgentHostArgs): SessionHolder => {
       tokens: args.tokens,
       github: args.github,
       signingKey: args.signingKey,
+      bot: new GithubBot(new GithubAppClient(new GithubConfig(args.env.githubApp))),
       sandbox: args.sandbox,
       daemonSecret: args.env.daemonSecret,
       timers,

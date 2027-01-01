@@ -1,0 +1,139 @@
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { ScriptedModel } from '@dltech/atlas-agent/testing'
+import { EPublisher, toThreadId } from '@dltech/atlas-core'
+import { fakeBotGithub, type FakeBotGithub } from '@dltech/atlas-github/testing'
+import { systemTimers } from '@dltech/atlas-host'
+
+import { sourceFor, unusedTokens } from '../../__tests__/e2e-support'
+import type { ConfigSource } from '../../config/agent-host-config'
+import { LocalSandboxProvider } from '../../testing/local-sandbox-provider'
+import { createSessionRuntimeFactory } from '../session-runtime-factory'
+import { sentinelsOf, stateDirOf } from '../workspace-state'
+
+const SECRET = 'publishing-runtime-secret'
+
+const materializedWorkspace = (): string => {
+  const launchDirectory = join(mkdtempSync(join(tmpdir(), 'atlas-publishing-')), 'widgets')
+  const stateDir = stateDirOf(launchDirectory)
+  mkdirSync(launchDirectory, { recursive: true })
+  mkdirSync(stateDir, { recursive: true })
+  writeFileSync(sentinelsOf(stateDir).materialized, '')
+  return launchDirectory
+}
+
+const configFor = (publisher: EPublisher): ConfigSource => {
+  const base = sourceFor()
+  return {
+    models: base.models,
+    read: async (args) => ({
+      ...(await base.read(args)),
+      publisher,
+      workspace: {
+        remoteUrl: 'https://github.com/acme/widgets.git',
+        baseBranch: null,
+        additionalRepos: [],
+        setupScript: '',
+      },
+    }),
+  }
+}
+
+let github: FakeBotGithub
+let sandbox: LocalSandboxProvider
+let signingReads = 0
+
+beforeEach(() => {
+  github = fakeBotGithub()
+  sandbox = new LocalSandboxProvider({ daemonSecret: SECRET })
+  signingReads = 0
+})
+
+afterEach(async () => {
+  github.restore()
+  await sandbox.stopAll()
+})
+
+const runtimeFor = async (publisher: EPublisher) => {
+  const factory = createSessionRuntimeFactory({
+    config: configFor(publisher),
+    tokens: unusedTokens(),
+    github: { read: async () => github.userToken },
+    signingKey: {
+      read: async () => {
+        signingReads += 1
+        return null
+      },
+    },
+    bot: github.bot,
+    envSecrets: {
+      read: async () => ({
+        env: { GH_TOKEN: 'secret-gh', OTHER: 'kept' },
+        names: ['GH_TOKEN', 'OTHER'],
+      }),
+    },
+    githubFetch: (async () => Response.json({ id: 7, login: 'operator' })) as typeof fetch,
+    sandbox,
+    daemonSecret: SECRET,
+    timers: { now: () => Date.now(), ...systemTimers },
+    modelFor: () => new ScriptedModel([]),
+    launchDirectory: materializedWorkspace(),
+    setupDeadlineMs: 60_000,
+  })
+  return await factory({
+    sessionId: 'publishing-session',
+    podSessionId: 'publishing-session',
+    threadId: toThreadId('publishing-thread'),
+    epoch: 1,
+    signal: new AbortController().signal,
+  })
+}
+
+describe('a bot session', () => {
+  it('gives the pod the installation token and the bot identity, and no signing key', async () => {
+    const runtime = await runtimeFor(EPublisher.AtlasBot)
+
+    expect(await runtime.prepare()).toMatchObject({ ok: true })
+    const env = (await runtime.env?.()) ?? {}
+
+    expect(env['GH_TOKEN']).toBe('inst-1')
+    expect(env['OTHER']).toBe('kept')
+    expect(Object.values(env)).toContain('atlas-by-dl[bot]')
+    expect(Object.values(env)).not.toContain('commit.gpgsign')
+    expect(signingReads).toBe(0)
+    expect(await runtime.bot?.access({ repo: 'acme/widgets' })).toMatchObject({ ok: true })
+    await runtime.stop()
+  }, 60_000)
+
+  it('fails to prepare with the refusal and hands the pod no other token', async () => {
+    github.repos['acme/widgets'] = { installation: null, push: true }
+    const runtime = await runtimeFor(EPublisher.AtlasBot)
+
+    expect(await runtime.prepare()).toEqual({
+      ok: false,
+      reason: expect.stringContaining('not installed on acme/widgets'),
+    })
+    const env = (await runtime.env?.()) ?? {}
+
+    expect(env['GH_TOKEN']).toBeUndefined()
+    expect(Object.values(env)).not.toContain(github.userToken)
+    await runtime.stop()
+  }, 60_000)
+})
+
+describe('an operator session', () => {
+  it('keeps the operator token and offers no bot', async () => {
+    const runtime = await runtimeFor(EPublisher.Operator)
+
+    expect(await runtime.prepare()).toMatchObject({ ok: true })
+    const env = (await runtime.env?.()) ?? {}
+
+    expect(env['GH_TOKEN']).toBe(github.userToken)
+    expect(runtime.bot).toBeUndefined()
+    expect(github.mints).toEqual([])
+    await runtime.stop()
+  }, 60_000)
+})
