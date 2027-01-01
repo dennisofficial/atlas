@@ -12,12 +12,22 @@ import {
   useTheme,
 } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
-import { CircleAlert, CircleCheck, Clock, History, RotateCcw } from 'lucide-react-native'
+import {
+  CircleAlert,
+  CircleCheck,
+  CircleHelp,
+  Clock,
+  History,
+  RotateCcw,
+} from 'lucide-react-native'
 import { StyleSheet, View } from 'react-native'
 
 const StatusMark = ({ kind }: { kind: EFactoryStatus }) => {
   const theme = useTheme()
   if (kind === EFactoryStatus.Running) return <Spinner color={theme.primary} size={18} />
+  if (kind === EFactoryStatus.Waiting) {
+    return <Icon icon={CircleHelp} color={theme.warning} size={20} />
+  }
   if (kind === EFactoryStatus.Failed) {
     return <Icon icon={CircleAlert} color={theme.warning} size={20} />
   }
@@ -45,6 +55,7 @@ export const FactoryStatusCard = ({
   const { kind, routineId, sessionId } = status
   const failed = kind === EFactoryStatus.Failed
   const quiet = kind === EFactoryStatus.Quiet || kind === EFactoryStatus.FirstRun
+  const waiting = kind === EFactoryStatus.Waiting
 
   return (
     <Card style={styles.card}>
@@ -70,7 +81,7 @@ export const FactoryStatusCard = ({
           <Button
             label={failed ? 'View failed run' : 'Open session'}
             icon={History}
-            variant={EButtonVariant.Outline}
+            variant={waiting ? EButtonVariant.Default : EButtonVariant.Outline}
             onPress={() => onOpenSession(sessionId)}
           />
         )}

@@ -74,6 +74,8 @@ mock.module('../../layout/tab-scroll', () => ({
 }))
 mock.module('../../layout/use-content-width', () => ({ useContentWidth: () => 390 }))
 mock.module('../../navigation/header-options', () => ({ pushedHeaderOptionsOf: () => ({}) }))
+const realJobsSection = { ...(await import('../factory-jobs-section')) }
+const realStatusCard = { ...(await import('../factory-status-card')) }
 mock.module('../factory-jobs-section', () => ({ FactoryJobsSection: nothing }))
 mock.module('../factory-status-card', () => ({
   FactoryStatusCard: ({ status }: { status: { title: string } }) =>
@@ -119,6 +121,8 @@ beforeAll(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 })
 afterAll(async () => {
+  mock.module('../factory-jobs-section', () => realJobsSection)
+  mock.module('../factory-status-card', () => realStatusCard)
   await GlobalRegistrator.unregister()
 })
 

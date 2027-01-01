@@ -12,7 +12,7 @@ export type TFactoryProjectRow = {
   line: string
   trailing: string
   label: string
-  failed: boolean
+  alerting: boolean
 }
 
 const ProjectRow = ({ row, onPress }: { row: TFactoryProjectRow; onPress: () => void }) => {
@@ -33,7 +33,7 @@ const ProjectRow = ({ row, onPress }: { row: TFactoryProjectRow; onPress: () => 
       <Icon icon={FolderGit2} color={theme.mutedForeground} size={18} />
       <View style={styles.copy}>
         <Text size={ETextRole.Base}>{row.name}</Text>
-        <Text size={ETextRole.Xs} color={row.failed ? theme.warning : theme.mutedForeground}>
+        <Text size={ETextRole.Xs} color={row.alerting ? theme.warning : theme.mutedForeground}>
           {row.line}
         </Text>
         {stacked ? trailing : null}

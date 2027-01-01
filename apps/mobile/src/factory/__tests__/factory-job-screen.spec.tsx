@@ -120,6 +120,7 @@ mock.module('../../settings/settings-parts', () => ({
   NavRow: nothing,
   EActionTone: { Destructive: 'destructive' },
 }))
+const realStatusCard = { ...(await import('../factory-status-card')) }
 mock.module('../factory-status-card', () => ({ FactoryStatusCard: nothing }))
 mock.module('../use-factory-run-now', () => ({
   handleOpenFactorySession: nothing,
@@ -170,6 +171,7 @@ beforeAll(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 })
 afterAll(async () => {
+  mock.module('../factory-status-card', () => realStatusCard)
   await GlobalRegistrator.unregister()
 })
 beforeEach(() => {

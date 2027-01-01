@@ -1,7 +1,6 @@
 import {
-  EFactoryProjectState,
+  factoryProjectAlertsOf,
   factoryProjectLineOf,
-  factoryProjectStateOf,
   hasFactoryRunOf,
   orderedFactoryProjectsOf,
   withLiveProjectRuns,
@@ -36,7 +35,6 @@ export const factoryProjectRowsOf = ({
       line,
       trailing,
       label: factoryRowLabelOf({ summary, line, trailing }),
-      failed:
-        factoryProjectStateOf(summary) === EFactoryProjectState.On && summary.failedJobs.length > 0,
+      alerting: factoryProjectAlertsOf(summary),
     }
   })

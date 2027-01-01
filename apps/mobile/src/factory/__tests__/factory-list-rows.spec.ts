@@ -43,12 +43,12 @@ describe('the rows of the factory list', () => {
   it('marks a run that failed after the list was read', () => {
     const row = rowOf(sessionIn(ESessionStatus.Failed))
 
-    expect(row?.failed).toBe(true)
+    expect(row?.alerting).toBe(true)
     expect(row?.line).toBe('Dependencies failed')
     expect(row?.label).toContain('Dependencies failed')
   })
 
   it('does not mark a run that works', () => {
-    expect(rowOf([])?.failed).toBe(false)
+    expect(rowOf([])?.alerting).toBe(false)
   })
 })

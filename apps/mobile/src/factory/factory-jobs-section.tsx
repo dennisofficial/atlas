@@ -1,4 +1,10 @@
-import { factoryJobNoteOf, headlineKpiOf } from '@dltech/atlas-client/factory'
+import {
+  EFactoryRunState,
+  FACTORY_RUN_WORD,
+  factoryJobNoteOf,
+  headlineKpiOf,
+  isWaitingFactoryJob,
+} from '@dltech/atlas-client/factory'
 import { routineKpiViewOf } from '@dltech/atlas-core'
 import type { FactoryJob } from '@dltech/atlas-protocol'
 import {
@@ -29,6 +35,7 @@ const JobRow = ({ job, onPress }: { job: FactoryJob; onPress: () => void }) => {
   const headline = headlineKpiOf(job)
   const kpi = headline === null ? null : routineKpiViewOf(headline)
   const note = factoryJobNoteOf({ job, now: Date.now(), timeZone: DEVICE_TIME_ZONE })
+  const waiting = isWaitingFactoryJob(job) ? FACTORY_RUN_WORD[EFactoryRunState.Waiting] : undefined
   const verdict = kpi?.isGood === true ? theme.success : theme.destructive
   const tone = kpi === null || kpi.isGood === null ? theme.mutedForeground : verdict
   const reading =
@@ -56,7 +63,7 @@ const JobRow = ({ job, onPress }: { job: FactoryJob; onPress: () => void }) => {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[job.routine.name, note, kpi?.summary]
+      accessibilityLabel={[job.routine.name, waiting, note, kpi?.summary]
         .filter((part) => part !== undefined)
         .join('. ')}
       onPress={onPress}
@@ -66,6 +73,11 @@ const JobRow = ({ job, onPress }: { job: FactoryJob; onPress: () => void }) => {
         <Text size={ETextRole.Sm} weight={EFontWeight.Medium}>
           {job.routine.name}
         </Text>
+        {waiting === undefined ? null : (
+          <Text size={ETextRole.Xs} color={theme.warning}>
+            {waiting}
+          </Text>
+        )}
         <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
           {note}
         </Text>

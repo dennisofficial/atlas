@@ -9,7 +9,14 @@ import {
   useTheme,
 } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
-import { Check, ChevronRight, CircleAlert, CircleDot, CircleSlash } from 'lucide-react-native'
+import {
+  Check,
+  ChevronRight,
+  CircleAlert,
+  CircleDot,
+  CircleHelp,
+  CircleSlash,
+} from 'lucide-react-native'
 import { Pressable, StyleSheet, View } from 'react-native'
 
 import { DEVICE_TIME_ZONE } from '../factory-device-zone'
@@ -26,6 +33,9 @@ export type TFactoryRunLine = {
 const RunMark = ({ state }: { state: EFactoryRunState }) => {
   const theme = useTheme()
   if (state === EFactoryRunState.Running) return <Spinner color={theme.primary} size={16} />
+  if (state === EFactoryRunState.Waiting) {
+    return <Icon icon={CircleHelp} color={theme.warning} size={16} />
+  }
   if (state === EFactoryRunState.Failed) {
     return <Icon icon={CircleAlert} color={theme.warning} size={16} />
   }
@@ -67,7 +77,10 @@ export const FactoryRunRow = ({
           </Text>
         )}
       </View>
-      <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
+      <Text
+        size={ETextRole.Xs}
+        color={state === EFactoryRunState.Waiting ? theme.warning : theme.mutedForeground}
+      >
         {word}
       </Text>
       {sessionId === null ? null : (
