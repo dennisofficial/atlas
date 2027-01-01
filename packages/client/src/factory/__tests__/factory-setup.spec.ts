@@ -119,8 +119,28 @@ describe('factoryTurnOnInputOf', () => {
 
     expect(inputOf(draft).jobs).toEqual([])
     expect(inputOf(paused).jobs).toEqual([{ kind: EJobKind.TestHealth, enabled: false }])
-    expect(inputOf(moved).jobs).toEqual([
-      { kind: EJobKind.TestHealth, enabled: true, cron: '30 6 * * *' },
+    expect(inputOf(moved).jobs).toEqual([{ kind: EJobKind.TestHealth, cron: '30 6 * * *' }])
+  })
+
+  it('sends the state of an existing job only when the operator flipped it', () => {
+    const view = viewOf({
+      factory: { enabled: true },
+      jobs: [
+        jobOf({ kind: EJobKind.TestHealth, enabled: false }),
+        jobOf({ kind: EJobKind.Custom, name: 'Changelog', instructions: 'Write it.' }),
+      ],
+    })
+    const draft = factorySetupDraftOf(view)
+    const [health = '', changelog = ''] = draft.jobs
+      .filter((job) => job.routineId !== null)
+      .map((job) => job.key)
+    const cron = '30 6 * * *'
+    const moved = withJobChanged({ draft, key: changelog, patch: { cron } })
+    const resumed = withJobChanged({ draft, key: health, patch: { enabled: true, cron } })
+
+    expect(inputOf(moved).jobs).toStrictEqual([{ kind: EJobKind.Custom, name: 'Changelog', cron }])
+    expect(inputOf(resumed).jobs).toStrictEqual([
+      { kind: EJobKind.TestHealth, enabled: true, cron },
     ])
   })
 

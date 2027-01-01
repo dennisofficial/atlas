@@ -189,9 +189,11 @@ const jobInputOf = (job: FactorySetupJob): FactoryJobInput | null => {
   const custom = job.kind === EJobKind.Custom
   const name = custom ? { name: job.name } : {}
   if (job.routineId !== null) {
-    if (job.enabled === job.savedEnabled && job.cron === job.savedCron) return null
-    const moved = job.cron === job.savedCron ? {} : { cron: job.cron }
-    return { kind: job.kind, ...name, enabled: job.enabled, ...moved }
+    const changes = {
+      ...(job.enabled === job.savedEnabled ? {} : { enabled: job.enabled }),
+      ...(job.cron === job.savedCron ? {} : { cron: job.cron }),
+    }
+    return Object.keys(changes).length === 0 ? null : { kind: job.kind, ...name, ...changes }
   }
   if (!custom && !job.enabled) return null
   const instructions = custom ? { instructions: job.instructions } : {}
