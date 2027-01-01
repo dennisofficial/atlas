@@ -43,11 +43,11 @@ function BacklogItem({ projectId, number }: { projectId: string; number: number 
       {({ item, entries }) => (
         <>
           <SheetHeader>
-            <SheetDescription className="flex items-center gap-2">
-              <span className="font-mono text-xs tabular-nums">#{item.number}</span>
-              <BacklogStateWord state={item.state} />
+            <SheetDescription>
+              <span className="mr-2 font-mono text-xs tabular-nums">#{item.number}</span>
+              <BacklogStateWord state={item.state} className="mr-2" />
               {item.routineName === null ? null : (
-                <span className="min-w-0 truncate text-xs">{item.routineName}</span>
+                <span className="text-xs wrap-break-word">{item.routineName}</span>
               )}
             </SheetDescription>
             <SheetTitle className="text-pretty wrap-break-word">{item.title}</SheetTitle>

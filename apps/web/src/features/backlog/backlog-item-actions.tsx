@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
-import { sessionToOpenOf } from '@dltech/atlas-client/backlog'
-import { EBacklogState, isClosedBacklogState } from '@dltech/atlas-core'
+import { backlogActionsOf, sessionToOpenOf } from '@dltech/atlas-client/backlog'
+import { EBacklogState } from '@dltech/atlas-core'
 import type { BacklogItemView, BacklogTargetState } from '@dltech/atlas-protocol'
 import { Button } from '@dltech/atlas-ui/components/button'
 import {
@@ -47,8 +47,7 @@ export function BacklogItemActions({
   const release = useReleaseBacklogItem()
   const [prompt, setPrompt] = useState<BacklogNotePrompt | null>(null)
   const key = { projectId: item.projectId, number: item.number }
-  const closed = isClosedBacklogState(item.state)
-  const startable = item.state === EBacklogState.Found
+  const actions = backlogActionsOf(item)
   const sessionId = sessionToOpenOf(item)
 
   const open = ({ sessionId: opened }: { sessionId: string }) => router.push(sessionHref(opened))
@@ -82,7 +81,7 @@ export function BacklogItemActions({
 
   return (
     <div className="flex items-center gap-2">
-      {startable ? (
+      {actions.start ? (
         <Button size="sm" onClick={handleStart} disabled={start.isPending}>
           <Play data-icon="inline-start" />
           Start a session
@@ -103,10 +102,10 @@ export function BacklogItemActions({
           {sessionId === undefined ? null : (
             <DropdownMenuItem onClick={handleAsk}>Ask in a new session</DropdownMenuItem>
           )}
-          {item.sessionId === null ? null : (
+          {!actions.release ? null : (
             <DropdownMenuItem onClick={handleRelease}>Release from its session</DropdownMenuItem>
           )}
-          {closed ? (
+          {actions.reopen ? (
             <DropdownMenuItem onClick={handleReopen}>Reopen</DropdownMenuItem>
           ) : (
             <>

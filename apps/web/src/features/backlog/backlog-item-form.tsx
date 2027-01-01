@@ -4,6 +4,7 @@ import { useState } from 'react'
 
 import {
   backlogDraftOf,
+  backlogEditOf,
   type BacklogItemDraft,
   backlogSaveOf,
   NO_ROUTINE,
@@ -37,7 +38,8 @@ export function BacklogItemForm({
   const add = useAddBacklogItem()
   const update = useUpdateBacklogItem()
   const routines = (useRoutines().data ?? []).filter((routine) => routine.projectId === projectId)
-  const [draft, setDraft] = useState(() => backlogDraftOf({ item, routineId }))
+  const [opened] = useState(() => backlogDraftOf({ item, routineId }))
+  const [draft, setDraft] = useState(opened)
   const [failure, setFailure] = useState<string | null>(null)
   const saving = add.isPending || update.isPending
   const patch = (next: Partial<BacklogItemDraft>) =>
@@ -49,7 +51,12 @@ export function BacklogItemForm({
     setFailure(null)
     try {
       if (item === undefined) await add.mutateAsync({ projectId, ...save.body })
-      else await update.mutateAsync({ projectId, number: item.number, ...save.body })
+      else {
+        const changes = backlogEditOf({ before: opened, after: save.body })
+        if (changes !== undefined) {
+          await update.mutateAsync({ projectId, number: item.number, ...changes })
+        }
+      }
       onDone()
     } catch (error) {
       setFailure(messageOf(error))
