@@ -82,7 +82,7 @@ export const FactoryStatusCard = ({
             onPress={onViewRuns}
           />
         ) : null}
-        {quiet && nextRunWords !== undefined ? (
+        {kind === EFactoryStatus.Quiet && nextRunWords !== undefined ? (
           <Text size={ETextRole.Xs} tone={ETextTone.Muted} style={styles.next}>
             {`Next run · ${nextRunWords}`}
           </Text>

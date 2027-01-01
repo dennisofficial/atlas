@@ -97,12 +97,11 @@ export const FactoryProjectScreen = ({ projectId }: { projectId: string }) => {
           buttons: 2,
         })}
       />
-      {ready && on ? (
-        <FactoryHeaderActions
-          onRuns={handleRuns}
-          onSettings={() => router.push(factorySettingsRouteOf({ projectId }))}
-        />
-      ) : null}
+      <FactoryHeaderActions
+        shown={ready && on}
+        onRuns={handleRuns}
+        onSettings={() => router.push(factorySettingsRouteOf({ projectId }))}
+      />
       <StaleNotice
         stale={factory.stale || decisions.state === EResourceState.Failed}
         onRetry={handleReload}
