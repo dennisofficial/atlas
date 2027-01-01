@@ -1,3 +1,4 @@
+import { FACTORY_CHANGED_ELSEWHERE } from '@dltech/atlas-client/factory'
 import { EDataSource, EJobKind, EPublisher } from '@dltech/atlas-core'
 import type { FactoryView, RoutineUpdateInput } from '@dltech/atlas-protocol'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
@@ -14,7 +15,12 @@ import { EFactoryPage } from '../factory-page-state'
 
 const AT = '2027-01-01T08:00:00.000Z'
 
-const viewOf = (over: { enabled: boolean; kind?: EJobKind }): FactoryView => ({
+const viewOf = (over: {
+  enabled: boolean
+  kind?: EJobKind
+  cron?: string
+  instructions?: string
+}): FactoryView => ({
   projectId: 'p1',
   projectName: 'Harbor',
   factory: { enabled: true },
@@ -30,7 +36,7 @@ const viewOf = (over: { enabled: boolean; kind?: EJobKind }): FactoryView => ({
         projectId: 'p1',
         name: 'Nightly job',
         prompt: 'Do the job.',
-        cron: '0 7 * * *',
+        cron: over.cron ?? '0 7 * * *',
         timezone: 'UTC',
         once: false,
         publisher: EPublisher.AtlasBot,
@@ -45,7 +51,7 @@ const viewOf = (over: { enabled: boolean; kind?: EJobKind }): FactoryView => ({
         updatedAt: AT,
         jobKind: over.kind ?? EJobKind.TestHealth,
       },
-      instructions: '',
+      instructions: over.instructions ?? '',
       nextRunAt: AT,
       lastRun: null,
     },
@@ -54,6 +60,7 @@ const viewOf = (over: { enabled: boolean; kind?: EJobKind }): FactoryView => ({
 
 let view = viewOf({ enabled: true })
 let reschedule = (_cron: string) => {}
+let instruct = (_text: string) => {}
 const updateJob = mock(async (_input: RoutineUpdateInput) => undefined)
 
 const nothing = () => null
@@ -98,11 +105,17 @@ mock.module('../../settings/header-action', () => ({
       onClick: props.onPress,
     }),
 }))
-mock.module('../../settings/field-row', () => ({ FieldRow: nothing }))
+const realFieldRow = { ...(await import('../../settings/field-row')) }
+mock.module('../../settings/field-row', () => ({
+  FieldRow: (props: { value: string; onChangeText: (text: string) => void }) => {
+    instruct = props.onChangeText
+    return createElement('output', { 'data-instructions': props.value })
+  },
+}))
 mock.module('../setup/factory-job-schedule-rows', () => ({
-  JobScheduleRows: ({ onChange }: { onChange: (cron: string) => void }) => {
+  JobScheduleRows: ({ cron, onChange }: { cron: string; onChange: (cron: string) => void }) => {
     reschedule = onChange
-    return null
+    return createElement('output', { 'data-cron': cron })
   },
 }))
 mock.module('../../layout/tab-scroll', () => ({ TabScroll: Children }))
@@ -132,6 +145,11 @@ const mounted = async () => {
     button,
     press: async (label: string) => act(async () => button(label).click()),
     reschedule: async (cron: string) => act(async () => reschedule(cron)),
+    instruct: async (text: string) => act(async () => instruct(text)),
+    text: () => host.textContent ?? '',
+    cron: () => host.querySelector<HTMLElement>('[data-cron]')?.dataset.cron,
+    instructions: () =>
+      host.querySelector<HTMLElement>('[data-instructions]')?.dataset.instructions,
     unmount: async () => act(async () => root.unmount()),
   }
 }
@@ -141,6 +159,7 @@ beforeAll(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 })
 afterAll(async () => {
+  mock.module('../../settings/field-row', () => realFieldRow)
   await GlobalRegistrator.unregister()
 })
 beforeEach(() => updateJob.mockClear())
@@ -154,6 +173,35 @@ describe('editing a factory job', () => {
     await form.render()
     await form.press('Save job')
     expect(updateJob).toHaveBeenCalledWith({ routineId: 'rt-1', cron: '0 9 * * *' })
+    await form.unmount()
+  })
+
+  it('shows what another device changed in the fields left alone here', async () => {
+    view = viewOf({ enabled: true })
+    const form = await mounted()
+    await form.press('Enabled')
+    view = viewOf({ enabled: true, cron: '0 6 * * *', instructions: 'Only the API.' })
+    await form.render()
+
+    expect(form.button('Enabled').dataset.on).toBe('false')
+    expect(form.cron()).toBe('0 6 * * *')
+    expect(form.instructions()).toBe('Only the API.')
+    expect(form.text()).not.toContain(FACTORY_CHANGED_ELSEWHERE)
+    await form.unmount()
+  })
+
+  it('keeps an edited field another device also changed, and says so', async () => {
+    view = viewOf({ enabled: true })
+    const form = await mounted()
+    await form.instruct('Check twice.')
+    view = viewOf({ enabled: true, instructions: 'Only the API.' })
+    await form.render()
+
+    expect(form.instructions()).toBe('Check twice.')
+    expect(form.text()).toContain(FACTORY_CHANGED_ELSEWHERE)
+
+    await form.press('Save job')
+    expect(updateJob).toHaveBeenCalledWith({ routineId: 'rt-1', prompt: 'Check twice.' })
     await form.unmount()
   })
 

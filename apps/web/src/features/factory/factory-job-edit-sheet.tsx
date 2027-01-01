@@ -5,9 +5,12 @@ import { toast } from 'sonner'
 
 import {
   factoryJobBlockerOf,
-  factoryJobDraftOf,
+  factoryJobFormOf,
+  type FactoryJobDraft,
+  type FactoryJobHeld,
   factoryJobRemoveConfirmOf,
   factoryJobUpdateOf,
+  heldFactoryJobEditOf,
   timezoneCityOf,
 } from '@dltech/atlas-client/factory'
 import { DATA_SOURCE_NAMES, type EDataSource, EJobKind } from '@dltech/atlas-core'
@@ -28,6 +31,7 @@ import { LibraryConfirmDialog } from '@/features/settings/parts/library-confirm-
 import { messageOf } from '@/features/threads/data/message-of'
 
 import { useRemoveFactoryJob, useUpdateFactoryJob } from './data/factory-api'
+import { FactoryConflictNote } from './factory-conflict-note'
 import { FactoryJobPrompt } from './factory-job-prompt'
 import { FactoryScheduleFields } from './factory-schedule-fields'
 
@@ -46,25 +50,31 @@ function EditForm({
   const custom = jobKind === EJobKind.Custom
   const enabledId = useId()
   const instructionsId = useId()
-  const [saved] = useState(() => job)
-  const [form, setForm] = useState(() => factoryJobDraftOf(job))
+  const [held, setHeld] = useState<FactoryJobHeld | null>(null)
   const [removing, setRemoving] = useState(false)
   const update = useUpdateFactoryJob()
   const remove = useRemoveFactoryJob()
   const confirm = factoryJobRemoveConfirmOf(name)
   const busy = update.isPending || remove.isPending
   const failure = update.error ?? remove.error
-  const savedEnabled = saved.routine.enabled
+  const { draft: form, conflicts } = factoryJobFormOf({ job, held })
+  const savedEnabled = job.routine.enabled
   const locked = missing !== null && !form.enabled && !savedEnabled
   const blocker = factoryJobBlockerOf({
     draft: form,
-    kind: saved.routine.jobKind ?? EJobKind.Custom,
+    kind: jobKind ?? EJobKind.Custom,
     missing,
     savedEnabled,
   })
 
+  const handleChange = (patch: Partial<FactoryJobDraft>) =>
+    setHeld((current) => heldFactoryJobEditOf({ job, held: current, patch }))
+
+  const noteOf = (field: keyof FactoryJobDraft) =>
+    !busy && conflicts.has(field) ? <FactoryConflictNote /> : null
+
   const handleSave = () => {
-    const changes = factoryJobUpdateOf({ job: saved, draft: form })
+    const changes = factoryJobUpdateOf({ job, draft: form })
     if (changes === null) return onDone()
     update
       .mutateAsync(changes)
@@ -100,9 +110,10 @@ function EditForm({
           aria-label="Run on schedule"
           disabled={locked}
           checked={form.enabled}
-          onCheckedChange={(enabled) => setForm((held) => ({ ...held, enabled }))}
+          onCheckedChange={(enabled) => handleChange({ enabled })}
         />
       </Field>
+      {noteOf('enabled')}
       {missing === null ? null : (
         <p className="text-foreground/70">Needs {DATA_SOURCE_NAMES[missing]}</p>
       )}
@@ -111,8 +122,9 @@ function EditForm({
         <FactoryScheduleFields
           name={name}
           cron={form.cron}
-          onCronChange={(cron) => setForm((held) => ({ ...held, cron }))}
+          onCronChange={(cron) => handleChange({ cron })}
         />
+        {noteOf('cron')}
       </div>
       <Field>
         <FieldLabel htmlFor={instructionsId}>Instructions</FieldLabel>
@@ -124,11 +136,9 @@ function EditForm({
           placeholder={
             custom ? 'What should Atlas check on each run?' : 'Anything extra (optional)'
           }
-          onChange={(event) => {
-            const instructions = event.target.value
-            setForm((held) => ({ ...held, instructions }))
-          }}
+          onChange={(event) => handleChange({ instructions: event.target.value })}
         />
+        {noteOf('instructions')}
       </Field>
       <FactoryJobPrompt routineId={routineId} />
       {failure === null ? null : (

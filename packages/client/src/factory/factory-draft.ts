@@ -1,5 +1,6 @@
 import { EJobKind, type EMergePolicy } from '@dltech/atlas-core'
 
+import { type Held, heldValueOf, isClash, mergedValueOf } from './factory-held'
 import type { FactorySetupDraft, FactorySetupJob } from './factory-setup'
 
 export type FactorySetupHeld = { base: FactorySetupDraft; edited: FactorySetupDraft }
@@ -17,16 +18,6 @@ export const NO_FACTORY_CONFLICTS: FactorySetupConflicts = {
 }
 
 export const FACTORY_CHANGED_ELSEWHERE = 'Changed elsewhere. Saving keeps your choice.'
-
-type Held<T> = { base: T | undefined; edited: T | undefined }
-
-const isEdited = <T>({ base, edited }: Held<T>): boolean => edited !== undefined && edited !== base
-
-const mergedValueOf = <T>(args: Held<T> & { fresh: T }): T =>
-  args.edited !== undefined && isEdited(args) ? args.edited : args.fresh
-
-const isClash = <T>(args: Held<T> & { fresh: T }): boolean =>
-  isEdited(args) && args.fresh !== args.base && args.fresh !== args.edited
 
 const isSameJob = (held: FactorySetupJob, job: FactorySetupJob): boolean => {
   if (held.routineId !== null) return held.routineId === job.routineId
@@ -89,14 +80,6 @@ export const rebasedFactoryDraftOf = ({
     })),
     openWorkLimit: mergedValueOf({ ...heldLimitOf(held), fresh: fresh.openWorkLimit }),
   }
-}
-
-const heldValueOf = <T>(args: Held<T> & { next: T; shown: T; fresh: T }) => {
-  if (args.next !== args.shown) return { base: args.fresh, edited: args.next }
-  if (args.base !== undefined && args.edited !== undefined && isEdited(args)) {
-    return { base: args.base, edited: args.edited }
-  }
-  return { base: args.shown, edited: args.shown }
 }
 
 export const heldFactoryEditOf = ({

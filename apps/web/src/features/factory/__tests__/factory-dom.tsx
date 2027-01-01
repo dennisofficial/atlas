@@ -81,13 +81,15 @@ export const enterValue = async ({
   element,
   value,
 }: {
-  element: HTMLInputElement | HTMLSelectElement
+  element: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
   value: string
 }): Promise<void> => {
   const isSelect = element instanceof window.HTMLSelectElement
   const prototype = isSelect
     ? window.HTMLSelectElement.prototype
-    : window.HTMLInputElement.prototype
+    : element instanceof window.HTMLTextAreaElement
+      ? window.HTMLTextAreaElement.prototype
+      : window.HTMLInputElement.prototype
   const setter = Object.getOwnPropertyDescriptor(prototype, 'value')?.set
   await act(async () => {
     setter?.call(element, value)
