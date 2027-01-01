@@ -28,6 +28,8 @@ import { replayedRoutineOf, storedRoutineOf } from './routine-receipts'
 import { RoutineNotFoundError, routineOf } from './routine-service'
 import { mainThreadLiveViewIn } from './session-liveness'
 
+type Receipted = { receipt?: EffectReceiptKey | undefined }
+
 export class Factory {
   constructor(
     private readonly deps: {
@@ -63,26 +65,27 @@ export class Factory {
     return { projects, decisions: draft.decisions }
   }
 
-  async turnOn(request: FactoryTurnOnRequest): Promise<FactoryView> {
-    await this.deps.store.transact(async (tx) =>
-      turnFactoryOnIn({ tx, request, at: await this.deps.nowIn(tx) }),
+  async turnOn(request: FactoryTurnOnRequest & Receipted): Promise<FactoryView> {
+    const { receipt, ...turn } = request
+    await this.writeOnce(receipt, async (tx) =>
+      turnFactoryOnIn({ tx, request: turn, at: await this.deps.nowIn(tx) }),
     )
-    return this.read(request)
+    return this.read(turn)
   }
 
-  async turnOff(request: FactoryScope): Promise<FactoryView> {
-    await this.deps.store.transact((tx) => turnFactoryOffIn({ tx, ...request }))
-    return this.read(request)
+  async turnOff(request: FactoryScope & Receipted): Promise<FactoryView> {
+    const { receipt, ...scope } = request
+    await this.writeOnce(receipt, (tx) => turnFactoryOffIn({ tx, ...scope }))
+    return this.read(scope)
   }
 
-  async change(request: FactoryChangeRequest): Promise<FactoryView> {
-    await this.deps.store.transact((tx) => changeFactoryIn({ tx, request }))
-    return this.read(request)
+  async change(request: FactoryChangeRequest & Receipted): Promise<FactoryView> {
+    const { receipt, ...change } = request
+    await this.writeOnce(receipt, (tx) => changeFactoryIn({ tx, request: change }))
+    return this.read(change)
   }
 
-  async addJob(
-    request: FactoryAddJobRequest & { receipt?: EffectReceiptKey | undefined },
-  ): Promise<Routine> {
+  async addJob(request: FactoryAddJobRequest & Receipted): Promise<Routine> {
     const { receipt, ...add } = request
     const row = await this.deps.store.transact(async (tx) =>
       onceInReceipt({
@@ -104,6 +107,21 @@ export class Factory {
       }
       return { prompt: await runPromptIn({ tx, routine }) }
     })
+  }
+
+  private async writeOnce(
+    receipt: EffectReceiptKey | undefined,
+    write: (tx: ControlTx) => Promise<void>,
+  ): Promise<void> {
+    await this.deps.store.transact((tx) =>
+      onceInReceipt({
+        tx,
+        receipt,
+        decode: () => undefined,
+        encode: () => true,
+        run: () => write(tx),
+      }),
+    )
   }
 
   private async sinceIn(tx: ControlTx, since: string | undefined): Promise<string> {

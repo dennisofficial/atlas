@@ -79,7 +79,7 @@ const listedChangesOf = (args: {
   if (kind === EJobKind.Custom && instructions === '') {
     throw new FactoryRefusedError('a custom job needs instructions')
   }
-  const wanted = draft.enabled ?? true
+  const resumable = missingSourceOf({ kind, missing: args.missing }) === null
   return {
     ...row,
     ...(instructions === undefined ? {} : { prompt: storedJobPromptOf({ kind, instructions }) }),
@@ -87,7 +87,7 @@ const listedChangesOf = (args: {
     ...(draft.model === undefined ? {} : { modelRef: draft.model }),
     ...(draft.effort === undefined ? {} : { modelEffort: draft.effort }),
     ...(draft.fast === undefined ? {} : { modelFast: draft.fast }),
-    enabled: wanted && missingSourceOf({ kind, missing: args.missing }) === null,
+    enabled: draft.enabled === undefined ? row.enabled : draft.enabled && resumable,
   }
 }
 

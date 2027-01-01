@@ -36,7 +36,7 @@ export type FactoryInput = z.output<typeof factoryInputBase>
 
 const REQUIRED: Record<EFactoryAction, readonly (keyof FactoryInput)[]> = {
   [EFactoryAction.Read]: [],
-  [EFactoryAction.On]: ['timezone', 'jobs'],
+  [EFactoryAction.On]: ['timezone'],
   [EFactoryAction.Off]: [],
   [EFactoryAction.Change]: [],
   [EFactoryAction.AddJob]: ['timezone', 'kind'],

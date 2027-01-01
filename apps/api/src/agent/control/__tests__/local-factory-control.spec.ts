@@ -77,6 +77,49 @@ describe('localFactoryOf', () => {
     expect((await control.read({ threadId })).jobs).toHaveLength(1)
   })
 
+  it('writes nothing when a turn on is replayed after a pause or a delete', async () => {
+    const threadId = await openSession({ sessionId: 'plain', projectId: PROJECT })
+    const call = {
+      threadId,
+      stepKey: 'call-1.factory.turnOn',
+      timezone: TIMEZONE,
+      jobs: [
+        { kind: EJobKind.TestHealth, enabled: true },
+        { kind: EJobKind.Simplify, enabled: true },
+      ],
+    }
+    const [testHealth, simplify] = (await control.turnOn(call)).jobs
+    await plane.updateRoutine({
+      routineId: testHealth?.routine.routineId ?? '',
+      userId: USER,
+      patch: { enabled: false },
+      at: new Date().toISOString(),
+    })
+    await plane.deleteRoutine({ routineId: simplify?.routine.routineId ?? '', userId: USER })
+
+    const replay = await control.turnOn(call)
+
+    expect(replay.jobs.map((job) => [job.routine.jobKind, job.routine.enabled])).toEqual([
+      [EJobKind.TestHealth, false],
+    ])
+  })
+
+  it('writes nothing when a turn off or a change is replayed', async () => {
+    const threadId = await openSession({ sessionId: 'plain', projectId: PROJECT })
+    const turnOn = { threadId, timezone: TIMEZONE, jobs: [] }
+    const off = { threadId, stepKey: 'call-2.factory.turnOff' }
+    const change = { threadId, stepKey: 'call-3.factory.change', openWorkLimit: 5 }
+    await control.turnOn(turnOn)
+    await control.turnOff(off)
+    await control.change(change)
+    await control.turnOn({ ...turnOn, openWorkLimit: 8 })
+
+    await control.turnOff(off)
+    const replay = await control.change(change)
+
+    expect([replay.factory?.enabled, replay.openWorkLimit]).toEqual([true, 8])
+  })
+
   it('says why it refused', async () => {
     const threadId = await openSession({ sessionId: 'plain', projectId: PROJECT })
 

@@ -80,10 +80,14 @@ It refuses a field that the action does not take, so no value is dropped without
 | Action    | Needs                             | What it does                                                            |
 | --------- | --------------------------------- | ----------------------------------------------------------------------- |
 | `read`    | nothing                           | Show whether it is on, its policies, limit, jobs and missing sources.   |
-| `on`      | `timezone`, `jobs` (may be `[]`)  | Turn it on, and create or resume the listed jobs.                       |
+| `on`      | `timezone`                        | Turn it on. Create or change the listed `jobs`.                         |
 | `off`     | nothing                           | Stop scheduled runs. Jobs and history stay.                             |
 | `change`  | `repositories` or `openWorkLimit` | Set the merge policy of repositories, or the limit on open work.        |
 | `add_job` | `timezone`, `kind`                | Add one job. A custom job also needs `name`, `instructions` and `cron`. |
+
+`on` without `jobs` creates the jobs that start on, but only for a project that never had a factory.
+A project that had one keeps its jobs and gets no new job. A listed job that exists stays on or
+paused unless the call passes `enabled`. A replayed `on`, `off` or `change` writes nothing.
 
 ## Usage
 

@@ -94,7 +94,7 @@ const repositoriesSchema = z.array(factoryRepositorySchema).max(20).optional()
 export const factoryTurnOnInputSchema = z.strictObject({
   projectId: z.string().min(1),
   timezone: timezoneSchema,
-  jobs: z.array(factoryJobInputSchema).max(30),
+  jobs: z.array(factoryJobInputSchema).max(30).optional(),
   repositories: repositoriesSchema,
   openWorkLimit: openWorkLimitSchema,
 })
