@@ -68,6 +68,7 @@ const exchange = (args: {
     callId: string
     input: BrowserRunArgs['input']
     files?: BrowserRunArgs['files']
+    signIns?: BrowserRunArgs['signIns']
   }
   timeoutMs: number
   signal: AbortSignal
@@ -206,6 +207,7 @@ export const macBrowserControlOf = (args: {
           callId: run.callId,
           input: run.input,
           ...(run.files === undefined ? {} : { files: run.files }),
+          ...(run.signIns === undefined ? {} : { signIns: run.signIns }),
         },
         timeoutMs,
         signal: run.signal,

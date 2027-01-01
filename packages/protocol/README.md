@@ -42,7 +42,7 @@ share. Every frame and every call is a `zod` schema here, and the daemon engine 
 The ops are `exec` (`deadlineMs` and `shellId` background it at the deadline; `timeoutMs` kills it
 when it has run that long and `outputLimitBytes` caps the combined stdout and stderr it delivers),
 `exec.background`,
-`stat`, `readFile`, `readBytes`, `readLink`, `readDirectory`, `writeFile`,
+`stat`, `readFile`, `readBytes`, `readLines`, `readLink`, `readDirectory`, `writeFile`,
 `fetchToFile`, `digestFile`, `putFile`, `remove`, `mkdir`, `rename`, `glob`, `searchFiles`, `grep` and the groups
 `changes.*`, `git.*`, `mcp.*`, `metrics.*`, `oom.*`, `previews.*`, `services.*`, `shells.*`, `terminal.*`, `watch.*`.
 `metrics.sample` events carry `podSampleSchema`: CPU, memory and OOM counters, plus the `/atlas` disk bytes and the optional inode figures `diskUsedInodes` and `diskInodeLimit`, and `diskFullAt` (epoch ms of the daemon's last ENOSPC write).
@@ -52,6 +52,10 @@ response to a temporary file beside the path, checks the size and renames. A fai
 
 `writeFile` with `atomic: true` stages `.atlas-<hex>.tmp` beside the path, renames it onto the path and
 removes the staged file when the write or the rename fails.
+
+`readLines` scans the file in the pod and answers with its stat and only the lines asked for, so its
+cost does not grow with the file. `readBytes` and `readFile` send a whole file, and refuse one over
+`MAX_WHOLE_READ_BYTES` (32 MB).
 
 `mcp.request` writes one JSON-RPC request to a stdio MCP server and answers with `response`, `timed-out`
 or `exited`, keyed by the call key so a replay returns the same answer without writing again. A daemon
@@ -83,8 +87,6 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - `cancel-scope` and `scope-cancelled`: a host aborts every running key of one call scope — the
   `<scope>.<n>` steps, its `read.<id>` and `no-step.<id>` keys — and the daemon answers with the keys
   it stopped. `EDaemonCapability.CancelScope` announces it.
-- `EDaemonCapability.ReadBytesRegularOnly`: `readBytes` refuses a pipe, a device or a socket at once
-  instead of blocking on it, so a host can send it beside the `stat` of the same path.
 - `isReadOnlyOp(op)`: whether an op changes nothing in the pod, so a host can send a lost one again.
 - `DAEMON_PORT`, `DAEMON_PORT_ENV`, `DAEMON_LINK_PROTOCOL_VERSION`,
   `DAEMON_LINK_PROTOCOL_MIN_VERSION`: the link constants. `DAEMON_PORT_ENV` names the variable that
@@ -289,6 +291,18 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   the relay, the version the Mac app puts in its hello frame, and its transport.
 - `MacLinkTransport` includes a session-bound `browser` channel for Atlas in addition to the MCP transports. `macServerTransportSchema` does not allow a configured MCP server to select that channel.
 - `EBrowserAction`, `browserInputSchema`, `browserRequestSchema`, `browserActivitySchema` and `browserResultSchema` describe tab actions, their session and call IDs, confirmed execution and results. The actions are `tabs`, `open`, `snapshot`, `read`, `screenshot`, `navigate`, `click`, `hover`, `fill`, `type`, `select`, `press`, `scroll`, `back`, `forward`, `reload`, `close`, `wait`, `eval`, `console`, `network`, `dialog`, `upload`, `drag` and `batch`; `inspect` stays as a deprecated alias of `snapshot`. `open` takes only a `url`: it starts a new tab of the session's browser and answers its `tabId`. `tabs` refuses a `tabId`. Every other action needs one, so call `tabs` or `open` first. A `ref` (such as `e3` or `@e3`, normalised to `e3`) addresses one control from the snapshot on click, hover, fill, select, scroll, snapshot, read, drag, upload and wait; `type` and `press` go to the focused field and take no ref. A locator of `role` (such as `button`) and `name` (the accessible name or visible label) may stand in for a ref on the same actions; `name` may go alone, and so may `role`, which then finds the one element of that role (such as `main` or `dialog`); an exact case-insensitive match wins, then a unique substring, and several matches answer with their refs instead of guessing. `full` adds the page text to a snapshot, `read` returns the visible text of a ref, a locator or the whole page without `eval`, and `offset` skips that many lines of a snapshot or a read to pass the size cap (the cap note names the next `offset`). `click` adds `button` (`EMouseButton`) and `count` (1–3), `drag` adds `toRef` or `toX`/`toY`, `wait` adds `text` (with `gone` to wait for it to leave), `ref` or a locator with `gone`, `urlIncludes`, `networkIdle` (the network is quiet for 500 ms; a network that stays busy ends the wait without a failure) and `timeoutMs` (30,000 at most), `eval` adds `script`, `console` adds `clear`, `dialog` adds `accept` and an optional `text`, `upload` adds `paths` (1–10 workspace paths) and `batch` adds `steps` (1–20 actions, each validated like a top-level action; `open`, `tabs`, `screenshot`, `upload` and `batch` are not steps, and a step without a `tabId` uses the batch `tabId`; a `snapshot`, `read` or `eval` step keeps its full result). `press` takes a key name, a function key, one printable character or a modifier chord such as `Shift+Tab`. `browserRequestSchema` also carries an optional `files: [{name, mimeType, base64}]` that the API fills for `upload`. Import their `BrowserInput`, `BrowserStep`, `BrowserFile`, `BrowserRequest`, `BrowserActivity` and `BrowserResult` types from `/mac-link`.
+- `copySignIns` takes `sites` (1 to `SIGN_IN_MAX_SITES` host names) and `path`, and `applySignIns`
+  takes `path`. Both work on the browser profile, so they take no `tabId`, and neither is a `batch`
+  step. The Mac app asks the operator each time.
+- `signInFileSchema`, `SignInFile`, `signInCookieSchema`, `SignInCookie`: the sign-in file, version
+  `SIGN_IN_FILE_VERSION` (1): `copiedAt`, `profileId`, `sites` and `cookies` in the shape of the
+  DevTools `CookieParam`. `ECookieSameSite`, `ECookiePriority` and `ECookieSourceScheme` hold its
+  enum values. A cookie outside `sites` fails the schema. A file is at most
+  `SIGN_IN_FILE_MAX_BYTES` (6 MiB). `browserRequestSchema` and `browserResultSchema` carry it in
+  `signIns`.
+- `signInSiteSchema` trims and lowercases one host name, and refuses an IP address or a single
+  label. `isHostInSites({ host, sites })` matches a host or a cookie domain against the sites at a
+  dot boundary.
 - `macLinkPresenceKey(userId)`, `macLinkChannel(userId)`: the presence key and frame channel of a
   user. The API writes them so that an instance from before several Macs can still reach one Mac.
   `MAC_LINK_PRESENCE_TTL_SECONDS` (60) is how long a presence lasts.

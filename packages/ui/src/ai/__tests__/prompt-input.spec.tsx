@@ -41,8 +41,17 @@ describe('PromptInput', () => {
     expect(html).toContain('data-slot="spinner"')
   })
 
+  it('offers no attach button to a caller that takes no files', () => {
+    const html = renderToStaticMarkup(<PromptInput />)
+
+    expect(html).not.toContain('Attach files')
+    expect(html).not.toContain('type="file"')
+  })
+
   it('disables attaching while sending, with no extra status line', () => {
-    const html = renderToStaticMarkup(<PromptInput defaultValue="fix the build" sending />)
+    const html = renderToStaticMarkup(
+      <PromptInput defaultValue="fix the build" sending onAttachFiles={() => undefined} />,
+    )
     const attach = html.match(/<button[^>]*aria-label="Attach files"[^>]*>/)?.[0] ?? ''
 
     expect(attach).toContain(' disabled=""')

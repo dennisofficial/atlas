@@ -1,7 +1,7 @@
 import { ETextRole, ETextTone, Text, useTheme } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { router, Stack, useLocalSearchParams } from 'expo-router'
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { type LayoutChangeEvent, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -35,6 +35,9 @@ export default function AgentScreen() {
   const insets = useSafeAreaInsets()
   const keyboardInset = useKeyboard().inset
   const bottomInset = transcriptInsetOf({ dockHeight, keyboardInset, safeBottom: insets.bottom })
+  const { composer, stagedRows, queued } = agent.messages
+  const transcriptRows = useMemo(() => [...agent.rows, ...stagedRows], [agent.rows, stagedRows])
+  const queuedTurns = useMemo(() => ({ queued }), [queued])
 
   const handleDockLayout = useCallback((event: LayoutChangeEvent) => {
     setDockHeight(event.nativeEvent.layout.height)
@@ -67,7 +70,7 @@ export default function AgentScreen() {
       />
       <McpIconsProvider icons={agent.mcpIcons}>
         <Transcript
-          rows={agent.loaded ? agent.rows : NO_ROWS}
+          rows={agent.loaded ? transcriptRows : NO_ROWS}
           answerIds={agent.answerIds}
           docked={agent.loaded ? agent.docked : NO_DOCKED}
           shells={agent.loaded ? agent.shells : undefined}
@@ -80,6 +83,7 @@ export default function AgentScreen() {
           agentLinks={agent.agentLinks}
           onOpenAgent={handleOpenAgent}
           bottomInset={bottomInset}
+          queued={agent.loaded ? queuedTurns : undefined}
           resume={agent.resume}
           ending={
             agent.agentFailure === undefined ? undefined : (
@@ -88,7 +92,8 @@ export default function AgentScreen() {
           }
         />
         <AgentModelDock
-          card={agent.loaded && !agent.failedToLoad && agent.writable}
+          ready={agent.loaded && !agent.failedToLoad && agent.writable}
+          composer={composer}
           model={agent.model}
           context={agent.context}
           usage={agent.usage}

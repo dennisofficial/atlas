@@ -113,6 +113,8 @@ export * from './message/parts'
 export * from './media/media-ref'
 
 export * from './files/native'
+export * from './files/line-scan'
+export * from './files/file-content'
 export * from './files/fuzzy-path-match'
 export * from './files/file-link'
 export * from './files/session-file-link'

@@ -1,4 +1,4 @@
-import { rankPaths } from '@dltech/atlas-core'
+import { EFileContent, fileContentOf, rankPaths } from '@dltech/atlas-core'
 
 import { defineOp, type DaemonGroupFactory } from '../../engine'
 import {
@@ -8,6 +8,8 @@ import {
   type GrepMatch,
   type GrepOp,
   type PutFileOp,
+  type ReadLinesOp,
+  type ReadLinesResult,
   type SearchFilesOp,
 } from '../../ops'
 import type { MemoryFileSystem } from '../memory-files'
@@ -108,6 +110,15 @@ const grepMemory = (args: { op: GrepOp; fs: MemoryFileSystem }): GrepMatch[] => 
   return op.maxResults === undefined ? matches : matches.slice(0, op.maxResults)
 }
 
+const readLinesOfMemory = (args: { op: ReadLinesOp; fs: MemoryFileSystem }): ReadLinesResult => {
+  const { op, fs } = args
+  const stat = fs.stat({ path: op.path })
+  if (!stat.isFile) return { stat, content: { kind: EFileContent.NotAFile } }
+  const content = fileContentOf({ bytes: fs.readBytes({ path: op.path }), range: op })
+  if (content.kind !== EFileContent.NotText) return { stat, content }
+  return { stat, content: { ...content, head: Buffer.from(content.head).toString('base64') } }
+}
+
 export const fakeFilesGroup =
   (args: { fs: MemoryFileSystem }): DaemonGroupFactory =>
   () => {
@@ -131,6 +142,7 @@ export const fakeFilesGroup =
           op: 'readBytes',
           run: async ({ op }) => Buffer.from(fs.readBytes({ path: op.path })).toString('base64'),
         }),
+        defineOp({ op: 'readLines', run: async ({ op }) => readLinesOfMemory({ op, fs }) }),
         defineOp({
           op: 'writeFile',
           run: async ({ op }) => {

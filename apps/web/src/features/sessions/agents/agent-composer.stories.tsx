@@ -2,10 +2,11 @@ import { useState } from 'react'
 
 import { Context, EContextRingTone } from '@dltech/atlas-ui/ai/context'
 import { EEffort, ModelSelector } from '@dltech/atlas-ui/ai/model-selector'
-import { PromptControls } from '@dltech/atlas-ui/ai/prompt-controls'
 import { MODELS } from '@dltech/atlas-ui/fixtures/agent'
 
-import { AgentPanelHeader } from './session-agent-panel'
+import { ThreadComposer } from '@/features/threads/thread-composer'
+
+import { AgentPanelHeader } from './agent-panel-header'
 
 const meta = {
   title: 'Sessions/Sub-agent pane',
@@ -19,6 +20,7 @@ const IDENTITY = {
   intent: 'Mobile sub-agent model and context bar',
   status: 'running',
   working: true,
+  alive: true,
   failure: undefined,
 }
 
@@ -26,14 +28,17 @@ const BACK = { text: 'Session', aria: 'Back to session' }
 
 const handleClose = () => undefined
 
-const Pane = ({ width }: { width: number }) => {
+const Pane = ({ width, draft: initial = '' }: { width: number; draft?: string }) => {
   const [model, setModel] = useState('claude-opus')
   const [effort, setEffort] = useState(EEffort.Medium)
+  const [draft, setDraft] = useState(initial)
+  const [working, setWorking] = useState(true)
+  const identity = { ...IDENTITY, working, alive: working, status: working ? 'running' : 'stopped' }
   return (
     <div className="flex h-svh flex-col bg-card" style={{ width }}>
       <AgentPanelHeader
         agentId="agent-7"
-        identity={IDENTITY}
+        identity={identity}
         backLabel={BACK}
         resume={null}
         onClose={handleClose}
@@ -42,7 +47,15 @@ const Pane = ({ width }: { width: number }) => {
         Reading the composer before I add the bar.
       </p>
       <div className="shrink-0 px-4 pb-4">
-        <PromptControls label="Sub-agent model and context">
+        <ThreadComposer
+          value={draft}
+          onValueChange={setDraft}
+          onSubmit={() => setDraft('')}
+          sending={false}
+          working={working}
+          onStop={() => setWorking(false)}
+          placeholder="Message this sub-agent…"
+        >
           <ModelSelector
             models={MODELS}
             value={model}
@@ -52,7 +65,7 @@ const Pane = ({ width }: { width: number }) => {
           />
           <span aria-hidden className="flex-1" />
           <Context used={412_000} limit={1_000_000} tone={EContextRingTone.Danger} />
-        </PromptControls>
+        </ThreadComposer>
       </div>
     </div>
   )
@@ -61,3 +74,7 @@ const Pane = ({ width }: { width: number }) => {
 export const Desktop = { render: () => <Pane width={640} /> }
 
 export const Narrow = { render: () => <Pane width={360} /> }
+
+export const Steering = {
+  render: () => <Pane width={640} draft="Skip the log and run the stage spec." />,
+}

@@ -1,5 +1,5 @@
 import type { CommandContext, CommandHandler, CommandResult } from '@dltech/atlas-commands'
-import { parseRef } from '@dltech/atlas-core'
+import { EKilledBy, parseRef } from '@dltech/atlas-core'
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 
 import {
@@ -19,12 +19,12 @@ const sayOf = async (args: {
   ctx: PluginPodContext
   agentId: string
   text: string
-  inboxId: number
+  clientId: string
 }): Promise<CommandResult> => {
   const said = await args.ctx.crew.say({
     agentId: args.agentId,
     text: args.text,
-    clientId: saidClientIdOf(args.inboxId),
+    clientId: args.clientId,
   })
   if (said === undefined) return { kind: 'refused', reason: REFUSAL_NO_SUCH_AGENT }
   args.ctx.log(`said ${args.text.length} characters to ${args.agentId}`)
@@ -33,7 +33,7 @@ const sayOf = async (args: {
 
 const stopOf = async (args: { ctx: PluginPodContext; agentId: string }): Promise<CommandResult> => {
   try {
-    await args.ctx.crew.stop({ agentId: args.agentId })
+    await args.ctx.crew.stop({ agentId: args.agentId, by: EKilledBy.User })
   } catch {
     return { kind: 'refused', reason: REFUSAL_NO_SUCH_AGENT }
   }
@@ -62,7 +62,8 @@ export const agentHandlerOf =
       return stopped
     }
     if (text === undefined) return { kind: 'refused', reason: REFUSAL_AGENT_TEXT }
-    const said = await sayOf({ ctx, agentId, text, inboxId })
+    const clientId = parsed.data.clientId ?? saidClientIdOf(inboxId)
+    const said = await sayOf({ ctx, agentId, text, clientId })
     if (said.kind === 'refused') return said
     await appliedOf({ append, inboxId, name: agent.spec.name })
     return said

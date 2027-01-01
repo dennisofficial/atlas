@@ -245,24 +245,28 @@ export function PromptInput({
           aria-label="Message"
         />
         <InputGroupAddon align="block-end" className="flex-wrap gap-1">
-          <input
-            ref={fileRef}
-            type="file"
-            accept={accept}
-            multiple
-            hidden
-            onChange={handleFilesChosen}
-          />
-          <InputGroupButton
-            size="icon-sm"
-            variant="outline"
-            shape="round"
-            aria-label="Attach files"
-            disabled={sending}
-            onClick={handleAttachClick}
-          >
-            <PlusIcon />
-          </InputGroupButton>
+          {onAttachFiles === undefined ? null : (
+            <>
+              <input
+                ref={fileRef}
+                type="file"
+                accept={accept}
+                multiple
+                hidden
+                onChange={handleFilesChosen}
+              />
+              <InputGroupButton
+                size="icon-sm"
+                variant="outline"
+                shape="round"
+                aria-label="Attach files"
+                disabled={sending}
+                onClick={handleAttachClick}
+              >
+                <PlusIcon />
+              </InputGroupButton>
+            </>
+          )}
           <PromptControlsRow>{children}</PromptControlsRow>
           {showsStop ? (
             <InputGroupButton

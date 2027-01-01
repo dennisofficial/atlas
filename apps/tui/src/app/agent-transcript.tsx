@@ -23,7 +23,7 @@ export function AgentTranscriptScreen(props: {
   width: number
   cwd: string
   now: () => number
-  backLabel: string | null
+  hint: string | null
   message: string | null
   onBack: () => void
   onOpenAgent?: ((agentId: string) => void) | undefined
@@ -63,9 +63,7 @@ export function AgentTranscriptScreen(props: {
             spans={[
               { text: transcript.name ?? props.agentId, fg: theme.body },
               { text: '   m message', fg: theme.hint },
-              ...(props.backLabel === null
-                ? []
-                : [{ text: `   esc ${props.backLabel}`, fg: theme.hint }]),
+              ...(props.hint === null ? [] : [{ text: `   ${props.hint}`, fg: theme.hint }]),
             ]}
           />
         </text>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
-import { ECallStatus, EDaemonCapability, type CallOp } from '@dltech/atlas-protocol'
+import { EFileContent, EScan, type LineRange, type LineRead } from '@dltech/atlas-core'
+import { ECallStatus, type CallOp } from '@dltech/atlas-protocol'
 import type { DaemonGroupFactory } from '@dltech/atlas-protocol/engine'
 import {
   createInMemoryDaemon,
@@ -21,6 +22,9 @@ import {
 const SANDBOX = 'atlas-v2-read-with-stat'
 const SECRET = 'read-with-stat-secret'
 const PATH = '/work/a.txt'
+const TEXT = 'alpha\nbravo\ncharlie\n'
+const BINARY = '/work/a.bin'
+const BINARY_BYTES = Uint8Array.from([1, 0, 2])
 
 type Gate = { opened: Promise<void>; open(): void }
 
@@ -40,9 +44,8 @@ const until = async (check: () => boolean): Promise<void> => {
   throw new Error('timed out')
 }
 
-const rigOf = async (args: { capabilities?: readonly string[] | undefined } = {}) => {
+const rigOf = async () => {
   const ran: string[] = []
-  const running = { now: 0, most: 0 }
   const held: { gate: Gate | undefined } = { gate: undefined }
 
   const watched =
@@ -55,15 +58,8 @@ const rigOf = async (args: { capabilities?: readonly string[] | undefined } = {}
           ...registered,
           run: async (call: Parameters<typeof registered.run>[0]) => {
             ran.push(registered.op)
-            running.now += 1
-            running.most = Math.max(running.most, running.now)
-            try {
-              await new Promise((resolve) => setTimeout(resolve, 5))
-              if (registered.op === 'readBytes') await held.gate?.opened
-              return await registered.run(call)
-            } finally {
-              running.now -= 1
-            }
+            if (registered.op === 'readLines') await held.gate?.opened
+            return await registered.run(call)
           },
         })),
       }
@@ -74,7 +70,6 @@ const rigOf = async (args: { capabilities?: readonly string[] | undefined } = {}
     sandboxName: SANDBOX,
     secret: SECRET,
     groups: (given) => fakeDaemonGroups(given).map(watched),
-    capabilities: args.capabilities ?? [EDaemonCapability.ReadBytesRegularOnly],
   })
   const sockets: { close(): void }[] = []
   const connector = (): Promise<DaemonConnector> =>
@@ -94,23 +89,22 @@ const rigOf = async (args: { capabilities?: readonly string[] | undefined } = {}
   await calls.ready()
   const plain = new DaemonFileSystemPort({ calls })
   await plain.mkdir({ path: '/work' })
-  await plain.writeFile({ path: PATH, content: 'alpha' })
+  await plain.writeFile({ path: PATH, content: TEXT })
+  await plain.writeFile({ path: BINARY, content: BINARY_BYTES })
   ran.length = 0
-  running.most = 0
 
   const files = new DaemonAgentFileSystemPort({ calls })
   return {
     calls,
     daemon,
     ran,
-    running,
-    read: (path: string) =>
+    read: (path: string, range: LineRange = { firstLine: 1, limit: 10 }) =>
       runInCallScope({
         scopeKey: 'call-read',
         body: async () => {
           const bootId = calls.bootId()
           if (bootId !== undefined) markDispatched({ bootId })
-          return await files.readWithStat({ path })
+          return await files.readLines({ path, ...range })
         },
       }),
     hold: (): Gate => {
@@ -126,44 +120,37 @@ const rigOf = async (args: { capabilities?: readonly string[] | undefined } = {}
   }
 }
 
-const textOf = (bytes: Uint8Array | null): string | null =>
-  bytes === null ? null : new TextDecoder().decode(bytes)
+const linesOf = (read: LineRead): readonly string[] => {
+  if (read.content.kind !== EFileContent.Text) throw new Error('not read as text')
+  if (read.content.scan.kind !== EScan.Selected) throw new Error('nothing was selected')
+  return read.content.scan.lines
+}
 
-describe('reading a file with its stat', () => {
-  it('asks for both at once when the daemon refuses special files', async () => {
+describe('reading the lines of a file', () => {
+  it('asks the pod once, for the lines only', async () => {
     const rig = await rigOf()
 
-    const found = await rig.read(PATH)
+    const found = await rig.read(PATH, { firstLine: 2, limit: 1 })
 
-    expect(found.stats.size).toBe(5)
-    expect(textOf(found.bytes)).toBe('alpha')
-    expect(rig.ran.toSorted()).toEqual(['readBytes', 'stat'])
-    expect(rig.running.most).toBe(2)
+    expect(found.stats.size).toBe(TEXT.length)
+    expect(linesOf(found)).toEqual(['bravo'])
+    expect(rig.ran).toEqual(['readLines'])
     await rig.stop()
   })
 
-  it('asks an older daemon for the stat first, and never reads a directory from it', async () => {
-    const rig = await rigOf({ capabilities: [] })
+  it('brings back the head of a file that is not text', async () => {
+    const rig = await rigOf()
 
-    expect(textOf((await rig.read(PATH)).bytes)).toBe('alpha')
-    expect(rig.ran).toEqual(['stat', 'readBytes'])
-    expect(rig.running.most).toBe(1)
+    const { content } = await rig.read(BINARY)
 
-    rig.ran.length = 0
-    rig.calls.close()
+    expect(content).toEqual({ kind: EFileContent.NotText, head: BINARY_BYTES })
     await rig.stop()
-
-    const directory = await rigOf({ capabilities: [] })
-    expect((await directory.read('/work')).bytes).toBeNull()
-    expect(directory.ran).toEqual(['stat'])
-    await directory.stop()
   })
 
   it('reports a directory by its stat and a missing path as missing', async () => {
     const rig = await rigOf()
-
     const directory = await rig.read('/work')
-    expect(directory.bytes).toBeNull()
+    expect(directory.content).toEqual({ kind: EFileContent.NotAFile })
     expect(directory.stats.isDirectory()).toBe(true)
     await rig.stop()
 
@@ -178,15 +165,15 @@ describe('a read the pod link loses halfway', () => {
     const rig = await rigOf()
     const gate = rig.hold()
     const reading = rig.read(PATH)
-    await until(() => rig.ran.includes('readBytes'))
+    await until(() => rig.ran.includes('readLines'))
 
     rig.dropLink()
     await until(() => !rig.calls.linked())
     await rig.calls.ready()
     gate.open()
 
-    expect(textOf((await reading).bytes)).toBe('alpha')
-    expect(rig.ran.filter((op) => op === 'readBytes')).toHaveLength(1)
+    expect(linesOf(await reading)).toEqual(['alpha', 'bravo', 'charlie'])
+    expect(rig.ran.filter((op) => op === 'readLines')).toHaveLength(1)
     await rig.stop()
   }, 15_000)
 
@@ -194,14 +181,14 @@ describe('a read the pod link loses halfway', () => {
     const rig = await rigOf()
     const gate = rig.hold()
     const reading = rig.read(PATH)
-    await until(() => rig.ran.includes('readBytes'))
+    await until(() => rig.ran.includes('readLines'))
 
     const restarting = rig.daemon.restart()
     gate.open()
     await restarting
 
-    expect(textOf((await reading).bytes)).toBe('alpha')
-    expect(rig.ran.filter((op) => op === 'readBytes')).toHaveLength(2)
+    expect(linesOf(await reading)).toEqual(['alpha', 'bravo', 'charlie'])
+    expect(rig.ran.filter((op) => op === 'readLines')).toHaveLength(2)
     await rig.stop()
   }, 15_000)
 

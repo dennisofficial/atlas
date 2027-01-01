@@ -5,6 +5,7 @@ const READ_ONLY_OPS: ReadonlySet<string> = new Set<OpName>([
   'readLink',
   'readFile',
   'readBytes',
+  'readLines',
   'readDirectory',
   'glob',
   'grep',

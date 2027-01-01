@@ -12,6 +12,7 @@ import type { McpIcons } from '../components/mcp-icons'
 import type { RowResume } from '../stopped-line'
 import type { ThreadView } from './rows'
 import { type AgentModelChoice, useAgentModelChoice } from './use-agent-model-choice'
+import { type AgentMessages, useAgentMessages } from './use-agent-messages'
 import { useSession } from './use-session'
 import { useSessionResume } from './use-session-resume'
 import { useSessionRows } from './use-session-rows'
@@ -36,6 +37,7 @@ export type AgentScreen = ThreadView & {
   model: AgentModelChoice | undefined
   context: ContextMeter | null
   usage: UsageReportDto | null
+  messages: AgentMessages
 }
 
 export function useAgentScreen(args: {
@@ -82,6 +84,17 @@ export function useAgentScreen(args: {
     onNotice: setNotice,
   })
   const usage = usePlanUsage({ api, modelRef: model?.pinnedRef ?? null, working })
+  const messages = useAgentMessages({
+    api,
+    sessionId,
+    agentId,
+    parentThreadId,
+    snapshot: child.snapshot,
+    view,
+    working,
+    now,
+    onNotice: setNotice,
+  })
 
   useEffect(() => {
     if (!working) return undefined
@@ -110,5 +123,6 @@ export function useAgentScreen(args: {
     model,
     context: child.snapshot.view?.context ?? null,
     usage,
+    messages,
   }
 }

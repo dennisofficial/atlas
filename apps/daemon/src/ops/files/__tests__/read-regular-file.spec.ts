@@ -1,13 +1,13 @@
 import { execFileSync } from 'node:child_process'
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, symlink, truncate, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 
-import { ECallFailure, callFailureOf } from '@dltech/atlas-protocol'
+import { ECallFailure, MAX_WHOLE_READ_BYTES, callFailureOf } from '@dltech/atlas-protocol'
 
-import { readRegularFile } from '../read-regular-file'
+import { readRegularFile, readTextFile } from '../read-regular-file'
 
 let root = ''
 
@@ -41,6 +41,15 @@ describe('readRegularFile', () => {
 
   it('reads a proc file, which reports no size', async () => {
     expect((await readRegularFile({ path: '/proc/self/status' })).length).toBeGreaterThan(0)
+  })
+
+  it('refuses a file too large to send whole', async () => {
+    const path = join(root, 'huge.log')
+    await writeFile(path, 'start')
+    await truncate(path, MAX_WHOLE_READ_BYTES + 1)
+
+    expect(await failureOf(path)).toBe(ECallFailure.InvalidInput)
+    await expect(readTextFile({ path })).rejects.toThrow('a whole-file read stops at 32 MB')
   })
 
   it('refuses a pipe nobody writes to, at once', async () => {

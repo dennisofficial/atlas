@@ -113,6 +113,16 @@ const WORDING: Record<EBrowserAction, Wording> = {
     under: 'Running the steps',
     failed: 'The steps failed',
   },
+  [EBrowserAction.CopySignIns]: {
+    done: 'Copied sign-ins',
+    under: 'Copying sign-ins',
+    failed: 'Could not copy sign-ins',
+  },
+  [EBrowserAction.ApplySignIns]: {
+    done: 'Applied sign-ins',
+    under: 'Applying sign-ins',
+    failed: 'Could not apply sign-ins',
+  },
 }
 
 const UNKNOWN: Wording = {

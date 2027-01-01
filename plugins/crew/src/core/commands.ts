@@ -8,11 +8,13 @@ export enum EAgentAction {
 }
 
 export const AGENT_TEXT_LIMIT = 20_000
+const AGENT_CLIENT_ID_LIMIT = 200
 
 export const agentArgs = z.strictObject({
   action: z.enum(EAgentAction),
   agentId: z.string().min(1),
   text: z.string().min(1).max(AGENT_TEXT_LIMIT).optional(),
+  clientId: z.string().min(1).max(AGENT_CLIENT_ID_LIMIT).optional(),
 })
 
 export type AgentArgs = z.infer<typeof agentArgs>
@@ -55,6 +57,7 @@ export const agent = defineCommand({
     runsIn: ECommandRunsIn.Host,
     fromText: agentFromText,
     listed: false,
+    atStepBoundary: true,
   },
 })
 

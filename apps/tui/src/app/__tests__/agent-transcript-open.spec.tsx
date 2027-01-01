@@ -30,7 +30,7 @@ describe('a nested spawn inside a sub-agent transcript', () => {
         width={100}
         cwd="/repo"
         now={() => Date.now()}
-        backLabel="main"
+        hint="esc back to main agent"
         message={null}
         onBack={() => undefined}
         onOpenAgent={(agentId) => opened.push(agentId)}

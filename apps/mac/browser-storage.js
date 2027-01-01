@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { session, shell, systemPreferences } from 'electron'
+import { session, shell, systemPreferences, dialog, WebContentsView } from 'electron'
 
 import { createBrowserProfiles } from './browser-profiles.js'
 import { trustedWindowOf } from './pane-sender.js'
@@ -28,6 +28,27 @@ export function profileStorage(directory) {
     },
   }
 }
+
+const cookieViews = new Set()
+
+const createCookiePage = ({ partition }) => {
+  const view = new WebContentsView({
+    webPreferences: { partition, sandbox: true, contextIsolation: true, nodeIntegration: false },
+  })
+  cookieViews.add(view)
+  view.webContents.once('destroyed', () => cookieViews.delete(view))
+  return view.webContents
+}
+
+export const browserProfileHooks = (profilesNow) => ({
+  prepareProfile: (args) => profilesNow().prepareProfile(args),
+  trackPage: (args) => profilesNow().trackPage(args),
+  signInHost: {
+    dialog,
+    createCookiePage,
+    profileOf: (args) => profilesNow().signInProfileOf(args),
+  },
+})
 
 export function setupBrowserProfiles({
   app,

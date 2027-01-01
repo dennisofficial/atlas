@@ -29,12 +29,13 @@ export const queuedTranscriptOf = (args: {
   snapshot: Pick<SessionSnapshot, 'pending' | 'events' | 'status'>
   staged: readonly StagedSend[]
   now: number
+  working?: boolean | undefined
   hiddenInboxIds?: ReadonlySet<number> | undefined
 }): QueuedTranscript => {
   const placement = stagedPlacementOf({
     staged: args.staged,
     events: args.snapshot.events,
-    working: isSessionWorking(args.snapshot.status),
+    working: args.working ?? isSessionWorking(args.snapshot.status),
   })
   return {
     rows: queuedRowsOf({

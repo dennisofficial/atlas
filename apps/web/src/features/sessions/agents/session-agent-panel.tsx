@@ -1,26 +1,13 @@
 'use client'
 
-import { ArrowLeftIcon, WifiOffIcon } from 'lucide-react'
+import { WifiOffIcon } from 'lucide-react'
 import { useMemo } from 'react'
 import { toast } from 'sonner'
 
-import {
-  RESUMING_LABEL,
-  RESUME_LABEL,
-  requestResume,
-  resumePendingOf,
-} from '@dltech/atlas-client/session'
+import { requestResume, resumePendingOf } from '@dltech/atlas-client/session'
 import { agentOf, podStartFactsOf } from '@dltech/atlas-client/transcript'
-import {
-  EAgentStatus,
-  agentFailureOf,
-  resumableOf,
-  resumePointOf,
-  type AgentModel,
-} from '@dltech/atlas-core'
+import { EAgentStatus, agentFailureOf, resumableOf, resumePointOf } from '@dltech/atlas-core'
 import { contextOfView } from '@dltech/atlas-session-details'
-import { Alert, AlertDescription, AlertTitle } from '@dltech/atlas-ui/components/alert'
-import { Button } from '@dltech/atlas-ui/components/button'
 
 import { messageOf } from '@/features/threads/data/message-of'
 
@@ -35,90 +22,28 @@ import { ThreadTranscript } from '@/features/threads/thread-transcript'
 import { SessionDiagramRepairProvider } from '@/features/threads/data/session-diagram-repair-provider'
 
 import { crewStatusLabelOf } from '../data/crew-status-label'
+import { agentAlive } from '../data/agent-alive'
 import { sessionsApi } from '../data/sessions-api'
 import { sessionStateLineOf } from '../data/session-state'
 import { useSessionTranscript } from '../data/use-session-transcript'
 import { useDiagramRepairedTranscript } from '../data/use-session-diagram-transcript'
 import { useSessionPaneValue } from '../panel/pane-value'
 import { AgentComposer } from './agent-composer'
+import {
+  AgentFailureNotice,
+  AgentPanelHeader,
+  type AgentIdentity,
+  type BackLabel,
+} from './agent-panel-header'
 import { EAgentPanelState, agentPanelStateOf } from './agent-panel-state'
+import { useAgentSteering } from './use-agent-steering'
 import { useAgentStream } from './use-agent-stream'
-
-type AgentIdentity = {
-  agentType: string | undefined
-  intent: string | undefined
-  status: string | undefined
-  working: boolean
-  failure: string | undefined
-  model?: AgentModel | undefined
-}
-
-type BackLabel = { text: string; aria: string }
 
 const SESSION_BACK: BackLabel = { text: 'Session', aria: 'Back to session' }
 
 const PARENT_BACK: BackLabel = {
   text: 'Sub-agent',
   aria: 'Back to the sub-agent that started this one',
-}
-
-export function AgentPanelHeader({
-  agentId,
-  identity,
-  backLabel,
-  resume,
-  onClose,
-}: {
-  agentId: string
-  identity: AgentIdentity
-  backLabel: BackLabel
-  resume: { pending: boolean; onResume: () => void } | null
-  onClose: () => void
-}) {
-  return (
-    <div className="flex min-w-0 items-center gap-2 border-b px-2 py-1.5">
-      <Button variant="ghost" size="xs" onClick={onClose} aria-label={backLabel.aria}>
-        <ArrowLeftIcon className="size-3.5" aria-hidden />
-        {backLabel.text}
-      </Button>
-      <span data-agent-type className="shrink-0 font-mono text-xs text-muted-foreground">
-        {identity.agentType ?? agentId}
-      </span>
-      <span className="min-w-0 flex-1 truncate text-xs" title={identity.intent ?? agentId}>
-        {identity.intent ?? agentId}
-      </span>
-      {identity.status === undefined ? null : (
-        <span data-agent-status className="shrink-0 text-xs text-muted-foreground">
-          {identity.status}
-        </span>
-      )}
-      {resume === null ? null : (
-        <Button
-          data-slot="resume-agent"
-          variant="ghost"
-          size="xs"
-          disabled={resume.pending}
-          onClick={resume.onResume}
-        >
-          {resume.pending ? RESUMING_LABEL : RESUME_LABEL}
-        </Button>
-      )}
-    </div>
-  )
-}
-
-export function AgentFailureNotice({ failure }: { failure: string | undefined }) {
-  if (failure === undefined) return null
-  return (
-    <Alert
-      data-agent-failure
-      variant="destructive"
-      className="mx-auto mt-3 w-[calc(100%-1.5rem)] max-w-3xl"
-    >
-      <AlertTitle>This sub-agent failed</AlertTitle>
-      <AlertDescription className="break-words whitespace-pre-wrap">{failure}</AlertDescription>
-    </Alert>
-  )
 }
 
 function useMainAgentIdentity(agentId: string): AgentIdentity {
@@ -129,6 +54,7 @@ function useMainAgentIdentity(agentId: string): AgentIdentity {
     intent: row?.intent,
     status: row === undefined ? undefined : crewStatusLabelOf(row.status),
     working: row?.status === EAgentStatus.Running,
+    alive: row !== undefined && agentAlive(row.status),
     failure:
       row === undefined
         ? undefined
@@ -149,6 +75,7 @@ function useNestedAgentIdentity(args: { agentId: string; parentAgentId: string }
     intent: agent?.intent,
     status: agent?.running === true ? crewStatusLabelOf(EAgentStatus.Running) : undefined,
     working: agent?.running ?? false,
+    alive: agent?.running ?? false,
     failure: agent?.failure,
     model: agent?.model,
   }
@@ -158,11 +85,13 @@ function AgentPanelBody({
   agentId,
   identity,
   backLabel,
+  steerable,
   onClose,
 }: {
   agentId: string
   identity: AgentIdentity
   backLabel: BackLabel
+  steerable: boolean
   onClose: () => void
 }) {
   const { sessionId, status, readOnly } = useSessionPaneValue()
@@ -174,6 +103,19 @@ function AgentPanelBody({
     items: transcript.items,
   })
   const state = agentPanelStateOf(snapshot)
+  const {
+    steering,
+    transcript: shownItems,
+    queued,
+    lastSentClientId,
+  } = useAgentSteering({
+    sessionId,
+    agentId,
+    working: identity.alive,
+    snapshot,
+    items: transcriptItems,
+    spawns: transcript.spawns,
+  })
   const resume = useMemo(() => {
     if (!resumableOf(resumePointOf({ events: snapshot.foldable }))) return null
     return {
@@ -225,7 +167,9 @@ function AgentPanelBody({
             <SessionDiagramRepairProvider repairDiagram={readOnly ? null : repairDiagram}>
               <ThreadTranscript
                 sessionId={sessionId}
-                items={transcriptItems}
+                items={shownItems}
+                queued={queued}
+                lastSentClientId={lastSentClientId}
                 answers={transcript.answers}
                 spawns={transcript.spawns}
                 failureCard={null}
@@ -246,6 +190,7 @@ function AgentPanelBody({
           sessionId={sessionId}
           agentId={agentId}
           model={identity.model}
+          steering={steerable ? steering : null}
           context={snapshot.view === undefined ? null : contextOfView(snapshot.view)}
         />
       )}
@@ -260,6 +205,7 @@ function MainAgentPanel({ agentId, onClose }: { agentId: string; onClose: () => 
       agentId={agentId}
       identity={identity}
       backLabel={SESSION_BACK}
+      steerable
       onClose={onClose}
     />
   )
@@ -280,6 +226,7 @@ function NestedAgentPanel({
       agentId={agentId}
       identity={identity}
       backLabel={PARENT_BACK}
+      steerable={false}
       onClose={onClose}
     />
   )
@@ -294,6 +241,14 @@ export function SessionAgentPanel({
   parentAgentId?: string | undefined
   onClose: () => void
 }) {
-  if (parentAgentId === undefined) return <MainAgentPanel agentId={agentId} onClose={onClose} />
-  return <NestedAgentPanel agentId={agentId} parentAgentId={parentAgentId} onClose={onClose} />
+  if (parentAgentId === undefined)
+    return <MainAgentPanel key={agentId} agentId={agentId} onClose={onClose} />
+  return (
+    <NestedAgentPanel
+      key={agentId}
+      agentId={agentId}
+      parentAgentId={parentAgentId}
+      onClose={onClose}
+    />
+  )
 }

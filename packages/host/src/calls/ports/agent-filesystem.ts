@@ -2,21 +2,18 @@ import {
   AgentFileSystemPort,
   type FileStat,
   type FileSystemEntry,
-  type StattedFile,
+  type LineRange,
+  type LineRead,
   type ThreadId,
 } from '@dltech/atlas-core'
-import { EDaemonCapability } from '@dltech/atlas-protocol'
 
-import type { RemoteCalls } from '../remote-calls'
 import { DaemonFileSystemPort, type DaemonFileSystemArgs } from './filesystem'
 
 export class DaemonAgentFileSystemPort extends AgentFileSystemPort {
   private readonly files: DaemonFileSystemPort
-  private readonly calls: RemoteCalls
 
   constructor(args: DaemonFileSystemArgs) {
     super()
-    this.calls = args.calls
     this.files = new DaemonFileSystemPort(args)
   }
 
@@ -36,23 +33,10 @@ export class DaemonAgentFileSystemPort extends AgentFileSystemPort {
     return this.files.readBytes(args)
   }
 
-  override async readWithStat(args: {
-    path: string
-    threadId?: ThreadId | undefined
-  }): Promise<StattedFile> {
-    if (!this.readBytesRefusesSpecialFiles()) return await super.readWithStat(args)
-    const [stats, bytes] = await Promise.allSettled([this.stat(args), this.readBytes(args)])
-    if (stats.status === 'rejected') throw stats.reason
-    if (!stats.value.isFile()) return { stats: stats.value, bytes: null }
-    if (bytes.status === 'rejected') throw bytes.reason
-    return { stats: stats.value, bytes: bytes.value }
-  }
-
-  private readBytesRefusesSpecialFiles(): boolean {
-    const { calls } = this
-    return (
-      calls.linked() && calls.daemonCapabilities().includes(EDaemonCapability.ReadBytesRegularOnly)
-    )
+  override readLines(
+    args: LineRange & { path: string; threadId?: ThreadId | undefined },
+  ): Promise<LineRead> {
+    return this.files.readLines(args)
   }
 
   writeFile(args: {

@@ -39,7 +39,18 @@ Messages and answers also appear in the main thread. When a sub-agent ends, the 
 
 ## Steer a sub-agent yourself
 
-You can send more text to a running sub-agent, or end it, from the message box:
+Open a sub-agent to message it or stop it.
+
+- **Web, Mac and iOS**: type in the message box under its transcript. While the sub-agent works and the box is empty, the send button is a stop button.
+- **Terminal**: press `m` to write a message, and press Escape twice to stop it.
+
+A message reaches a running sub-agent at its next step, so it can change course without losing its work. To redirect it at once, stop it and then send the message: it starts again with everything it already knew. A message also wakes a sub-agent that has ended.
+
+A stop cuts the step it is taking. A tool that does not answer the stop is abandoned after five seconds. The main agent is told that you stopped it.
+
+If the main agent is running a tool of its own, your message or stop goes out when that tool finishes.
+
+You can do the same from the message box of the session:
 
 ```text
 /agent say agent-a1b2 also check the SDK guide, and say which file wins
@@ -49,7 +60,7 @@ You can send more text to a running sub-agent, or end it, from the message box:
 /agent stop agent-a1b2
 ```
 
-`say` adds the text to what that sub-agent already knows, and wakes it if it had ended. `stop` ends it after the step it is taking. Neither is in the slash menu, so type the whole command. Use the id from the header rows.
+Neither is in the slash menu, so type the whole command. Use the id from the header rows.
 
 A sub-agent works from its brief alone: it does not see your conversation with the main thread, and a message you send it is the only extra context it gets. If a new fact matters, say it in one sentence.
 

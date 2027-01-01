@@ -146,7 +146,7 @@ only what it can rebuild or drop.
 ### Reach the sandbox through a port
 
 - `DaemonFileSystemPort`, `DaemonAgentFileSystemPort`, `DaemonProcessPort`: the daemon-backed ports.
-  `DaemonAgentFileSystemPort.readWithStat` sends the stat and the read together when the daemon declares `EDaemonCapability.ReadBytesRegularOnly`, and one after the other on an older daemon.
+  `DaemonAgentFileSystemPort.readLines` is one call: the pod selects the lines and sends only those.
   A `foreground` window is the daemon's deadline when it declares `EDaemonCapability.ExecDeadline`.
   If the result does not arrive within 10 seconds of that deadline, the link reconnects and resumes the same command from the last output byte received. When the daemon already reports the command done, the 10 seconds start at that reply and reset on each replayed chunk.
   The daemon enforces `timeoutMs` (exit code 124). If it declares `EDaemonCapability.ExecOutputLimit`, it also enforces `outputLimitBytes` before storing or sending output. The host applies the same byte limit to replays and cancels the command on older daemons when it reaches the limit.
