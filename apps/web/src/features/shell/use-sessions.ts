@@ -5,14 +5,13 @@ import type { SessionSummary } from '@dltech/atlas-protocol'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 
-import { refreshBacklog } from '@/features/backlog/data/backlog-api'
 import { fetchSessions } from '@/features/sessions/data/sessions-api'
 import { sessionLog, sessionStream } from '@/features/sessions/data/session-stream'
 import { track } from '@/lib/analytics/analytics'
 import { sidebarSnapshotProps } from '@/lib/analytics/perf'
-import { ROUTINES_KEY, SESSIONS_KEY } from '@/lib/cloud-keys'
+import { SESSIONS_KEY } from '@/lib/cloud-keys'
 
-import { requestProjectsRefresh } from './use-project-reorder'
+import { feedRefreshOf } from './feed-refresh'
 
 const NONE: readonly SessionSummary[] = []
 
@@ -34,9 +33,7 @@ const feedOf = (queryClient: QueryClient): SessionsFeed => {
         sidebarSnapshotProps({ rows: rows.length, mountedAt, now: performance.now() }),
       )
     },
-    onProjectsChanged: () => requestProjectsRefresh(queryClient),
-    onBacklogChanged: (projectId) => void refreshBacklog({ client: queryClient, projectId }),
-    onRoutinesChanged: () => void queryClient.invalidateQueries({ queryKey: [ROUTINES_KEY] }),
+    ...feedRefreshOf(queryClient),
   })
   feeds.set(queryClient, feed)
   return feed

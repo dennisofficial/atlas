@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import {
+  activeFactoryProjectIdOf,
   activeNavOf,
   activeRoutineIdOf,
   activeSessionIdOf,
@@ -71,5 +72,20 @@ describe('activeNavOf', () => {
     expect(activeNavOf('/routines')).toBe(EAppNav.Routines)
     expect(activeNavOf('/routines/rte_1')).toBe(EAppNav.Routines)
     expect(activeNavOf('/routinesx')).toBe(EAppNav.Threads)
+  })
+
+  it('marks factory paths as Factory', () => {
+    expect(activeNavOf('/factory')).toBe(EAppNav.Factory)
+    expect(activeNavOf('/factory/p1/jobs/r1')).toBe(EAppNav.Factory)
+    expect(activeNavOf('/factoryx')).toBe(EAppNav.Threads)
+  })
+})
+
+describe('activeFactoryProjectIdOf', () => {
+  it('reads the project of a factory route', () => {
+    expect(activeFactoryProjectIdOf('/factory/p%201')).toBe('p 1')
+    expect(activeFactoryProjectIdOf('/factory/p1/jobs/r1')).toBe('p1')
+    expect(activeFactoryProjectIdOf('/factory')).toBeNull()
+    expect(activeFactoryProjectIdOf('/projects/p1')).toBeNull()
   })
 })

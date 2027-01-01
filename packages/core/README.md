@@ -385,6 +385,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `EDataSource`, `DATA_SOURCE_NAMES`, `missingDataSourcesOf(accessNames)`: the data sources that no secret or grant name mentions. `missingSourceOf`, `missingSourceText` and `plannedJobOf({ draft, missing })`, `JobDraft`, `PlannedJob`: the rules for a new job, or the reason it is refused.
 - `EMergePolicy`, `FactorySettings`, `factorySettingsSchema`, `factorySettingsOf(stored)`, `repositoryPoliciesOf({ repos, settings })`, `RepositoryPolicy`: the settings of a factory. A repository with no entry is `manual`. `FACTORY_MERGE_POLICY_SETTING` is the personal setting for a new factory. `DEFAULT_OPEN_WORK_LIMIT` is 3 and `MAX_OPEN_WORK_LIMIT` is 50.
 - `composeJobPrompt(input)`: what a run of a job is told. `storedJobPromptOf` is the prompt a job keeps, and `jobInstructionsOf` reads the operator's instructions back from it.
+- `isFailedFactoryRun({ outcome, state })`: whether a run of a job failed, before or after its session started.
 
 ### Order projects on the sidebar
 

@@ -7,6 +7,7 @@ import {
   SidebarRail,
 } from '@dltech/atlas-ui/components/sidebar'
 
+import { FactorySidebar } from '@/features/factory/navigation'
 import { RoutineSidebarList } from '@/features/routines/routine-sidebar-list'
 
 import type { AppThread } from './fixtures/app'
@@ -33,9 +34,11 @@ export function AppSidebar({
 }: AppSidebarProps) {
   return (
     <Sidebar collapsible="icon">
-      <ShellTopBar nav={activeNav} />
+      {activeNav !== EAppNav.Factory && <ShellTopBar nav={activeNav} />}
       <SidebarContent className="group-data-[collapsible=icon]:hidden">
-        {activeNav === EAppNav.Routines ? (
+        {activeNav === EAppNav.Factory ? (
+          <FactorySidebar />
+        ) : activeNav === EAppNav.Routines ? (
           <RoutineSidebarList activeRoutineId={activeRoutineId} />
         ) : (
           <ThreadList

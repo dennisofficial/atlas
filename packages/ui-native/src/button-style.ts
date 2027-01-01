@@ -1,4 +1,4 @@
-import { type SemanticTheme, radius, space } from '@dltech/atlas-ui/tokens'
+import { ETextRole, type SemanticTheme, radius, space, typeScale } from '@dltech/atlas-ui/tokens'
 
 import { withAlpha } from './color'
 
@@ -33,12 +33,19 @@ const HEIGHT: Record<EButtonSize, number> = {
 export const isIconSize = (size: EButtonSize): boolean =>
   size === EButtonSize.IconSm || size === EButtonSize.Icon || size === EButtonSize.IconLg
 
-export const buttonBoxOf = (size: EButtonSize) => {
-  const height = HEIGHT[size]
-  if (isIconSize(size))
-    return { height, width: height, borderRadius: radius(size === EButtonSize.IconSm ? 0.8 : 1) }
+export const buttonBoxOf = (size: EButtonSize, fontScale = 1, wraps = false) => {
+  if (isIconSize(size)) {
+    const side = HEIGHT[size]
+    return {
+      height: side,
+      width: side,
+      borderRadius: radius(size === EButtonSize.IconSm ? 0.8 : 1),
+    }
+  }
+  const label = Math.ceil(typeScale[ETextRole.Sm].lineHeight * fontScale)
+  const height = Math.max(HEIGHT[size], label + space(3))
   return {
-    height,
+    ...(wraps ? { minHeight: height, paddingVertical: space(2) } : { height }),
     paddingHorizontal: size === EButtonSize.Lg ? space(4) : space(3),
     gap: space(size === EButtonSize.Sm ? 1 : 1.5),
     borderRadius: radius(size === EButtonSize.Sm ? 0.8 : 1),

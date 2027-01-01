@@ -1,4 +1,5 @@
 export * from './backlog-actions'
+export * from './backlog-decision'
 export * from './backlog-draft'
 export * from './backlog-groups'
 export * from './backlog-move'

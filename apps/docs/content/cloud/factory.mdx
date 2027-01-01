@@ -1,0 +1,107 @@
+---
+title: Factory
+description: Turn on scheduled maintenance jobs for a project, answer their questions, see what they shipped and keep an eye on their numbers.
+task: Keep a project maintained by itself
+keywords:
+  - software factory
+  - maintenance
+  - flaky tests
+  - dependency updates
+  - simplify
+  - scheduled jobs
+  - auto-merge
+  - merge policy
+  - open work limit
+  - kpi
+  - backlog
+  - decisions
+---
+
+A factory is a set of maintenance jobs for one project. Each job runs on its own schedule and opens small pull requests, which the Atlas bot authors.
+
+A job is a [routine](/cloud/routines). It has the routine's folder, [backlog](/cloud/backlog), KPIs, run history and transcripts, and you can open any run and write to the agent.
+
+## Set up a factory
+
+Open **Factory** in the sidebar, choose a project and fill in one screen.
+
+1. Turn on the jobs you want and set their schedules.
+2. Choose the merge policy of each repository.
+3. Set the open work limit.
+4. Choose **Turn on factory**.
+
+| Job               | What it does                              | Starts | Default schedule |
+| ----------------- | ----------------------------------------- | ------ | ---------------- |
+| Test health       | Fixes flaky tests and slow CI checks      | On     | Daily at 07:00   |
+| Dependencies      | Updates outdated and vulnerable packages  | On     | Daily at 08:00   |
+| Simplify          | Removes dead code and repeated logic      | On     | Weekdays 09:00   |
+| Docs              | Keeps guides and examples up to date      | Off    | Mondays at 10:00 |
+| Production errors | Investigates new errors in production     | Off    | Daily at 06:00   |
+| Database          | Finds slow queries and missing indexes    | Off    | Mondays at 11:00 |
+| Speed             | Finds and fixes performance regressions   | Off    | Mondays at 12:00 |
+
+**Custom job** adds a job of your own. Give it a name and say what it should check on each run.
+
+Production errors needs PostHog and Database needs PlanetScale. Until the project, its group or your account has an [access grant](/cloud/grants) or a secret that names the service, the screen shows what is missing and the job stays off. A job that loses that access while it is on can still be paused.
+
+A job needs a [repository](/cloud/repositories) to open pull requests in, so a factory turns on only for a project that has one.
+
+### Choose who merges
+
+The merge policy is set for each repository:
+
+- **I'll merge**: a run marks its pull request ready and stops.
+- **Auto-merge after checks**: a run merges its own pull request when every check passes, no review comment is open, no stored data changes and the product behaves the same apart from a proven bug.
+
+The policy is an instruction to the agent, not a permission. Branch protection on GitHub is what stops a merge.
+
+A new factory starts each repository on the policy in **Settings** > **Behaviour** > **Factory**, which is **I'll merge** until you change it.
+
+### Limit the open work
+
+The open work limit counts the items in progress or in review across all jobs of the project, so a factory does not open more than you can review. It starts at 3. Leave it empty for no limit.
+
+## The daily visit
+
+**All factories** lists the questions that wait for you in every project, then each project with what it shipped, what is in review and its next run. You can answer a question there. The counts include every question and shipped item. When a page lists only part of them, it says so.
+
+The page of one project shows, in this order:
+
+- **Decisions** that wait for you. Choose an option or write another answer. It goes to the session that asked.
+- The state of the factory when it matters: a failed run with **Retry job**, a run that waits for your answer with **Open session**, a run in progress, or that nothing needs you. A failed or waiting run also shows on the line of its project in the list of all factories.
+- **Shipped since your last visit**, with each pull request.
+- **Jobs**, each with its first KPI and the change from the previous reading.
+- The **backlog** of all jobs in order. Drag the number of an item to move it, and filter by job.
+
+**Runs** shows the latest runs of every job. A decision, an item, a shipped change and a run each lead to the transcript of their session. The pages update by themselves. If a refresh fails, the page keeps what it last had, says so and lets you try again.
+
+## Change a job
+
+Choose a job to see its schedule, KPIs, backlog and recent runs.
+
+- **Run now** starts a run off the schedule.
+- **Edit** pauses or resumes the job, changes its schedule and adds instructions. A run gets these on top of the job's own instructions. It saves only what you changed. A field you left alone shows what another device changed, and a field you both changed says so and keeps your choice.
+- **What this job will be told** shows the full prompt of the next run, from the saved settings.
+- **Remove job** deletes the job, its schedule, its run history and its KPIs. Its backlog items, sessions and pull requests stay.
+
+To add a job or to change the merge policy or the limit, choose **Settings** on the project page. A change applies from the next run. **Save changes** writes only what you changed on that screen, so it keeps what you changed on another device meanwhile. If both changed the same setting, the screen says so and saving keeps your choice.
+
+## Turn a factory off
+
+Choose **Settings**, then **Turn off factory**. Scheduled runs stop. The jobs, their folders, backlogs and KPIs stay, and **Run now** still works. Turn the factory on again from the project page.
+
+## Ask the agent
+
+In a session of the project, the agent can do the same with the `factory` tool:
+
+```text
+Turn on this project's factory with Test health and Dependencies, in Europe/London.
+```
+
+The tool reads the factory, turns it on or off, changes the merge policies and the limit, and adds a job. The `routine` tool changes, runs or deletes one job. A sub-agent cannot call either.
+
+## Related
+
+- [Routines](/cloud/routines) for schedules, run outcomes, folders and KPIs.
+- [Backlog](/cloud/backlog) for items, claims and questions.
+- [GitHub](/cloud/github#publish-as-the-atlas-bot) for what a pull request from the Atlas bot can do.

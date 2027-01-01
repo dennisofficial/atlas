@@ -18,24 +18,25 @@ const PERSIST_THROTTLE_MS = 1000
 let pendingProjects: Pending<Project[]> = []
 let pendingSessions: Pending<SessionSummary[]> = []
 
-const projectsApi = await import('@/features/projects/data/projects-api')
+const realProjectsApi = { ...(await import('@/features/projects/data/projects-api')) }
 mock.module('@/features/projects/data/projects-api', () => ({
-  ...projectsApi,
+  ...realProjectsApi,
   fetchProjects: () =>
     new Promise<Project[]>((resolve) => {
       pendingProjects.push({ resolve })
     }),
 }))
 
-const sessionsApi = await import('@/features/sessions/data/sessions-api')
+const realSessionsApi = { ...(await import('@/features/sessions/data/sessions-api')) }
 mock.module('@/features/sessions/data/sessions-api', () => ({
-  ...sessionsApi,
+  ...realSessionsApi,
   fetchSessions: () =>
     new Promise<SessionSummary[]>((resolve) => {
       pendingSessions.push({ resolve })
     }),
 }))
 
+const realSessionStream = { ...(await import('@/features/sessions/data/session-stream')) }
 mock.module('@/features/sessions/data/session-stream', () => ({
   sessionStream: () => ({
     followSessions: () => ({
@@ -63,6 +64,9 @@ beforeAll(() => {
 })
 
 afterAll(async () => {
+  mock.module('@/features/projects/data/projects-api', () => realProjectsApi)
+  mock.module('@/features/sessions/data/sessions-api', () => realSessionsApi)
+  mock.module('@/features/sessions/data/session-stream', () => realSessionStream)
   await unregisterDom()
 })
 
