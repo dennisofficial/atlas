@@ -1,4 +1,4 @@
-import type { MacRelayRedis } from '../relay'
+import type { MacRelayRedis } from '../redis-port'
 
 type Handler = (...args: never[]) => void
 
@@ -9,6 +9,7 @@ type Member = {
 
 export const fakeRedisHub = () => {
   const store = new Map<string, { value: string; ttlSeconds: number }>()
+  const sets = new Map<string, Set<string>>()
   const members: Member[] = []
 
   const emit = ({ member, event, args }: { member: Member; event: string; args: unknown[] }) => {
@@ -26,6 +27,12 @@ export const fakeRedisHub = () => {
         return 'OK'
       },
       del: async (key) => (store.delete(key) ? 1 : 0),
+      sadd: async (key, value) => {
+        sets.set(key, (sets.get(key) ?? new Set()).add(value))
+        return 1
+      },
+      smembers: async (key) => [...(sets.get(key) ?? [])],
+      expire: async () => 1,
       publish: async (channel, message) => {
         const listening = members.filter((each) => each.channels.has(channel))
         for (const each of listening)

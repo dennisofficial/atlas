@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import type { MacRelayFrame } from '@dltech/atlas-protocol/mac-link'
 
-import { createMacLinkRelay, type MacRelayRedis } from './relay'
+import { createMacLinkRelay } from './relay'
+import type { MacRelayRedis } from './redis-port'
 
 type Handler = (...args: never[]) => void
 
@@ -13,6 +14,7 @@ const fakeRedis = (): {
   emit: (event: string, ...args: unknown[]) => void
 } => {
   const store = new Map<string, { value: string; ttlSeconds: number }>()
+  const sets = new Map<string, Set<string>>()
   const subscriptions = new Set<string>()
   const published: { channel: string; message: string }[] = []
   const handlers = new Map<string, Handler[]>()
@@ -28,6 +30,12 @@ const fakeRedis = (): {
       return 'OK'
     },
     del: async (key) => (store.delete(key) ? 1 : 0),
+    sadd: async (key, value) => {
+      sets.set(key, (sets.get(key) ?? new Set()).add(value))
+      return 1
+    },
+    smembers: async (key) => [...(sets.get(key) ?? [])],
+    expire: async () => 1,
     publish: async (channel, message) => {
       published.push({ channel, message })
       return 0
@@ -67,40 +75,53 @@ const openFrame = (channelId: string): MacRelayFrame => ({
   },
 })
 
+const claimOf = (instanceId: string, takeover = true) => ({
+  userId: 'u1',
+  deviceId: 'mac-1',
+  instanceId,
+  connectedAt: 5,
+  takeover,
+})
+
+const held = async (relay: ReturnType<typeof relayOf>) =>
+  (await relay.devices('u1')).map((device) => device.instanceId)
+
 describe('createMacLinkRelay', () => {
-  test('claims presence with the shared ttl', async () => {
+  test('claims the device and the old presence key with the shared ttl', async () => {
     const redis = fakeRedis()
     const relay = relayOf(redis.client, 'i1')
 
-    await relay.claim('u1', { instanceId: 'i1', deviceId: 'mac-1' })
+    await relay.claim(claimOf('i1'))
 
     expect(redis.store.get('atlas:mac-link:presence:u1')).toEqual({
       value: JSON.stringify({ instanceId: 'i1', deviceId: 'mac-1' }),
       ttlSeconds: 60,
     })
-    expect(await relay.presence('u1')).toEqual({ instanceId: 'i1', deviceId: 'mac-1' })
+    expect(await relay.devices('u1')).toEqual([
+      { instanceId: 'i1', deviceId: 'mac-1', connectedAt: 5, activeAt: undefined, legacy: false },
+    ])
   })
 
-  test('reports no presence for a missing or malformed value', async () => {
+  test('reports no device for a missing or malformed value', async () => {
     const redis = fakeRedis()
     const relay = relayOf(redis.client, 'i1')
 
-    expect(await relay.presence('u1')).toBeUndefined()
+    expect(await relay.devices('u1')).toEqual([])
 
     redis.store.set('atlas:mac-link:presence:u1', { value: 'not json', ttlSeconds: 60 })
-    expect(await relay.presence('u1')).toBeUndefined()
+    expect(await relay.devices('u1')).toEqual([])
   })
 
-  test('releases presence only for the instance that claimed it', async () => {
+  test('releases a device only for the instance that claimed it', async () => {
     const redis = fakeRedis()
     const relay = relayOf(redis.client, 'i1')
-    await relay.claim('u1', { instanceId: 'i1', deviceId: 'mac-1' })
+    await relay.claim(claimOf('i1'))
 
-    await relay.release('u1', 'i2')
-    expect(await relay.presence('u1')).toEqual({ instanceId: 'i1', deviceId: 'mac-1' })
+    await relay.release({ userId: 'u1', deviceId: 'mac-1', instanceId: 'i2' })
+    expect(await held(relay)).toEqual(['i1'])
 
-    await relay.release('u1', 'i1')
-    expect(await relay.presence('u1')).toBeUndefined()
+    await relay.release({ userId: 'u1', deviceId: 'mac-1', instanceId: 'i1' })
+    expect(await held(relay)).toEqual([])
   })
 
   test('publishes on the per-user frame channel', async () => {

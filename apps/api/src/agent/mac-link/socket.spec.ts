@@ -13,9 +13,9 @@ import {
 import { WebSocket } from 'ws'
 
 import type { SessionVerifier } from '../../_core/ports/session-verifier'
+import { fakeRedisHub } from './__tests__/fake-redis-hub.fixture'
 import { MacLinkRegistry } from './registry'
-import type { MacLinkRelay } from './relay'
-import { noReturnRelay } from './__tests__/no-return-relay.fixture'
+import { createMacLinkRelay, type MacLinkRelay } from './relay'
 import { attachMacLinkSocket, type MacLinkSocket } from './socket'
 
 @Module({})
@@ -28,15 +28,14 @@ const verifier: SessionVerifier = {
       : null,
 }
 
-const fakeRelay = (): MacLinkRelay => ({
-  presence: async () => undefined,
-  claim: async () => undefined,
-  release: async () => undefined,
-  publish: async () => undefined,
-  listen: async () => async () => undefined,
-  close: async () => undefined,
-  ...noReturnRelay,
-})
+const relayOnFake = (): MacLinkRelay => {
+  const hub = fakeRedisHub()
+  return createMacLinkRelay({
+    url: 'redis://unused',
+    instanceId: 'i1',
+    clients: { publisher: hub.client(), subscriber: hub.client() },
+  })
+}
 
 const fakeTimers = () => {
   const intervals = new Map<number, () => void>()
@@ -88,7 +87,7 @@ describe('the mac-link socket', () => {
   let clock = 0
   const fake = fakeTimers()
   const registry = new MacLinkRegistry({
-    relay: fakeRelay(),
+    relay: relayOnFake(),
     instanceId: 'i1',
     timers: { setTimeout, clearTimeout },
   })
@@ -213,6 +212,26 @@ describe('the mac-link socket', () => {
     fake.tick()
     await client.waitForSettled()
     expect(client.closed.length).toBe(1)
+  })
+
+  test('records where the operator last used Atlas from an activity frame', async () => {
+    const seen: unknown[] = []
+    const original = registry.activity.bind(registry)
+    registry.activity = async (args) => {
+      seen.push(args)
+      await original(args)
+    }
+    const client = clientOf({ authorization: 'Bearer good' })
+    await client.ready
+    client.send(helloOf('good'))
+    await client.waitFor('ready')
+
+    client.send({ type: 'activity', sessionId: 'session-9' })
+    const deadline = Date.now() + 3000
+    while (seen.length === 0 && Date.now() < deadline) await Bun.sleep(5)
+
+    expect(seen).toEqual([{ userId: 'u1', deviceId: 'dev-1', sessionId: 'session-9' }])
+    registry.activity = original
   })
 
   test('destroys an upgrade on any other path', async () => {

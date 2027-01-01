@@ -82,6 +82,9 @@ const OLD_MAC_HINT =
 const explainedReasonOf = (reason: string): string =>
   reason === INVALID_REQUEST ? `${reason}. ${OLD_MAC_HINT}` : reason
 
+const noticed = ({ text, notice }: { text: string; notice: string | undefined }): string =>
+  notice === undefined ? text : `${text}\n${notice}`
+
 const failureOf = (args: { reason: string; action: EBrowserAction }): ToolOutcome => ({
   ok: false,
   reason: args.reason,
@@ -92,9 +95,10 @@ const quotedFailureOf = (args: {
   reason: string
   action: EBrowserAction
   host?: string | undefined
+  notice?: string | undefined
 }): ToolOutcome => ({
   ok: false,
-  reason: `${FAILURE_HEADING} ${args.reason}`,
+  reason: noticed({ text: `${FAILURE_HEADING} ${args.reason}`, notice: args.notice }),
   envelope: {
     lane: ELane.Untrusted,
     source: args.host ?? `browser ${args.action}`,
@@ -207,6 +211,7 @@ export class BrowserTool extends SchemaTool<typeof browserInputSchema> {
         reason: explainedReasonOf(result.message),
         action: input.action,
         host: result.host,
+        notice: result.notice,
       })
 
     const output = withoutScreenshot(result)
@@ -214,13 +219,14 @@ export class BrowserTool extends SchemaTool<typeof browserInputSchema> {
 
     if (input.action === EBrowserAction.Screenshot) {
       const jpeg = result.jpeg
-      if (jpeg === undefined) return { ok: true, output, modelText: SCREENSHOT_TEXT, spanDetail }
+      const text = noticed({ text: SCREENSHOT_TEXT, notice: result.notice })
+      if (jpeg === undefined) return { ok: true, output, modelText: text, spanDetail }
       return {
         ok: true,
         output,
-        modelText: SCREENSHOT_TEXT,
+        modelText: text,
         modelParts: [
-          { type: 'text', text: SCREENSHOT_TEXT },
+          { type: 'text', text },
           {
             type: 'image',
             bytes: { kind: 'inline', data: jpeg },
@@ -235,7 +241,10 @@ export class BrowserTool extends SchemaTool<typeof browserInputSchema> {
     return {
       ok: true,
       output,
-      modelText: `${envelopeHeading(input.action)} ${shown.message}`,
+      modelText: noticed({
+        text: `${envelopeHeading(input.action)} ${shown.message}`,
+        notice: result.notice,
+      }),
       envelope: envelopeOf({ action: input.action, result: shown }),
       spanDetail,
     }

@@ -8,7 +8,7 @@ type Timers = Pick<typeof globalThis, 'setTimeout' | 'clearTimeout'>
 
 export class OpenChannel {
   readonly userId: string
-  readonly retain: boolean
+  readonly deviceId: string
   readonly opened: Promise<MacChannel>
   private readonly pending = Promise.withResolvers<MacChannel>()
   private readonly messages = new Set<(message: JsonRpcMessage) => void>()
@@ -19,14 +19,14 @@ export class OpenChannel {
 
   constructor(args: {
     userId: string
-    retain: boolean
+    deviceId: string
     waitMs: number
     timers: Timers
     send: (message: JsonRpcMessage) => void
     close: (reason: string) => void
   }) {
     this.userId = args.userId
-    this.retain = args.retain
+    this.deviceId = args.deviceId
     this.opened = this.pending.promise
     this.opened.catch(() => undefined)
     const timeoutMs =

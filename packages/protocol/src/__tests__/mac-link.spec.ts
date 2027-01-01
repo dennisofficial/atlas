@@ -3,8 +3,12 @@ import { describe, expect, test } from 'bun:test'
 import {
   jsonRpcMessageSchema,
   macClientFrameSchema,
+  macDeviceMessageSchema,
   macHostFrameSchema,
+  macLinkAffinityKey,
   macLinkChannel,
+  macLinkDeviceChannel,
+  macLinkDeviceKey,
   macLinkPresenceKey,
   macRelayFrameSchema,
   macServerTransportSchema,
@@ -16,6 +20,15 @@ describe('mac-link keys', () => {
   test('namespaces presence and frames per user', () => {
     expect(macLinkPresenceKey('u1')).toBe('atlas:mac-link:presence:u1')
     expect(macLinkChannel('u1')).toBe('atlas:mac-link:frames:u1')
+  })
+
+  test('namespaces each Mac of a user and the affinity of each session', () => {
+    const of = { userId: 'u1', deviceId: 'mac-1' }
+    expect(macLinkDeviceKey(of)).toBe('atlas:mac-link:device:u1:mac-1')
+    expect(macLinkDeviceChannel(of)).toBe('atlas:mac-link:frames:u1:mac-1')
+    expect(macLinkAffinityKey({ userId: 'u1', sessionId: 's1' })).toBe(
+      'atlas:mac-link:affinity:u1:s1',
+    )
   })
 })
 
@@ -60,6 +73,8 @@ describe('macClientFrameSchema', () => {
       { type: 'rpc', channelId: 'c1', message: { jsonrpc: '2.0', id: 1, result: {} } },
       { type: 'closed', channelId: 'c1', reason: 'exit' },
       { type: 'pong' },
+      { type: 'activity' },
+      { type: 'activity', sessionId: 's1' },
     ]
     for (const frame of frames) expect(macClientFrameSchema.parse(frame)).toEqual(frame as never)
   })
@@ -128,6 +143,16 @@ describe('macRelayFrameSchema', () => {
       frame: { type: 'hello', v: 1, token: 'tok', deviceId: 'dev', appVersion: '1.0.0' },
     })
     expect(parsed.success).toBe(false)
+  })
+})
+
+describe('macDeviceMessageSchema', () => {
+  test('accepts a relayed frame and the notice that a Mac connected again', () => {
+    const relayed = { origin: 'i1', target: 'i2', frame: { type: 'close', channelId: 'c1' } }
+    const replaced = { origin: 'i1', replacedBefore: 12 }
+
+    expect(macDeviceMessageSchema.parse(relayed)).toEqual(relayed as never)
+    expect(macDeviceMessageSchema.parse(replaced)).toEqual(replaced)
   })
 })
 

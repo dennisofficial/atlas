@@ -14,9 +14,30 @@ export const macLinkSeenKey = (userId: string): string => `atlas:mac-link:seen:$
 
 export const macLinkReturnChannel = (userId: string): string => `atlas:mac-link:return:${userId}`
 
+type DeviceOfUser = { userId: string; deviceId: string }
+
+export const macLinkDevicesKey = (userId: string): string => `atlas:mac-link:devices:${userId}`
+
+export const macLinkDeviceKey = ({ userId, deviceId }: DeviceOfUser): string =>
+  `atlas:mac-link:device:${userId}:${deviceId}`
+
+export const macLinkDeviceSeenKey = ({ userId, deviceId }: DeviceOfUser): string =>
+  `atlas:mac-link:device-seen:${userId}:${deviceId}`
+
+export const macLinkActiveKey = ({ userId, deviceId }: DeviceOfUser): string =>
+  `atlas:mac-link:active:${userId}:${deviceId}`
+
+export const macLinkDeviceChannel = ({ userId, deviceId }: DeviceOfUser): string =>
+  `atlas:mac-link:frames:${userId}:${deviceId}`
+
+export const macLinkAffinityKey = (args: { userId: string; sessionId: string }): string =>
+  `atlas:mac-link:affinity:${args.userId}:${args.sessionId}`
+
 export const MAC_LINK_PRESENCE_TTL_SECONDS = 60
 
 export const MAC_LINK_RECENT_TTL_SECONDS = 120
+
+export const MAC_LINK_MEMORY_TTL_SECONDS = 14 * 24 * 60 * 60
 
 export const MAC_LINK_PING_INTERVAL_MS = 20_000
 
@@ -76,6 +97,11 @@ const closedFrame = z.strictObject({
 
 const pongFrame = z.strictObject({ type: z.literal('pong') })
 
+const activityFrame = z.strictObject({
+  type: z.literal('activity'),
+  sessionId: z.string().min(1).max(200).optional(),
+})
+
 const readyFrame = z.strictObject({
   type: z.literal('ready'),
   deviceId: z.string().min(1),
@@ -111,6 +137,7 @@ export const macClientFrameSchema = z.discriminatedUnion('type', [
   rpcFrame,
   closedFrame,
   pongFrame,
+  activityFrame,
 ])
 
 export const macHostFrameSchema = z.discriminatedUnion('type', [
@@ -134,6 +161,13 @@ export const macRelayFrameSchema = z.strictObject({
     pongFrame,
   ]),
 })
+
+export const macDeviceMessageSchema = z.union([
+  macRelayFrameSchema,
+  z.strictObject({ origin: z.string().min(1), replacedBefore: z.number() }),
+])
+
+export type MacDeviceMessage = z.infer<typeof macDeviceMessageSchema>
 
 export type MacClientFrame = z.infer<typeof macClientFrameSchema>
 

@@ -1,45 +1,52 @@
 import { describe, expect, test } from 'bun:test'
-import type { MacHostFrame, MacRelayFrame, JsonRpcMessage } from '@dltech/atlas-protocol/mac-link'
+import {
+  macLinkChannel,
+  macLinkPresenceKey,
+  macRelayFrameSchema,
+  type JsonRpcMessage,
+  type MacClientFrame,
+  type MacHostFrame,
+  type MacRelayFrame,
+} from '@dltech/atlas-protocol/mac-link'
 
+import { fakeRedisHub } from './__tests__/fake-redis-hub.fixture'
 import { MacOfflineError } from './port'
 import { MacLinkRegistry, type MacSocket } from './registry'
-import type { MacLinkRelay, MacPresence } from './relay'
-import { noReturnRelay } from './__tests__/no-return-relay.fixture'
+import { createMacLinkRelay } from './relay'
 
 const INSTANCE = 'i1'
 
-const fakeRelay = () => {
-  const presence = new Map<string, MacPresence>()
-  const listeners = new Map<string, Set<(frame: MacRelayFrame) => void>>()
-  const published: { userId: string; frame: MacRelayFrame }[] = []
-  const relay: MacLinkRelay = {
-    presence: async (userId) => presence.get(userId),
-    claim: async (userId, value) => {
-      presence.set(userId, value)
-    },
-    release: async (userId, instanceId) => {
-      if (presence.get(userId)?.instanceId === instanceId) presence.delete(userId)
-    },
-    publish: async (userId, frame) => {
-      published.push({ userId, frame })
-    },
-    listen: async (userId, listener) => {
-      const current = listeners.get(userId) ?? new Set()
-      current.add(listener)
-      listeners.set(userId, current)
-      return async () => {
-        listeners.get(userId)?.delete(listener)
-      }
-    },
-    close: async () => undefined,
-    ...noReturnRelay,
-  }
+const staleTimers = {
+  setTimeout: (() => 0) as unknown as typeof setTimeout,
+  clearTimeout: (() => undefined) as unknown as typeof clearTimeout,
+}
+
+const linkOf = (
+  timers: { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout } = staleTimers,
+  now: () => number = () => 0,
+) => {
+  const hub = fakeRedisHub()
+  const relay = createMacLinkRelay({
+    url: 'redis://unused',
+    instanceId: INSTANCE,
+    clients: { publisher: hub.client(), subscriber: hub.client() },
+  })
+  const wire = hub.client()
+  const published: MacRelayFrame[] = []
+  wire.on('message', (_channel, raw) => {
+    const frame = macRelayFrameSchema.parse(JSON.parse(raw as string))
+    if (frame.origin === INSTANCE) published.push(frame)
+  })
+  void wire.subscribe(macLinkChannel('u1'))
   return {
-    relay,
-    presence,
+    wire,
     published,
-    deliver: (userId: string, frame: MacRelayFrame): void => {
-      for (const listener of [...(listeners.get(userId) ?? [])]) listener(frame)
+    registry: new MacLinkRegistry({ relay, instanceId: INSTANCE, timers, now }),
+    presence: async (): Promise<unknown> =>
+      JSON.parse((await wire.get(macLinkPresenceKey('u1'))) ?? 'null'),
+    deliver: async (frame: MacRelayFrame): Promise<void> => {
+      await wire.publish(macLinkChannel('u1'), JSON.stringify(frame))
+      await Bun.sleep(0)
     },
   }
 }
@@ -54,69 +61,57 @@ const fakeSocket = () => {
   return { socket, sent, closes }
 }
 
-const staleTimers = {
-  setTimeout: (() => 0) as unknown as typeof setTimeout,
-  clearTimeout: (() => undefined) as unknown as typeof clearTimeout,
-}
-
-const registryOf = (
-  relay: MacLinkRelay,
-  timers: { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout } = staleTimers,
-  now: () => number = () => 0,
-) => new MacLinkRegistry({ relay, instanceId: INSTANCE, timers, now })
-
 const openArgsOf = (waitMs = 0) => ({
   userId: 'u1',
   server: { name: 'paper', transport: { kind: 'stdio' as const, command: 'paper' } },
   waitMs,
 })
 
+const answer = (registry: MacLinkRegistry, frame: MacClientFrame) =>
+  registry.handleSocketFrame({ userId: 'u1', deviceId: 'mac-1', frame })
+
+const openingOnMac = async () => {
+  const link = linkOf()
+  const mac = fakeSocket()
+  await link.registry.attach({ userId: 'u1', deviceId: 'mac-1', socket: mac.socket })
+  const opening = link.registry.open(openArgsOf())
+  await Bun.sleep(0)
+  const open = mac.sent.at(-1)
+  const channelId = open?.type === 'open' ? open.channelId : ''
+  expect(open?.type).toBe('open')
+  return { ...link, ...mac, opening, channelId }
+}
+
+const openedOnMac = async () => {
+  const pending = await openingOnMac()
+  await answer(pending.registry, { type: 'opened', channelId: pending.channelId })
+  return { ...pending, channel: await pending.opening }
+}
+
 describe('MacLinkRegistry', () => {
   test('attach claims presence, listens and answers ready', async () => {
-    const fake = fakeRelay()
-    const registry = registryOf(fake.relay)
+    const link = linkOf()
     const { socket, sent } = fakeSocket()
 
-    await registry.attach({ userId: 'u1', deviceId: 'mac-1', socket })
+    await link.registry.attach({ userId: 'u1', deviceId: 'mac-1', socket })
 
-    expect(fake.presence.get('u1')).toEqual({ instanceId: INSTANCE, deviceId: 'mac-1' })
+    expect(await link.presence()).toEqual({ instanceId: INSTANCE, deviceId: 'mac-1' })
     expect(sent).toEqual([{ type: 'ready', deviceId: 'mac-1' }])
-    expect(await registry.online('u1')).toBe(true)
+    expect(await link.registry.online('u1')).toBe(true)
   })
 
   test('opens a channel when the Mac answers opened', async () => {
-    const fake = fakeRelay()
-    const registry = registryOf(fake.relay)
-    const { socket, sent } = fakeSocket()
-    await registry.attach({ userId: 'u1', deviceId: 'mac-1', socket })
+    const { channel } = await openedOnMac()
 
-    const opening = registry.open(openArgsOf())
-    await Bun.sleep(0)
-    const open = sent.find((frame) => frame.type === 'open')
-    expect(open?.type).toBe('open')
-    const channelId = open?.type === 'open' ? open.channelId : ''
-
-    await registry.handleSocketFrame('u1', { type: 'opened', channelId })
-    const channel = await opening
     expect(channel).toBeDefined()
   })
 
   test('routes rpc in both directions on an open channel', async () => {
-    const fake = fakeRelay()
-    const registry = registryOf(fake.relay)
-    const { socket, sent } = fakeSocket()
-    await registry.attach({ userId: 'u1', deviceId: 'mac-1', socket })
-
-    const opening = registry.open(openArgsOf())
-    await Bun.sleep(0)
-    const open = sent.at(-1)
-    const channelId = open?.type === 'open' ? open.channelId : ''
-    await registry.handleSocketFrame('u1', { type: 'opened', channelId })
-    const channel = await opening
+    const { registry, sent, channel, channelId } = await openedOnMac()
 
     const received: JsonRpcMessage[] = []
     channel.onMessage((message) => received.push(message))
-    await registry.handleSocketFrame('u1', {
+    await answer(registry, {
       type: 'rpc',
       channelId,
       message: { jsonrpc: '2.0', id: 1, result: { tools: [] } },
@@ -133,92 +128,59 @@ describe('MacLinkRegistry', () => {
   })
 
   test('fires onClosed when the Mac closes the channel', async () => {
-    const fake = fakeRelay()
-    const registry = registryOf(fake.relay)
-    const { socket, sent } = fakeSocket()
-    await registry.attach({ userId: 'u1', deviceId: 'mac-1', socket })
-
-    const opening = registry.open(openArgsOf())
-    await Bun.sleep(0)
-    const open = sent.at(-1)
-    const channelId = open?.type === 'open' ? open.channelId : ''
-    await registry.handleSocketFrame('u1', { type: 'opened', channelId })
-    const channel = await opening
+    const { registry, channel, channelId } = await openedOnMac()
 
     const reasons: string[] = []
     channel.onClosed((reason) => reasons.push(reason))
-    await registry.handleSocketFrame('u1', { type: 'closed', channelId, reason: 'spawn failed' })
+    await answer(registry, { type: 'closed', channelId, reason: 'spawn failed' })
 
     expect(reasons).toEqual(['spawn failed'])
   })
 
   test('rejects the open when the Mac answers open-failed', async () => {
-    const fake = fakeRelay()
-    const registry = registryOf(fake.relay)
-    const { socket, sent } = fakeSocket()
-    await registry.attach({ userId: 'u1', deviceId: 'mac-1', socket })
+    const { registry, opening, channelId } = await openingOnMac()
+    const failure = opening.catch((error: unknown) => error)
 
-    const opening = registry.open(openArgsOf())
-    await Bun.sleep(0)
-    const open = sent.at(-1)
-    const channelId = open?.type === 'open' ? open.channelId : ''
-    await registry.handleSocketFrame('u1', {
-      type: 'open-failed',
-      channelId,
-      reason: 'no such binary',
-    })
+    await answer(registry, { type: 'open-failed', channelId, reason: 'no such binary' })
 
-    expect(opening).rejects.toThrow('no such binary')
+    expect(String(await failure)).toContain('no such binary')
   })
 
-  test('a second attach closes the first socket with 4409', async () => {
-    const fake = fakeRelay()
-    const registry = registryOf(fake.relay)
+  test('the same Mac attaching again closes its first socket with 4409', async () => {
+    const link = linkOf()
     const first = fakeSocket()
     const second = fakeSocket()
 
-    await registry.attach({ userId: 'u1', deviceId: 'mac-1', socket: first.socket })
-    await registry.attach({ userId: 'u1', deviceId: 'mac-2', socket: second.socket })
+    await link.registry.attach({ userId: 'u1', deviceId: 'mac-1', socket: first.socket })
+    await link.registry.attach({ userId: 'u1', deviceId: 'mac-1', socket: second.socket })
 
     expect(first.closes).toEqual([{ code: 4409, reason: 'replaced' }])
-    expect(second.sent).toEqual([{ type: 'ready', deviceId: 'mac-2' }])
-    expect(fake.presence.get('u1')).toEqual({ instanceId: INSTANCE, deviceId: 'mac-2' })
+    expect(second.sent).toEqual([{ type: 'ready', deviceId: 'mac-1' }])
+    expect(await link.presence()).toEqual({ instanceId: INSTANCE, deviceId: 'mac-1' })
   })
 
-  test('detach closes every open channel of that user', async () => {
-    const fake = fakeRelay()
-    const registry = registryOf(fake.relay)
-    const { socket, sent } = fakeSocket()
-    await registry.attach({ userId: 'u1', deviceId: 'mac-1', socket })
-
-    const opening = registry.open(openArgsOf())
-    await Bun.sleep(0)
-    const open = sent.at(-1)
-    const channelId = open?.type === 'open' ? open.channelId : ''
-    await registry.handleSocketFrame('u1', { type: 'opened', channelId })
-    const channel = await opening
+  test('detach closes every open channel of that Mac', async () => {
+    const { registry, socket, channel } = await openedOnMac()
     const reasons: string[] = []
     channel.onClosed((reason) => reasons.push(reason))
 
-    await registry.detach('u1', socket)
+    await registry.detach({ userId: 'u1', socket })
 
     expect(reasons).toEqual(['mac-disconnected'])
     expect(await registry.online('u1')).toBe(false)
   })
 
   test('detach ignores a socket that is no longer the holder', async () => {
-    const fake = fakeRelay()
-    const registry = registryOf(fake.relay)
+    const { registry } = linkOf()
     const { socket } = fakeSocket()
     await registry.attach({ userId: 'u1', deviceId: 'mac-1', socket })
 
-    await registry.detach('u1', fakeSocket().socket)
+    await registry.detach({ userId: 'u1', socket: fakeSocket().socket })
 
     expect(await registry.online('u1')).toBe(true)
   })
 
   test('open rejects MacOfflineError once waitMs elapses without presence', async () => {
-    const fake = fakeRelay()
     let time = 0
     const timers = {
       setTimeout: ((fn: () => void, ms: number) => {
@@ -228,7 +190,7 @@ describe('MacLinkRegistry', () => {
       }) as unknown as typeof setTimeout,
       clearTimeout: (() => undefined) as unknown as typeof clearTimeout,
     }
-    const registry = registryOf(fake.relay, timers, () => time)
+    const { registry } = linkOf(timers, () => time)
 
     const failure = await registry.open(openArgsOf(1000)).catch((error: unknown) => error)
 
@@ -237,42 +199,39 @@ describe('MacLinkRegistry', () => {
   })
 
   test('an offline open with no wait rejects at once', async () => {
-    const fake = fakeRelay()
-    const registry = registryOf(fake.relay)
+    const { registry } = linkOf()
 
     expect(registry.open(openArgsOf(0))).rejects.toBeInstanceOf(MacOfflineError)
   })
 
   test('publishes to the owning instance when the socket lives elsewhere', async () => {
-    const fake = fakeRelay()
-    fake.presence.set('u1', { instanceId: 'i2', deviceId: 'mac-9' })
-    const registry = registryOf(fake.relay)
+    const link = linkOf()
+    await link.wire.set(
+      macLinkPresenceKey('u1'),
+      JSON.stringify({ instanceId: 'i2', deviceId: 'mac-9' }),
+      'EX',
+      60,
+    )
 
-    const opening = registry.open(openArgsOf())
+    const opening = link.registry.open(openArgsOf())
     await Bun.sleep(0)
 
-    expect(fake.published[0]?.userId).toBe('u1')
-    expect(fake.published[0]?.frame.target).toBe('i2')
-    expect(fake.published[0]?.frame.frame.type).toBe('open')
-    const channelId =
-      fake.published[0]?.frame.frame.type === 'open' ? fake.published[0].frame.frame.channelId : ''
+    const relayed = link.published[0]
+    expect(relayed?.target).toBe('i2')
+    expect(relayed?.frame.type).toBe('open')
+    const channelId = relayed?.frame.type === 'open' ? relayed.frame.channelId : ''
 
-    fake.deliver('u1', {
-      origin: 'i2',
-      target: INSTANCE,
-      frame: { type: 'opened', channelId },
-    })
+    await link.deliver({ origin: 'i2', target: INSTANCE, frame: { type: 'opened', channelId } })
     expect(await opening).toBeDefined()
   })
 
   test('ignores a relayed frame addressed to another instance', async () => {
-    const fake = fakeRelay()
-    const registry = registryOf(fake.relay)
+    const link = linkOf()
     const { socket, sent } = fakeSocket()
-    await registry.attach({ userId: 'u1', deviceId: 'mac-1', socket })
+    await link.registry.attach({ userId: 'u1', deviceId: 'mac-1', socket })
     sent.length = 0
 
-    fake.deliver('u1', {
+    await link.deliver({
       origin: 'i3',
       target: 'i9',
       frame: {
@@ -286,12 +245,11 @@ describe('MacLinkRegistry', () => {
   })
 
   test('relays a Mac reply up to the instance that owns the channel', async () => {
-    const fake = fakeRelay()
-    const registry = registryOf(fake.relay)
+    const link = linkOf()
     const { socket } = fakeSocket()
-    await registry.attach({ userId: 'u1', deviceId: 'mac-1', socket })
+    await link.registry.attach({ userId: 'u1', deviceId: 'mac-1', socket })
 
-    fake.deliver('u1', {
+    await link.deliver({
       origin: 'i2',
       target: INSTANCE,
       frame: {
@@ -300,11 +258,12 @@ describe('MacLinkRegistry', () => {
         server: { name: 'x', transport: { kind: 'stdio', command: 'x' } },
       },
     })
-    await registry.handleSocketFrame('u1', { type: 'opened', channelId: 'c9' })
+    await answer(link.registry, { type: 'opened', channelId: 'c9' })
 
-    expect(fake.published.at(-1)).toEqual({
-      userId: 'u1',
-      frame: { origin: INSTANCE, target: 'i2', frame: { type: 'opened', channelId: 'c9' } },
+    expect(link.published.at(-1)).toEqual({
+      origin: INSTANCE,
+      target: 'i2',
+      frame: { type: 'opened', channelId: 'c9' },
     })
   })
 })

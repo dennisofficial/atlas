@@ -4,6 +4,7 @@ import { MacOfflineError, type PodMcpProxyMessage } from '@dltech/atlas-plugin-s
 import { describe, expect, it } from 'bun:test'
 
 import {
+  EMacRoute,
   MacOfflineError as MacLinkOfflineError,
   type MacChannel,
   type MacLink,
@@ -33,7 +34,13 @@ const channelOf = () => {
   return { channel, sent }
 }
 
+const unused = {
+  route: async () => ({ kind: EMacRoute.Offline as const }),
+  pin: async () => undefined,
+}
+
 const linkOf = (args: { online: boolean; channel: MacChannel; opens: MacOpenArgs[] }): MacLink => ({
+  ...unused,
   online: async () => args.online,
   open: async (openArgs) => {
     args.opens.push(openArgs)
@@ -63,7 +70,7 @@ describe('mcpControl proxy', () => {
     expect(opens).toEqual([])
   })
 
-  it('opens a channel for the session owner and forwards what the plugin sends', async () => {
+  it('opens a channel for the session owner on the Mac of that session and forwards', async () => {
     const { db } = testDb()
     await seedOwner(db)
     const opens: MacOpenArgs[] = []
@@ -77,7 +84,12 @@ describe('mcpControl proxy', () => {
 
     expect(sent).toEqual([{ jsonrpc: '2.0', method: 'tools/list' }])
     expect(opens).toEqual([
-      { userId: 'user-1', server: { name: 'paper', transport: stdio }, waitMs: 10_000 },
+      {
+        userId: 'user-1',
+        sessionId: 's-1',
+        server: { name: 'paper', transport: stdio },
+        waitMs: 10_000,
+      },
     ])
   })
 
@@ -85,6 +97,7 @@ describe('mcpControl proxy', () => {
     const { db } = testDb()
     await seedOwner(db)
     const macLink: MacLink = {
+      ...unused,
       online: async () => true,
       open: async () => {
         throw new MacLinkOfflineError(10_000)

@@ -9,16 +9,40 @@ export type MacChannel = {
 
 export type MacOpenArgs = {
   userId: string
+  sessionId?: string | undefined
+  deviceId?: string | undefined
   server: { name: string; transport: MacLinkTransport }
   waitMs: number
 }
 
-export type MacLink = {
-  online(userId: string, wait?: MacReturnWait): Promise<boolean>
-  open(args: MacOpenArgs): Promise<MacChannel>
+export type MacReturnWait = { waitMs: number; signal: AbortSignal }
+
+export enum EMacRoute {
+  Ready = 'ready',
+  Elsewhere = 'elsewhere',
+  Offline = 'offline',
 }
 
-export type MacReturnWait = { waitMs: number; signal: AbortSignal }
+export type MacRoute =
+  | { kind: EMacRoute.Ready; deviceId: string; moved: boolean }
+  | { kind: EMacRoute.Elsewhere }
+  | { kind: EMacRoute.Offline }
+
+export type MacRouteArgs = {
+  userId: string
+  sessionId: string
+  wait: MacReturnWait
+  mayMove: boolean
+}
+
+export type MacPinArgs = { userId: string; sessionId: string; deviceId: string }
+
+export type MacLink = {
+  online(userId: string): Promise<boolean>
+  route(args: MacRouteArgs): Promise<MacRoute>
+  pin(args: MacPinArgs): Promise<void>
+  open(args: MacOpenArgs): Promise<MacChannel>
+}
 
 export class MacOfflineError extends Error {
   constructor(readonly waitedMs: number) {

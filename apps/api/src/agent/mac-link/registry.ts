@@ -1,90 +1,108 @@
 import type { LogPort } from '@dltech/atlas-observability'
-import type { MacClientFrame, MacHostFrame, MacRelayFrame } from '@dltech/atlas-protocol/mac-link'
+import {
+  macLinkChannel,
+  macLinkDeviceChannel,
+  type MacClientFrame,
+  type MacDeviceMessage,
+  type MacRelayFrame,
+} from '@dltech/atlas-protocol/mac-link'
 
-import { MacOfflineError, type MacChannel, type MacLink, type MacOpenArgs } from './port'
-import type { MacReturnWait } from './port'
-import { OpenChannel } from './open-channel'
+import { CallerChannels, MAC_DISCONNECTED } from './caller-channels'
+import { settles } from './frames'
+import { Holders, type DeviceOfUser, type Holder, type MacSocket } from './holders'
+import type { MacChannel, MacLink, MacOpenArgs, MacPinArgs, MacRoute, MacRouteArgs } from './port'
 import type { MacLinkRelay } from './relay'
-import { macOnline } from './await-return'
-import { settles, type RelayedFrame, type SettledFrame } from './frames'
+import { routeSession } from './route-session'
+import { Subscriptions } from './subscriptions'
 
 export { MAC_OPEN_TIMEOUT_MS } from './open-channel'
+export type { MacSocket } from './holders'
 
-const OFFLINE_RETRY_MS = 250
+type Route = DeviceOfUser & { owner: string }
 
-const MAC_DISCONNECTED = 'mac-disconnected'
-
-export type MacSocket = {
-  send(frame: MacHostFrame): void
-  close(code: number, reason: string): void
-}
-
-type Holder = {
-  deviceId: string
-  socket: MacSocket
-}
-
-type Route = { userId: string; owner: string }
-
-type Subscription = { ready: Promise<() => Promise<void>>; refs: number }
+type Timers = Pick<typeof globalThis, 'setTimeout' | 'clearTimeout'>
 
 type MacLinkRegistryArgs = {
   relay: MacLinkRelay
   instanceId: string
   log?: LogPort | undefined
   now?: (() => number) | undefined
-  timers?: { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout } | undefined
+  timers?: Timers | undefined
 }
 
 export class MacLinkRegistry implements MacLink {
   private readonly args: MacLinkRegistryArgs
-  private readonly placeholders = new Map<string, Holder>()
-  private readonly opened = new Map<string, OpenChannel>()
+  private readonly holders = new Holders()
   private readonly routes = new Map<string, Route>()
-  private readonly subscriptions = new Map<string, Subscription>()
+  private readonly subscriptions = new Subscriptions()
+  private readonly channels: CallerChannels
 
   constructor(args: MacLinkRegistryArgs) {
     this.args = args
-  }
-
-  async attach(args: { userId: string; deviceId: string; socket: MacSocket }): Promise<void> {
-    const previous = this.placeholders.get(args.userId)
-    if (previous !== undefined) {
-      this.placeholders.delete(args.userId)
-      previous.socket.close(4409, 'replaced')
-      this.finishChannelsOf(args.userId, MAC_DISCONNECTED)
-    }
-    await this.args.relay.claim(args.userId, {
-      instanceId: this.args.instanceId,
-      deviceId: args.deviceId,
+    this.channels = new CallerChannels({
+      relay: args.relay,
+      instanceId: args.instanceId,
+      holders: this.holders,
+      subscriptions: this.subscriptions,
+      listen: (userId) => this.listenForUser(userId),
+      timers: () => this.timers,
+      now: () => this.now(),
+      handleError: (error) => this.logError(error),
     })
-    if (previous === undefined) await this.retain(args.userId)
-    this.placeholders.set(args.userId, { deviceId: args.deviceId, socket: args.socket })
-    args.socket.send({ type: 'ready', deviceId: args.deviceId })
-    await this.args.relay.announce(args.userId).catch((error: unknown) => this.logError(error))
   }
 
-  async detach(userId: string, socket: MacSocket): Promise<void> {
-    const holder = this.placeholders.get(userId)
-    if (holder === undefined || holder.socket !== socket) return
-    this.placeholders.delete(userId)
-    this.finishChannelsOf(userId, MAC_DISCONNECTED)
-    await this.args.relay.release(userId, this.args.instanceId)
-    await this.release(userId)
+  async attach({ userId, deviceId, socket }: DeviceOfUser & { socket: MacSocket }): Promise<void> {
+    const of = { userId, deviceId }
+    const previous = this.holders.get(of)
+    if (previous !== undefined) this.replace(previous)
+    else await this.retainHolder(of)
+    const connectedAt = this.now()
+    const { instanceId, relay } = this.args
+    await relay.claim({ ...of, instanceId, connectedAt, takeover: true })
+    this.holders.set({ ...of, socket, connectedAt })
+    socket.send({ type: 'ready', deviceId })
+    await Promise.all([
+      relay.publishToDevice({
+        ...of,
+        message: { origin: instanceId, replacedBefore: connectedAt },
+      }),
+      relay.announce(userId),
+    ]).catch((error: unknown) => this.logError(error))
   }
 
-  async touch(userId: string): Promise<void> {
-    const holder = this.placeholders.get(userId)
+  async detach({ userId, socket }: { userId: string; socket: MacSocket }): Promise<void> {
+    const holder = this.holders.of(userId).find((each) => each.socket === socket)
     if (holder === undefined) return
-    await this.args.relay.claim(userId, {
-      instanceId: this.args.instanceId,
-      deviceId: holder.deviceId,
-    })
+    this.forget(holder)
+    await this.args.relay.release({ ...holder, instanceId: this.args.instanceId })
+    await this.releaseHolder(holder)
   }
 
-  async handleSocketFrame(userId: string, frame: MacClientFrame): Promise<void> {
+  async touch({ userId, deviceId }: DeviceOfUser): Promise<void> {
+    const holder = this.holders.get({ userId, deviceId })
+    if (holder === undefined) return
+    const { connectedAt } = holder
+    const { instanceId, relay } = this.args
+    await relay.claim({ userId, deviceId, instanceId, connectedAt, takeover: false })
+  }
+
+  async activity({
+    userId,
+    deviceId,
+    sessionId,
+  }: DeviceOfUser & { sessionId?: string | undefined }): Promise<void> {
+    if (this.holders.get({ userId, deviceId }) === undefined) return
+    await this.args.relay.markActive({ userId, deviceId, at: this.now() })
+    if (sessionId !== undefined) await this.args.relay.pin({ userId, sessionId, deviceId })
+  }
+
+  async handleSocketFrame({
+    userId,
+    deviceId,
+    frame,
+  }: DeviceOfUser & { frame: MacClientFrame }): Promise<void> {
     if (!settles(frame)) return
-    if (this.applyLocally({ userId, frame })) return
+    if (this.channels.apply({ userId, frame })) return
     const route = this.routes.get(frame.channelId)
     if (route?.userId === userId) {
       if (frame.type === 'closed' || frame.type === 'open-failed')
@@ -97,65 +115,42 @@ export class MacLinkRegistry implements MacLink {
       return
     }
     if (frame.type === 'rpc')
-      this.sendToHolder(userId, { type: 'close', channelId: frame.channelId })
+      this.holders
+        .get({ userId, deviceId })
+        ?.socket.send({ type: 'close', channelId: frame.channelId })
   }
 
-  online(userId: string, wait?: MacReturnWait): Promise<boolean> {
-    return macOnline({
-      userId,
-      wait,
+  async online(userId: string): Promise<boolean> {
+    return (await this.args.relay.devices(userId)).length > 0
+  }
+
+  route(args: MacRouteArgs): Promise<MacRoute> {
+    return routeSession({
+      ...args,
       relay: this.args.relay,
       timers: this.timers,
       handleError: (error) => this.logError(error),
     })
   }
 
-  async open(args: MacOpenArgs): Promise<MacChannel> {
-    await this.awaitPresence(args.userId, args.waitMs)
-    const retain = !this.placeholders.has(args.userId)
-    if (retain) await this.retain(args.userId)
-    const channelId = crypto.randomUUID()
-    const channel = new OpenChannel({
-      userId: args.userId,
-      retain,
-      waitMs: args.waitMs,
-      timers: this.timers,
-      send: (message) => {
-        this.sendToMac(args.userId, { type: 'rpc', channelId, message }).catch((error: unknown) => {
-          this.finishChannel(channelId, MAC_DISCONNECTED)
-          this.logError(error)
-        })
-      },
-      close: (reason) => {
-        this.sendToMac(args.userId, { type: 'close', channelId }).catch((error: unknown) =>
-          this.logError(error),
-        )
-        this.finishChannel(channelId, reason)
-      },
-    })
-    this.opened.set(channelId, channel)
-    try {
-      await this.sendToMac(args.userId, { type: 'open', channelId, server: args.server })
-    } catch (error) {
-      this.finishChannel(channelId, 'open failed')
-      throw error
-    }
-    return await channel.opened
+  async pin(args: MacPinArgs): Promise<void> {
+    await this.args.relay.pin(args).catch((error: unknown) => this.logError(error))
+  }
+
+  open(args: MacOpenArgs): Promise<MacChannel> {
+    return this.channels.open(args)
   }
 
   async close(): Promise<void> {
-    for (const [userId, holder] of [...this.placeholders]) {
-      this.placeholders.delete(userId)
+    for (const holder of this.holders.all()) {
+      this.forget(holder)
       holder.socket.close(1001, 'going away')
-      this.finishChannelsOf(userId, MAC_DISCONNECTED)
+      await this.args.relay
+        .release({ ...holder, instanceId: this.args.instanceId })
+        .catch((error: unknown) => this.logError(error))
     }
-    for (const [channelId, channel] of [...this.opened]) {
-      await this.sendToMac(channel.userId, { type: 'close', channelId }).catch((error: unknown) =>
-        this.logError(error),
-      )
-      this.finishChannel(channelId, MAC_DISCONNECTED)
-    }
-    for (const userId of [...this.subscriptions.keys()]) await this.release(userId, true)
+    await this.channels.closeAll()
+    await this.subscriptions.releaseAll()
     this.routes.clear()
   }
 
@@ -164,127 +159,103 @@ export class MacLinkRegistry implements MacLink {
     await this.args.relay.close()
   }
 
-  private async awaitPresence(userId: string, waitMs: number): Promise<void> {
-    const deadline = this.now() + waitMs
-    for (;;) {
-      if ((await this.args.relay.presence(userId)) !== undefined) return
-      if (this.now() >= deadline) throw new MacOfflineError(waitMs)
-      await this.sleep(OFFLINE_RETRY_MS)
-    }
+  private replace(holder: Holder): void {
+    this.forget(holder)
+    holder.socket.close(4409, 'replaced')
   }
 
-  private applyLocally({ userId, frame }: { userId: string; frame: SettledFrame }): boolean {
-    const channel = this.opened.get(frame.channelId)
-    if (channel?.userId !== userId) return false
-    switch (frame.type) {
-      case 'rpc':
-        channel.deliver(frame.message)
-        return true
-      case 'opened':
-        channel.resolve()
-        return true
-      case 'open-failed':
-      case 'closed':
-        this.finishChannel(frame.channelId, frame.reason)
-        return true
-    }
+  private forget(holder: Holder): void {
+    this.holders.delete(holder)
+    this.finishChannelsOf(holder)
   }
 
-  private handleRelay(userId: string, frame: MacRelayFrame): void {
-    if (frame.target !== this.args.instanceId) return
-    const incoming = frame.frame
-    if (incoming.type === 'pong') return
-    if (settles(incoming) && this.applyLocally({ userId, frame: incoming })) return
-    const { channelId } = incoming
-    if (incoming.type === 'open') {
-      this.routes.set(channelId, { userId, owner: frame.origin })
-    } else {
-      if (incoming.type !== 'rpc' && incoming.type !== 'close') return
-      const route = this.routes.get(channelId)
-      if (route?.userId !== userId || route.owner !== frame.origin) return
-      if (incoming.type === 'close') this.routes.delete(channelId)
-    }
-    this.sendToHolder(userId, incoming)
+  private evict({ before, ...of }: DeviceOfUser & { before: number }): void {
+    const holder = this.holders.get(of)
+    if (holder === undefined || holder.connectedAt >= before) return
+    this.replace(holder)
+    this.releaseHolder(holder).catch((error: unknown) => this.logError(error))
   }
 
-  private sendToHolder(userId: string, frame: MacHostFrame): void {
-    this.placeholders.get(userId)?.socket.send(frame)
-  }
-
-  private async sendToMac(userId: string, frame: RelayedFrame): Promise<void> {
-    const holder = this.placeholders.get(userId)
-    if (holder !== undefined) {
-      holder.socket.send(frame)
+  private handleUserFrame(userId: string, { target, origin, frame }: MacRelayFrame): void {
+    if (target !== this.args.instanceId || frame.type === 'pong') return
+    if (settles(frame) && this.channels.apply({ userId, frame })) return
+    const local = this.holders.of(userId)
+    if (frame.type !== 'open' || local.length === 1) {
+      this.forward({ userId, deviceId: local[0]?.deviceId, origin, frame })
       return
     }
-    const presence = await this.args.relay.presence(userId)
-    if (presence === undefined) throw new MacOfflineError(0)
-    await this.args.relay.publish(userId, {
-      origin: this.args.instanceId,
-      target: presence.instanceId,
-      frame,
-    })
+    this.args.relay
+      .legacyDeviceId(userId)
+      .then((deviceId) => this.forward({ userId, deviceId, origin, frame }))
+      .catch((error: unknown) => this.logError(error))
   }
 
-  private async retain(userId: string): Promise<void> {
-    let current = this.subscriptions.get(userId)
-    if (current === undefined) {
-      const ready = this.args.relay.listen(userId, (frame) => this.handleRelay(userId, frame))
-      current = { ready, refs: 0 }
-      this.subscriptions.set(userId, current)
+  private handleDeviceMessage(of: DeviceOfUser, message: MacDeviceMessage): void {
+    if ('replacedBefore' in message) {
+      this.evict({ ...of, before: message.replacedBefore })
+      return
     }
-    current.refs += 1
-    try {
-      await current.ready
-    } catch (error) {
-      if (this.subscriptions.get(userId) === current) this.subscriptions.delete(userId)
-      throw error
-    }
+    if (message.target !== this.args.instanceId) return
+    this.forward({ ...of, origin: message.origin, frame: message.frame })
   }
 
-  private async release(userId: string, force = false): Promise<void> {
-    const current = this.subscriptions.get(userId)
-    if (current === undefined) return
-    current.refs = force ? 0 : current.refs - 1
-    if (current.refs > 0) return
-    this.subscriptions.delete(userId)
-    const unsubscribe = await current.ready
-    await unsubscribe()
+  private forward({
+    userId,
+    deviceId,
+    origin,
+    frame,
+  }: {
+    userId: string
+    deviceId: string | undefined
+    origin: string
+    frame: MacRelayFrame['frame']
+  }): void {
+    if (frame.type !== 'open' && frame.type !== 'rpc' && frame.type !== 'close') return
+    if (frame.type === 'open') {
+      if (deviceId === undefined) return
+      this.routes.set(frame.channelId, { userId, deviceId, owner: origin })
+    }
+    const route = this.routes.get(frame.channelId)
+    if (route?.userId !== userId || route.owner !== origin) return
+    if (frame.type === 'close') this.routes.delete(frame.channelId)
+    this.holders.get(route)?.socket.send(frame)
   }
 
-  private finishChannelsOf(userId: string, reason: string): void {
-    for (const [channelId, channel] of [...this.opened]) {
-      if (channel.userId === userId) this.finishChannel(channelId, reason)
-    }
+  private listenForUser(userId: string): Promise<void> {
+    return this.subscriptions.retain(macLinkChannel(userId), () =>
+      this.args.relay.listen(userId, (frame) => this.handleUserFrame(userId, frame)),
+    )
+  }
+
+  private async retainHolder(of: DeviceOfUser): Promise<void> {
+    await this.listenForUser(of.userId)
+    await this.subscriptions.retain(macLinkDeviceChannel(of), () =>
+      this.args.relay.listenDevice(of, (message) => this.handleDeviceMessage(of, message)),
+    )
+  }
+
+  private async releaseHolder({ userId, deviceId }: DeviceOfUser): Promise<void> {
+    await this.subscriptions.release(macLinkDeviceChannel({ userId, deviceId }))
+    await this.subscriptions.release(macLinkChannel(userId))
+  }
+
+  private finishChannelsOf({ userId, deviceId }: DeviceOfUser): void {
+    this.channels.finishOf({ userId, deviceId })
     for (const [channelId, route] of this.routes) {
-      if (route.userId !== userId) continue
-      this.handleSocketFrame(userId, { type: 'closed', channelId, reason }).catch(
-        (error: unknown) => this.logError(error),
-      )
+      if (route.userId !== userId || route.deviceId !== deviceId) continue
+      this.handleSocketFrame({
+        userId,
+        deviceId,
+        frame: { type: 'closed', channelId, reason: MAC_DISCONNECTED },
+      }).catch((error: unknown) => this.logError(error))
     }
-  }
-
-  private finishChannel(channelId: string, reason: string): void {
-    const channel = this.opened.get(channelId)
-    this.opened.delete(channelId)
-    if (channel === undefined) return
-    channel.finish(reason)
-    if (channel.retain) {
-      this.release(channel.userId).catch((error: unknown) => this.logError(error))
-    }
-  }
-
-  private sleep(ms: number): Promise<void> {
-    return new Promise((resolve) => {
-      this.timers.setTimeout(resolve, ms)
-    })
   }
 
   private now(): number {
     return this.args.now?.() ?? Date.now()
   }
 
-  private get timers(): { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout } {
+  private get timers(): Timers {
     return this.args.timers ?? { setTimeout, clearTimeout }
   }
 
