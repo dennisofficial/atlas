@@ -9,8 +9,9 @@ import {
   backlogSessionsOf,
   EBacklogSessionRole,
 } from '@dltech/atlas-client/backlog'
-import { EBacklogState, pullRequestNameOf } from '@dltech/atlas-core'
+import { type BacklogBasis, EBacklogState, pullRequestNameOf } from '@dltech/atlas-core'
 import type { BacklogEntryView, BacklogItemView } from '@dltech/atlas-protocol'
+import { MessageResponse } from '@dltech/atlas-ui/ai/message-response'
 
 import { relativeTime } from '@/features/settings/data/personal/relative-time'
 import { sessionHref } from '@/features/shell/session-rows'
@@ -87,6 +88,27 @@ function History({ entries }: { entries: readonly BacklogEntryView[] }) {
   )
 }
 
+function Basis({ basis }: { basis: BacklogBasis }) {
+  return (
+    <div className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+      <p>
+        Depends on these files
+        {basis.commit === null ? null : (
+          <>
+            {' '}
+            at <span className="font-mono">{basis.commit.slice(0, 9)}</span>
+          </>
+        )}
+      </p>
+      <ul className="font-mono wrap-anywhere">
+        {basis.files.map((file) => (
+          <li key={file}>{file}</li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 export function BacklogItemBody({
   item,
   entries,
@@ -101,6 +123,7 @@ export function BacklogItemBody({
       {item.state === EBacklogState.Dropped && item.reason !== null ? (
         <Section title="Why it was dropped">
           <p className="text-sm whitespace-pre-wrap wrap-break-word">{item.reason}</p>
+          {item.basis ? <Basis basis={item.basis} /> : null}
         </Section>
       ) : null}
       <Section title="What is wrong">
@@ -115,6 +138,16 @@ export function BacklogItemBody({
           </pre>
         </Section>
       )}
+      {item.report ? (
+        <details className="group/report flex flex-col gap-2">
+          <summary className="w-fit cursor-pointer rounded-sm text-xs text-muted-foreground outline-hidden hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+            Report
+          </summary>
+          <div className="mt-2 text-sm">
+            <MessageResponse>{item.report}</MessageResponse>
+          </div>
+        </details>
+      ) : null}
       {decision === null || answer === null ? null : (
         <Section title="Last decision">
           <p className="text-sm">{decision.question}</p>

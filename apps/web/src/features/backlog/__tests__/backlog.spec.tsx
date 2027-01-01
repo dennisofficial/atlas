@@ -26,6 +26,7 @@ const itemOf = (over: Partial<BacklogItemSummary> = {}): BacklogItemSummary => (
   position: 1024,
   state: EBacklogState.Found,
   reason: null,
+  basis: null,
   sessionId: null,
   holderTitle: null,
   claimedAt: null,

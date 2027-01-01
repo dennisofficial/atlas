@@ -42,6 +42,31 @@ export function describeControlPlaneBacklog(params: ConformanceParams): void {
       }
     })
 
+    it('keeps a long report and what a drop depends on, and finds an item by its report', async () => {
+      const report = `Every caller:\n${'apps/web/src/theme.ts\n'.repeat(2_000)}`
+      const basis = { commit: 'c4fe593f9', files: ['apps/web/src/theme.ts'] }
+      await backlog.add('first')
+      await backlog.add('other')
+      await plane.backlog.change({
+        ...SCOPE,
+        by: OPERATOR,
+        number: 1,
+        changes: [
+          { type: EBacklogChange.Edit, fields: { report } },
+          { type: EBacklogChange.Drop, reason: 'by design', basis },
+        ],
+      })
+      expect((await backlog.read(1)).item).toMatchObject({ report, basis })
+      const found = await plane.backlog.list({
+        ...SCOPE,
+        states: [EBacklogState.Found, EBacklogState.Dropped],
+        query: 'every caller',
+      })
+      expect(found.items.map((item) => item.number)).toEqual([1])
+      expect(found.items[0]).toMatchObject({ basis })
+      expect(found.items[0]).not.toHaveProperty('report')
+    })
+
     it('keeps the items of a routine apart, and names the routine', async () => {
       await plane.createRoutine(backlogRoutine('sweep'))
       await backlog.add('owned', { routineId: 'sweep' })

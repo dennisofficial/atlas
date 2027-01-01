@@ -1,8 +1,12 @@
 import {
+  BACKLOG_AREA_MAX,
+  BACKLOG_COMMIT_MAX,
   BACKLOG_EVIDENCE_MAX,
   BACKLOG_NOTE_MAX,
   BACKLOG_OPTION_MAX,
+  BACKLOG_PATH_MAX,
   BACKLOG_PROBLEM_MAX,
+  BACKLOG_REPORT_MAX,
   BACKLOG_TITLE_MAX,
   EBacklogEnd,
   EBacklogState,
@@ -20,7 +24,18 @@ const textFields = {
   routineId: z.string().min(1).nullable().optional(),
   problem: z.string().trim().max(BACKLOG_PROBLEM_MAX),
   evidence: z.string().trim().max(BACKLOG_EVIDENCE_MAX).optional(),
+  report: z.string().trim().max(BACKLOG_REPORT_MAX).optional(),
 }
+
+export const backlogBasisInputSchema = z.strictObject({
+  commit: z
+    .string()
+    .trim()
+    .regex(/^[0-9a-f]+$/i, 'give the commit as a hash')
+    .max(BACKLOG_COMMIT_MAX)
+    .nullable(),
+  files: z.array(z.string().trim().min(1).max(BACKLOG_PATH_MAX)).min(1).max(BACKLOG_AREA_MAX),
+})
 
 export const backlogPlaceSchema = z.union([
   z.enum(EBacklogEnd),
@@ -45,7 +60,11 @@ export const backlogAddInputSchema = z.strictObject({
 })
 
 export const backlogTargetStateSchema = z.discriminatedUnion('state', [
-  z.strictObject({ state: z.literal(EBacklogState.Dropped), reason: noteSchema }),
+  z.strictObject({
+    state: z.literal(EBacklogState.Dropped),
+    reason: noteSchema,
+    basis: backlogBasisInputSchema.optional(),
+  }),
   z.strictObject({ state: z.literal(EBacklogState.Shipped), note: noteSchema.optional() }),
   z.strictObject({ state: z.literal(EBacklogState.Found), note: noteSchema.optional() }),
 ])
@@ -62,6 +81,7 @@ export const backlogUpdateInputSchema = z
     routineId: textFields.routineId,
     problem: textFields.problem.optional(),
     evidence: textFields.evidence,
+    report: textFields.report,
     place: backlogPlaceSchema.optional(),
     pullRequest: backlogPullRequestRefSchema.optional(),
     to: backlogTargetStateSchema.optional(),

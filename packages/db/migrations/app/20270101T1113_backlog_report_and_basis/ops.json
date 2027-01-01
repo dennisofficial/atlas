@@ -1,0 +1,116 @@
+[
+  {
+    "id": "column.public.BacklogItem.basis",
+    "label": "Add column \"basis\" to \"BacklogItem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "basis",
+        "table": "BacklogItem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"basis\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "BacklogItem",
+          "basis"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"basis\"",
+        "sql": "ALTER TABLE \"public\".\"BacklogItem\" ADD COLUMN \"basis\" jsonb"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"basis\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "BacklogItem",
+          "basis"
+        ]
+      },
+      {
+        "description": "verify column \"basis\" has type \"jsonb\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "BacklogItem",
+          "basis",
+          "jsonb"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.BacklogItem.report",
+    "label": "Add column \"report\" to \"BacklogItem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "report",
+        "table": "BacklogItem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"report\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "BacklogItem",
+          "report"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"report\"",
+        "sql": "ALTER TABLE \"public\".\"BacklogItem\" ADD COLUMN \"report\" text DEFAULT '' NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"report\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "BacklogItem",
+          "report"
+        ]
+      },
+      {
+        "description": "verify column \"report\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "BacklogItem",
+          "report",
+          "text"
+        ]
+      },
+      {
+        "description": "verify column \"report\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "BacklogItem",
+          "report",
+          "NO"
+        ]
+      }
+    ]
+  }
+]

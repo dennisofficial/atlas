@@ -63,7 +63,12 @@ export const backlogSummaryOf = (args: {
   names: BacklogNames
   item: BacklogItem
 }): BacklogItemSummary => {
-  const { problem: _problem, evidence: _evidence, ...view } = backlogItemViewOf(args)
+  const {
+    problem: _problem,
+    evidence: _evidence,
+    report: _report,
+    ...view
+  } = backlogItemViewOf(args)
   return view
 }
 

@@ -1,5 +1,10 @@
 import type { BacklogActor } from './entry'
-import type { BacklogItem, BacklogPullRequest, EBacklogPullRequestState } from './item'
+import type {
+  BacklogBasis,
+  BacklogItem,
+  BacklogPullRequest,
+  EBacklogPullRequestState,
+} from './item'
 
 export enum EBacklogChange {
   Edit = 'edit',
@@ -25,6 +30,7 @@ export type BacklogFields = {
   routineId?: string | null | undefined
   problem?: string | undefined
   evidence?: string | undefined
+  report?: string | undefined
 }
 
 export type BacklogQuestion = {
@@ -45,7 +51,7 @@ export type BacklogChange =
   | { type: EBacklogChange.EndClaim; sessionId: string; cause: EClaimEnd }
   | { type: EBacklogChange.LinkPullRequest; pullRequest: BacklogPullRequest }
   | { type: EBacklogChange.PullRequestMoved; state: EBacklogPullRequestState }
-  | { type: EBacklogChange.Drop; reason: string }
+  | { type: EBacklogChange.Drop; reason: string; basis?: BacklogBasis | undefined }
   | { type: EBacklogChange.Ship; note?: string | undefined }
   | { type: EBacklogChange.Reopen; note?: string | undefined }
   | { type: EBacklogChange.Ask; question: BacklogQuestion }

@@ -36,6 +36,7 @@ const filteredIn = (params: BacklogFilter & { tx: Tx }) => {
             item.title.ilike(word),
             item.problem.ilike(word),
             item.evidence.ilike(word),
+            item.report.ilike(word),
             item.reason.ilike(word),
           ),
         ),
