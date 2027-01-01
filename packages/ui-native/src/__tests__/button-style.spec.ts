@@ -21,6 +21,13 @@ describe('buttonBoxOf under a font scale', () => {
   test('an icon button keeps its square', () => {
     expect(buttonBoxOf(EButtonSize.Icon, 2)).toMatchObject({ height: 36, width: 36 })
   })
+
+  test('a wrapping button grows with its label instead of holding a height', () => {
+    const box = buttonBoxOf(EButtonSize.Lg, 1, true)
+    expect(box).toMatchObject({ minHeight: 44, paddingVertical: 8, paddingHorizontal: 16 })
+    expect(box).not.toHaveProperty('height')
+    expect(buttonBoxOf(EButtonSize.Lg, 1)).not.toHaveProperty('paddingVertical')
+  })
 })
 
 describe('buttonColorsOf when disabled', () => {
