@@ -66,22 +66,40 @@ export const backlogUpdateInputSchema = z
     'an update needs at least one field to change',
   )
 
-const answerFields = {
+export const backlogAnswerInputSchema = z.strictObject({
+  ...itemKey,
+  askedAt: z.string().min(1),
   option: z.string().min(1).max(BACKLOG_OPTION_MAX).optional(),
   text: noteSchema.optional(),
-}
+})
 
-export const backlogAnswerInputSchema = z.strictObject({ ...itemKey, ...answerFields })
+export const backlogAnswerOutputSchema = z.discriminatedUnion('ok', [
+  z.strictObject({
+    ok: z.literal(true),
+    item: backlogItemViewSchema,
+    sessionId: z.string().min(1).nullable(),
+  }),
+  backlogRefusedSchema,
+])
 
 export const backlogReleaseInputSchema = z.strictObject({ ...itemKey, note: noteSchema.optional() })
 
-export const backlogStartInputSchema = z.strictObject({
-  ...itemKey,
-  answer: z.strictObject(answerFields).optional(),
-  text: noteSchema.optional(),
+const modelFields = {
   model: z.string().min(1).optional(),
   effort: z.string().min(1).optional(),
   fast: z.boolean().optional(),
+}
+
+export const backlogStartInputSchema = z.strictObject({
+  ...itemKey,
+  ...modelFields,
+  text: noteSchema.optional(),
+})
+
+export const backlogTalkInputSchema = z.strictObject({
+  ...itemKey,
+  ...modelFields,
+  text: noteSchema,
 })
 
 export const backlogStartOutputSchema = z.discriminatedUnion('ok', [
@@ -100,6 +118,8 @@ export type BacklogAddInput = z.infer<typeof backlogAddInputSchema>
 export type BacklogTargetState = z.infer<typeof backlogTargetStateSchema>
 export type BacklogUpdateInput = z.infer<typeof backlogUpdateInputSchema>
 export type BacklogAnswerInput = z.infer<typeof backlogAnswerInputSchema>
+export type BacklogAnswerOutput = z.infer<typeof backlogAnswerOutputSchema>
+export type BacklogTalkInput = z.infer<typeof backlogTalkInputSchema>
 export type BacklogReleaseInput = z.infer<typeof backlogReleaseInputSchema>
 export type BacklogStartInput = z.infer<typeof backlogStartInputSchema>
 export type BacklogStartOutput = z.infer<typeof backlogStartOutputSchema>

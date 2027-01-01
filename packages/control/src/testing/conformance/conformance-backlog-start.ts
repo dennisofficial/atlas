@@ -30,31 +30,27 @@ export function describeControlPlaneBacklogStart(params: ConformanceParams): voi
       await backlog.add('first', { evidence: 'a.ts:1' })
     })
 
-    const start = (
-      sessionId: string,
-      extra: { answer?: { option?: string; text?: string }; text?: string } = {},
-    ) =>
+    const start = (sessionId: string, text?: string) =>
       plane.backlog.start({
-        ...SCOPE,
+        scope: SCOPE,
         by: OPERATOR,
-        number: 1,
-        sessionId,
-        mainThreadId: `${sessionId}-thread`,
-        ...extra,
+        request: { number: 1, sessionId, mainThreadId: `${sessionId}-thread`, text },
       })
 
-    const messageOf = async (sessionId: string): Promise<string> => {
-      const [entry] = await plane.readInbox({ sessionId, afterId: 0, limit: 5, forThread: null })
-      return JSON.parse(entry?.payload ?? '{}').text
-    }
+    const talk = (sessionId: string, text: string) =>
+      plane.backlog.talk({
+        scope: SCOPE,
+        by: OPERATOR,
+        request: { number: 1, sessionId, mainThreadId: `${sessionId}-thread`, text },
+      })
 
     it('creates a session that holds the item and has it as its first message', async () => {
-      const { outcome } = await start('s1', { text: 'Keep it small.' })
+      const { outcome } = await start('s1', 'Keep it small.')
       expect(outcome).toMatchObject({
         ok: true,
         item: { state: EBacklogState.InProgress, sessionId: 's1', holderTitle: 'first' },
       })
-      const text = await messageOf('s1')
+      const [text] = await backlog.messages('s1')
       for (const part of ['#1: first', 'first is wrong', 'a.ts:1', 'Keep it small.']) {
         expect(text).toContain(part)
       }
@@ -64,17 +60,21 @@ export function describeControlPlaneBacklogStart(params: ConformanceParams): voi
       })
     })
 
-    it('answers the question and starts in one step', async () => {
+    it('talks about a question without claiming the item, and links the session', async () => {
       await backlog.change(1, { type: EBacklogChange.Ask, question })
       expect((await start('s1')).outcome).toMatchObject({ refusal: EBacklogRefusal.Undecided })
-      await start('s2', { answer: { option: 'Yes', text: 'after the demo' } })
-      expect((await backlog.read(1)).item).toMatchObject({
-        sessionId: 's2',
-        decision: { answer: { option: 'Yes', text: 'after the demo' } },
+      const { outcome } = await talk('s2', 'Why is this wrong?')
+      expect(outcome).toMatchObject({
+        ok: true,
+        item: {
+          state: EBacklogState.NeedsDecision,
+          sessionId: null,
+          sessions: { worked: { sessionId: 's2', title: 'first' } },
+        },
       })
-      const text = await messageOf('s2')
-      expect(text).toContain('Question: Delete it?')
-      expect(text).toContain('My answer: Yes\nafter the demo')
+      const [text] = await backlog.messages('s2')
+      expect(text).toContain('Why is this wrong?')
+      expect(text).toContain('Open question: Delete it?')
     })
 
     it('creates no session when the item is held', async () => {

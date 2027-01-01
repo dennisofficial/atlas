@@ -32,6 +32,8 @@ export const itemOf = (over: Partial<BacklogItem> = {}): BacklogItem => ({
   reason: null,
   sessionId: null,
   claimedAt: null,
+  foundBySessionId: null,
+  lastSessionId: null,
   area: [],
   pullRequest: null,
   decision: null,

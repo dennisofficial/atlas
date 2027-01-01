@@ -366,7 +366,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 - `stepBacklogItem({ item, change, by, at })` and `claimBacklogItem({ item, sessionId, area?, board, by, at })` return the next `BacklogItem` with the `BacklogEntry` rows of its history, or a `BacklogRefusal`. A `BacklogBoard` is the other open items and the limit of the project. `backlogRefusalText` names the holder in words.
 - `placeInBacklog({ seats, number, place })`: the position for a `BacklogPlace`, and the seats to move when a gap is used up. `pathsOverlap({ left, right })`: whether two claimed paths can touch the same file.
-- `sessionJustFailed({ before, after, now })`: whether this append is the one that made a session fail. `autoLinkTargetOf(held)`: the one item that waits for the pull request of its session. `backlogStartText({ item, note? })`: the first message of a session that the operator starts on an item.
+- `sessionJustFailed({ before, after, now })`: whether this append is the one that made a session fail. `autoLinkTargetOf(held)`: the one item that waits for the pull request of its session. `backlogStartText({ item, note?, refusal? })`, `backlogAnswerText({ item, refusal? })` and `backlogTalkText({ item, note })`: the messages that a session gets when the operator starts it on an item, answers its question, or talks about the item.
 
 ### Order projects on the sidebar
 

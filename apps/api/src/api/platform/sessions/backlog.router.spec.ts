@@ -1,9 +1,11 @@
 import { ControlPlane } from '@dltech/atlas-control'
 import { PostgresControlStore } from '@dltech/atlas-control/postgres'
-import { EBacklogRefusal, EBacklogState } from '@dltech/atlas-core'
+import { EBacklogActor, EBacklogChange, EBacklogRefusal, EBacklogState } from '@dltech/atlas-core'
 import { db } from '@dltech/atlas-db'
 import { seedUser, useTestDatabase } from '@dltech/atlas-db/testing'
 import {
+  backlogAnswerOutputSchema,
+  backlogDecisionsOutputSchema,
   backlogItemViewSchema,
   backlogListOutputSchema,
   backlogOutcomeSchema,
@@ -21,6 +23,7 @@ import {
   createMiddlewareApp,
   UNTHROTTLED_RATE_LIMIT,
 } from '../../../_module/trpc/trpc-middleware.fixture'
+import { PreviewTeardownService } from '../previews/preview-teardown.service'
 import { BacklogRouter } from './backlog.router'
 import { BacklogService } from './backlog.service'
 
@@ -39,6 +42,7 @@ describe('BacklogRouter', () => {
   let app: NestExpressApplication
   let plane: ControlPlane
   let captured: string[]
+  let keptPreviews: string[]
 
   const mutate = (procedure: string, input: object, token = 's1') =>
     request(app.getHttpServer())
@@ -61,8 +65,16 @@ describe('BacklogRouter', () => {
   const outcomeOf = async (procedure: string, input: object) =>
     backlogOutcomeSchema.parse(dataOf((await mutate(procedure, input)).body))
 
+  const decisionsOf = async (token: string) => {
+    const reply = await request(app.getHttpServer())
+      .get('/v1/trpc/backlog.decisions')
+      .set(as(token))
+    return backlogDecisionsOutputSchema.parse(dataOf(reply.body))
+  }
+
   beforeEach(async () => {
     captured = []
+    keptPreviews = []
     for (const id of ['user-a', 'user-b']) await seedUser({ db, id })
     await db.orm.public.Project.create({
       id: projectId,
@@ -82,6 +94,13 @@ describe('BacklogRouter', () => {
         {
           provide: PRODUCT_ANALYTICS,
           useValue: { capture: ({ event }: { event: string }) => void captured.push(event) },
+        },
+        {
+          provide: PreviewTeardownService,
+          useValue: {
+            clearDeleting: async ({ podSessionId }: { podSessionId: string }) =>
+              void keptPreviews.push(podSessionId),
+          },
         },
         {
           provide: SESSION_VERIFIER,
@@ -153,10 +172,65 @@ describe('BacklogRouter', () => {
 
   it('tells that there is no question to answer', async () => {
     await add('first')
-    expect(await outcomeOf('answer', { number: 1, text: 'yes' })).toMatchObject({
+    expect(await outcomeOf('answer', { number: 1, askedAt: 'never', text: 'yes' })).toMatchObject({
       ok: false,
       refusal: EBacklogRefusal.NotAsked,
     })
+  })
+
+  it('answers a question: the asking session is restored and gets the message', async () => {
+    await add('first')
+    await plane.createSession({
+      sessionId: 'asker',
+      userId: 'user-a',
+      projectId,
+      title: 'Sweep',
+      mainThreadId: 'asker-thread',
+    })
+    await plane.backlog.change({
+      userId: 'user-a',
+      projectId,
+      number: 1,
+      by: { kind: EBacklogActor.Session, sessionId: 'asker' },
+      changes: [
+        {
+          type: EBacklogChange.Ask,
+          question: {
+            question: 'Delete it?',
+            options: ['Yes', 'No'],
+            recommended: 'Yes',
+            why: 'x',
+          },
+        },
+      ],
+    })
+    await plane.setSessionArchived({
+      sessionId: 'asker',
+      archivedAt: '2027-01-01T00:00:00.000Z',
+    })
+    const open = await decisionsOf('s1')
+    expect(open.items).toMatchObject([
+      { title: 'first', projectName: 'Atlas', sessions: { asked: { title: 'Sweep' } } },
+    ])
+    expect((await decisionsOf('s2')).items).toEqual([])
+    const askedAt = open.items[0]?.decision?.askedAt ?? ''
+    expect((await mutate('answer', { number: 1, askedAt: 'old', text: 'no' })).status).toBe(400)
+    const answered = backlogAnswerOutputSchema.parse(
+      dataOf((await mutate('answer', { number: 1, askedAt, option: 'Yes' })).body),
+    )
+    expect(answered).toMatchObject({ ok: true, sessionId: 'asker' })
+    expect((await plane.readSession({ sessionId: 'asker' }))?.archivedAt).toBeNull()
+    expect(captured).toEqual(['session_unarchived'])
+    expect(keptPreviews).toEqual(['asker'])
+  })
+
+  it('opens a session to talk about an item and leaves the item free', async () => {
+    await add('first')
+    expect((await mutate('talk', { number: 1 })).status).toBe(400)
+    const talked = backlogStartOutputSchema.parse(
+      dataOf((await mutate('talk', { number: 1, text: 'Why?' })).body),
+    )
+    expect(talked).toMatchObject({ ok: true, item: { sessionId: null } })
   })
 
   it('is closed to another user', async () => {

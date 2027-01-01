@@ -203,11 +203,15 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - `sessionDraftPutInputSchema`, `sessionDraftGetInputSchema`, `sessionDraftClearInputSchema`: the
   unsent message of a session, or of the composer before a session exists.
 - `backlogListOutputSchema`, `backlogReadOutputSchema`, `backlogOutcomeSchema`: what the project
-  backlog answers. `BacklogItemView` adds the `holderTitle` and the `routineName` to an item, and
-  `BacklogItemSummary` leaves out its `problem` and `evidence`.
+  backlog answers. `BacklogItemView` adds the `holderTitle`, the `routineName` and the `sessions` that
+  `found`, `asked` about and `worked` on an item, each a `BacklogSessionLink` or `null`.
+  `BacklogItemSummary` leaves out its `problem` and `evidence`. `backlogDecisionsOutputSchema`: the
+  open questions of every project of the user, each with its `projectName`.
 - `backlogListInputSchema`, `backlogReadInputSchema`, `backlogAddInputSchema`,
   `backlogUpdateInputSchema`, `backlogAnswerInputSchema`, `backlogReleaseInputSchema`,
-  `backlogStartInputSchema`, `backlogStartOutputSchema`: the `backlog` router. An update moves an
+  `backlogStartInputSchema`, `backlogTalkInputSchema`, `backlogStartOutputSchema`,
+  `backlogAnswerOutputSchema`: the `backlog` router. An answer names the `askedAt` of its question
+  and returns the session that got it. An update moves an
   item with `place` and closes or reopens it with `to`.
 - `routineListInputSchema`, `routineCreateInputSchema`, `routineUpdateInputSchema`,
   `routineRunsInputSchema`: list, create, update and read the runs of a routine.

@@ -1,4 +1,9 @@
-import type { BacklogEntry, BacklogItem, BacklogSeat } from '@dltech/atlas-core'
+import {
+  type BacklogEntry,
+  type BacklogItem,
+  type BacklogSeat,
+  EBacklogState,
+} from '@dltech/atlas-core'
 import { lockAdvisoryXact, or, type Tx } from '@dltech/atlas-db'
 import { PG_BACKLOG_CHANGED_CHANNEL } from '@dltech/atlas-protocol'
 
@@ -50,6 +55,17 @@ const listIn = async (params: BacklogListParams & { tx: Tx }): Promise<BacklogIt
 const countIn = async (params: BacklogFilter & { tx: Tx }): Promise<number> => {
   const { total } = await filteredIn(params).aggregate((items) => ({ total: items.count() }))
   return total
+}
+
+const openDecisionsIn = async (params: {
+  tx: Tx
+  projectIds: readonly string[]
+}): Promise<BacklogItem[]> => {
+  if (params.projectIds.length === 0) return []
+  const rows = await params.tx.orm.public.BacklogItem.where({ state: EBacklogState.NeedsDecision })
+    .where((item) => item.projectId.in([...params.projectIds]))
+    .all()
+  return rows.map(toBacklogItem)
 }
 
 const nextNumberIn = async (params: { tx: Tx; projectId: string }): Promise<number> => {
@@ -161,6 +177,9 @@ export const backlogTxOf = (tx: Tx): BacklogTx => ({
   },
   async countBacklogItems(params) {
     return countIn({ tx, ...params })
+  },
+  async openBacklogDecisions(projectIds) {
+    return openDecisionsIn({ tx, projectIds })
   },
   async backlogItemsHeldBy(sessionIds) {
     return heldByIn({ tx, sessionIds })
