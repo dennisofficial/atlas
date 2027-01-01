@@ -2,8 +2,11 @@ import type { LogPort } from '@dltech/atlas-observability'
 import type { MacClientFrame, MacHostFrame, MacRelayFrame } from '@dltech/atlas-protocol/mac-link'
 
 import { MacOfflineError, type MacChannel, type MacLink, type MacOpenArgs } from './port'
+import type { MacReturnWait } from './port'
 import { OpenChannel } from './open-channel'
 import type { MacLinkRelay } from './relay'
+import { macOnline } from './await-return'
+import { settles, type RelayedFrame, type SettledFrame } from './frames'
 
 export { MAC_OPEN_TIMEOUT_MS } from './open-channel'
 
@@ -33,16 +36,6 @@ type MacLinkRegistryArgs = {
   timers?: { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout } | undefined
 }
 
-type SettledFrame = Extract<MacClientFrame, { type: 'opened' | 'open-failed' | 'rpc' | 'closed' }>
-
-type RelayedFrame = Extract<MacHostFrame, { type: 'open' | 'rpc' | 'close' }>
-
-const settles = (frame: MacHostFrame | MacClientFrame): frame is SettledFrame =>
-  frame.type === 'opened' ||
-  frame.type === 'open-failed' ||
-  frame.type === 'rpc' ||
-  frame.type === 'closed'
-
 export class MacLinkRegistry implements MacLink {
   private readonly args: MacLinkRegistryArgs
   private readonly placeholders = new Map<string, Holder>()
@@ -68,6 +61,7 @@ export class MacLinkRegistry implements MacLink {
     if (previous === undefined) await this.retain(args.userId)
     this.placeholders.set(args.userId, { deviceId: args.deviceId, socket: args.socket })
     args.socket.send({ type: 'ready', deviceId: args.deviceId })
+    await this.args.relay.announce(args.userId).catch((error: unknown) => this.logError(error))
   }
 
   async detach(userId: string, socket: MacSocket): Promise<void> {
@@ -106,8 +100,14 @@ export class MacLinkRegistry implements MacLink {
       this.sendToHolder(userId, { type: 'close', channelId: frame.channelId })
   }
 
-  async online(userId: string): Promise<boolean> {
-    return (await this.args.relay.presence(userId)) !== undefined
+  online(userId: string, wait?: MacReturnWait): Promise<boolean> {
+    return macOnline({
+      userId,
+      wait,
+      relay: this.args.relay,
+      timers: this.timers,
+      handleError: (error) => this.logError(error),
+    })
   }
 
   async open(args: MacOpenArgs): Promise<MacChannel> {

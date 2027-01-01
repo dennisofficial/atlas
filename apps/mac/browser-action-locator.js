@@ -1,4 +1,5 @@
 import { BrowserActionError } from './browser-action-page.js'
+import { SCOPED_OPTION_LIMIT } from './browser-cdp-ax-lines.js'
 import { snapshotDataOf } from './browser-cdp-snapshot.js'
 import { oneLine } from './browser-line.js'
 
@@ -83,10 +84,37 @@ const severalMessageOf = ({ input, matches }) => {
 
 export class LocatorMissingError extends BrowserActionError {}
 
-const resolveOf = ({ input, items }) => {
+const nativeOptionsOf = (data) =>
+  Array.isArray(data?.items) ? data.items.filter((item) => item?.selectOwner !== undefined) : []
+
+const nativeMatchesOf = ({ input, options }) => {
+  if (typeof input.role === 'string' && squash(input.role) !== 'option') return []
+  if (typeof input.name !== 'string') return options
+  const wanted = squash(input.name)
+  const exact = options.filter((item) => nameOf(item) === wanted)
+  return exact.length > 0 ? exact : options.filter((item) => nameOf(item).includes(wanted))
+}
+
+const selectOfferOf = ({ ref, role, name }) =>
+  `ref ${ref} (${name === '' ? role : `${role} "${oneLine(name)}"`})`
+
+const nativeMessageOf = (matches) => {
+  const offers = [...new Set(matches.map((item) => selectOfferOf(item.selectOwner)))]
+  const [only] = matches
+  const text = matches.length === 1 ? `text "${oneLine(only.name)}"` : 'the label of the option'
+  return `That option is in a native select, so it cannot be clicked. Use select with ${offers.slice(0, SUGGESTION_LIMIT).join(' or ')} and ${text}.`
+}
+
+const missingErrorOf = ({ input, candidates, options }) => {
+  const native = nativeMatchesOf({ input, options })
+  return new LocatorMissingError(
+    native.length > 0 ? nativeMessageOf(native) : noneMessageOf({ input, candidates }),
+  )
+}
+
+const resolveOf = ({ input, items, options }) => {
   const candidates = items.filter((item) => roleMatches({ item, role: input.role }))
-  if (candidates.length === 0)
-    throw new LocatorMissingError(noneMessageOf({ input, candidates: items }))
+  if (candidates.length === 0) throw missingErrorOf({ input, candidates: items, options })
   if (typeof input.name !== 'string') {
     if (candidates.length === 1) return candidates[0].ref
     throw new BrowserActionError(severalMessageOf({ input, matches: candidates }))
@@ -99,14 +127,14 @@ const resolveOf = ({ input, items }) => {
   if (partial.length === 1) return partial[0].ref
   if (partial.length > 1)
     throw new BrowserActionError(severalMessageOf({ input, matches: partial }))
-  throw new LocatorMissingError(noneMessageOf({ input, candidates }))
+  throw missingErrorOf({ input, candidates, options })
 }
 
 export const locatorRefOf = async ({ webContents, input, signal }) => {
   if (!hasLocatorOf(input)) return undefined
   if (signal?.aborted === true) throw new BrowserActionError('Cancelled')
-  const data = await snapshotDataOf({ webContents })
-  return resolveOf({ input, items: actionableOf(data) })
+  const data = await snapshotDataOf({ webContents, optionLimit: SCOPED_OPTION_LIMIT })
+  return resolveOf({ input, items: actionableOf(data), options: nativeOptionsOf(data) })
 }
 
 export const locatorLabelOf = describeOf

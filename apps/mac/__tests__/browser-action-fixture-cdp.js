@@ -90,6 +90,8 @@ export const cdpDefaultOf =
   async ({ method, params, sessionId }) => {
     if (method === 'Page.getFrameTree') return { frameTree: frameTreeOf(state, sessionId) }
     if (method === 'Accessibility.getFullAXTree') return { nodes: axOf(state, params, sessionId) }
+    if (method === 'Accessibility.getPartialAXTree')
+      return { nodes: state.partialAx?.[params.backendNodeId] ?? [] }
     if (method === 'Page.createIsolatedWorld') return { executionContextId: 1 }
     if (method === 'Runtime.evaluate') {
       if (typeof state.evaluate === 'function') {

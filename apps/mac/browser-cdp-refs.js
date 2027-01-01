@@ -40,6 +40,12 @@ export const refFor = ({ webContents, frameId, loaderId, backendNodeId, describe
 
 export const refRecordOf = ({ webContents, ref }) => tableOf(webContents).byRef.get(ref)
 
+export const knownRefOf = ({ webContents, frameId, loaderId, backendNodeId }) => {
+  const table = tableOf(webContents)
+  const record = table.byRef.get(table.byNode.get(`${frameId}:${backendNodeId}`))
+  return record?.loaderId === loaderId ? record : undefined
+}
+
 export const refTargetOf = async ({ webContents, ref }) => {
   const record = refRecordOf({ webContents, ref })
   if (record === undefined) throw new BrowserActionError(staleRefMessage(ref))

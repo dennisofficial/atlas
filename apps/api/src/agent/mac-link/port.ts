@@ -14,9 +14,11 @@ export type MacOpenArgs = {
 }
 
 export type MacLink = {
-  online(userId: string): Promise<boolean>
+  online(userId: string, wait?: MacReturnWait): Promise<boolean>
   open(args: MacOpenArgs): Promise<MacChannel>
 }
+
+export type MacReturnWait = { waitMs: number; signal: AbortSignal }
 
 export class MacOfflineError extends Error {
   constructor(readonly waitedMs: number) {

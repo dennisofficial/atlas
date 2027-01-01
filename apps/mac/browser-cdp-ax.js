@@ -1,6 +1,7 @@
 import { refFor } from './browser-cdp-refs.js'
 import { ownerFrameOf } from './browser-cdp-frames.js'
 import { scanIntoItems } from './browser-cdp-scan.js'
+import { pushOptions } from './browser-cdp-ax-options.js'
 
 import {
   CONTROL_ROLES,
@@ -14,7 +15,6 @@ import {
   cap,
   describeOf,
   lineOf,
-  optionLineOf,
   passwordOf,
   propsOf,
   roleOf,
@@ -23,7 +23,6 @@ import {
   textOfNode,
   frameNodeOf,
   rowCellsOf,
-  collectOptions,
   controlsIn,
   subtreeHasControl,
 } from './browser-cdp-ax-lines.js'
@@ -40,6 +39,7 @@ export const axFrameOf = async ({
   scopedBackendNodeId,
   visited = new Set(),
   includeScan = true,
+  optionLimit = OPTION_LIMIT,
 }) => {
   if (visited.has(frameId)) return { items: [], placements: new Map(), emitted: new Set() }
   visited.add(frameId)
@@ -51,7 +51,7 @@ export const axFrameOf = async ({
   const emitted = new Set()
   const consumed = new Set()
   const optionsLimitOf = (node) =>
-    node.backendDOMNodeId === scopedBackendNodeId ? SCOPED_OPTION_LIMIT : OPTION_LIMIT
+    node.backendDOMNodeId === scopedBackendNodeId ? SCOPED_OPTION_LIMIT : optionLimit
 
   const place = ({ node, childDepth }) => {
     const entry = { childDepth, startIndex: items.length, endIndex: items.length }
@@ -63,9 +63,10 @@ export const axFrameOf = async ({
     return entry
   }
 
-  const push = ({ depth, kind, line, backendNodeId, role, name, ref }) => {
+  const push = ({ depth, kind, line, backendNodeId, role, name, ref, selectOwner }) => {
     if (items.length >= ITEM_CAP) return undefined
     const item = { depth, kind, line, backendNodeId }
+    if (selectOwner !== undefined) item.selectOwner = selectOwner
     if (role !== undefined) item.role = role
     if (name !== undefined) item.name = name
     if (ref !== undefined) item.ref = ref
@@ -192,6 +193,7 @@ export const axFrameOf = async ({
           frameDepth: frameDepth + 1,
           visited,
           includeScan,
+          optionLimit,
         })
         if (child.missing !== true) {
           for (const item of child.items) items.push({ ...item, depth: item.depth + depth + 1 })
@@ -211,7 +213,7 @@ export const axFrameOf = async ({
           : false
       const states = statesOf({ node, role, password })
       const describe = describeOf({ role, name })
-      const ref = role === 'option' ? undefined : refOfNode({ node, describe })
+      const ref = refOfNode({ node, describe })
       const entry = place({ node, childDepth: depth + 1 })
       push({
         depth,
@@ -223,26 +225,19 @@ export const axFrameOf = async ({
         ref,
       })
       emitNode(node)
-      if (role === 'combobox' || role === 'listbox') {
-        const options = collectOptions({ node, limit: optionsLimitOf(node), childrenOf })
-        for (const option of options.options) {
-          consumed.add(option.nodeId)
-          push({
-            depth: depth + 1,
-            kind: 'control',
-            line: optionLineOf({
-              node: option,
-              name: cap({ text: textOfNode(option), limit: NAME_LIMIT }),
-            }),
-          })
-        }
-        if (options.rest > 0 && ref !== undefined)
-          push({
-            depth: depth + 1,
-            kind: 'control',
-            line: `(${options.rest} more options: snapshot ref ${ref} to list them all)`,
-          })
-      }
+      if (role === 'combobox' || role === 'listbox')
+        pushOptions({
+          owner: { node, role, name, ref },
+          depth: depth + 1,
+          limit: optionsLimitOf(node),
+          childrenOf,
+          refOfNode,
+          push,
+          handleOption: (option) => {
+            consumed.add(option.nodeId)
+            emitNode(option)
+          },
+        })
       entry.endIndex = items.length
       return
     }

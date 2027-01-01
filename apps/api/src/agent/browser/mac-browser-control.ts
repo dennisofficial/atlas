@@ -16,6 +16,8 @@ export const BROWSER_STARTED_METHOD = 'browser.started'
 
 export const BROWSER_OPEN_WAIT_MS = 0
 
+export const BROWSER_RECONNECT_WAIT_MS = 15_000
+
 export const BROWSER_ACTION_TIMEOUT_MS = 60_000
 
 export const BROWSER_OFFLINE_MESSAGE =
@@ -112,7 +114,12 @@ export const macBrowserControlOf = (args: {
     async run(run) {
       if (run.signal.aborted) return failure(BROWSER_INTERRUPTED_MESSAGE)
 
-      if (!(await args.macLink.online(target.userId))) return failure(BROWSER_OFFLINE_MESSAGE)
+      const online = await args.macLink.online(target.userId, {
+        waitMs: BROWSER_RECONNECT_WAIT_MS,
+        signal: run.signal,
+      })
+      if (run.signal.aborted) return failure(BROWSER_INTERRUPTED_MESSAGE)
+      if (!online) return failure(BROWSER_OFFLINE_MESSAGE)
 
       let channel: MacChannel
       try {

@@ -1,6 +1,7 @@
 import { createServer } from 'node:http'
 
 import { FORM_PAGE } from './browser-action-form-page.js'
+import { FRICTION_PAGE } from './browser-action-friction-page.js'
 import {
   FRAME_PAGE,
   FRAME_TOOLS_PAGE,
@@ -21,6 +22,12 @@ const serve = (crossOrigin) =>
         response.end('a,b\n1,2\n')
         return
       }
+      if (request.url === '/hang') return
+      if (request.url === '/beat') {
+        response.writeHead(200, { 'content-type': 'text/plain' })
+        response.end('ok')
+        return
+      }
       if (request.url === '/missing') {
         response.writeHead(404, { 'content-type': 'text/plain' })
         response.end('not found')
@@ -30,6 +37,7 @@ const serve = (crossOrigin) =>
       const pages = {
         '/next': NEXT_PAGE,
         '/form': FORM_PAGE,
+        '/friction': FRICTION_PAGE,
         '/tools': TOOLS_PAGE,
         '/large': LARGE_PAGE,
         '/frame-same': FRAME_PAGE('Same'),

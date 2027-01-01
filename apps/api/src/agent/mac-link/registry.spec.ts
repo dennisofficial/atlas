@@ -4,6 +4,7 @@ import type { MacHostFrame, MacRelayFrame, JsonRpcMessage } from '@dltech/atlas-
 import { MacOfflineError } from './port'
 import { MacLinkRegistry, type MacSocket } from './registry'
 import type { MacLinkRelay, MacPresence } from './relay'
+import { noReturnRelay } from './__tests__/no-return-relay.fixture'
 
 const INSTANCE = 'i1'
 
@@ -31,6 +32,7 @@ const fakeRelay = () => {
       }
     },
     close: async () => undefined,
+    ...noReturnRelay,
   }
   return {
     relay,
