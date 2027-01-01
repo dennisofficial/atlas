@@ -21,18 +21,18 @@ export const scopeOfSessions = (args: {
 })
 
 const threadsOfIdsColumn = (args: DigestViewScope & { threads: string }) =>
-  args.tx.raw.sql`(SELECT coalesce(jsonb_agg(jsonb_build_object(
+  args.tx.raw.sql`(SELECT coalesce(json_agg(json_build_object(
       'id', t."id", 'sessionId', t."sessionId", 'headSeq', t."headSeq",
-      'headHash', t."headHash", 'visibility', t."visibility")), '[]'::jsonb)::text
+      'headHash', t."headHash", 'visibility', t."visibility")), '[]'::json)::text
     FROM "public"."Thread" t
     WHERE t."id" = ANY(ARRAY(SELECT jsonb_array_elements_text(${args.threads}::jsonb)))) AS "threads"`.returnsRow(
     { threads: 'pg/text@1' },
   )
 
 export const threadsOfSessionsColumn = (args: DigestViewScope) =>
-  args.tx.raw.sql`(SELECT coalesce(jsonb_agg(jsonb_build_object(
+  args.tx.raw.sql`(SELECT coalesce(json_agg(json_build_object(
       'id', t."id", 'sessionId', t."sessionId", 'headSeq', t."headSeq",
-      'headHash', t."headHash", 'visibility', t."visibility")), '[]'::jsonb)::text
+      'headHash', t."headHash", 'visibility', t."visibility")), '[]'::json)::text
     FROM "public"."Thread" t
     JOIN "public"."Session" s ON s."mainThreadId" = t."id"
     WHERE s."id" = ANY(ARRAY(SELECT jsonb_array_elements_text(${args.sessions}::jsonb)))) AS "threads"`.returnsRow(
@@ -40,20 +40,20 @@ export const threadsOfSessionsColumn = (args: DigestViewScope) =>
   )
 
 export const viewsColumn = (args: DigestViewScope) =>
-  args.tx.raw.sql`(SELECT coalesce(jsonb_agg(jsonb_build_object(
+  args.tx.raw.sql`(SELECT coalesce(json_agg(json_build_object(
       'sessionId', v."sessionId", 'threadId', v."threadId", 'atSeq', v."atSeq",
-      'foldKey', v."foldKey", 'state', ${stateForDigestColumn(args)})), '[]'::jsonb)::text
+      'foldKey', v."foldKey", 'state', ${stateForDigestColumn(args)})), '[]'::json)::text
     FROM "public"."SessionView" v
     WHERE v."sessionId" = ANY(ARRAY(SELECT jsonb_array_elements_text(${args.sessions}::jsonb)))) AS "views"`.returnsRow(
     { views: 'pg/text@1' },
   )
 
 const leasesColumn = (args: DigestViewScope) =>
-  args.tx.raw.sql`(SELECT coalesce(jsonb_agg(jsonb_build_object(
+  args.tx.raw.sql`(SELECT coalesce(json_agg(json_build_object(
       'sessionId', l."sessionId", 'epoch', l."epoch", 'holderHostId', l."holderHostId",
       'wantsHolder', l."wantsHolder", 'attempts', l."attempts",
       'retryAfter', to_char(l."retryAfter" AT TIME ZONE 'UTC', ${ISO_FORMAT}))),
-      '[]'::jsonb)::text
+      '[]'::json)::text
     FROM "public"."Lease" l
     WHERE l."sessionId" = ANY(ARRAY(SELECT jsonb_array_elements_text(${args.sessions}::jsonb)))) AS "leases"`.returnsRow(
     { leases: 'pg/text@1' },
@@ -72,9 +72,9 @@ export const liveSessionsColumn = (args: DigestViewScope) =>
           AND objsubid = 2)) AS "liveSessionIds"`.returnsRow({ liveSessionIds: 'pg/text@1' })
 
 export const queuedSinceColumn = (args: DigestViewScope) =>
-  args.tx.raw.sql`(SELECT coalesce(jsonb_agg(jsonb_build_object(
+  args.tx.raw.sql`(SELECT coalesce(json_agg(json_build_object(
       'sessionId', q."sessionId",
-      'postedAt', to_char(q."postedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}))), '[]'::jsonb)::text
+      'postedAt', to_char(q."postedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}))), '[]'::json)::text
     FROM (
       SELECT DISTINCT ON (i."sessionId") i."sessionId", i."postedAt"
         FROM "public"."InboxEntry" i
@@ -98,63 +98,58 @@ export const openLinkSessionsColumn = (args: DigestViewScope) =>
     AS "openLinkSessionIds"`.returnsRow({ openLinkSessionIds: 'pg/text@1' })
 
 const branchesColumn = (args: DigestViewScope) =>
-  args.tx.raw.sql`(SELECT coalesce(jsonb_agg(jsonb_build_object(
+  args.tx.raw.sql`(SELECT coalesce(json_agg(json_build_object(
       'sessionId', b."sessionId", 'headRepo', b."headRepo", 'branch', b."branch",
       'firstSeenSeq', b."firstSeenSeq",
       'firstSeenAt', to_char(b."firstSeenAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}))),
-      '[]'::jsonb)::text
+      '[]'::json)::text
     FROM "public"."SessionBranch" b
     WHERE b."sessionId" = ANY(ARRAY(SELECT jsonb_array_elements_text(${args.sessions}::jsonb)))) AS "branches"`.returnsRow(
     { branches: 'pg/text@1' },
   )
 
 const subscriptionsColumn = (args: DigestViewScope) =>
-  args.tx.raw.sql`(SELECT coalesce(jsonb_agg(jsonb_build_object(
+  args.tx.raw.sql`(SELECT coalesce(json_agg(json_build_object(
       'sessionId', p."sessionId", 'repo', p."repoFullName", 'number', p."prNumber")),
-      '[]'::jsonb)::text
+      '[]'::json)::text
     FROM "public"."SessionPullRequest" p
     WHERE p."sessionId" = ANY(ARRAY(SELECT jsonb_array_elements_text(${args.sessions}::jsonb))))
     AS "subscriptions"`.returnsRow({ subscriptions: 'pg/text@1' })
 
+const trackedPrKeys = (args: DigestViewScope) =>
+  args.tx.raw.sql`(
+      SELECT reached."repoFullName", reached."prNumber"
+        FROM (SELECT DISTINCT b."headRepo", b."branch"
+                FROM "public"."SessionBranch" b
+                WHERE b."sessionId" = ANY(ARRAY(SELECT jsonb_array_elements_text(${args.sessions}::jsonb)))) h
+        CROSS JOIN LATERAL (
+          SELECT g."repoFullName", g."prNumber"
+            FROM "public"."GithubPrState" g
+            WHERE g."headRepoFullName" = h."headRepo" AND g."headBranch" = h."branch"
+            OFFSET 0) reached
+      UNION
+      SELECT lower(regexp_replace(p."repoFullName", '^github[.]com/', '', 'i')), p."prNumber"
+        FROM "public"."SessionPullRequest" p
+        WHERE p."sessionId" = ANY(ARRAY(SELECT jsonb_array_elements_text(${args.sessions}::jsonb))))`.returnsRow(
+    { repoFullName: 'pg/text@1', prNumber: 'pg/int4@1' },
+  )
+
 const prStatesColumn = (args: DigestViewScope) =>
-  args.tx.raw.sql`(SELECT coalesce(jsonb_agg(DISTINCT element), '[]'::jsonb)::text
-    FROM (
-      SELECT (SELECT coalesce(jsonb_agg(jsonb_build_object(
-          'repo', g."repoFullName", 'number', g."prNumber", 'title', g."title",
-          'state', g."state", 'headSha', g."headSha", 'checksRunning', g."checksRunning",
-          'checksPassed', g."checksPassed", 'checksFailed', g."checksFailed",
-          'checksExpected', g."checksExpected", 'mergeQueued', g."mergeQueued",
-          'autoMerge', g."autoMerge", 'mergeable', g."mergeable",
-          'updatedAt', to_char(g."updatedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}),
-          'closedAt', to_char(g."closedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}),
-          'mergedAt', to_char(g."mergedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}),
-          'headRepoFullName', g."headRepoFullName", 'headBranch', g."headBranch")),
-          '[]'::jsonb)
-        FROM "public"."GithubPrState" g
-        WHERE g."headRepoFullName" = h."headRepo" AND g."headBranch" = h."branch") AS "states"
-      FROM (SELECT DISTINCT b."headRepo", b."branch"
-              FROM "public"."SessionBranch" b
-              WHERE b."sessionId" = ANY(ARRAY(SELECT jsonb_array_elements_text(${args.sessions}::jsonb)))) h
-      UNION ALL
-      SELECT (SELECT coalesce(jsonb_agg(jsonb_build_object(
-          'repo', g."repoFullName", 'number', g."prNumber", 'title', g."title",
-          'state', g."state", 'headSha', g."headSha", 'checksRunning', g."checksRunning",
-          'checksPassed', g."checksPassed", 'checksFailed', g."checksFailed",
-          'checksExpected', g."checksExpected", 'mergeQueued', g."mergeQueued",
-          'autoMerge', g."autoMerge", 'mergeable', g."mergeable",
-          'updatedAt', to_char(g."updatedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}),
-          'closedAt', to_char(g."closedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}),
-          'mergedAt', to_char(g."mergedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}),
-          'headRepoFullName', g."headRepoFullName", 'headBranch', g."headBranch")),
-          '[]'::jsonb)
-        FROM "public"."GithubPrState" g
-        WHERE g."repoFullName" = n."repoFullName" AND g."prNumber" = n."prNumber") AS "states"
-      FROM (SELECT DISTINCT lower(regexp_replace(p."repoFullName", '^github[.]com/', '', 'i'))
-              AS "repoFullName", p."prNumber" AS "prNumber"
-              FROM "public"."SessionPullRequest" p
-              WHERE p."sessionId" = ANY(ARRAY(SELECT jsonb_array_elements_text(${args.sessions}::jsonb)))) n
-    ) matched
-    CROSS JOIN LATERAL jsonb_array_elements(matched."states") AS element)
+  args.tx.raw.sql`(SELECT coalesce(json_agg(json_build_object(
+      'repo', g."repoFullName", 'number', g."prNumber", 'title', g."title",
+      'state', g."state", 'headSha', g."headSha", 'checksRunning', g."checksRunning",
+      'checksPassed', g."checksPassed", 'checksFailed', g."checksFailed",
+      'checksExpected', g."checksExpected", 'mergeQueued', g."mergeQueued",
+      'autoMerge', g."autoMerge", 'mergeable', g."mergeable",
+      'updatedAt', to_char(g."updatedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}),
+      'closedAt', to_char(g."closedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}),
+      'mergedAt', to_char(g."mergedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}),
+      'headRepoFullName', g."headRepoFullName", 'headBranch', g."headBranch")), '[]'::json)::text
+    FROM ${trackedPrKeys(args)} tracked
+    CROSS JOIN LATERAL (
+      SELECT * FROM "public"."GithubPrState" g
+        WHERE g."repoFullName" = tracked."repoFullName" AND g."prNumber" = tracked."prNumber"
+        OFFSET 0) g)
     AS "prStates"`.returnsRow({ prStates: 'pg/text@1' })
 
 export const digestFactsCodecs = {
