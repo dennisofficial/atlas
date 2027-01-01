@@ -19,7 +19,9 @@ import { StartAttemptsClearer } from './start-attempts-clearer'
 type Timed<T> = { value: T; ms: number }
 
 export enum ETakeoverLap {
+  Adopt = 'adopt',
   Branches = 'branches',
+  Children = 'children',
   Commands = 'commands',
   Context = 'context',
   Decide = 'decide',
