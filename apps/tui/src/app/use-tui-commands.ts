@@ -24,13 +24,14 @@ export function useTuiCommands(args: {
   onSkills: () => void
   onMcp: () => void
   onArtifacts: () => void
+  onBacklog: () => void
   onSettings: () => void
   onAuth: () => void
   onProblem: (reason: string) => void
 }): TuiCommands {
   const { sessionId, cwd, onProblem } = args
   const { onNew, onSessions, onQuit, onModel, onHelp, onRewind, onWake, onShells } = args
-  const { onSkills, onMcp, onArtifacts, onSettings, onAuth, onReplacePod } = args
+  const { onSkills, onMcp, onArtifacts, onSettings, onAuth, onReplacePod, onBacklog } = args
 
   const run = useCallback(
     (name: string) => {
@@ -61,6 +62,11 @@ export function useTuiCommands(args: {
 
       if (name === 'auth') {
         onAuth()
+        return
+      }
+
+      if (name === 'backlog') {
+        onBacklog()
         return
       }
 
@@ -101,6 +107,7 @@ export function useTuiCommands(args: {
     [
       cwd,
       onAuth,
+      onBacklog,
       onNew,
       onProblem,
       onQuit,
