@@ -46,8 +46,18 @@ export const routineRow = (patch: Partial<Routine> = {}): Routine => ({
 
 export const REFUSAL = 'this session has no Atlas Cloud project, and routines belong to a project'
 
+export const FOLDER_ACCESS = {
+  endpoint: 'https://r2.test',
+  region: 'auto',
+  bucket: 'files',
+  prefix: 'routine-folders/r1/',
+  accessKeyId: 'parent-key',
+  secretAccessKey: 'derived-secret',
+  sessionToken: 'session-token',
+}
+
 export const fakeRoutines = (
-  args: { routines?: readonly Routine[]; refusal?: string } = {},
+  args: { routines?: readonly Routine[]; refusal?: string; ownRoutineId?: string } = {},
 ): { port: PodRoutines; rows: Map<string, Routine>; calls: string[] } => {
   const rows = new Map((args.routines ?? [routineRow()]).map((row) => [row.routineId, row]))
   const calls: string[] = []
@@ -105,6 +115,13 @@ export const fakeRoutines = (
       refuse()
       if (!rows.has(routineId)) throw new Error(`routine not found: ${routineId}`)
       return { sessionId: 'session-1' }
+    },
+    folder: async ({ routineId }) => {
+      calls.push(`folder:${routineId}`)
+      refuse()
+      if (!rows.has(routineId)) throw new Error(`routine not found: ${routineId}`)
+      if (routineId === args.ownRoutineId) return { own: true }
+      return { own: false, access: FOLDER_ACCESS }
     },
     kpis: EMPTY_ROUTINE_KPIS,
     factory: EMPTY_FACTORY,

@@ -45,6 +45,7 @@ const REPEATABLE_OPS: ReadonlySet<CallOp['op']> = new Set([
   'changes.read',
   'changes.scan',
   'exec.background',
+  'folder.copy',
   'git.read',
   'oom.list',
   'previews.status',

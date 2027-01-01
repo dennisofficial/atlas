@@ -1,4 +1,5 @@
 import type {
+  FolderAccess,
   Routine,
   RoutineCreateInput,
   RoutineRemoveOutput,
@@ -11,6 +12,8 @@ import { EMPTY_ROUTINE_KPIS, type PodRoutineKpis } from './routine-kpis'
 
 export type PodRoutineInput = Omit<RoutineCreateInput, 'projectId'>
 
+export type PodRoutineFolder = { own: true } | { own: false; access: FolderAccess }
+
 export type PodRoutines = {
   list(): Promise<readonly Routine[]>
   get(args: { routineId: string }): Promise<Routine>
@@ -18,6 +21,7 @@ export type PodRoutines = {
   update(input: RoutineUpdateInput): Promise<Routine>
   remove(args: { routineId: string }): Promise<RoutineRemoveOutput>
   run(args: { routineId: string }): Promise<RoutineRunOutput>
+  folder(args: { routineId: string }): Promise<PodRoutineFolder>
   kpis: PodRoutineKpis
   factory: PodFactory
 }
@@ -33,6 +37,7 @@ export const EMPTY_ROUTINES: PodRoutines = Object.freeze({
   update: async () => noRoutines(),
   remove: async () => noRoutines(),
   run: async () => noRoutines(),
+  folder: async () => noRoutines(),
   kpis: EMPTY_ROUTINE_KPIS,
   factory: EMPTY_FACTORY,
 })

@@ -117,6 +117,19 @@ describe('pluginCallOf on a read-only daemon op', () => {
       { op: 'git.read', repoPath: '/w' },
       { op: 'digestFile', path: '/w/a' },
       { op: 'oom.list' },
+      {
+        op: 'folder.copy',
+        root: '/atlas/home/routine-copies/rt_1',
+        access: {
+          endpoint: 'https://r2.test',
+          region: 'auto',
+          bucket: 'files',
+          prefix: 'routine-folders/rt_1/',
+          accessKeyId: 'key',
+          secretAccessKey: 'secret',
+          sessionToken: 'token',
+        },
+      },
       { op: 'watch.status', watchIds: ['watch-1'] },
       { op: 'changes.scan', repoPath: '/w', base: 'main' },
       {
