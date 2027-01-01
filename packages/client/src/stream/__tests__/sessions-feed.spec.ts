@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import type { StreamSessionRow } from '@dltech/atlas-protocol'
 
-import type { FollowedSessionList } from '../sessions-list'
+import { createSessionsList, type FollowedSessionList } from '../sessions-list'
 import { createSessionsFeed } from '../sessions-feed'
 
 const rowOf = (sessionId: string): StreamSessionRow => ({
@@ -128,6 +128,21 @@ describe('sessions feed', () => {
     expect(projects).toBe(3)
 
     expect(written.map((rows) => rows.length)).toEqual([1, 2, 3])
+  })
+
+  it('passes a backlog change on, and stops when the feed is released', () => {
+    const list = createSessionsList()
+    const heard: (string | undefined)[] = []
+    const feed = createSessionsFeed({
+      follow: () => ({ ...list.view, close: () => undefined }),
+      write: () => undefined,
+      onBacklogChanged: (projectId) => void heard.push(projectId),
+    })
+    const release = feed.retain()
+    list.handleMessage({ type: 'backlog-changed', id: 's', projectId: 'p1' })
+    release()
+    list.handleMessage({ type: 'backlog-changed', id: 's', projectId: 'p1' })
+    expect(heard).toEqual(['p1'])
   })
 
   it('announces projects again on the snapshot of a re-opened connection', () => {

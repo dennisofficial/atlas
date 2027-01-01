@@ -6,6 +6,7 @@ import {
   describeControlPlaneBacklogClaimEnds,
   describeControlPlaneBacklogClaims,
   describeControlPlaneBacklogReceipts,
+  describeControlPlaneBacklogStart,
   describeControlPlaneBlobs,
   describeControlPlaneCheckpoints,
   describeControlPlaneChanges,
@@ -48,6 +49,7 @@ const conformanceParams = {
   seedPrState: async (row: PrStateRow) => store.setPrState(row),
   seedProject: async (project: { projectId: string; name: string }) =>
     store.setProject({ ...project, ownerUserId: 'user-1' }),
+  backlogChanges: async (projectId: string) => store.backlogChanges(projectId),
   setBacklogLimit: async (params: { projectId: string; limit: number }) =>
     store.setBacklogLimit(params),
   nextHostId: async () => store.nextHostId(),
@@ -62,6 +64,7 @@ describeControlPlaneBacklog(conformanceParams)
 describeControlPlaneBacklogClaims(conformanceParams)
 describeControlPlaneBacklogClaimEnds(conformanceParams)
 describeControlPlaneBacklogReceipts(conformanceParams)
+describeControlPlaneBacklogStart(conformanceParams)
 describeControlPlaneSessions(conformanceParams)
 describeControlPlaneSessionBuckets(conformanceParams)
 describeControlPlaneSessionArchive(conformanceParams)

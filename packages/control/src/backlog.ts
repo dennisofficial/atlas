@@ -24,6 +24,7 @@ import {
 import { claimBacklogItemIn } from './backlog-claim-ops'
 import { addBacklogItemIn, type BacklogDraft, changeBacklogItemIn } from './backlog-ops'
 import { type BacklogNames, EBacklogOrder } from './backlog-port'
+import { type BacklogStartRequest, startBacklogItemIn } from './backlog-start-ops'
 import { type BacklogScope, type BacklogWrite, requireBacklogIn } from './backlog-tx-helpers'
 import { onceInReceipt } from './effect-receipts'
 import type { ControlStorePort, ControlTx, EffectReceiptKey } from './port'
@@ -175,6 +176,19 @@ export class Backlog {
       scope,
       receipt,
       run: ({ tx, at }) => claimBacklogItemIn({ tx, scope, number, sessionId, area, by, at }),
+    })
+  }
+
+  async start(
+    request: BacklogScope & BacklogStartRequest & { by: BacklogActor },
+  ): Promise<{ outcome: BacklogOutcome; modelRef: string | null }> {
+    const { userId, projectId, by, ...start } = request
+    const scope = { userId, projectId }
+    return this.deps.store.transact(async (tx) => {
+      await requireBacklogIn({ tx, scope })
+      const at = await this.deps.nowIn(tx)
+      const { write, modelRef } = await startBacklogItemIn({ tx, scope, request: start, by, at })
+      return { outcome: await outcomeOf({ tx, write }), modelRef }
     })
   }
 

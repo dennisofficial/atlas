@@ -26,17 +26,17 @@ export const backlogReadOutputSchema = z.strictObject({
   entries: z.array(backlogEntryViewSchema),
 })
 
+export const backlogRefusedSchema = z.strictObject({
+  ok: z.literal(false),
+  refusal: z.enum(EBacklogRefusal),
+  message: z.string().min(1),
+  holder: z.strictObject({ sessionId: z.string().min(1), title: z.string().nullable() }).nullable(),
+  item: backlogItemViewSchema,
+})
+
 export const backlogOutcomeSchema = z.discriminatedUnion('ok', [
   z.strictObject({ ok: z.literal(true), item: backlogItemViewSchema }),
-  z.strictObject({
-    ok: z.literal(false),
-    refusal: z.enum(EBacklogRefusal),
-    message: z.string().min(1),
-    holder: z
-      .strictObject({ sessionId: z.string().min(1), title: z.string().nullable() })
-      .nullable(),
-    item: backlogItemViewSchema,
-  }),
+  backlogRefusedSchema,
 ])
 
 export type BacklogItemView = z.infer<typeof backlogItemViewSchema>

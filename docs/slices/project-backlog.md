@@ -175,10 +175,11 @@ due dates, estimates, and a backlog for a session without a project.
 | PR  | Holds                                                                                             |
 | --- | ------------------------------------------------------------------------------------------------- |
 | 1   | This spec, the rules in `core`, the tables, the store, and claims that end on archive and failure |
-| 2   | The `backlog` router, the live frame, `start`, and the agent tool                                 |
+| 2   | The `backlog` router, the live frame and `start`                                                  |
 | 3   | Pull requests: the link, the automatic link and the moves, through the webhook path               |
 | 4   | The web and Mac page                                                                              |
-| 5   | The iOS screens, and the TUI decision                                                             |
+| 5   | The agent tool, after the page that can answer its questions                                      |
+| 6   | The iOS screens, and the TUI decision                                                             |
 
 ## 10. Live check
 

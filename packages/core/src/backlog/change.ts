@@ -33,6 +33,11 @@ export type BacklogQuestion = {
   why: string
 }
 
+export type BacklogAnswerDraft = {
+  option?: string | undefined
+  text?: string | undefined
+}
+
 export type BacklogChange =
   | { type: EBacklogChange.Edit; fields: BacklogFields }
   | { type: EBacklogChange.Release; note?: string | undefined }
@@ -43,11 +48,7 @@ export type BacklogChange =
   | { type: EBacklogChange.Ship; note?: string | undefined }
   | { type: EBacklogChange.Reopen; note?: string | undefined }
   | { type: EBacklogChange.Ask; question: BacklogQuestion }
-  | {
-      type: EBacklogChange.Answer
-      option?: string | undefined
-      text?: string | undefined
-    }
+  | ({ type: EBacklogChange.Answer } & BacklogAnswerDraft)
 
 export type BacklogChangeRequest = { change: BacklogChange; by: BacklogActor; at: string }
 

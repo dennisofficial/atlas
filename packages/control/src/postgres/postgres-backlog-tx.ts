@@ -1,5 +1,6 @@
 import type { BacklogEntry, BacklogItem, BacklogSeat } from '@dltech/atlas-core'
 import { lockAdvisoryXact, or, type Tx } from '@dltech/atlas-db'
+import { PG_BACKLOG_CHANGED_CHANNEL } from '@dltech/atlas-protocol'
 
 import {
   type BacklogFilter,
@@ -133,6 +134,17 @@ const namesIn = async (params: {
   }
 }
 
+const announceBacklogIn = async (params: { tx: Tx; projectId: string }): Promise<void> => {
+  const { tx, projectId } = params
+  await tx.query(
+    tx.raw.sql`SELECT (pg_notify(${PG_BACKLOG_CHANGED_CHANNEL}, json_build_object(
+        'userId', p."ownerUserId", 'projectId', p."id")::text) IS NULL)::text AS "sent"
+      FROM "public"."Project" p WHERE p."id" = ${projectId}`
+      .returnsRow({ sent: 'pg/text@1' })
+      .build(),
+  )
+}
+
 export const backlogTxOf = (tx: Tx): BacklogTx => ({
   async lockBacklog(projectId) {
     await lockAdvisoryXact({ tx, key: `${LOCK_PREFIX}${projectId}` })
@@ -177,5 +189,8 @@ export const backlogTxOf = (tx: Tx): BacklogTx => ({
   async readBacklogLimit(projectId) {
     const row = await tx.orm.public.Project.select('backlogLimit').first({ id: projectId })
     return row?.backlogLimit ?? null
+  },
+  async announceBacklog(projectId) {
+    await announceBacklogIn({ tx, projectId })
   },
 })

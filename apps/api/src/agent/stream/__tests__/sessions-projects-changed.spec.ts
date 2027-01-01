@@ -16,6 +16,10 @@ class ProjectsWatch implements ProjectsChangedWatch {
     }
   }
 
+  onBacklogChanged(): () => void {
+    return () => undefined
+  }
+
   announce(userId: string): void {
     for (const listener of [...this.listeners]) listener(userId)
   }
