@@ -120,7 +120,7 @@
 - `packages/host`: "`record*Ms` times" holds; the tracer appends `Ms` (`packages/observability/src/trace/trace.port.ts:211,238`).
 - `plugins/skills`: the usage example's unimported `skillCloudPort({ env: hostEnv })` is the real caller (`apps/api/src/agent/config/skills.ts:117`).
 - `packages/tool-cards`: the default group summary strips a leading `", "` from `formatter.measure(views)` (`src/tool-group-card.tsx:29-30`); the claim stands.
-- `packages/protocol`: the README leaves `button` off `drag` on purpose. The schema accepts it (`src/browser-action-applies.ts:88-92`), but the Mac app always drags with the left button (`apps/mac/browser-action-drag.js:73-98`).
+- `packages/protocol`: the README leaves `button` off `drag` on purpose. The schema accepts it (`src/browser-action-applies.ts:88-92`), but the Mac app always drags with the left button (`packages/browser-engine/src/browser-action-drag.js:73-98`).
 - `packages/bun-test-incremental`: the `run` command is documented on purpose; the code is broken, not the README.
 - `packages/client`: `workIntervalsOf`, `coveredMsOf`, `spawnWorkIntervalsOf`, `WorkInterval`; `packages/core`: `contextNudgeDue`, `contextNudgeText`, `contextReminderText` have no outside consumer; they stay unlisted.
 - `commands`: `rewind` and `summarise` are not exported by name; a consumer reads them from `nativeCommands`.

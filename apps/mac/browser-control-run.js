@@ -1,5 +1,5 @@
-import { createBatchRun } from './browser-control-batch.js'
-import { resultOf } from './browser-control-calls.js'
+import { createBatchRun, resultOf } from '@dltech/atlas-browser-engine'
+
 import { hostOf } from './browser-page-url.js'
 
 const failureOf = (message) => ({ ok: false, message })
