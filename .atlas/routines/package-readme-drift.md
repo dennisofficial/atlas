@@ -159,6 +159,13 @@
 - `packages/host`: the shared commit covers only `tool-dispatched` and `fact-recorded` appends (`src/holder/record/append-lane.ts:11-17`), as the README says.
 - `packages/protocol`: the other `STREAM_*` limits, `EChangeFileStatus`, `EChangeSide`, `EWithdrawRefusal` and `ECommandState` stay unlisted (Keep it lean).
 - `packages/tool-view`: "parallel calls never wait for each other" holds; such a call waits only for a call that runs alone (`src/tool-starts.ts:12-24`).
+- `plugins/crew`: "a stop the operator asked for wakes you at once" holds; only a stop by the model counts as clean and is held (`packages/core/src/agents/ending-hold.ts:21-29`).
+- `packages/wire`: `BOOT_STEP_EVENT_TYPE` has no producer left; recorded v1 threads still carry it (`packages/client/src/transcript/events-from-wire.ts:12`).
+- `packages/wire`: `wireThreadSchema` and `wireSessionNodeSchema`; `packages/ui`: `canSend`; `packages/agent`: `STOP_GRACE_MS` have no outside non-spec consumer; they stay unlisted.
+- `packages/core`: `coverageOf`, `isPolled` and `installUrlOf` are members of the repo tracking reader, not exports (`src/github/repo-tracking.ts:38-40`).
+- `packages/protocol`: "any file up to 100 MB" for a download is `SINGLE_PUT_BYTES` (`packages/core/src/uploads/limits.ts:1`).
+- `packages/client`: `CommandOutputText`, `NO_COMMAND_OUTPUT`, `SummaryWrittenEntry`, `PlacedSummaries`, `boundaryIdOf`; `packages/github`: `renewBacklogPullTargets` have no outside consumer; they stay unlisted.
+- `packages/host`: a `foreground` window needs no capability check since #4032 (`src/calls/ports/process.ts:128-133`).
 
 ## Runs
 
@@ -380,3 +387,11 @@
 - Open for `core`: `README.md:188` names `split-moments.ts`, `split-text.ts` and `split-facts.ts`, which a consumer cannot import.
 - No drift: bun-test-incremental, control, host, models, observability, tool-view.
 - Possible bug: `RoutedCallStore` keeps only `<scope>.<n>` reads, so a `read.<id>` plugin read is never saved before a changing op (`packages/protocol/src/engine/routed-call-store.ts:4-6`).
+
+### 2027-01-01
+
+- 26 h, 38 commits (left out README-only #4006), 21 changed directories. Rotation: `packages/host`, `packages/jobs` (N is 51).
+- #4048 corrects 6 READMEs: crew `agent_stop` cuts the step, crew and shells posted endings, shells 60 s foreground move and relink reconcile, tool-view `CommandView`, ui `onAttachFiles`, ui-native `KpiCard`, wire `wireEventSchema`. Bloat: the wire API build config.
+- Left to #4040, #4043 and #4046: `client`, `control`, `core`, `github`, `host`, `plugin-sdk`, `protocol`, `tools`. The #4048 body holds 13 verified fixes for these (`host` has no drift). Apply them in the next run.
+- No drift: agent, api-router, artifacts, bun-test-incremental, db, jobs, media, models, sdk.
+- Possible bugs: the `agent_stop` text says the sub-agent ends after its step, but the stop aborts the step (`plugins/crew/src/pod/stop-tool.ts:18,49`). `bun-test-incremental run`, `ApiCredentials` and sdk `engines.node` still open.

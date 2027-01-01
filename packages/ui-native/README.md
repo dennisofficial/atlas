@@ -7,7 +7,7 @@ palette and one type scale. `apps/mobile` is the only consumer.
 ## Owns
 
 - The native components: `Alert`, `Avatar`, `Bubble`, `Button`, `Card`, `CodeBlock`, `HarnessNotice`,
-  `Icon`, `Input`, `Markdown`, `Reasoning`, `RunCollapse`, `Separator`, `Spinner`, `Switch`, `Text`, `Trace`, `WorkedDivider`, `FilesChangedSummary`, `AtlasMark`,
+  `Icon`, `Input`, `KpiCard`, `Markdown`, `Reasoning`, `RunCollapse`, `Separator`, `Spinner`, `Switch`, `Text`, `Trace`, `WorkedDivider`, `FilesChangedSummary`, `AtlasMark`,
   `BrandMark` and `FileTypeIcon`.
 - The native theme hooks: `useTheme`, `useScheme`, `useIsDark`.
 - The text tone enum `ETextTone`. The package re-exports `ETextRole`, `EFontFamily` and

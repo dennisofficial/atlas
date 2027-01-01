@@ -145,8 +145,10 @@ settings, grants, skills and MCP servers apply to each project in it. `projectSc
 - `groupIdInputSchema`, `groupSecretSetSchema`, `groupFileMountSetSchema`,
   `groupSettingsPatchSchema`: the writes of a group's secrets, files and settings.
 
-### Read the boot progress in a recorded thread
+### Read a recorded thread
 
+- `wireEventSchema`, `WireEvent`: one recorded event of a thread, with its ids, its sequence number
+  and its body as JSON text. A client parses the body into a core event.
 - `BOOT_STEP_EVENT_TYPE`: the type of the event that carries one boot step.
 - `EBootStep`, `EBootStepState`: the step and its state. `@dltech/atlas-core` owns them, and wire
   re-exports them.
@@ -167,9 +169,8 @@ export function readSkillCatalogue(response: unknown) {
 
 - Import `@dltech/atlas-wire/web` in a browser bundle. It is the browser-safe subset; do not import
   the root subpath there.
-- `apps/api` sets `moduleResolution: Bundler` and reads the `types` entry, which points at `src`.
-  The package also builds with its own `tsconfig.build.json` to `dist/`. Turbo builds it before the
-  typecheck or test of a dependent. To build it alone, run
+- The package points its `types` entry at `src`, so an import needs no build. Turbo builds it
+  before the typecheck or test of a dependent. To build it alone, run
   `bun run build --filter @dltech/atlas-wire`.
 
 ## See also
