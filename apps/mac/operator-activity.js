@@ -11,12 +11,11 @@ export const FOCUS_IDLE_SECONDS = 5
 const POST_TIMEOUT_MS = 2_000
 
 const CLAIMING_COMMANDS = new Set([
-  'show',
-  'navigate',
   'back',
   'forward',
   'reload',
   'reloadIgnoringCache',
+  'stop',
   'focus',
   'find',
   'zoom',
@@ -63,8 +62,8 @@ export function createOperatorActivity({ secret, powerMonitor, fetchFn = fetch, 
     reportedSession = undefined
   }
 
-  const command = ({ kind, id }) => {
-    if (!CLAIMING_COMMANDS.has(kind)) return
+  const command = ({ kind, id, byOperator }) => {
+    if (byOperator !== true || !CLAIMING_COMMANDS.has(kind)) return
     if (lastInputAt === undefined || now() - lastInputAt > COMMAND_INPUT_WINDOW_MS) return
     used(sessionIdOfPane(id))
   }

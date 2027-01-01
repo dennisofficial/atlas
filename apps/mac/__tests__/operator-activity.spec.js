@@ -96,24 +96,48 @@ describe('reporting where the operator uses Atlas', () => {
     expect(bodies()).toEqual([{}])
   })
 
-  it('counts a Browser pane command only right after real input', () => {
+  it('counts a pressed Browser pane command only right after real input', () => {
     const { activity, passes, bodies } = setup()
-    const show = { kind: 'show', id: PANE }
+    const reload = { kind: 'reload', id: PANE, byOperator: true }
 
-    activity.command(show)
+    activity.command(reload)
     expect(bodies()).toEqual([])
 
     activity.input({})
     passes(COMMAND_INPUT_WINDOW_MS + 1)
-    activity.command(show)
+    activity.command(reload)
     expect(bodies()).toEqual([{}])
 
     activity.input({})
-    activity.command({ kind: 'setRect', id: PANE })
-    activity.command({ kind: 'close', id: PANE })
-    activity.command(show)
+    activity.command({ kind: 'setRect', id: PANE, byOperator: true })
+    activity.command({ kind: 'close', id: PANE, byOperator: true })
+    activity.command(reload)
     expect(bodies()).toEqual([{}, { sessionId: 's1' }])
   })
+
+  it('ignores what the app sends on its own while the operator types elsewhere', () => {
+    const { activity, bodies } = setup()
+
+    activity.input({})
+    activity.command({ kind: 'show', id: PANE })
+    activity.command({ kind: 'navigate', id: PANE })
+    activity.command({ kind: 'reload', id: PANE })
+    activity.command({ kind: 'stopFind', id: PANE, byOperator: true })
+
+    expect(bodies()).toEqual([{}])
+  })
+
+  it.each(['back', 'forward', 'reload', 'reloadIgnoringCache', 'stop', 'focus', 'find', 'zoom'])(
+    'counts a pressed %s',
+    (kind) => {
+      const { activity, bodies } = setup()
+
+      activity.input({})
+      activity.command({ kind, id: PANE, byOperator: true })
+
+      expect(bodies()).toEqual([{}, { sessionId: 's1' }])
+    },
+  )
 
   it('follows the focus and blur of a window', () => {
     const { activity, bodies } = setup()
