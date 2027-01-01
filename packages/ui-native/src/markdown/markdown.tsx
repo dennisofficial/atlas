@@ -6,6 +6,7 @@ import { Text } from '../text'
 import { useTheme } from '../use-theme'
 import { List, Table } from './blocks'
 import { CodeBlock } from './code-block'
+import { KpiFenceOr } from './kpi-fence'
 import { EMdBlock, type MdBlock, isMermaidBlock, parseMarkdown } from './parse'
 import { MdLinkPressContext } from './link-context'
 import { ProseRun, proseStyleOf } from './prose-run'
@@ -114,7 +115,9 @@ const Block = ({
     }
     return (
       <Skipped active={skipped}>
-        <CodeBlock block={block} onCopy={onCopyCode} />
+        <KpiFenceOr block={block}>
+          <CodeBlock block={block} onCopy={onCopyCode} />
+        </KpiFenceOr>
       </Skipped>
     )
   }
