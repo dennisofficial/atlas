@@ -1,0 +1,177 @@
+import { EDataSource, EJobKind, EPublisher } from '@dltech/atlas-core'
+import type { FactoryView, RoutineUpdateInput } from '@dltech/atlas-protocol'
+import { GlobalRegistrator } from '@happy-dom/global-registrator'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { act, createElement, type ReactNode } from 'react'
+
+import {
+  expoRouterMock,
+  lucideNativeMock,
+  reactNativeMock,
+  uiNativeMock,
+} from '../../thread/__tests__/react-native-mock'
+import { EFactoryPage } from '../factory-page-state'
+
+const AT = '2027-01-01T08:00:00.000Z'
+
+const viewOf = (over: { enabled: boolean; kind?: EJobKind }): FactoryView => ({
+  projectId: 'p1',
+  projectName: 'Harbor',
+  factory: { enabled: true },
+  repositories: [],
+  openWorkLimit: 3,
+  shipped: [],
+  missingSources: [EDataSource.Posthog],
+  jobs: [
+    {
+      routine: {
+        routineId: 'rt-1',
+        projectId: 'p1',
+        name: 'Nightly job',
+        prompt: 'Do the job.',
+        cron: '0 7 * * *',
+        timezone: 'UTC',
+        once: false,
+        publisher: EPublisher.AtlasBot,
+        enabled: over.enabled,
+        model: null,
+        effort: null,
+        fast: null,
+        nextRunAt: AT,
+        lastRunAt: null,
+        lastSessionId: null,
+        createdAt: AT,
+        updatedAt: AT,
+        jobKind: over.kind ?? EJobKind.TestHealth,
+      },
+      instructions: '',
+      nextRunAt: AT,
+      lastRun: null,
+    },
+  ],
+})
+
+let view = viewOf({ enabled: true })
+let reschedule = (_cron: string) => {}
+const updateJob = mock(async (_input: RoutineUpdateInput) => undefined)
+
+const nothing = () => null
+const Children = ({ children }: { children?: ReactNode }) => createElement('div', null, children)
+const control = (args: {
+  label: string
+  disabled?: boolean | undefined
+  on?: boolean
+  onClick: () => void
+}) =>
+  createElement('button', {
+    'aria-label': args.label,
+    disabled: args.disabled,
+    'data-on': args.on,
+    onClick: args.onClick,
+    type: 'button',
+  })
+
+mock.module('react-native', reactNativeMock)
+mock.module('lucide-react-native', lucideNativeMock)
+mock.module('expo-router', expoRouterMock)
+mock.module('@dltech/atlas-ui-native', () => ({ ...uiNativeMock(), CardList: Children }))
+mock.module('../../settings/switch-row', () => ({
+  SwitchRow: (props: {
+    label: string
+    value: boolean
+    disabled?: boolean
+    onValueChange: (value: boolean) => void
+  }) =>
+    control({
+      label: props.label,
+      disabled: props.disabled,
+      on: props.value,
+      onClick: () => props.onValueChange(!props.value),
+    }),
+}))
+mock.module('../../settings/header-action', () => ({
+  HeaderAction: (props: { accessibilityLabel: string; disabled?: boolean; onPress: () => void }) =>
+    control({
+      label: props.accessibilityLabel,
+      disabled: props.disabled,
+      onClick: props.onPress,
+    }),
+}))
+mock.module('../../settings/field-row', () => ({ FieldRow: nothing }))
+mock.module('../setup/factory-job-schedule-rows', () => ({
+  JobScheduleRows: ({ onChange }: { onChange: (cron: string) => void }) => {
+    reschedule = onChange
+    return null
+  },
+}))
+mock.module('../../layout/tab-scroll', () => ({ TabScroll: Children }))
+mock.module('../../navigation/modal-cancel', () => ({ modalCancelOptionsOf: () => ({}) }))
+mock.module('../../projects/use-modal-dismiss-lock', () => ({ useModalDismissLock: nothing }))
+mock.module('../use-factory-view', () => ({
+  useFactoryView: () => ({ view, page: EFactoryPage.Ready, reload: nothing }),
+}))
+mock.module('../use-factory-client', () => ({ useFactoryClient: () => ({ updateJob }) }))
+
+const { FactoryJobFormScreen } = await import('../job/factory-job-form-screen')
+
+const mounted = async () => {
+  const { createRoot } = await import('react-dom/client')
+  const host = document.createElement('div')
+  const root = createRoot(host)
+  const render = async () =>
+    act(async () => root.render(<FactoryJobFormScreen projectId="p1" routineId="rt-1" />))
+  await render()
+  const button = (label: string) => {
+    const found = host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
+    if (found === null) throw new Error(`No ${label} button`)
+    return found
+  }
+  return {
+    render,
+    button,
+    press: async (label: string) => act(async () => button(label).click()),
+    reschedule: async (cron: string) => act(async () => reschedule(cron)),
+    unmount: async () => act(async () => root.unmount()),
+  }
+}
+
+beforeAll(() => {
+  GlobalRegistrator.register()
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+})
+afterAll(async () => {
+  await GlobalRegistrator.unregister()
+})
+beforeEach(() => updateJob.mockClear())
+
+describe('editing a factory job', () => {
+  it('saves only what was changed here, whatever another device did meanwhile', async () => {
+    view = viewOf({ enabled: true })
+    const form = await mounted()
+    await form.reschedule('0 9 * * *')
+    view = viewOf({ enabled: false })
+    await form.render()
+    await form.press('Save job')
+    expect(updateJob).toHaveBeenCalledWith({ routineId: 'rt-1', cron: '0 9 * * *' })
+    await form.unmount()
+  })
+
+  it('keeps a job that lost its data source editable, and lets it be paused', async () => {
+    view = viewOf({ enabled: true, kind: EJobKind.ProductionErrors })
+    const form = await mounted()
+    expect(form.button('Save job').disabled).toBe(false)
+    await form.press('Enabled')
+    expect(form.button('Enabled').dataset.on).toBe('false')
+    expect(form.button('Enabled').disabled).toBe(false)
+    await form.press('Save job')
+    expect(updateJob).toHaveBeenCalledWith({ routineId: 'rt-1', enabled: false })
+    await form.unmount()
+  })
+
+  it('does not turn on a paused job without its data source', async () => {
+    view = viewOf({ enabled: false, kind: EJobKind.ProductionErrors })
+    const form = await mounted()
+    expect(form.button('Enabled').disabled).toBe(true)
+    await form.unmount()
+  })
+})

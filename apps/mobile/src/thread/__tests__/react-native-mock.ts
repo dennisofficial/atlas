@@ -43,7 +43,7 @@ export const expoFileSystemMock = () => {
 }
 
 export const expoRouterMock = () => ({
-  router: { push: () => undefined },
+  router: { push: () => undefined, back: () => undefined },
   Stack: { Screen: () => null },
   useFocusEffect: (_effect: () => void) => undefined,
 })
@@ -108,6 +108,7 @@ export const uiNativeMock = () => ({
   Card: () => null,
   CardList: () => null,
   CardRow: () => null,
+  Switch: () => null,
   Input: () => null,
   CodeBlock: () => null,
   Markdown: () => null,
@@ -137,6 +138,7 @@ export const lucideNativeMock = () => ({
   Check: () => null,
   ChevronDown: () => null,
   ChevronRight: () => null,
+  ChevronUp: () => null,
   CircleAlert: () => null,
   CircleArrowUp: () => null,
   ClockArrowDown: () => null,
