@@ -13,6 +13,7 @@ import { FactoryFrame } from './factory-frame'
 import { factoryHref } from './factory-href'
 import { FactoryProject, FactoryProjectActions } from './factory-project'
 import { FactorySetup } from './factory-setup'
+import { FactoryStaleNotice, hasRefreshFailed } from './factory-stale-notice'
 import { FactoryFailure, FactorySkeleton } from './factory-states'
 
 export function FactoryProjectRoute() {
@@ -42,6 +43,7 @@ export function FactoryProjectRoute() {
         )
       }
     >
+      <FactoryStaleNotice queries={[query, list]} />
       {query.state === EQueryState.Loading ? <FactorySkeleton /> : null}
       {query.state === EQueryState.Failed ? (
         <FactoryFailure error={query.error} what="this project" onRetry={query.reload} />
@@ -58,6 +60,7 @@ export function FactoryProjectRoute() {
           key={projectId}
           view={view}
           list={list}
+          stale={hasRefreshFailed(query) || hasRefreshFailed(list)}
           sinceVisit={since !== null}
           runsOpen={runsOpen}
           onRunsOpenChange={setRunsOpen}

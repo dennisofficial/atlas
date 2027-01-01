@@ -59,11 +59,13 @@ function Waiting({ decisions, total }: { decisions: readonly Decision[]; total: 
 
 export function FactoryOverview({
   list,
+  stale = false,
   routines,
   now,
   timeZone,
 }: {
   list: FactoryListOutput
+  stale?: boolean
   routines: readonly Routine[]
   now: number
   timeZone: string
@@ -74,7 +76,9 @@ export function FactoryOverview({
   )
   return (
     <>
-      <Waiting decisions={list.decisions} total={list.decisionsTotal} />
+      {stale && list.decisionsTotal === 0 ? null : (
+        <Waiting decisions={list.decisions} total={list.decisionsTotal} />
+      )}
       <section aria-label="All projects" className="flex flex-col gap-2">
         <h2 className="text-base font-medium tracking-tight">All projects</h2>
         {projects.length === 0 ? (

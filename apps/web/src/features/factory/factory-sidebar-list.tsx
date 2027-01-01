@@ -28,6 +28,7 @@ import { EQueryState } from '@/lib/use-cloud-query'
 import { useFactoryList } from './data/factory-api'
 import { useFactorySince } from './data/factory-since'
 import { factoryHref, factoryProjectHref } from './factory-href'
+import { FactoryStaleNotice } from './factory-stale-notice'
 import { isOlderApi } from './factory-states'
 
 const ROW_CLASS =
@@ -153,6 +154,11 @@ export function FactorySidebarList({ activeProjectId }: { activeProjectId: strin
   const sessions = useSessions()
   return (
     <div className="flex flex-col gap-3 p-2 text-sm">
+      <FactoryStaleNotice
+        queries={[query]}
+        words="Projects could not be refreshed."
+        className="px-2 text-xs"
+      />
       {query.state === EQueryState.Loading ? (
         <div role="status" aria-label="Loading projects" className="flex flex-col gap-2">
           {SKELETON_ROWS.map((row) => (

@@ -8,6 +8,7 @@ import { useFactoryList } from './data/factory-api'
 import { useFactorySince } from './data/factory-since'
 import { FactoryFrame } from './factory-frame'
 import { FactoryOverview } from './factory-overview'
+import { FactoryStaleNotice, hasRefreshFailed } from './factory-stale-notice'
 import { FactoryFailure, FactorySkeleton } from './factory-states'
 
 export function FactoryOverviewRoute() {
@@ -19,6 +20,7 @@ export function FactoryOverviewRoute() {
 
   return (
     <FactoryFrame crumbs={[{ label: 'Factory' }]}>
+      <FactoryStaleNotice queries={[query]} />
       {query.state === EQueryState.Loading ? <FactorySkeleton /> : null}
       {query.state === EQueryState.Failed ? (
         <FactoryFailure error={query.error} what="the factory" onRetry={query.reload} />
@@ -26,6 +28,7 @@ export function FactoryOverviewRoute() {
       {query.state === EQueryState.Ready ? (
         <FactoryOverview
           list={query.data}
+          stale={hasRefreshFailed(query)}
           routines={routines.data ?? []}
           now={now}
           timeZone={timeZone}

@@ -73,6 +73,7 @@ export function FactoryProjectActions({
 export function FactoryProject({
   view,
   list,
+  stale,
   sinceVisit,
   runsOpen,
   onRunsOpenChange,
@@ -81,6 +82,7 @@ export function FactoryProject({
 }: {
   view: FactoryView
   list: CloudQuery<FactoryListOutput>
+  stale: boolean
   sinceVisit: boolean
   runsOpen: boolean
   onRunsOpenChange: (open: boolean) => void
@@ -100,7 +102,7 @@ export function FactoryProject({
     ? null
     : factoryStatusOf({
         jobs,
-        decisionCount: decisions?.total ?? null,
+        decisionCount: stale ? null : (decisions?.total ?? null),
         shippedCount: view.shippedTotal,
         now,
         timeZone,

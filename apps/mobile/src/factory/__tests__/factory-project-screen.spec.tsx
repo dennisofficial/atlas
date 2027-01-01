@@ -46,6 +46,7 @@ const listOf = (waiting: number): FactoryListOutput => ({
 })
 
 let shown = view
+let viewStale = false
 let answer: () => Promise<FactoryListOutput> = async () => listOf(0)
 const client = { list: () => answer() }
 
@@ -94,7 +95,7 @@ mock.module('../use-factory-view', () => ({
     client,
     sessions: [],
     since: null,
-    stale: false,
+    stale: viewStale,
     refreshing: false,
     reload: nothing,
     handleRefresh: nothing,
@@ -157,6 +158,16 @@ describe('what a factory project counts', () => {
       throw new Error('offline')
     }
     const text = await textShown()
+    expect(text).not.toContain(CALM)
+    expect(text).toContain('could not be refreshed')
+  })
+
+  it('stays silent about being quiet while the project did not refresh', async () => {
+    shown = { ...view, shipped: [], shippedTotal: 0 }
+    answer = async () => listOf(0)
+    viewStale = true
+    const text = await textShown()
+    viewStale = false
     expect(text).not.toContain(CALM)
     expect(text).toContain('could not be refreshed')
   })

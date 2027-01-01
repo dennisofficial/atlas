@@ -54,7 +54,7 @@ export const FactoryProjectScreen = ({ projectId }: { projectId: string }) => {
     const now = Date.now()
     const status = factoryStatusOf({
       jobs: shown.jobs,
-      decisionCount: knownTotal,
+      decisionCount: factory.stale ? null : knownTotal,
       shippedCount: shown.shippedTotal,
       now,
       timeZone: DEVICE_TIME_ZONE,

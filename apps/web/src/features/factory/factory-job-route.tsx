@@ -24,6 +24,7 @@ import { useFactorySince } from './data/factory-since'
 import { FactoryFrame } from './factory-frame'
 import { factoryHref, factoryProjectHref } from './factory-href'
 import { FactoryJobDetail } from './factory-job'
+import { FactoryStaleNotice } from './factory-stale-notice'
 import { FactoryFailure, FactorySkeleton } from './factory-states'
 
 function JobGone({ projectHref }: { projectHref: string }) {
@@ -75,6 +76,7 @@ export function FactoryJobRoute() {
         { label: 'Job' },
       ]}
     >
+      <FactoryStaleNotice queries={[query, list]} />
       {query.state === EQueryState.Loading || removed ? <FactorySkeleton /> : null}
       {query.state === EQueryState.Failed ? (
         <FactoryFailure error={query.error} what="this job" onRetry={query.reload} />

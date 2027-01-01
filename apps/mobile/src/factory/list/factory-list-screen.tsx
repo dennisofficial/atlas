@@ -107,7 +107,7 @@ export const FactoryListScreen = () => {
           showsProject
           reload={reload}
         />
-        {untouched || data.decisions.length > 0 ? null : (
+        {untouched || factory.stale || data.decisions.length > 0 ? null : (
           <View style={styles.heading} accessible accessibilityRole="header">
             <Icon icon={CircleCheck} color={theme.success} size={20} />
             <Text size={ETextRole.Base} weight={EFontWeight.Semibold} style={styles.headingText}>

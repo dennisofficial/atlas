@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query'
 import { act, type ReactNode } from 'react'
 import type { Root } from 'react-dom/client'
 
@@ -5,6 +6,7 @@ import { fakeFetch, type SeenCall, trpcOk } from '@/features/threads/data/__test
 
 let root: Root | null = null
 let container: HTMLDivElement | null = null
+let queries: QueryClient | null = null
 
 export const settle = (): Promise<void> =>
   act(async () => new Promise<void>((done) => setTimeout(done, 25)))
@@ -19,6 +21,7 @@ export const mountFactory = async (children: ReactNode): Promise<HTMLElement> =>
   document.body.append(container)
   root = createRoot(container)
   const client = createTestQueryClient()
+  queries = client
   await act(async () =>
     root?.render(
       <TestQueryProvider client={client}>
@@ -29,6 +32,14 @@ export const mountFactory = async (children: ReactNode): Promise<HTMLElement> =>
   await settle()
   await settle()
   return container
+}
+
+export const refreshFactoryPage = async (): Promise<void> => {
+  await act(async () => {
+    void queries?.invalidateQueries()
+  })
+  await settle()
+  await settle()
 }
 
 export const unmountFactory = async (): Promise<void> => {

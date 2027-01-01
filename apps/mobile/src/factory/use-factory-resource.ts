@@ -1,5 +1,5 @@
 import { isUnsupportedFactoryError } from '@dltech/atlas-client/factory'
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 
 import { useBacklogLive } from '../backlog/use-backlog-live'
 import { useRoutinesVersion } from '../routines/routine-changes'
@@ -35,10 +35,13 @@ export const useFactoryResource = <T>(load: (() => Promise<T>) | null): IFactory
   useReloadOnFocus(reload)
   const { refreshing, handleRefresh } = usePullRefresh({ settled, reload })
   const loaded = resource.data
+  const [lastFailed, setLastFailed] = useState(false)
+  const failed = state === EResourceState.Loading ? lastFailed : state === EResourceState.Failed
+  if (failed !== lastFailed) setLastFailed(failed)
   return {
     page: factoryPageOf({ loaded, state }),
     data: loaded?.supported === true ? loaded.data : null,
-    stale: state === EResourceState.Failed && loaded !== null,
+    stale: failed && loaded !== null,
     refreshing,
     reload,
     handleRefresh,
