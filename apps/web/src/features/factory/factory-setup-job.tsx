@@ -3,64 +3,15 @@
 import { ChevronDown } from 'lucide-react'
 import { useId, useState } from 'react'
 
-import {
-  EJobFrequency,
-  type FactorySetupJob,
-  JOB_FREQUENCY_OPTIONS,
-  jobCronOf,
-  jobScheduleOf,
-  jobScheduleShortOf,
-} from '@dltech/atlas-client/factory'
-import { scheduleSummaryOf } from '@dltech/atlas-client/routines'
+import { type FactorySetupJob, jobScheduleShortOf } from '@dltech/atlas-client/factory'
 import { DATA_SOURCE_NAMES } from '@dltech/atlas-core'
 import { Field, FieldLabel } from '@dltech/atlas-ui/components/field'
-import { Input } from '@dltech/atlas-ui/components/input'
-import { NativeSelect, NativeSelectOption } from '@dltech/atlas-ui/components/native-select'
 import { Switch } from '@dltech/atlas-ui/components/switch'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
-export type FactoryJobPatch = Partial<Pick<FactorySetupJob, 'enabled' | 'cron'>>
+import { FactoryScheduleFields } from './factory-schedule-fields'
 
-function Schedule({
-  job,
-  onChange,
-}: {
-  job: FactorySetupJob
-  onChange: (patch: FactoryJobPatch) => void
-}) {
-  const { frequency, time } = jobScheduleOf(job.cron)
-  if (frequency === EJobFrequency.Other) {
-    return <span className="text-[13px] text-foreground/70">{scheduleSummaryOf(job.cron)}</span>
-  }
-  const handleChange = (next: { frequency: EJobFrequency; time: string }) =>
-    onChange({ cron: jobCronOf({ cron: job.cron, ...next }) })
-  return (
-    <div className="flex shrink-0 flex-wrap items-center gap-2">
-      <NativeSelect
-        aria-label={`${job.name} frequency`}
-        value={frequency}
-        onChange={(event) => {
-          const chosen = JOB_FREQUENCY_OPTIONS.find((entry) => entry.value === event.target.value)
-          if (chosen !== undefined) handleChange({ frequency: chosen.value, time })
-        }}
-      >
-        {JOB_FREQUENCY_OPTIONS.map((option) => (
-          <NativeSelectOption key={option.value} value={option.value}>
-            {option.label}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-      <Input
-        aria-label={`${job.name} start time`}
-        className="w-fit"
-        type="time"
-        required
-        value={time}
-        onChange={(event) => handleChange({ frequency, time: event.target.value })}
-      />
-    </div>
-  )
-}
+export type FactoryJobPatch = Partial<Pick<FactorySetupJob, 'enabled' | 'cron'>>
 
 export function FactorySetupJobRow({
   job,
@@ -113,7 +64,11 @@ export function FactorySetupJobRow({
             <ChevronDown aria-hidden className={cn('size-3.5', expanded && 'rotate-180')} />
           </button>
           <div className={cn(!expanded && 'max-sm:hidden', 'max-sm:pb-2')}>
-            <Schedule job={job} onChange={onChange} />
+            <FactoryScheduleFields
+              name={job.name}
+              cron={job.cron}
+              onCronChange={(cron) => onChange({ cron })}
+            />
           </div>
         </>
       ) : null}
