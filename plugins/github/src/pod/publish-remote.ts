@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+
 import type { PublishCommit } from '../core'
 import { githubRefusal, refusal, type PublishRefusal } from './publish-refusal'
 import type { PublishShell } from './publish-shell'
@@ -13,25 +15,30 @@ type Commits = {
 export type PublishedHead = { ok: true; head: string }
 
 const TEMPORARY_REFS = 'refs/atlas-bot'
-const LEFTOVER_LINE = /^[0-9a-f]{40,64}\s+(refs\/atlas-bot\/([0-9a-f]{40,64}))$/
+const TEMPORARY_LINE = /^[0-9a-f]{40,64}\s+(refs\/atlas-bot\/(\d+)-[0-9a-f]+)$/
+const ABANDONED_AFTER_SECONDS = 60 * 60
 const COMMIT_ANSWER = /^([0-9a-f]{40,64}) (true|false)$/m
 const COMMIT_ANSWER_QUERY = '.sha + " " + (.verification.verified|tostring)'
 
 const encodedBranch = (branch: string): string =>
   branch.split('/').map(encodeURIComponent).join('/')
 
+const temporaryRef = (args: { madeAt: string; attempt: string }): string => {
+  const own = createHash('sha256').update(args.attempt).digest('hex').slice(0, 16)
+  return `${TEMPORARY_REFS}/${args.madeAt}-${own}`
+}
+
 export const removeLeftoverRefs = async (shell: PublishShell): Promise<void> => {
   const listed = await shell.git(['ls-remote', 'origin', `${TEMPORARY_REFS}/*`])
   if (!listed.ok) return
-  const mine: string[] = []
-  for (const line of listed.text.split('\n')) {
-    const [, ref, sha] = LEFTOVER_LINE.exec(line) ?? []
-    if (ref === undefined || sha === undefined) continue
-    const held = await shell.git(['cat-file', '-e', `${sha}^{commit}`])
-    if (held.ok) mine.push(ref)
-  }
-  if (mine.length === 0) return
-  await shell.git(['push', '--quiet', 'origin', ...mine.map((ref) => `:${ref}`)])
+  const now = Date.now() / 1000
+  const abandoned = listed.text.split('\n').flatMap((line) => {
+    const [, ref, madeAt] = TEMPORARY_LINE.exec(line) ?? []
+    if (ref === undefined || now - Number(madeAt) <= ABANDONED_AFTER_SECONDS) return []
+    return [ref]
+  })
+  if (abandoned.length === 0) return
+  await shell.git(['push', '--quiet', 'origin', ...abandoned.map((ref) => `:${ref}`)])
 }
 
 const createCommits = async (args: Target & Commits): Promise<PublishedHead | PublishRefusal> => {
@@ -102,14 +109,18 @@ const moveRef = async (
 }
 
 export const publishToRemote = async (
-  args: Target & Commits & { remoteHead: string | null },
+  args: Target & Commits & { remoteHead: string | null; attempt: string },
 ): Promise<PublishedHead | PublishRefusal> => {
-  const { shell, repo, branch, head, remoteHead } = args
+  const { shell, repo, branch, head, remoteHead, attempt } = args
   if (args.pending.length === 0) {
     const to = args.published.get(head) ?? head
     return await moveRef({ shell, repo, branch, from: remoteHead, to })
   }
-  const temporary = `${TEMPORARY_REFS}/${head}`
+  const clock = await shell.clock()
+  if (!clock.ok) {
+    return refusal(`The time in the checkout could not be read: ${clock.reason}`)
+  }
+  const temporary = temporaryRef({ madeAt: clock.text, attempt })
   const uploaded = await shell.git(['push', '--quiet', 'origin', `${head}:${temporary}`])
   if (!uploaded.ok) {
     return githubRefusal({ repo, branch, step: 'upload the commits', output: uploaded.reason })

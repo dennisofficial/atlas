@@ -144,7 +144,8 @@ describe('a bot token the session may no longer hold', () => {
     after(7)
     await refresh()
 
-    expect(cell.current()['GH_TOKEN']).toBe('inst-1')
+    expect(cell.current()['GH_TOKEN']).toBe('inst-2')
+    expect(github.revoked).toEqual(['inst-1'])
     expect(cell.current()['ATLAS_GITHUB_REFUSAL']).toBeUndefined()
     expect(cell.refusal()).toBeUndefined()
   })

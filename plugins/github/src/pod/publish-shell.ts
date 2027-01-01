@@ -1,10 +1,11 @@
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 
-import { runGh, runGit, type GhRun } from './gh'
+import { runClock, runGh, runGit, type GhRun } from './gh'
 
 export type PublishShell = {
   git(argv: readonly string[]): Promise<GhRun>
   gh(argv: readonly string[]): Promise<GhRun>
+  clock(): Promise<GhRun>
 }
 
 const CREDENTIAL_HELPER = '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
@@ -38,5 +39,6 @@ export const publishShellOf = (args: {
         argv: [...CREDENTIAL_ARGV, ...argv],
       }),
     gh: (argv) => runGh({ ctx, cwd, signal, env, timeoutMs: API_TIMEOUT_MS, argv }),
+    clock: () => runClock({ ctx, cwd, signal, timeoutMs: API_TIMEOUT_MS }),
   }
 }

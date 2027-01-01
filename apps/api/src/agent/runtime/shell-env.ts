@@ -107,6 +107,7 @@ export class ShellEnvCell {
   private stale = false
   private identity: GitIdentity | null = null
   private refused: string | undefined
+  private refusals = 0
 
   constructor(
     private readonly args: {
@@ -138,9 +139,11 @@ export class ShellEnvCell {
     this.launchDirectory = launchDirectory
     this.env = shellEnvOf({ githubToken: token, identity: null, signing, launchDirectory })
     if (!hasToken(token) || signing !== null) return
+    const refusals = this.refusals
     try {
       const identity = await this.args.identityOf({ token, signal })
       this.identity = identity
+      if (refusals !== this.refusals) return
       this.env = shellEnvOf({ githubToken: token, identity, signing, launchDirectory })
     } catch (error) {
       this.args.log?.error({
@@ -155,7 +158,12 @@ export class ShellEnvCell {
     return this.refused
   }
 
+  refusalCount(): number {
+    return this.refusals
+  }
+
   revoke(args: { reason: string; launchDirectory: string }): void {
+    this.refusals += 1
     this.token = null
     this.refused = args.reason
     this.launchDirectory = args.launchDirectory

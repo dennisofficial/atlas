@@ -99,10 +99,11 @@ The tool does these steps:
 1. It reads the repository from `remote.origin.url` and asks `ctx.bot` for a token for it. The
    server proves push access again for every publish.
 2. It fetches `origin`. A shallow clone is completed first, so no commit loses its parents. It also
-   deletes a `refs/atlas-bot/<sha>` ref that an earlier publish left behind, when this checkout has
-   that commit.
-3. It uploads the local commits to a temporary `refs/atlas-bot/<sha>` ref. The ref is not a
-   branch, so it starts no branch workflow. The tool deletes it before it returns.
+   deletes a temporary ref that is more than one hour old, which an earlier publish left behind.
+3. It uploads the local commits to its own temporary `refs/atlas-bot/<seconds>-<hash>` ref. The
+   time comes from the checkout's clock and the hash from the tool call, so a call that another
+   server replays uses the same ref. The ref is not a branch, so it starts no branch workflow. The
+   tool deletes its own ref before it returns, and never the ref of another call that may still run.
 4. It creates each commit again with `POST /repos/{repo}/git/commits`, with the same tree, message
    and parents and no author or committer. GitHub then signs it as the App's bot.
 5. It moves the branch forward only, and points the local branch at the new commits. The index and

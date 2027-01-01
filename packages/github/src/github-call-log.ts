@@ -14,6 +14,7 @@ export enum EGithubCallSource {
   ChecksState = 'checks-state',
   CommitHistory = 'commit-history',
   Unattributed = 'unattributed',
+  TokenRevoke = 'token-revoke',
 }
 
 export enum EGithubCredentialKind {

@@ -16,7 +16,9 @@ export const githubTokenRefresher = (args: {
 }): GithubTokenRefresher => {
   return async () => {
     try {
+      const refusals = args.cell.refusalCount()
       const token = await args.reader.read({ userId: args.userId })
+      if (refusals !== args.cell.refusalCount()) return
       await args.cell.updateToken({
         token,
         launchDirectory: args.launchDirectory,

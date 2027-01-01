@@ -29,6 +29,7 @@ type PublishingArgs = {
   signingKey: Pick<SigningKeyReader, 'read'> | undefined
   envSecrets: EnvSecretsSource | undefined
   githubFetch?: typeof fetch | undefined
+  onRefused?: ((reason: string) => void) | undefined
 }
 
 const reposOf = (workspace: WorkspaceConfig): string[] => {
@@ -89,7 +90,10 @@ const botPublishingOf = (args: PublishingArgs): Publishing => {
       access: async ({ repo }) => {
         if (args.bot === undefined) return { ok: false, reason: UNAVAILABLE }
         const access = await accessTo({ repos: [repo], fresh: true })
-        if (!access.ok) return access
+        if (!access.ok) {
+          args.onRefused?.(access.reason)
+          return access
+        }
         return { ok: true, token: access.token, permissions: access.permissions }
       },
     },

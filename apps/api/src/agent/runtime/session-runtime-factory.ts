@@ -216,6 +216,7 @@ export const createSessionRuntimeFactory = (
       signingKey: args.signingKey,
       envSecrets: args.envSecrets,
       githubFetch: args.githubFetch,
+      onRefused: (reason) => shellEnv.revoke({ reason, launchDirectory }),
     })
     const shellEnv = new ShellEnvCell({
       identityOf: publishing.identityOf,

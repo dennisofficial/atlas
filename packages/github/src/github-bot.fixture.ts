@@ -27,28 +27,41 @@ export type FakeBotMint = {
   permissions?: Record<string, string> | undefined
 }
 
-export type FakeBotFailure = { status: number; headers?: Record<string, string> | undefined }
+export type FakeBotFailure = {
+  status: number
+  headers?: Record<string, string> | undefined
+  message?: string | undefined
+  times?: number | undefined
+}
 
 export type FakeBotFailures = {
   proof?: FakeBotFailure | undefined
+  proofOf?: Record<string, FakeBotFailure> | undefined
   installation?: FakeBotFailure | undefined
   mint?: FakeBotFailure | undefined
+  revoke?: FakeBotFailure | undefined
 }
 
+export type FakeBotStep = 'proof' | 'mint'
+
 const failed = (failure: FakeBotFailure): Response =>
-  Response.json(
-    {},
-    {
-      status: failure.status,
-      ...(failure.headers === undefined ? {} : { headers: failure.headers }),
-    },
-  )
+  Response.json(failure.message === undefined ? {} : { message: failure.message }, {
+    status: failure.status,
+    ...(failure.headers === undefined ? {} : { headers: failure.headers }),
+  })
 
 export function fakeBotGithub() {
   const original = globalThis.fetch
   const calls: string[] = []
   const mints: FakeBotMint[] = []
   const expiries = new Map<string, number>()
+  const revoked: string[] = []
+  const gates = new Map<FakeBotStep, Promise<void>>()
+  const passGate = async (step: FakeBotStep): Promise<void> => {
+    const gate = gates.get(step)
+    gates.delete(step)
+    await gate
+  }
   const state = {
     repos: {
       'acme/widgets': { id: 1, installation: 11, push: true },
@@ -75,6 +88,16 @@ export function fakeBotGithub() {
     if (state.outage) return Response.json({}, { status: 502 })
     const bearer = new Headers(init?.headers).get('authorization')?.replace('Bearer ', '')
 
+    if (path === '/installation/token') {
+      const failure = state.failures.revoke
+      if (failure !== undefined && (failure.times ?? 1) > 0) {
+        if (failure.times !== undefined) failure.times -= 1
+        return failed(failure)
+      }
+      revoked.push(bearer ?? '')
+      return new Response(null, { status: 204 })
+    }
+
     const installation = path.match(/^\/repos\/(.+)\/installation$/)
     if (installation !== null) {
       if (state.failures.installation !== undefined) return failed(state.failures.installation)
@@ -99,23 +122,30 @@ export function fakeBotGithub() {
       })
       const expiresAt = Date.now() + HOUR_MS
       expiries.set(`inst-${mints.length}`, expiresAt)
+      const token = `inst-${mints.length}`
+      await passGate('mint')
       return Response.json({
-        token: `inst-${mints.length}`,
+        token,
         expires_at: new Date(expiresAt).toISOString(),
         permissions: state.permissions,
       })
     }
     const repo = path.match(/^\/repos\/([^/]+\/[^/]+)$/)
     if (repo !== null && bearer === state.userToken) {
-      if (state.failures.proof !== undefined) return failed(state.failures.proof)
+      const failure = state.failures.proofOf?.[repo[1] ?? ''] ?? state.failures.proof
       const found = followed(repo[1] ?? '')
-      return found === undefined
-        ? Response.json({}, { status: 404 })
-        : Response.json({
-            id: found.repo.id,
-            full_name: found.fullName,
-            permissions: { push: found.repo.push },
-          })
+      const answer =
+        failure !== undefined
+          ? failed(failure)
+          : found === undefined
+            ? Response.json({}, { status: 404 })
+            : Response.json({
+                id: found.repo.id,
+                full_name: found.fullName,
+                permissions: { push: found.repo.push },
+              })
+      await passGate('proof')
+      return answer
     }
     if (path === '/app') return Response.json({ slug: 'atlas-by-dl' })
     if (path === '/users/atlas-by-dl[bot]') return Response.json({ id: 302646805 })
@@ -128,6 +158,17 @@ export function fakeBotGithub() {
     calls,
     mints,
     expiries,
+    revoked,
+    hold: (step: FakeBotStep): (() => void) => {
+      let release = (): void => {}
+      gates.set(
+        step,
+        new Promise<void>((resolve) => {
+          release = resolve
+        }),
+      )
+      return () => release()
+    },
     bot: botWith(new GithubConfig({ appId: '4242', appPrivateKey: privateKey })),
     unconfigured: botWith(new GithubConfig({})),
     restore: () => {

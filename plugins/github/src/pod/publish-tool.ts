@@ -46,12 +46,14 @@ export class PublishBranchTool extends SchemaTool<typeof inputSchema> {
     input,
     signal,
     projectDirectory,
+    idempotencyKey,
   }: ToolRun<typeof inputSchema>): Promise<ToolOutcome> {
     const outcome = await publishBranch({
       ctx: this.ctx,
       bot: this.bot,
       cwd: resolve(projectDirectory, input.directory ?? '.'),
       signal,
+      attempt: idempotencyKey,
     })
     if (!outcome.ok) return { ok: false, reason: outcome.reason }
     const { repo, branch, head, commits, text } = outcome

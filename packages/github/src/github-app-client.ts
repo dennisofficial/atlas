@@ -122,6 +122,16 @@ export class GithubAppClient {
     }
   }
 
+  async revokeInstallationToken(args: { token: string }): Promise<void> {
+    await this.request({
+      method: 'DELETE',
+      path: '/installation/token',
+      token: args.token,
+      source: EGithubCallSource.TokenRevoke,
+      expected: [401],
+    })
+  }
+
   async repoInstallation(args: { repo: string }): Promise<GithubAppRepoInstallation | null> {
     const response = await this.request({
       method: 'GET',
@@ -182,14 +192,15 @@ export class GithubAppClient {
   }
 
   private async request(args: {
-    method: 'GET' | 'POST'
+    method: 'GET' | 'POST' | 'DELETE'
     path: string
     token: string
+    source?: EGithubCallSource | undefined
     body?: unknown
     expected?: readonly number[]
   }): Promise<Response> {
     const response = await githubFetch({
-      source: EGithubCallSource.AppSync,
+      source: args.source ?? EGithubCallSource.AppSync,
       url: `${GITHUB_API}${args.path}`,
       init: {
         method: args.method,

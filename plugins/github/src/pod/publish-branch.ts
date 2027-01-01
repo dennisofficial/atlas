@@ -22,6 +22,7 @@ type PublishArgs = {
   bot: PodBot
   cwd: string
   signal: AbortSignal
+  attempt: string
 }
 
 const BRANCH_PREFIX = 'refs/heads/'
@@ -120,6 +121,7 @@ export const publishBranch = async (args: PublishArgs): Promise<Published | Publ
     remoteHead,
     pending: plan.pending,
     published: plan.published,
+    attempt: args.attempt,
   })
   if (!remote.ok) return remote
   const adopted = await adoptPublished({ shell, repo, branch, head, target: remote.head })

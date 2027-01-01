@@ -87,7 +87,7 @@ When the App cannot act on the repository, the run fails and names the repositor
 
 The token of a run reaches only the project's repositories, and only the permissions publishing needs: write on contents, pull requests and issues, read on checks and statuses, plus the Actions and workflows permissions where the App installation has them. It cannot manage webhooks or repository settings.
 
-A run keeps the token only while you keep the access behind it. Atlas checks your GitHub connection before each command and your push access at least every five minutes, and again before each publish. When you disconnect GitHub or lose push access, the run's shell loses the token and `git` says why. While GitHub is unreachable, a run keeps the token it has until that token expires, which is at most one hour.
+A run keeps the token only while you keep the access behind it. Atlas checks your GitHub connection before each command and your push access at least every five minutes, and again before each publish. When a check finds that you disconnected GitHub or lost push access, Atlas revokes the bot tokens it gave out for that access, so a process that is already running cannot keep using one. The run's shell also loses the token, and `git` says why. A token that Atlas could not revoke expires within one hour. While GitHub is unreachable or rate-limits Atlas, nothing is revoked, and a run keeps the token it has until that token expires.
 
 ## How repository events reach Atlas
 
@@ -109,7 +109,7 @@ A polled project also shows a notice under its name in the sidebar: **Polling: u
 
 ## Disconnect
 
-**Disconnect** removes the GitHub credential Atlas stores for you. New agent shells pick up the change. Disconnecting does not clear the environment of a process that is already running.
+**Disconnect** removes the GitHub credential Atlas stores for you. New agent shells pick up the change. Disconnecting does not clear the environment of a process that is already running. A run that publishes as the Atlas bot is the exception: its token is revoked when Atlas next checks the connection.
 
 Two things stay behind, because Atlas does not touch them:
 

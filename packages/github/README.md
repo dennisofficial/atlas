@@ -39,8 +39,8 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 
 - `GithubAppClient`, built from a `GithubConfig`, signs an App JWT and mints installation tokens.
   `mintInstallationToken({ installationId, repositoryIds, permissions })` limits a token to those
-  repository ids and permissions. `repoInstallation({ repo })` gives the installation and its
-  permissions, or `null`.
+  ids and permissions. `repoInstallation({ repo })` gives the installation and its
+  permissions, or `null`. `revokeInstallationToken({ token })` ends a token with the token itself.
 - `GithubBot`, built from a `GithubAppClient`, gives a session the token of the Atlas bot.
   `access({ userId, userToken, repos, fresh })` answers `{ ok: true, token, expiresAt, permissions }`,
   or `{ ok: false, reason }` that names the repository and what is missing. The first repository
@@ -56,6 +56,12 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
   (no connection, no push access, or GitHub answering 401, 403, 404 or 422) is an answer. A rate
   limit, a 5xx or a network failure throws, so a caller can keep the token it holds.
   `identity({ token })` is the name and noreply email of the bot user.
+  A refusal of the user's access also ends the tokens already released: `GithubBot` revokes them.
+  A missing connection ends every token of the user, a 401 every token of that user and
+  credential, and lost push access the tokens that cover that repository. A token whose check or
+  mint a refusal overtook is revoked and refused. An outage or a rate limit revokes nothing, and
+  neither does a refusal of the App itself. A failed revoke is retried once and logged, and the
+  token then lives until it expires. An instance revokes only the tokens it released.
 - `GithubAppRequestError` is what `GithubAppClient` throws, with `status` and `rateLimited`.
 - `GithubAppInstallationsService` keeps the installation rows current from the GitHub App API.
 - `GithubAppSyncService.syncIfDue()` uses `GithubAppSyncGate` to limit periodic sync to once per 15 minutes. Redis shares the gate across instances. Without Redis, each gate keeps its own interval. A failed sync releases the claim for a retry.

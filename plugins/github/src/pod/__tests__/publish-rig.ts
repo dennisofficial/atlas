@@ -104,11 +104,12 @@ export const publishRig = async () => {
     }
   }
 
+  let calls = 0
   const publish = (directory?: string): Promise<ToolOutcome> =>
     new PublishBranchTool({ call, bot }).invoke({
       input: directory === undefined ? {} : { directory },
       signal: new AbortController().signal,
-      idempotencyKey: 'k1',
+      idempotencyKey: `run-1:call-${(calls += 1)}`,
       projectDirectory: work,
       threadId: 't1' as never,
     })

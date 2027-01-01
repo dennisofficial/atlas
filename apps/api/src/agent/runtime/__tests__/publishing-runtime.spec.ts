@@ -46,12 +46,14 @@ let github: FakeBotGithub
 let sandbox: LocalSandboxProvider
 let signingReads = 0
 let connected = true
+let whilePreparing: (() => Promise<void>) | undefined
 
 beforeEach(() => {
   github = fakeBotGithub()
   sandbox = new LocalSandboxProvider({ daemonSecret: SECRET })
   signingReads = 0
   connected = true
+  whilePreparing = undefined
 })
 
 afterEach(async () => {
@@ -71,6 +73,12 @@ const runtimeFor = async (publisher: EPublisher) => {
       },
     },
     bot: github.bot,
+    projectFiles: {
+      read: async () => {
+        await whilePreparing?.()
+        return []
+      },
+    },
     envSecrets: {
       read: async () => ({
         env: { GH_TOKEN: 'secret-gh', OTHER: 'kept' },
@@ -118,6 +126,39 @@ describe('a bot session', () => {
     connected = false
     const env = (await runtime.env?.()) ?? {}
 
+    expect(env['GH_TOKEN']).toBeUndefined()
+    expect(env['ATLAS_GITHUB_REFUSAL']).toContain('no GitHub connection')
+    await runtime.stop()
+  }, 60_000)
+
+  it('clears the shell at once when publish_branch is refused, even if GitHub then goes away', async () => {
+    const runtime = await runtimeFor(EPublisher.AtlasBot)
+    await runtime.prepare()
+    github.repos['acme/widgets'] = { id: 1, installation: 11, push: false }
+
+    expect(await runtime.bot?.access({ repo: 'acme/widgets' })).toMatchObject({ ok: false })
+    github.outage = true
+    const env = (await runtime.env?.()) ?? {}
+
+    expect(env['GH_TOKEN']).toBeUndefined()
+    expect(env['ATLAS_GITHUB_REFUSAL']).toContain('no push access to acme/widgets')
+    expect(github.revoked).toContain('inst-1')
+    await runtime.stop()
+  }, 60_000)
+
+  it('does not put back a token that was refused while the workspace was being prepared', async () => {
+    const runtime = await runtimeFor(EPublisher.AtlasBot)
+    whilePreparing = async () => {
+      connected = false
+      await runtime.env?.()
+      connected = true
+      github.outage = true
+    }
+
+    await runtime.prepare()
+    const env = (await runtime.env?.()) ?? {}
+
+    expect(github.revoked).toEqual(['inst-1'])
     expect(env['GH_TOKEN']).toBeUndefined()
     expect(env['ATLAS_GITHUB_REFUSAL']).toContain('no GitHub connection')
     await runtime.stop()

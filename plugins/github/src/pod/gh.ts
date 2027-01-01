@@ -48,3 +48,6 @@ export const runGh = (args: CommandArgs): Promise<GhRun> =>
 
 export const runGit = (args: CommandArgs): Promise<GhRun> =>
   runCommand({ ...args, program: 'git', argv: ['git', ...args.argv] })
+
+export const runClock = (args: Omit<CommandArgs, 'argv'>): Promise<GhRun> =>
+  runCommand({ ...args, program: 'date', argv: ['date', '+%s'] })
