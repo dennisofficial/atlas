@@ -112,7 +112,7 @@ Each run starts from the project's base branch, so the repository of one run doe
 
 ## Keep notes and tools between runs
 
-Each routine has one folder that lasts. Every run finds the files that the earlier runs left, and Atlas saves changes by itself while the run works. Use it for notes, state and small tools that do not belong in the repository.
+Each routine has one folder that lasts. Every run finds the files that the earlier runs left, and Atlas saves changes by itself while the run works. Use it for notes, state and small tools that do not belong in the repository. It holds any file, such as a clip that a later run posts.
 
 - The folder is `$ATLAS_ROUTINE_DIR` in the sandbox. It is an ordinary directory, so commands and file tools work in it.
 - `NOTES.md` in this folder is shown to each new run. Ask the agent to keep it short and current.
@@ -120,7 +120,14 @@ Each routine has one folder that lasts. Every run finds the files that the earli
 - When two runs change the same file, Atlas keeps both versions and tells the agent to merge them. The second file has `other-run` in its name.
 - Atlas keeps a copy of the folder from the start of each of the last 30 runs.
 
-`.git`, `node_modules` and symbolic links are not saved. Do not store secrets in the folder: use an [access grant](/cloud/grants). A session that no routine started has no such folder.
+`.git`, `node_modules` and symbolic links are not saved. Do not store secrets in the folder: use an [access grant](/cloud/grants). A session that no routine started has no folder of its own.
+
+### Read another routine's folder
+
+Any session of the project can read the folder of a routine in that project, so one routine can use the notes or the files of another. Ask the agent to read it. The `routine` action `read_folder` makes a local copy:
+
+- The copy is read-only. A change to it is never uploaded, and reading the folder again replaces it.
+- A session cannot write into the folder of another routine. To leave a routine something, add an item to its [backlog](/cloud/backlog). A run is told when open items wait in the backlog of its routine.
 
 For example, add this to the prompt of a daily check:
 

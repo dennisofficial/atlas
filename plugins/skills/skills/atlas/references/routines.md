@@ -40,7 +40,9 @@ A bot run needs the App on the repository and the operator's own push access the
 
 ## Keep state between runs
 
-Each routine has one folder that lasts between its runs: `$ATLAS_ROUTINE_DIR` in every run. It is an ordinary directory and Atlas saves changes by itself. `NOTES.md` is shown to each new run, and executables in `bin/` are on PATH. Say in the prompt what the run must note there. `.git`, `node_modules` and symbolic links are not saved. A session that no routine started has no folder, so you cannot fill it from here: let the first run create what it needs.
+Each routine has one folder that lasts between its runs: `$ATLAS_ROUTINE_DIR` in every run. It is an ordinary directory and Atlas saves changes by itself. `NOTES.md` is shown to each new run, and executables in `bin/` are on PATH. Say in the prompt what the run must note there. A routine keeps its notebook in this folder, not in a memory. The folder holds any file, such as a clip that a later run posts. `.git`, `node_modules` and symbolic links are not saved.
+
+Any session of the project can read the folder of a routine with `routine` action `read_folder` and its `routineId`. The reply names a local copy. A change to the copy is never uploaded, and reading the folder again replaces it. No session can write to the folder of another routine. To leave a routine something, add a backlog item for it: `backlog` action `add` with `routine` set to its id. Its next run is told that items wait.
 
 When two runs change one file, both versions stay. The other one is named like `NOTES.other-run-1a2b3c4d.md`. Merge it, then delete it.
 

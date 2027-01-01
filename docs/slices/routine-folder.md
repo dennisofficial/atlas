@@ -130,6 +130,29 @@ lifecycle rule can count only days, and 30 days is four snapshots of a weekly ro
 | R2 does not answer                                  | the daemon retries with backoff; the turn ends after 15 s and the next turn's block names the unsaved files |
 | The first pull fails                                | the block says the folder is incomplete; nothing is deleted                                                 |
 
+## Reading another routine's folder
+
+`routine` action `read_folder` takes a routine of the session's project and brings a copy of its
+`live/` folder to `/atlas/home/routine-copies/<routine id>`, outside the routine's own folder. The
+agent reads the copy with its ordinary file tools.
+- The control plane checks that the routine belongs to the project of the session. A routine of
+  another project gets the same answer as one that does not exist.
+- The credential has the scope
+  [`object-read-only`](https://developers.cloudflare.com/r2/api/s3/temporary-credentials/#scope),
+  covers only `routine-folders/<routine id>/` and ends after 1 hour.
+- The daemon does the copy with one call, `folder.copy { root, access }`, and streams each file to
+  disk. It builds the new copy beside the old one and then swaps them, so a failed or stopped copy
+  keeps the old one. A file that did not change is linked, not downloaded again.
+- The copy is never uploaded. Reading the folder again replaces it, and a file that is gone in the
+  folder is gone in the copy.
+- The call is a recorded step. A host that takes the session over joins the copy that is running.
+  After a sandbox restart the call ends as interrupted, and the agent can run it again.
+- For the run's own routine the tool points to `$ATLAS_ROUTINE_DIR`.
+- A daemon that is older than the op answers that it cannot run it, and the tool says so.
+
+To leave a routine something, a session adds a backlog item for it. A run of a routine is told when
+open items wait in its backlog.
+
 ## What the agent sees
 
 - A prompt fragment: the folder lasts between runs, `NOTES.md` is its notebook, `bin/` is on PATH.
@@ -140,5 +163,5 @@ lifecycle rule can count only days, and 30 days is four snapshots of a weekly ro
 
 ## Left out
 
-No live push between running sessions, no screens, no history for each file. Deleting a routine leaves
-its objects in R2.
+No writing into the folder of another routine, no live push between running sessions or into a copy,
+no screens, no history for each file. Deleting a routine leaves its objects in R2.
