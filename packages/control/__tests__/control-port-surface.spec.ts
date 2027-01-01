@@ -146,6 +146,7 @@ const BACKLOG_METHODS = [
   'readBacklogEntries',
   'readBacklogNames',
   'readBacklogLimit',
+  'announceBacklog',
 ] as const
 
 const COORDINATION_METHODS = [

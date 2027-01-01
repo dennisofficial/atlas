@@ -28,6 +28,24 @@ export const cloudChangedOfPayload = (payload: string): CloudChanged | undefined
   }
 }
 
+export const PG_BACKLOG_CHANGED_CHANNEL = 'atlas_backlog_changed'
+
+export const backlogChangedSchema = z.strictObject({
+  userId: z.string().min(1),
+  projectId: z.string().min(1),
+})
+
+export type BacklogChanged = z.infer<typeof backlogChangedSchema>
+
+export const backlogChangedOfPayload = (payload: string): BacklogChanged | undefined => {
+  try {
+    const parsed = backlogChangedSchema.safeParse(JSON.parse(payload))
+    return parsed.success ? parsed.data : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export const PG_PROJECTS_CHANGED_CHANNEL = 'atlas_projects_changed'
 
 export const projectsChangedSchema = z.strictObject({ userId: z.string().min(1) })

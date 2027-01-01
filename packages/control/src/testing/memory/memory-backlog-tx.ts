@@ -101,5 +101,8 @@ export const backlogTxOf = ({ state }: MemoryTxScope): BacklogTx => {
     async readBacklogLimit(projectId) {
       return state.projects.get(projectId)?.backlogLimit ?? null
     },
+    async announceBacklog(projectId) {
+      state.backlogChanges.push(projectId)
+    },
   }
 }

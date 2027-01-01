@@ -72,6 +72,7 @@ export type State = {
   mcpTasks: Map<string, McpTaskRow>
   backlog: Map<string, BacklogItem>
   backlogEntries: Map<string, BacklogEntry[]>
+  backlogChanges: string[]
   trackingTargets: Map<string, TrackingTarget>
   routines: Map<string, RoutineRow>
   routineRuns: InsertRoutineRunParams[]
@@ -113,6 +114,7 @@ export const emptyState = (): State => ({
   mcpTasks: new Map(),
   backlog: new Map(),
   backlogEntries: new Map(),
+  backlogChanges: [],
   trackingTargets: new Map(),
   routines: new Map(),
   routineRuns: [],
@@ -157,6 +159,7 @@ export const cloneState = (state: State): State => ({
   mcpTasks: new Map([...state.mcpTasks].map(([key, value]) => [key, { ...value }])),
   backlog: new Map(state.backlog),
   backlogEntries: new Map(state.backlogEntries),
+  backlogChanges: [...state.backlogChanges],
   trackingTargets: new Map([...state.trackingTargets].map(([key, value]) => [key, { ...value }])),
   routines: new Map([...state.routines].map(([key, value]) => [key, { ...value }])),
   routineRuns: state.routineRuns.map((run) => ({ ...run })),

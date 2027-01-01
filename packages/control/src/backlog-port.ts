@@ -50,4 +50,5 @@ export interface BacklogTx {
     routineIds: readonly string[]
   }): Promise<BacklogNames>
   readBacklogLimit(projectId: string): Promise<number | null>
+  announceBacklog(projectId: string): Promise<void>
 }

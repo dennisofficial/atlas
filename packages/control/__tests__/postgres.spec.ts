@@ -9,6 +9,7 @@ import {
   describeControlPlaneBacklogClaimEnds,
   describeControlPlaneBacklogClaims,
   describeControlPlaneBacklogReceipts,
+  describeControlPlaneBacklogStart,
   describeControlPlaneBlobs,
   describeControlPlaneCheckpoints,
   describeControlPlaneChanges,
@@ -95,6 +96,11 @@ const conformanceParams = {
       [project.projectId, project.name],
     )
   },
+  backlogChanges: async (projectId: string) => {
+    const { backlogs } = await notifications.heard()
+    return backlogs.filter((change) => change.projectId === projectId && change.userId === 'user-1')
+      .length
+  },
   setBacklogLimit: async (params: { projectId: string; limit: number }) => {
     await testDb().pool.query('UPDATE "public"."Project" SET "backlogLimit" = $2 WHERE "id" = $1', [
       params.projectId,
@@ -130,6 +136,7 @@ describeControlPlaneBacklog(conformanceParams)
 describeControlPlaneBacklogClaims(conformanceParams)
 describeControlPlaneBacklogClaimEnds(conformanceParams)
 describeControlPlaneBacklogReceipts(conformanceParams)
+describeControlPlaneBacklogStart(conformanceParams)
 describeControlPlaneSessions(conformanceParams)
 describeControlPlaneSessionBuckets(conformanceParams)
 describeControlPlaneSessionArchive(conformanceParams)

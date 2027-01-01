@@ -3,15 +3,22 @@ import pg from 'pg'
 
 import { type TestDatabase } from '@dltech/atlas-db/testing'
 import {
+  PG_BACKLOG_CHANGED_CHANNEL,
   PG_CHANGE_CHANNEL,
   PG_WAKE_CHANNEL,
+  backlogChangedSchema,
   sessionChangeSchema,
+  type BacklogChanged,
   type SessionChange,
 } from '@dltech/atlas-protocol'
 
 const MARKER_CHANNEL = 'atlas_test_marker'
 
-export type HeardNotifications = { changes: SessionChange[]; wakes: string[] }
+export type HeardNotifications = {
+  changes: SessionChange[]
+  wakes: string[]
+  backlogs: BacklogChanged[]
+}
 
 export type SessionNotifications = {
   heard(): Promise<HeardNotifications>
@@ -21,6 +28,7 @@ export type SessionNotifications = {
 export const useSessionNotifications = (testDb: () => TestDatabase): SessionNotifications => {
   const changes: SessionChange[] = []
   const wakes: string[] = []
+  const backlogs: BacklogChanged[] = []
   const markers = new Map<string, () => void>()
   let listener: pg.Client | undefined
   let lastMarker = 0
@@ -29,6 +37,10 @@ export const useSessionNotifications = (testDb: () => TestDatabase): SessionNoti
     if (channel === MARKER_CHANNEL) return markers.get(payload)?.()
     if (channel === PG_WAKE_CHANNEL) {
       wakes.push(payload)
+      return
+    }
+    if (channel === PG_BACKLOG_CHANGED_CHANNEL) {
+      backlogs.push(backlogChangedSchema.parse(JSON.parse(payload)))
       return
     }
     changes.push(sessionChangeSchema.parse(JSON.parse(payload)))
@@ -50,7 +62,7 @@ export const useSessionNotifications = (testDb: () => TestDatabase): SessionNoti
     listener.on('notification', handleNotification)
     await listener.connect()
     await listener.query(
-      `LISTEN ${PG_WAKE_CHANNEL}; LISTEN ${PG_CHANGE_CHANNEL}; LISTEN ${MARKER_CHANNEL}`,
+      `LISTEN ${PG_WAKE_CHANNEL}; LISTEN ${PG_CHANGE_CHANNEL}; LISTEN ${PG_BACKLOG_CHANGED_CHANNEL}; LISTEN ${MARKER_CHANNEL}`,
     )
   })
 
@@ -61,12 +73,13 @@ export const useSessionNotifications = (testDb: () => TestDatabase): SessionNoti
   return {
     async heard() {
       await everyCommittedNotification()
-      return { changes: [...changes], wakes: [...wakes] }
+      return { changes: [...changes], wakes: [...wakes], backlogs: [...backlogs] }
     },
     async clear() {
       await everyCommittedNotification()
       changes.length = 0
       wakes.length = 0
+      backlogs.length = 0
     },
   }
 }

@@ -3,7 +3,9 @@ import { describe, expect, it } from 'bun:test'
 import { ECloudSetting, EStepEndReason } from '@dltech/atlas-core'
 
 import {
+  PG_BACKLOG_CHANGED_CHANNEL,
   PG_CHANGE_CHANNEL,
+  backlogChangedOfPayload,
   PG_CLOUD_CHANGED_CHANNEL,
   PG_PROJECTS_CHANGED_CHANNEL,
   cloudChangedOfPayload,
@@ -29,6 +31,14 @@ describe('bus names', () => {
 
   it('names the cloud changed channel', () => {
     expect(PG_CLOUD_CHANGED_CHANNEL).toBe('atlas_session_cloud_changed')
+  })
+
+  it('names the backlog changed channel and reads its payload', () => {
+    expect(PG_BACKLOG_CHANGED_CHANNEL).toBe('atlas_backlog_changed')
+    const change = { userId: 'u1', projectId: 'p1' }
+    expect(backlogChangedOfPayload(JSON.stringify(change))).toEqual(change)
+    expect(backlogChangedOfPayload('not json')).toBeUndefined()
+    expect(backlogChangedOfPayload(JSON.stringify({ userId: 'u1' }))).toBeUndefined()
   })
 
   it('names the projects changed channel', () => {

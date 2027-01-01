@@ -101,10 +101,11 @@ export const addBacklogItemIn = async (args: {
   await tx.insertBacklogItem(item)
   const entry = backlogEntryOf({ kind: EBacklogEntryKind.Added, by, at })
   await tx.insertBacklogEntries({ projectId, number, entries: [entry] })
+  await tx.announceBacklog(projectId)
   return item
 }
 
-const steppedThrough = (args: {
+export const steppedThrough = (args: {
   item: BacklogItem
   changes: readonly BacklogChange[]
   by: BacklogActor
