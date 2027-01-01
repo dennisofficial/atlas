@@ -174,6 +174,20 @@ describe('FactorySetup', () => {
     expect(handleDone).toHaveBeenCalledTimes(1)
   })
 
+  it('names the zone on each job that runs in another one than the heading', async () => {
+    serveFactory({})
+    const local = factoryJobFixture()
+    const away = factoryJobFixture({ kind: EJobKind.Dependencies, name: 'Dependencies' })
+    const moved = { ...away, routine: { ...away.routine, timezone: 'Europe/London' } }
+    const host = await mountSetup({ view: factoryViewFixture({ jobs: [local, moved] }) })
+
+    expect(switchOf(host, 'Dependencies').closest('li')?.textContent).toContain(
+      'Runs on London time',
+    )
+    expect(switchOf(host, 'Test health').closest('li')?.textContent).not.toContain('Runs on')
+    expect(switchOf(host, 'Simplify').closest('li')?.textContent).not.toContain('Runs on')
+  })
+
   it('lists a custom job of the factory with its instructions', async () => {
     serveFactory({})
     const billing = factoryJobFixture({

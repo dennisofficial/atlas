@@ -118,6 +118,7 @@ export function FactorySetup({
               <FactorySetupJobRow
                 key={job.key}
                 job={job}
+                heading={timezone}
                 conflict={shownConflicts.jobs.has(job.key)}
                 onChange={(patch) =>
                   edit((shown) => withJobChanged({ draft: shown, key: job.key, patch }))

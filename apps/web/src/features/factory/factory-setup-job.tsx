@@ -6,6 +6,7 @@ import { useId, useState } from 'react'
 import {
   type FactorySetupJob,
   factoryJobSwitchLockedOf,
+  factoryOtherZoneOf,
   jobScheduleShortOf,
 } from '@dltech/atlas-client/factory'
 import { DATA_SOURCE_NAMES } from '@dltech/atlas-core'
@@ -20,16 +21,19 @@ export type FactoryJobPatch = Partial<Pick<FactorySetupJob, 'enabled' | 'cron'>>
 
 export function FactorySetupJobRow({
   job,
+  heading,
   conflict,
   onChange,
 }: {
   job: FactorySetupJob
+  heading: string
   conflict: boolean
   onChange: (patch: FactoryJobPatch) => void
 }) {
   const id = useId()
   const [expanded, setExpanded] = useState(false)
   const missing = job.missing === null ? null : DATA_SOURCE_NAMES[job.missing]
+  const otherZone = factoryOtherZoneOf({ zone: job.timezone, heading })
   return (
     <li className="flex flex-wrap items-center gap-x-2 gap-y-1.5 py-1.5 max-sm:py-0">
       <Field orientation="horizontal" className="min-h-11 min-w-[9rem] flex-1 sm:min-w-[15rem]">
@@ -76,6 +80,9 @@ export function FactorySetupJobRow({
           </div>
         </>
       ) : null}
+      {otherZone === null ? null : (
+        <span className="text-[13px] text-foreground/70">Runs on {otherZone}</span>
+      )}
       {missing === null ? null : (
         <span className="text-[13px] text-foreground/70">Needs {missing}</span>
       )}

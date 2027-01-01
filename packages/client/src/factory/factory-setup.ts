@@ -29,6 +29,7 @@ export type FactorySetupJob = {
   routineId: string | null
   savedCron: string | null
   savedEnabled: boolean | null
+  timezone: string | null
 }
 
 export type FactorySetupDraft = {
@@ -62,6 +63,7 @@ const existingJobOf = (args: {
     routineId: routine.routineId,
     savedCron: routine.cron,
     savedEnabled: routine.enabled,
+    timezone: routine.timezone,
   }
 }
 
@@ -84,6 +86,7 @@ const templateJobsOf = (view: FactoryView): FactorySetupJob[] =>
       routineId: null,
       savedCron: null,
       savedEnabled: null,
+      timezone: null,
     }
   })
 
@@ -155,6 +158,7 @@ export const withCustomJobAdded = (args: {
     routineId: null,
     savedCron: null,
     savedEnabled: null,
+    timezone: null,
   }
   return { ...args.draft, jobs: [...args.draft.jobs, job] }
 }
