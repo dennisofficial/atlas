@@ -20,7 +20,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       git git-lfs ripgrep gnupg ca-certificates curl unzip xz-utils openssh-client build-essential sudo procps \
-      jq postgresql-client bind9-dnsutils python3 ffmpeg kmod iproute2 \
+      jq postgresql-client bind9-dnsutils python3 ffmpeg kmod iproute2 xvfb \
   && install -m 0755 -d /etc/apt/keyrings \
   && curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc \
   && chmod a+r /etc/apt/keyrings/docker.asc \
@@ -30,9 +30,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       docker-ce-cli docker-ce containerd.io docker-buildx-plugin docker-compose-plugin \
   # the container is the isolation boundary, so any sandbox user may sudo to root without a
   # password: privileged setup (playwright --with-deps, apt, the baked dockerd) runs from
-  # non-interactive execs that can never answer a password prompt
-  && printf 'ALL ALL=(ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/atlas-sandbox \
+  # non-interactive execs that can never answer a password prompt. The one exception is the account
+  # of the pod browser, which loads hostile web pages; the later rule wins over the first.
+  && groupadd --gid 48123 atlas-browser \
+  && useradd --uid 48123 --gid 48123 --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin atlas-browser \
+  && printf 'ALL ALL=(ALL) NOPASSWD: ALL\natlas-browser ALL=(ALL) !ALL\n' > /etc/sudoers.d/atlas-sandbox \
   && chmod 0440 /etc/sudoers.d/atlas-sandbox \
+  && visudo -cf /etc/sudoers.d/atlas-sandbox \
   && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
       -o /etc/apt/keyrings/githubcli-archive-keyring.gpg \
   && chmod a+r /etc/apt/keyrings/githubcli-archive-keyring.gpg \
