@@ -45,7 +45,7 @@ export function FactoryProjectActions({
         size="sm"
         variant="ghost"
         aria-label="Run history"
-        className="max-md:size-11"
+        className="max-md:min-h-11 max-md:min-w-11"
         onClick={onRuns}
       >
         <History data-icon="inline-start" />
@@ -55,7 +55,7 @@ export function FactoryProjectActions({
         size="sm"
         variant="outline"
         aria-label="Factory settings"
-        className="max-md:size-11"
+        className="max-md:min-h-11 max-md:min-w-11"
         nativeButton={false}
         render={<Link href={factorySettingsHref(projectId)} />}
       >

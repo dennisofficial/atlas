@@ -24,11 +24,13 @@ function MergePolicyField({
 }) {
   const id = useId()
   return (
-    <Field orientation="horizontal" className="flex-wrap justify-between gap-x-3 gap-y-2">
-      <FieldLabel htmlFor={id} className="min-w-0 flex-col items-start gap-0.5">
-        Merge policy
-        <span className="text-[13px] font-normal text-foreground/70 wrap-anywhere">
-          {repository.repo}
+    <Field orientation="horizontal" className="flex-wrap justify-between">
+      <FieldLabel htmlFor={id} className="min-w-0">
+        <span className="flex min-w-0 flex-col items-start gap-0.5">
+          Merge policy
+          <span className="text-[13px] font-normal text-foreground/70 wrap-anywhere">
+            {repository.repo}
+          </span>
         </span>
       </FieldLabel>
       <NativeSelect
@@ -65,49 +67,56 @@ export function FactorySetupShared({
 }) {
   const limitId = useId()
   return (
-    <FieldSet className="gap-2.5">
+    <FieldSet>
       <FieldLegend variant="label">Shared across jobs</FieldLegend>
-      {repositories.length === 0 ? (
-        <p className="text-foreground/75">
-          This project has no repository, so jobs cannot open pull requests.{' '}
-          <Link href={projectRepositoriesHref(projectId)} className="underline underline-offset-2">
-            Add a repository
-          </Link>
-        </p>
-      ) : (
-        repositories.map((repository) => (
-          <MergePolicyField
-            key={repository.repo}
-            repository={repository}
-            onChange={(policy) => onPolicyChange({ repo: repository.repo, policy })}
+      <div className="flex flex-col gap-2.5">
+        {repositories.length === 0 ? (
+          <p className="text-foreground/75">
+            This project has no repository, so jobs cannot open pull requests.{' '}
+            <Link
+              href={projectRepositoriesHref(projectId)}
+              className="underline underline-offset-2"
+            >
+              Add a repository
+            </Link>
+          </p>
+        ) : (
+          repositories.map((repository) => (
+            <MergePolicyField
+              key={repository.repo}
+              repository={repository}
+              onChange={(policy) => onPolicyChange({ repo: repository.repo, policy })}
+            />
+          ))
+        )}
+        <Field orientation="horizontal" className="justify-between">
+          <FieldLabel htmlFor={limitId}>
+            <span className="flex flex-col items-start gap-0.5">
+              Open work limit
+              <span className="text-[13px] font-normal text-foreground/70">
+                Includes work in progress and open PRs.
+              </span>
+            </span>
+          </FieldLabel>
+          <Input
+            id={limitId}
+            type="number"
+            className={cn('w-20', TOUCH_CONTROL_CLASS)}
+            min={1}
+            max={MAX_OPEN_WORK_LIMIT}
+            placeholder="None"
+            value={openWorkLimit}
+            onChange={(event) => onLimitChange(event.target.value)}
           />
-        ))
-      )}
-      <Field orientation="horizontal" className="justify-between gap-3">
-        <FieldLabel htmlFor={limitId} className="flex-col items-start gap-0.5">
-          Open work limit
-          <span className="text-[13px] font-normal text-foreground/70">
-            Includes work in progress and open PRs.
+        </Field>
+        <p className="flex items-center justify-between gap-2 font-medium">
+          Publishes as
+          <span className="flex items-center gap-1.5 font-normal">
+            <Bot aria-hidden className="size-4" />
+            Atlas bot
           </span>
-        </FieldLabel>
-        <Input
-          id={limitId}
-          type="number"
-          className={cn('w-20', TOUCH_CONTROL_CLASS)}
-          min={1}
-          max={MAX_OPEN_WORK_LIMIT}
-          placeholder="None"
-          value={openWorkLimit}
-          onChange={(event) => onLimitChange(event.target.value)}
-        />
-      </Field>
-      <p className="flex items-center justify-between gap-2 font-medium">
-        Publishes as
-        <span className="flex items-center gap-1.5 font-normal">
-          <Bot aria-hidden className="size-4" />
-          Atlas bot
-        </span>
-      </p>
+        </p>
+      </div>
     </FieldSet>
   )
 }

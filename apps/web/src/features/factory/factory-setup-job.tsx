@@ -25,29 +25,26 @@ export function FactorySetupJobRow({
   const missing = job.missing === null ? null : DATA_SOURCE_NAMES[job.missing]
   return (
     <li className="flex flex-wrap items-center gap-x-2 gap-y-1.5 py-1.5 max-sm:py-0">
-      <Field
-        orientation="horizontal"
-        className="min-h-11 min-w-[9rem] flex-1 gap-3 sm:min-w-[15rem]"
-      >
+      <Field orientation="horizontal" className="min-h-11 min-w-[9rem] flex-1 sm:min-w-[15rem]">
         <Switch
           id={id}
+          className="me-1"
           aria-label={job.name}
           disabled={missing !== null}
           checked={job.enabled}
           onCheckedChange={(enabled) => onChange({ enabled })}
         />
-        <FieldLabel
-          htmlFor={id}
-          className="flex min-h-11 min-w-0 flex-col items-start justify-center gap-0.5"
-        >
-          <span className="wrap-anywhere">{job.name}</span>
-          <span
-            className={cn(
-              'line-clamp-2 text-[13px] font-normal text-foreground/70 wrap-anywhere',
-              (!expanded || !job.enabled) && 'max-sm:hidden',
-            )}
-          >
-            {job.description}
+        <FieldLabel htmlFor={id} className="flex min-h-11 min-w-0 items-center">
+          <span className="flex min-w-0 flex-col items-start gap-0.5">
+            <span className="wrap-anywhere">{job.name}</span>
+            <span
+              className={cn(
+                'line-clamp-2 text-[13px] font-normal text-foreground/70 wrap-anywhere',
+                (!expanded || !job.enabled) && 'max-sm:hidden',
+              )}
+            >
+              {job.description}
+            </span>
           </span>
         </FieldLabel>
       </Field>

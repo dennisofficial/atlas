@@ -79,7 +79,7 @@ export function FactoryProjectNav({
   )
   return (
     <>
-      <InputGroup className="h-7 max-md:h-11">
+      <InputGroup className="max-md:min-h-11">
         <InputGroupAddon>
           <Search aria-hidden />
         </InputGroupAddon>

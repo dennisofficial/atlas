@@ -81,7 +81,7 @@ describe('FactorySetup', () => {
     const host = await mountSetup({ view: factoryNewViewFixture() })
 
     const policy = host.querySelector('select')?.parentElement
-    expect(policy?.classList.contains('max-md:[&>select]:h-11!')).toBe(true)
+    expect(policy?.classList.contains('max-md:[&>select]:min-h-11')).toBe(true)
     const limit = host.querySelector('input[type="number"]')
     expect(limit?.classList.contains('max-md:min-h-11')).toBe(true)
   })

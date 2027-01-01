@@ -50,7 +50,7 @@ describe('FactoryProjectRoute', () => {
     const host = await mountRoute()
 
     const filter = host.querySelector('[aria-label="Filter backlog by job"]')?.parentElement
-    expect(filter?.classList.contains('max-md:[&>select]:h-11!')).toBe(true)
+    expect(filter?.classList.contains('max-md:[&>select]:min-h-11')).toBe(true)
     expect(buttonIn(host, 'Add item').classList.contains('max-md:min-h-11')).toBe(true)
   })
 

@@ -5,7 +5,7 @@ import { useId, useState } from 'react'
 
 import { customJobRefusalOf, type FactorySetupDraft } from '@dltech/atlas-client/factory'
 import { Button } from '@dltech/atlas-ui/components/button'
-import { Field, FieldGroup, FieldLabel } from '@dltech/atlas-ui/components/field'
+import { Field, FieldLabel } from '@dltech/atlas-ui/components/field'
 import { Input } from '@dltech/atlas-ui/components/input'
 import { Textarea } from '@dltech/atlas-ui/components/textarea'
 
@@ -35,7 +35,7 @@ function CustomJobFields({
   }
 
   return (
-    <FieldGroup className="gap-3 rounded-lg border p-3">
+    <div className="flex flex-col gap-3 rounded-lg border p-3">
       <Field>
         <FieldLabel htmlFor={nameId}>Job name</FieldLabel>
         <Input
@@ -83,7 +83,7 @@ function CustomJobFields({
           Add job
         </Button>
       </div>
-    </FieldGroup>
+    </div>
   )
 }
 

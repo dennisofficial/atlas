@@ -97,7 +97,7 @@ export function FactorySetup({
         </h1>
         <p className="text-foreground/75">Each job opens small PRs on its own schedule.</p>
       </div>
-      <FieldSet className="gap-1.5">
+      <FieldSet>
         <FieldLegend className="w-full" variant="label">
           <span className="flex flex-wrap items-center justify-between gap-2">
             <span>
@@ -109,26 +109,28 @@ export function FactorySetup({
             </span>
           </span>
         </FieldLegend>
-        <ul className="divide-y divide-border/80 border-y">
-          {draft.jobs.map((job) => (
-            <FactorySetupJobRow
-              key={job.key}
-              job={job}
-              onChange={(patch) =>
-                setDraft((held) => withJobChanged({ draft: held, key: job.key, patch }))
-              }
-            />
-          ))}
-        </ul>
-        <FactorySetupCustomJob
-          draft={draft}
-          open={addingJob}
-          onOpenChange={setAddingJob}
-          onAdd={(job) => {
-            setDraft((held) => withCustomJobAdded({ draft: held, ...job }))
-            setAddingJob(false)
-          }}
-        />
+        <div className="flex flex-col gap-1.5">
+          <ul className="divide-y divide-border/80 border-y">
+            {draft.jobs.map((job) => (
+              <FactorySetupJobRow
+                key={job.key}
+                job={job}
+                onChange={(patch) =>
+                  setDraft((held) => withJobChanged({ draft: held, key: job.key, patch }))
+                }
+              />
+            ))}
+          </ul>
+          <FactorySetupCustomJob
+            draft={draft}
+            open={addingJob}
+            onOpenChange={setAddingJob}
+            onAdd={(job) => {
+              setDraft((held) => withCustomJobAdded({ draft: held, ...job }))
+              setAddingJob(false)
+            }}
+          />
+        </div>
       </FieldSet>
       <FactorySetupShared
         projectId={projectId}

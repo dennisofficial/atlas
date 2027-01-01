@@ -27,7 +27,10 @@ export function FactoryFrame({
     <>
       <header className="flex min-h-12 shrink-0 items-center justify-between gap-1 border-b border-border px-4 max-md:px-2">
         <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1 text-sm sm:gap-2">
-          <SidebarTrigger aria-label="Open navigation" className="size-11 shrink-0 md:hidden" />
+          <SidebarTrigger
+            aria-label="Open navigation"
+            className="min-h-11 min-w-11 shrink-0 md:hidden"
+          />
           {crumbs.map((crumb, index) => {
             const Last = headingCrumb && index === crumbs.length - 1 ? 'h1' : 'span'
             return (
