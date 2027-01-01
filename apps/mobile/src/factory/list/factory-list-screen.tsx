@@ -23,6 +23,7 @@ import { StyleSheet, View } from 'react-native'
 
 import { BacklogEmptyState } from '../../backlog/backlog-empty-state'
 import { TabScroll } from '../../layout/tab-scroll'
+import { DEVICE_TIME_ZONE } from '../factory-device-zone'
 import { EFactoryPage } from '../factory-page-state'
 import { FactoryPageStatus, StaleNotice } from '../factory-page-status'
 import { FactoryDecisions } from '../factory-decisions'
@@ -32,8 +33,6 @@ import { useFactoryResource } from '../use-factory-resource'
 import { useFactoryVisit } from '../use-factory-visit'
 import { FactoryProjectRows, type TFactoryProjectRow } from './factory-project-rows'
 import { factoryRowLabelOf, factoryRowTrailingOf } from './factory-row-words'
-
-const DEVICE_TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 
 type TLoad = FactoryListOutput & { routines: readonly Routine[] }
 

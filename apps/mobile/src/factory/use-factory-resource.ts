@@ -4,6 +4,7 @@ import { useCallback } from 'react'
 import { useBacklogLive } from '../backlog/use-backlog-live'
 import { useRoutinesVersion } from '../routines/routine-changes'
 import { usePullRefresh } from '../routines/use-pull-refresh'
+import { useReloadOnFocus } from '../skills/use-reload-on-focus'
 import { EResourceState } from '../settings/api-resource-state'
 import { useApiResource } from '../settings/use-api-resource'
 import { type EFactoryPage, factoryPageOf, type TFactoryLoaded } from './factory-page-state'
@@ -31,6 +32,7 @@ export const useFactoryResource = <T>(load: (() => Promise<T>) | null): IFactory
   const resource = useApiResource({ load: guarded, deps: [guarded, version] })
   const { state, settled, reload } = resource
   useBacklogLive({ projectId: undefined, reload })
+  useReloadOnFocus(reload)
   const { refreshing, handleRefresh } = usePullRefresh({ settled, reload })
   const loaded = resource.data
   return {
