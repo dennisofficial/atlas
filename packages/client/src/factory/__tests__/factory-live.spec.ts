@@ -99,7 +99,7 @@ describe('the decisions a factory page shows', () => {
     expect(shown).toEqual({ entries: [], total: 0, partial: null })
     expect(hidden.total).toBe(4)
     expect(hidden.partial).toBe(
-      'Older decisions of other projects load first. Answer some under All factories to see these.',
+      'Older decisions of other projects load first. Answer some in the Factory tab to see these.',
     )
   })
 

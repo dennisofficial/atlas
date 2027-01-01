@@ -17,7 +17,7 @@ export const factoryOldestDecisionsWordsOf = (args: {
     : null
 
 const NONE_LOADED =
-  'Older decisions of other projects load first. Answer some under All factories to see these.'
+  'Older decisions of other projects load first. Answer some in the Factory tab to see these.'
 
 const unloadedOfJobWordsOf = (count: number): string =>
   count === 1
