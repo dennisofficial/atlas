@@ -379,6 +379,13 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `placeInBacklog({ seats, number, place })`: the position for a `BacklogPlace`, and the seats to move when a gap is used up. `pathsOverlap({ left, right })`: whether two claimed paths can touch the same file.
 - `sessionJustFailed({ before, after, now })`: whether this append is the one that made a session fail. `autoLinkTargetOf(held)`: the one item that waits for the pull request of its session. `backlogStartText({ item, note?, refusal? })`, `backlogAnswerText({ item, refusal? })` and `backlogTalkText({ item, note })`: the messages that a session gets when the operator starts it on an item, answers its question, or talks about the item.
 
+### Run a software factory
+
+- `EJobKind`, `jobKindOf(raw)`, `JOB_TEMPLATES`, `jobTemplateOf(kind)`, `JobTemplate`: the seven jobs the factory offers, each with its name, one-line description, data source, default cron and whether it starts on. `custom` is a job of the operator's own.
+- `EDataSource`, `DATA_SOURCE_NAMES`, `missingDataSourcesOf(accessNames)`: the data sources that no secret or grant name mentions. `missingSourceOf`, `missingSourceText` and `plannedJobOf({ draft, missing })`, `JobDraft`, `PlannedJob`: the rules for a new job, or the reason it is refused.
+- `EMergePolicy`, `FactorySettings`, `factorySettingsSchema`, `factorySettingsOf(stored)`, `repositoryPoliciesOf({ repos, settings })`, `RepositoryPolicy`: the settings of a factory. A repository with no entry is `manual`. `FACTORY_MERGE_POLICY_SETTING` is the personal setting for a new factory. `DEFAULT_OPEN_WORK_LIMIT` is 3 and `MAX_OPEN_WORK_LIMIT` is 50.
+- `composeJobPrompt(input)`: what a run of a job is told. `storedJobPromptOf` is the prompt a job keeps, and `jobInstructionsOf` reads the operator's instructions back from it.
+
 ### Order projects on the sidebar
 
 - `moveProjectId({ ids, projectId, beforeProjectId })`: the ids with `projectId` moved before `beforeProjectId`, or to the end when it is null or not in the list. An unknown `projectId` leaves the order as it is. The API renumbers a user's projects with it, and a surface applies the same move optimistically.

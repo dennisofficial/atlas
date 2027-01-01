@@ -16,6 +16,7 @@ a thread's event log.
   and its ending.
 - The terminals, the worktree changes and the change-blob garbage collection.
 - The routines: the rows, the runs and the due check.
+- The software factory: its settings and its jobs.
 - The project backlog: the items, their history, the claims, and the claims that end with a session.
 - The sandbox run rows and the compute sum.
 - Two store adapters: `PostgresControlStore`, and `InMemoryControlStore` for a spec.
@@ -220,6 +221,22 @@ throws `BacklogNotFoundError` when that user does not own the project. The rules
 - Routine creation, updates, deletion and manual runs accept a `receipt` (`{ threadId, stepKey }`) through either interface.
   `createSessionWithMessage` also accepts it. A scheduled run does not.
   A repeat call with the same receipt returns the first result. Use `readEffectReceipt(receipt)` to read it without another write.
+
+### Run a software factory
+
+`plane.factory` is a `Factory`. A job is a routine with a `jobKind`. The design is in
+`docs/slices/software-factory.md`.
+- `read({ userId, projectId, since? })`: the settings, the jobs with their KPIs, next and last run,
+  what shipped since `since` (7 days by default) and the missing data sources.
+- `overview({ userId, since? })`: the same in numbers for every project of the user, with the open
+  decisions of the projects that have a factory.
+- `turnOn`, `turnOff`, `change` and `addJob`: the writes. `turnOn` takes the jobs to create or resume,
+  and a repeat leaves one set of jobs. `addJob` accepts a `receipt`.
+- `runPrompt({ userId, routineId })`: what a run of the routine is told.
+- A scheduled run of a job whose factory is off answers `skipped` with `factory-off` and starts no
+  session.
+- `FactoryRefusedError` and `FactoryNotFoundError`: the refusals. `FactoryScope`,
+  `FactoryTurnOnRequest`, `FactoryChangeRequest` and `FactoryAddJobRequest`: the request types.
 
 ### Keep the KPIs of a routine
 

@@ -88,7 +88,8 @@ only what it can rebuild or drop.
   `data`. The six calls that change an artifact carry a step key, so a replay answers the recorded result,
   and a read always asks the control plane. It passes `backlog` through in the same way: `add`,
   `update`, `claim`, `release` and `ask` carry a step key, and `list` and `read` do not. It does the
-  same for `routines.kpis`: `define`, `change`, `record` and `remove` carry a step key.
+  same for `routines.kpis`: `define`, `change`, `record` and `remove` carry a step key. Of
+  `routines.factory`, only `addJob` carries one; the other writes give the same result when repeated.
 - `SessionRuntime.classifier`, `SessionRuntime.classifierStatus`: the core `ClassifierPort` of a
   held session, wired into `ctx.classifier` for a plugin. The runtime factory builds the client.
 - `SessionRuntime.analytics`: the `PodAnalytics` a plugin reaches as `ctx.analytics`. The host adds

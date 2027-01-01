@@ -177,7 +177,10 @@ A `PodResource<T>` needs a `name`, a `schema` and a `load({ctx, directory, signa
 - `PodRoutines` and `EMPTY_ROUTINES`: the `routine` tool's port. Its `kpis` member is a
   `PodRoutineKpis` (default `EMPTY_ROUTINE_KPIS`), the `routine_kpi` tool's port: `list`,
   `define`, `change`, `record` and `remove`. Each takes an optional `routineId`; without one the
-  port acts on the routine that this session is a run of.
+  port acts on the routine that this session is a run of. Its `factory` member is a `PodFactory`
+  (default `EMPTY_FACTORY`), the `factory` tool's port: `read`, `turnOn`, `turnOff`, `change` and
+  `addJob`, for the project of the session. `PodFactoryTurnOnInput`, `PodFactoryChangeInput` and
+  `PodFactoryAddJobInput` are its inputs.
 - `PodBacklog` and `EMPTY_BACKLOG`: the `backlog` tool's port, for the project of the session.
   `list`, `read`, `add`, `update`, `claim`, `release` and `ask`. A refused change answers a
   `BacklogOutcome` with `ok: false`; it does not throw. `EBacklogRoutineWord` names the `routine`
