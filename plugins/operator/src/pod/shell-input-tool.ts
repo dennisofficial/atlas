@@ -1,4 +1,5 @@
 import {
+  EOperatorRequestKind,
   EToolEffect,
   SchemaTool,
   TAKES_NO_PATHS,
@@ -8,7 +9,7 @@ import {
 } from '@dltech/atlas-core'
 import { z } from 'zod'
 
-import { EOperatorRequestKind, parkedTextOf } from '../core/request'
+import { parkedTextOf } from '../core/request'
 
 const inputSchema = z.strictObject({
   prompt: z.string().min(1),

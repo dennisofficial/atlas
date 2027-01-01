@@ -1,4 +1,4 @@
-import { EOperatorRequestOutcome } from '@dltech/atlas-plugin-operator/core'
+import { EOperatorRequestOutcome } from '@dltech/atlas-core'
 import { describe, expect, it } from 'bun:test'
 
 import { answerRigOf, CALL, cancelEntryOf, entryOf, VALUE } from './operator-answer-rig'

@@ -82,10 +82,10 @@ and wakes it on a signal. LangGraph splits them and has to match by position, an
 `V2OperatorRequest` row plus an `operator-input-asked`/`operator-input-settled` pair — wedged two
 sessions (sections 08–09): the answer re-ran the tool, the row never settled, every later ask in that
 session was refused. One record cannot drift, so the row, the TTL and the second event are gone.
-1. **Open** — one core event, `tool-parked {callId, name, request?}`. `request` is opaque JSON owned
-   by the tool's plugin; core reads only `callId` and `name`. The operator plugin writes
+1. **Open** — one core event, `tool-parked {callId, name, request?}`. `request` is opaque JSON to the
+   loop and its folds, which read only `callId` and `name`. The operator plugin writes
    `{kind: 'input', prompt}` or `{kind: 'shell', prompt, shellId}` (`operatorRequestSchema`,
-   `plugins/operator/src/core/request.ts`).
+   `packages/core/src/record/operator-request.ts`), which the host reads to deliver the answer.
 2. **Close** — the ordinary `tool-result` for that `callId`. Its `output` carries the plugin's
    outcome `{outcome, path?, bytes?, reason?}` (`operatorOutcomeSchema`); its `modelText` or `error`
    is what the model reads.

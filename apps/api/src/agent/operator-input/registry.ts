@@ -1,12 +1,7 @@
+import { EInputKind, type OperatorAnswerPayload } from '@dltech/atlas-core'
 import type { Tx } from '@dltech/atlas-db'
-import {
-  INBOX_KIND_OPERATOR_ANSWER,
-  type OperatorAnswerPayload,
-} from '@dltech/atlas-plugin-operator/core'
 
 import type { OperatorSessionStore } from './store'
-
-export const OPERATOR_ANSWER_KIND = INBOX_KIND_OPERATOR_ANSWER
 
 export type OperatorRefusal = { ok: false; status: 404; reason: string }
 
@@ -52,7 +47,7 @@ export class OperatorRequestRegistry {
       this.args.post({
         tx,
         sessionId: args.sessionId,
-        kind: OPERATOR_ANSWER_KIND,
+        kind: EInputKind.OperatorAnswer,
         payload: JSON.stringify(args.payload),
         at: new Date((this.args.now ?? Date.now)()).toISOString(),
       }),

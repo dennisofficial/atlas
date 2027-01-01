@@ -1,4 +1,5 @@
 import {
+  EInputKind,
   hasUnconsumedArchiveStop,
   INBOX_KIND_RETRY,
   INBOX_KIND_STOP,
@@ -26,7 +27,6 @@ import {
   isWakeRetryEntry,
 } from './held-inbox'
 import { cancelOpenForMessage, drainEntries, drainLoggedAnswers } from './intake-entries'
-import { OPERATOR_ANSWER_KIND } from './operator-answer'
 import { AnswerPodWait, type AnswerPass, type IntakePreparation } from './answer-pod-wait'
 import { commandIntakeOf, type InboxIntakeArgs } from './inbox-intake-args'
 import { runIntakeCommands } from './inbox-run-commands'
@@ -252,7 +252,7 @@ export class InboxIntake implements AgentIntake {
   }
 
   private postedDraftsOf(entry: InboxEntry): RecordBody[] {
-    if (entry.kind === OPERATOR_ANSWER_KIND && this.isLogged(entry.inboxId)) return []
+    if (entry.kind === EInputKind.OperatorAnswer && this.isLogged(entry.inboxId)) return []
     return postedDraftsFor({
       entry,
       resolveCommand: (target) => this.commandIntake?.resolve(target),
