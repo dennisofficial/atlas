@@ -6,6 +6,7 @@ import { act, createElement, type ReactNode, type Ref, useImperativeHandle } fro
 
 import { lucideNativeMock, reactNativeMock, uiNativeMock } from '../../__tests__/react-native-mock'
 import { commandOutputFake } from './command-output-fake'
+import { screenFocusFake } from './screen-focus-fake'
 
 type TScrollEvent = {
   nativeEvent: {
@@ -36,6 +37,7 @@ const ScrollView = (props: TScrollProps) => {
 const Nothing = () => null
 
 mock.module('../../../auth/auth-provider', () => ({ useAuth: () => ({ api: fake.api }) }))
+mock.module('expo-router', () => ({ useFocusEffect: screenFocusFake().useFocusEffect }))
 mock.module('../mcp-icons', () => ({ TranscriptMcpMark: Nothing }))
 mock.module('../change-body', () => ({ ChangeBody: Nothing }))
 mock.module('../tool-picture', () => ({ ToolPicture: Nothing }))

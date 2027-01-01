@@ -1,12 +1,17 @@
 import type { ApiClient } from '@dltech/atlas-api-router'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act } from 'react'
 
-import { useCommandOutput } from '../use-command-output'
 import { commandOutputFake } from './command-output-fake'
+import { screenFocusFake } from './screen-focus-fake'
 
 const fake = commandOutputFake()
+const screen = screenFocusFake()
+
+mock.module('expo-router', () => ({ useFocusEffect: screen.useFocusEffect }))
+
+const { useCommandOutput } = await import('../use-command-output')
 
 type TProps = { api?: ApiClient | undefined; sessionId?: string | undefined; enabled: boolean }
 
@@ -57,6 +62,21 @@ describe('useCommandOutput', () => {
 
     await probe.unmount()
     expect(fake.subscriptions[0]?.closed).toBe(true)
+  })
+
+  it('stops while another screen covers it and starts again on return', async () => {
+    const probe = await mounted(on)
+    await act(async () => fake.print('before'))
+
+    await act(async () => screen.setFocused(false))
+    expect(fake.subscriptions.map((entry) => entry.closed)).toEqual([true])
+    expect(probe.host.textContent).toBe('before')
+
+    await act(async () => screen.setFocused(true))
+    expect(fake.subscriptions.map((entry) => entry.closed)).toEqual([true, false])
+    await act(async () => fake.print('before and after'))
+    expect(probe.host.textContent).toBe('before and after')
+    await probe.unmount()
   })
 
   it('keeps the last text after it is disabled', async () => {
