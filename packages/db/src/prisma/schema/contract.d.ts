@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'136f5de03973d95df02bbfe8d132686d1831d30f212b9b711c7ba0c5aed25c4b'>;
+  StorageHashBase<'2e50f729a78a11e1fe81857ba8254dd5e4c018ca08b665879bcf89c5a2e44db6'>;
 export type ExecutionHash =
   ExecutionHashBase<'1124237bcf45298eece68dafe258a92a511a43333fd13b5b31c1bbd762b8ee25'>;
 export type ProfileHash =
@@ -994,6 +994,7 @@ export namespace Models {
     createdAt: FieldOutputTypes['public']['Project']['createdAt'];
     createdById: FieldOutputTypes['public']['Project']['createdById'];
     description: FieldOutputTypes['public']['Project']['description'];
+    factory: FieldOutputTypes['public']['Project']['factory'];
     groupId: FieldOutputTypes['public']['Project']['groupId'];
     id: FieldOutputTypes['public']['Project']['id'];
     name: FieldOutputTypes['public']['Project']['name'];
@@ -1143,6 +1144,7 @@ export namespace Models {
     cron: FieldOutputTypes['public']['Routine']['cron'];
     enabled: FieldOutputTypes['public']['Routine']['enabled'];
     id: FieldOutputTypes['public']['Routine']['id'];
+    jobKind: FieldOutputTypes['public']['Routine']['jobKind'];
     lastRunAt: FieldOutputTypes['public']['Routine']['lastRunAt'];
     lastSessionId: FieldOutputTypes['public']['Routine']['lastSessionId'];
     modelEffort: FieldOutputTypes['public']['Routine']['modelEffort'];
@@ -6505,6 +6507,12 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
+                readonly factory: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly groupId: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -7292,6 +7300,12 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly jobKind: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly lastRunAt: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -7391,6 +7405,13 @@ type ContractBase = Omit<
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [];
               indexes: readonly [
+                {
+                  readonly name: 'Routine_project_template_job_b0c30f38';
+                  readonly prefix: 'Routine_project_template_job';
+                  readonly columns: readonly ['projectId', 'jobKind'];
+                  readonly where: '("jobKind" <> \'custom\')';
+                  readonly unique: true;
+                },
                 {
                   readonly name: 'V2Routine_enabled_nextRunAt_idx_a011dd38';
                   readonly columns: readonly ['enabled', 'nextRunAt'];
@@ -13969,6 +13990,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly factory: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
               readonly groupId: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -14153,6 +14178,7 @@ type ContractBase = Omit<
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly createdById: { readonly column: 'createdById' };
                 readonly description: { readonly column: 'description' };
+                readonly factory: { readonly column: 'factory' };
                 readonly groupId: { readonly column: 'groupId' };
                 readonly id: { readonly column: 'id' };
                 readonly name: { readonly column: 'name' };
@@ -14842,6 +14868,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly jobKind: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly lastRunAt: {
                 readonly nullable: true;
                 readonly type: {
@@ -14943,6 +14973,7 @@ type ContractBase = Omit<
                 readonly cron: { readonly column: 'cron' };
                 readonly enabled: { readonly column: 'enabled' };
                 readonly id: { readonly column: 'id' };
+                readonly jobKind: { readonly column: 'jobKind' };
                 readonly lastRunAt: { readonly column: 'lastRunAt' };
                 readonly lastSessionId: { readonly column: 'lastSessionId' };
                 readonly modelEffort: { readonly column: 'modelEffort' };

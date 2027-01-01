@@ -16,6 +16,7 @@ model Project {
   sidebarPosition Int                  @default(0)
   photoFile       String?
   backlogLimit    Int?
+  factory         Jsonb?
   createdAt       TimestamptzJsDate(3) @default(now())
   updatedAt       TimestamptzJsDate(3) @onCreate(now()) @onUpdate(now())
   mcpServers      McpServer[]
