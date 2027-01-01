@@ -1,10 +1,9 @@
 import type { ThreadId } from '../events/ids'
+import { EFileContent, fileContentOf, type FileContent } from '../files/file-content'
+import type { LineRange } from '../files/line-scan'
 import type { FileStat, FileSystemEntry } from './filesystem.port'
 
-export type StattedFile = {
-  readonly stats: FileStat
-  readonly bytes: Uint8Array | null
-}
+export type LineRead = { readonly stats: FileStat; readonly content: FileContent }
 
 export abstract class AgentFileSystemPort {
   abstract stat(args: { path: string; threadId?: ThreadId | undefined }): Promise<FileStat>
@@ -16,13 +15,15 @@ export abstract class AgentFileSystemPort {
 
   abstract readBytes(args: { path: string; threadId?: ThreadId | undefined }): Promise<Uint8Array>
 
-  /** Bytes are null for a path that is not a regular file: reading a named pipe can block forever. */
-  async readWithStat(args: {
-    path: string
-    threadId?: ThreadId | undefined
-  }): Promise<StattedFile> {
-    const stats = await this.stat(args)
-    return { stats, bytes: stats.isFile() ? await this.readBytes(args) : null }
+  /** The default reads the whole file, so a port over a link overrides it to send only the lines. */
+  async readLines(
+    args: LineRange & { path: string; threadId?: ThreadId | undefined },
+  ): Promise<LineRead> {
+    const { firstLine, limit, ...file } = args
+    const stats = await this.stat(file)
+    if (!stats.isFile()) return { stats, content: { kind: EFileContent.NotAFile } }
+    const bytes = await this.readBytes(file)
+    return { stats, content: fileContentOf({ bytes, range: { firstLine, limit } }) }
   }
 
   abstract writeFile(args: {

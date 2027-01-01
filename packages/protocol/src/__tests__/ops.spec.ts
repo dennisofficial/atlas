@@ -27,6 +27,7 @@ describe('callOpSchema', () => {
       { op: 'stat', path: '/work/a' },
       { op: 'readFile', path: '/work/a' },
       { op: 'readBytes', path: '/work/a' },
+      { op: 'readLines', path: '/work/a', firstLine: 3, limit: 40 },
       { op: 'writeFile', path: '/work/a', content: 'hello', mode: 0o644, atomic: true },
       { op: 'remove', path: '/work/a' },
       { op: 'mkdir', path: '/work/a' },
