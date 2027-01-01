@@ -1,68 +1,24 @@
 import { afterEach, beforeEach } from 'bun:test'
-import { chmod, lstat, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { lstat, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { PodBrowser } from '../pod-browser'
-
-const FAKE_XVFB = `
-import { appendFileSync } from 'node:fs'
-appendFileSync(process.env.FAKE_LOG + '/xvfb.starts', process.pid + '\\n')
-if (process.env.FAKE_XVFB === 'exit') {
-  console.error('Fatal server error: no screens found')
-  process.exit(1)
-}
-console.log('7')
-setInterval(() => undefined, 1000)
-`
-
-const FAKE_CHROME = `
-import { appendFileSync, lstatSync, symlinkSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-
-const flag = (name) => process.argv.find((arg) => arg.startsWith(name + '='))?.slice(name.length + 1)
-const profile = flag('--user-data-dir')
-const port = Number(flag('--remote-debugging-port'))
-const log = process.env.FAKE_LOG
-appendFileSync(log + '/chrome.starts', process.pid + '\\n')
-writeFileSync(log + '/chrome.argv', JSON.stringify(process.argv.slice(2)))
-writeFileSync(log + '/chrome.display', process.env.DISPLAY ?? '')
-for (const name of ['SingletonLock', 'SingletonCookie', 'SingletonSocket', 'DevToolsActivePort']) {
-  try {
-    lstatSync(join(profile, name))
-    appendFileSync(log + '/chrome.stale', name + '\\n')
-  } catch {
-    symlinkSync('/nowhere', join(profile, name))
-  }
-}
-if (process.env.FAKE_CHROME === 'exit') {
-  console.error('[FATAL] cannot start')
-  process.exit(1)
-}
-const url = 'ws://127.0.0.1:' + port + '/devtools/browser/' + crypto.randomUUID()
-if (process.env.FAKE_CHROME !== 'silent') {
-  Bun.serve({
-    port,
-    hostname: '127.0.0.1',
-    fetch: (request, server) =>
-      server.upgrade(request) ? undefined : Response.json({ webSocketDebuggerUrl: url }),
-    websocket: {
-      message: (socket, text) => {
-        const { id, method } = JSON.parse(String(text))
-        appendFileSync(log + '/chrome.asked', method + '\\n')
-        socket.send(JSON.stringify({ id, result: {} }))
-        if (method === 'Browser.close') setTimeout(() => process.exit(0), 20)
-      },
-    },
-  })
-}
-setInterval(() => undefined, 1000)
-`
+import { PodBrowser, type PodBrowserOptions } from '../pod-browser'
+import { writeFakeBinaries } from './fake-binaries'
 
 const STARTS = ['chrome.starts', 'xvfb.starts'] as const
 
-const wrapper = (script: string): string =>
-  `#!/usr/bin/env bash\nexec -a "$0" '${process.execPath}' '${script}' "$@"\n`
+export type RigBrowser = Partial<
+  Pick<PodBrowserOptions, 'env' | 'pickPort' | 'confine' | 'account'>
+> & {
+  chrome?: 'exit' | 'silent' | 'flood' | 'no-sandbox'
+  xvfb?: 'exit'
+}
+
+export const currentAccount = (): { uid: number; gid: number } => ({
+  uid: process.getuid?.() ?? 0,
+  gid: process.getgid?.() ?? 0,
+})
 
 export const isRunning = async (pid: number): Promise<boolean> => {
   try {
@@ -78,6 +34,14 @@ export const exists = async (path: string): Promise<boolean> => {
     return true
   } catch {
     return false
+  }
+}
+
+export const appeared = async (read: () => Promise<boolean>): Promise<void> => {
+  const deadline = Date.now() + 10_000
+  while (!(await read())) {
+    if (Date.now() > deadline) throw new Error('what the spec waited for did not appear')
+    await Bun.sleep(10)
   }
 }
 
@@ -97,14 +61,7 @@ export const browserRig = () => {
 
   beforeEach(async () => {
     root = await mkdtemp(join(tmpdir(), 'atlas-pod-browser-'))
-    for (const [binary, source] of [
-      ['Xvfb', FAKE_XVFB],
-      ['chrome', FAKE_CHROME],
-    ] as const) {
-      await writeFile(join(root, `${binary}.js`), source)
-      await writeFile(join(root, binary), wrapper(join(root, `${binary}.js`)))
-      await chmod(join(root, binary), 0o755)
-    }
+    await writeFakeBinaries(root)
   })
 
   afterEach(async () => {
@@ -116,21 +73,29 @@ export const browserRig = () => {
     await rm(root, { recursive: true, force: true })
   })
 
+  const browser = async (options: RigBrowser = {}): Promise<PodBrowser> => {
+    await writeFile(join(root, 'chrome.mode'), options.chrome ?? '')
+    await writeFile(join(root, 'xvfb.mode'), options.xvfb ?? '')
+    return new PodBrowser({
+      dir: join(root, 'browser'),
+      env: options.env ?? {},
+      chromium: () => Promise.resolve(join(root, 'chrome')),
+      xvfb: join(root, 'Xvfb'),
+      account: options.account ?? currentAccount(),
+      confine: options.confine ?? (({ cmd }) => [...cmd]),
+      ...(options.pickPort === undefined ? {} : { pickPort: options.pickPort }),
+      startTimeoutMs: 3_000,
+      probeTimeoutMs: 500,
+      stopGraceMs: 500,
+    })
+  }
+
   return {
     root: () => root,
     dir: () => join(root, 'browser'),
     profile: () => join(root, 'browser', 'profile'),
     linesOf,
     pidsOf,
-    browser: (env: Record<string, string> = {}): PodBrowser =>
-      new PodBrowser({
-        dir: join(root, 'browser'),
-        env: { PATH: process.env['PATH'], FAKE_LOG: root, ...env },
-        chromium: () => Promise.resolve(join(root, 'chrome')),
-        xvfb: join(root, 'Xvfb'),
-        startTimeoutMs: 3_000,
-        probeTimeoutMs: 500,
-        stopGraceMs: 500,
-      }),
+    browser,
   }
 }

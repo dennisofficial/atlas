@@ -1,15 +1,25 @@
-import { chmod, mkdir, rm } from 'node:fs/promises'
+import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import type { BrowserEndpoint, BrowserStopped } from '@dltech/atlas-protocol'
 
-import { askToClose, debuggerUrlOf } from './endpoint'
-import { startChrome, startDisplay } from './launch'
 import {
+  browserEnvOf,
+  layoutOf,
+  prepareLayout,
+  type BrowserAccount,
+  type BrowserLayout,
+} from './account'
+import { askToClose, debuggerUrlOf, freePort } from './endpoint'
+import type { Confinement } from './jail'
+import { PortTakenError, startChrome, startDisplay } from './launch'
+import { EListener, listenerOf } from './listener'
+import {
+  browserHolders,
   browsersOn,
-  displaysOn,
+  displayHolders,
   listProcesses,
-  signal,
+  signalProcess,
   terminate,
   type PodProcess,
 } from './processes'
@@ -20,21 +30,19 @@ const LEFT_BY_A_DEAD_BROWSER = [
   'SingletonSocket',
   'DevToolsActivePort',
 ]
-const PRIVATE_DIRECTORY = 0o700
+const PORT_ATTEMPTS = 3
 
 export type PodBrowserOptions = {
   dir: string
   env: Record<string, string | undefined>
   chromium: () => Promise<string>
   xvfb: string
+  account: BrowserAccount
+  confine: Confinement
+  pickPort?: () => Promise<number>
   startTimeoutMs: number
   probeTimeoutMs: number
   stopGraceMs: number
-}
-
-const privateDirectory = async (path: string): Promise<void> => {
-  await mkdir(path, { recursive: true, mode: PRIVATE_DIRECTORY })
-  await chmod(path, PRIVATE_DIRECTORY)
 }
 
 const portOf = (entry: PodProcess): number | undefined => {
@@ -45,25 +53,27 @@ const portOf = (entry: PodProcess): number | undefined => {
 
 export class PodBrowser {
   private queue: Promise<unknown> = Promise.resolve()
-  private readonly profile: string
-  private readonly authFile: string
+  private readonly layout: BrowserLayout
 
   constructor(private readonly options: PodBrowserOptions) {
-    this.profile = join(options.dir, 'profile')
-    this.authFile = join(options.dir, 'Xauthority')
+    this.layout = layoutOf(options.dir)
   }
 
   ensure(): Promise<BrowserEndpoint> {
     return this.inTurn(async () => {
       const running = await this.runningUrl()
-      if (running !== undefined) return { cdpUrl: running, reused: true }
+      if (running !== undefined) return this.endpoint({ cdpUrl: running, reused: true })
       await this.clear()
-      return { cdpUrl: await this.start(), reused: false }
+      return this.endpoint({ cdpUrl: await this.start(), reused: false })
     })
   }
 
   stop(): Promise<BrowserStopped> {
     return this.inTurn(async () => ({ stopped: await this.clear() }))
+  }
+
+  private endpoint(args: { cdpUrl: string; reused: boolean }): BrowserEndpoint {
+    return { ...args, filesDir: this.layout.files }
   }
 
   private inTurn<T>(work: () => Promise<T>): Promise<T> {
@@ -72,69 +82,81 @@ export class PodBrowser {
     return result
   }
 
+  private async ownUrlOf(entry: PodProcess): Promise<string | undefined> {
+    const port = portOf(entry)
+    if (port === undefined) return undefined
+    if ((await listenerOf({ port, pid: entry.pid })) !== EListener.Own) return undefined
+    return debuggerUrlOf({ port, timeoutMs: this.options.probeTimeoutMs })
+  }
+
   private async runningUrl(): Promise<string | undefined> {
     const processes = await listProcesses()
-    for (const entry of browsersOn({ processes, profile: this.profile })) {
-      const port = portOf(entry)
-      if (port === undefined) continue
-      const url = await debuggerUrlOf({ port, timeoutMs: this.options.probeTimeoutMs })
+    for (const entry of browsersOn({ processes, profile: this.layout.profile })) {
+      const url = await this.ownUrlOf(entry)
       if (url !== undefined) return url
     }
     return undefined
   }
 
   private async clear(): Promise<boolean> {
+    const { profile, authFile } = this.layout
     const processes = await listProcesses()
-    const browsers = browsersOn({ processes, profile: this.profile })
-    const displays = displaysOn({ processes, authFile: this.authFile })
+    const browsers = browserHolders({ processes, profile })
+    const displays = displayHolders({ processes, authFile })
     const graceMs = this.options.stopGraceMs
     for (const entry of browsers) {
       await terminate({ entry, graceMs, ask: () => this.askBrowserToQuit(entry) })
     }
     for (const entry of displays) {
-      const ask = async () => signal({ target: entry.pid, signal: 'SIGTERM' })
+      const ask = () => signalProcess({ entry, signal: 'SIGTERM' })
       await terminate({ entry, graceMs, ask })
     }
     await Promise.all(
-      LEFT_BY_A_DEAD_BROWSER.map((name) => rm(join(this.profile, name), { force: true })),
+      LEFT_BY_A_DEAD_BROWSER.map((name) => rm(join(profile, name), { force: true })),
     )
     return browsers.length + displays.length > 0
   }
 
   private async askBrowserToQuit(entry: PodProcess): Promise<void> {
+    const url = await this.ownUrlOf(entry)
     const timeoutMs = this.options.probeTimeoutMs
-    const port = portOf(entry)
-    const url = port === undefined ? undefined : await debuggerUrlOf({ port, timeoutMs })
     if (url !== undefined && (await askToClose({ url, timeoutMs }))) return
-    signal({ target: entry.pid, signal: 'SIGINT' })
+    await signalProcess({ entry, signal: 'SIGINT' })
   }
 
   private async start(): Promise<string> {
-    const { dir, env, xvfb, startTimeoutMs, probeTimeoutMs } = this.options
     const binary = await this.options.chromium()
-    await privateDirectory(dir)
-    await privateDirectory(this.profile)
-    try {
-      const display = await startDisplay({
-        xvfb,
-        authFile: this.authFile,
-        numberFile: join(dir, 'display'),
-        log: join(dir, 'xvfb.log'),
-        env,
-        timeoutMs: startTimeoutMs,
-      })
-      return await startChrome({
-        binary,
-        profile: this.profile,
-        display,
-        log: join(dir, 'chrome.log'),
-        env,
-        timeoutMs: startTimeoutMs,
-        probeTimeoutMs,
-      })
-    } catch (error) {
-      await this.clear()
-      throw error
+    await prepareLayout({ layout: this.layout, account: this.options.account })
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await this.startOnce(binary)
+      } catch (error) {
+        await this.clear()
+        if (!(error instanceof PortTakenError) || attempt >= PORT_ATTEMPTS) throw error
+      }
     }
+  }
+
+  private async startOnce(binary: string): Promise<string> {
+    const { account, xvfb, startTimeoutMs, probeTimeoutMs } = this.options
+    const { dir, home, profile, authFile } = this.layout
+    const env = browserEnvOf({ env: this.options.env, home })
+    const confine = (cmd: readonly string[]) => this.options.confine({ cmd, dir, account })
+    const display = await startDisplay({
+      xvfb,
+      authFile,
+      env,
+      timeoutMs: startTimeoutMs,
+      confine,
+    })
+    return startChrome({
+      binary,
+      profile,
+      port: await (this.options.pickPort ?? freePort)(),
+      env: { ...env, DISPLAY: display },
+      timeoutMs: startTimeoutMs,
+      probeTimeoutMs,
+      confine,
+    })
   }
 }

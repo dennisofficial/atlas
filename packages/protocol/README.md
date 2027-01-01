@@ -72,14 +72,42 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 A daemon that advertises `EDaemonCapability.Browser` runs one ordinary Chrome per pod (not headless,
 no automation flags) on its own Xvfb display.
 - `browser.ensure` answers `BrowserEndpoint`: `cdpUrl`, the browser's CDP WebSocket on the pod's
-  loopback, and `reused`. It starts the browser on first use, reuses one that still answers (also
-  after a daemon restart) and starts a new one after a crash, a kill or a pod restart.
-  `reused: false` means a new browser process with the profile on disk.
+  loopback, `reused`, and `filesDir`, the folder for uploads and downloads. It starts the browser on
+  first use, reuses one that still answers (also after a daemon restart) and starts a new one after a
+  crash, a kill or a pod restart. `reused: false` means a new browser process with the profile on
+  disk.
 - `browser.stop` answers `BrowserStopped` and ends the browser and its display. It asks Chrome to
   close over CDP first, so cookies reach the profile. A `SIGTERM` loses the recent ones.
 - `cdpUrl` is reachable only inside the pod, so the CDP client runs there. Processes in the pod can
   connect to it. Web pages in that browser cannot: Chrome refuses a WebSocket that carries an
   `Origin`, and a `Host` that is not an IP address or `localhost`.
+
+#### What the browser can reach
+
+Chrome and Xvfb run as uid and gid 48123 with the Chromium sandbox on. Both run in a private mount
+namespace. The daemon must be root, and `browser.ensure` fails when it cannot confine the browser or
+when the Chromium sandbox cannot start. It never starts Chrome with `--no-sandbox`.
+- The root filesystem is read-only. `/tmp`, `/var/tmp` and `/dev/shm` are private. `/atlas` shows
+  only the browser folder, so the workspaces, the daemon home and the uploads are hidden. `/proc`
+  shows only the processes of the browser user.
+- The process has no capability, no supplementary group (no docker socket) and no way to gain a
+  privilege (`no_new_privs`, so no `sudo`). Its environment is `PATH`, `HOME`, `DISPLAY`, `LANG`,
+  `LC_ALL` and `TZ`.
+- It shares the network of the pod. It can connect to every port and abstract socket on the loopback,
+  and it can read the world-readable files outside `/atlas` and the temporary folders.
+
+The browser folder is `/atlas/.atlas/browser`, on the volume that survives a pod restart. `profile/`
+and `home/` belong to the browser user alone.
+
+#### The files folder
+
+`filesDir` (`/atlas/.atlas/browser/files`) is `root:48123` with mode `3770`. Only root and the
+browser can open it.
+- To upload, write the file there and give Chrome its path. The folder passes group 48123 to each new
+  file, so a mode of `0640` or `0644` lets Chrome read it.
+- Chrome saves downloads there. The agent reads them as root.
+- The browser cannot remove or rename a file of root. It can create files and links, so create an
+  upload with an exclusive open, and do not follow a link that you find there.
 
 ### Call a pod from the API
 

@@ -9,6 +9,7 @@ export const browserEndpointSchema = z
   .object({
     cdpUrl: z.string().min(1),
     reused: z.boolean(),
+    filesDir: z.string().min(1),
   })
   .strict()
 

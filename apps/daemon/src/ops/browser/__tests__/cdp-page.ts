@@ -3,7 +3,7 @@ type Reply = {
   result?: {
     targetId?: string
     sessionId?: string
-    result?: { value?: unknown }
+    result?: { value?: unknown; objectId?: string }
     cookies?: { name: string }[]
   }
   error?: { message: string }
