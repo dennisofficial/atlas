@@ -17,6 +17,7 @@ import {
   UNVERSIONED_SETTINGS,
   EMPTY_MESSAGES,
   EMPTY_ROUTINE_KPIS,
+  EMPTY_FACTORY,
 } from '@dltech/atlas-plugin-sdk'
 import type { Routine } from '@dltech/atlas-protocol'
 
@@ -106,6 +107,7 @@ export const fakeRoutines = (
       return { sessionId: 'session-1' }
     },
     kpis: EMPTY_ROUTINE_KPIS,
+    factory: EMPTY_FACTORY,
   }
   return { port, rows, calls }
 }
