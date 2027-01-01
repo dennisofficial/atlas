@@ -1,3 +1,5 @@
+import type { BrowserAccount } from './browser/account'
+import type { Confinement } from './browser/jail'
 import type { TerminalHub } from './terminal/hub'
 
 export const RG_PATH_ENV = 'ATLAS_RG_PATH'
@@ -14,6 +16,11 @@ export type DaemonOpsDeps = {
   previewSuspendGapMs?: number | undefined
   previewsFile?: string | undefined
   fileReadDeadlineMs?: number | undefined
+  chromiumPath?: string | undefined
+  xvfbPath?: string | undefined
+  browserDir?: string | undefined
+  browserAccount?: BrowserAccount | undefined
+  browserConfinement?: Confinement | undefined
 }
 
 export const ripgrepOf = (deps: DaemonOpsDeps): string => deps.env[RG_PATH_ENV] ?? 'rg'

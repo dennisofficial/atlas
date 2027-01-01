@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { browserOpSchemas, browserResultSchemas } from './browser'
 import { changesOpSchemas, changesResultSchemas } from './changes'
 import { execEventSchemas, execOpSchemas, execResultSchemas } from './exec'
 import { filesEventSchemas, filesOpSchemas, filesResultSchemas } from './files'
@@ -17,6 +18,7 @@ import { watchEventSchemas, watchOpSchemas, watchResultSchemas } from './watch'
 
 export const callOpSchema = z.discriminatedUnion('op', [
   ...changesOpSchemas,
+  ...browserOpSchemas,
   ...execOpSchemas,
   ...filesOpSchemas,
   ...folderOpSchemas,
@@ -33,6 +35,7 @@ export const callOpSchema = z.discriminatedUnion('op', [
 
 export const okCallResultSchema = z.discriminatedUnion('op', [
   ...changesResultSchemas,
+  ...browserResultSchemas,
   ...execResultSchemas,
   ...filesResultSchemas,
   ...folderResultSchemas,
@@ -71,6 +74,7 @@ export type OpValue<K extends OpName> = Extract<OkCallResult, { op: K }>['value'
 export type CallResult = z.infer<typeof callResultSchema>
 export type DaemonEvent = z.infer<typeof daemonEventSchema>
 
+export * from './browser'
 export * from './changes'
 export * from './exec'
 export * from './files'
