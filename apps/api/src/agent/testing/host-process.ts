@@ -41,6 +41,7 @@ import { faultedPlane, faultSandbox, hostFaultOf } from './host-faults'
 import { podResizeViewHooksOf } from './rig-pod-resize'
 import { JsonLog, testSource } from './rig-config'
 import { LogTracer } from './rig-tracer'
+import { rigGithubOf } from './rig-bot'
 import { rigPluginsOf } from './gated-tools'
 import { mcpConfigOfRig } from './rig-mcp-config'
 import { mcpControlPort, offlineMacLink } from '../config/mcp-control'
@@ -252,7 +253,7 @@ const main = async (): Promise<void> => {
         runtimeArgs: {
           config: testSource(),
           tokens: testTokens(),
-          github: { read: async () => null },
+          ...rigGithubOf(process.env.RIG_ATLAS_BOT),
           ...rigSigningKeyOf(process.env.RIG_SIGNING_KEY),
           sandbox,
           daemonSecret,

@@ -51,4 +51,5 @@ export type HostKnobs = {
   instanceIdFile?: string
   remoteDir?: string
   signingKey?: boolean
+  atlasBot?: boolean
 }

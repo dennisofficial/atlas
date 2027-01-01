@@ -1,4 +1,4 @@
-import { EContextThreadKind, type RotationSettings } from '@dltech/atlas-core'
+import { EContextThreadKind, EPublisher, type RotationSettings } from '@dltech/atlas-core'
 import { LogPort } from '@dltech/atlas-observability'
 import { z } from 'zod'
 
@@ -26,12 +26,24 @@ const rotationSchema = z.object({
 const rotationOf = (raw: string | undefined): RotationSettings =>
   raw === undefined ? { autoRotateAtPercent: 85 } : rotationSchema.parse(JSON.parse(raw))
 
+const botWorkspace = {
+  publisher: EPublisher.AtlasBot,
+  remoteUrl: 'https://github.com/acme/widgets.git',
+}
+
+const publishingFromEnv = () =>
+  process.env.RIG_ATLAS_BOT === '1'
+    ? botWorkspace
+    : { publisher: undefined, remoteUrl: process.env.REMOTE_URL ?? null }
+
 export const testSource = (): ConfigSource => ({
   read: async () => {
     const model = { configured: false as const, gap: 'scripted model in test' }
+    const { publisher, remoteUrl } = publishingFromEnv()
     return {
       userId: 'user-1',
       projectId: 'proj-1',
+      ...(publisher === undefined ? {} : { publisher }),
       model,
       models: fakeModelSourceOf(model),
       classifier: { on: false, reason: 'no classifier model is set' },
@@ -41,7 +53,7 @@ export const testSource = (): ConfigSource => ({
         credentials: { apiKey: 'test-key' },
       },
       workspace: {
-        remoteUrl: process.env.REMOTE_URL ?? null,
+        remoteUrl,
         baseBranch: null,
         additionalRepos: [],
         setupScript: process.env.SETUP_SCRIPT ?? '',
