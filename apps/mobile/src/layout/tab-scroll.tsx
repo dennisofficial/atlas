@@ -7,10 +7,12 @@ export const TabScroll = ({
   children,
   refreshing = false,
   onRefresh,
+  avoidsKeyboard = false,
 }: {
   children: ReactNode
   refreshing?: boolean
   onRefresh?: () => void
+  avoidsKeyboard?: boolean
 }) => {
   const theme = useTheme()
   return (
@@ -18,6 +20,7 @@ export const TabScroll = ({
       scrollsToTop={false}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets={avoidsKeyboard}
       style={{ backgroundColor: theme.background }}
       contentContainerStyle={styles.scroll}
       refreshControl={

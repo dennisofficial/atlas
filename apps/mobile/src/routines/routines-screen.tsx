@@ -12,6 +12,7 @@ import { useState } from 'react'
 import { Alert } from 'react-native'
 
 import { useAuth } from '../auth/auth-provider'
+import { DecisionsRow } from '../backlog/decisions/decisions-row'
 import { TabScroll } from '../layout/tab-scroll'
 import { handleNewRoutine } from '../navigation/new-routine-button'
 import { EResourceState, shownResourceStateOf } from '../settings/api-resource-state'
@@ -122,6 +123,7 @@ export const RoutinesScreen = () => {
           },
         }}
       />
+      {query === '' ? <DecisionsRow /> : null}
       <StatusRows state={shownState} onRetry={reload} failure="Routines could not be loaded." />
       {shownState === EResourceState.Ready && routines.length === 0 ? (
         <Section title="Routines">

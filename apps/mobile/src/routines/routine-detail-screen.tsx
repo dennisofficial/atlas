@@ -10,6 +10,7 @@ import { useMemo, useState } from 'react'
 import { Alert } from 'react-native'
 
 import { useAuth } from '../auth/auth-provider'
+import { RoutineBacklog } from '../backlog/routine-backlog'
 import { useModels } from '../composer/use-models'
 import { TabScroll } from '../layout/tab-scroll'
 import { useContentWidth } from '../layout/use-content-width'
@@ -124,6 +125,7 @@ export const RoutineDetailScreen = ({ routineId }: { routineId: string }) => {
           })}
           onOpenSession={handleOpenSession}
         />
+        <RoutineBacklog projectId={routine.projectId} routineId={routine.routineId} />
         <RoutineActionsSection
           enabled={routine.enabled}
           finished={isRoutineFinished(routine)}
@@ -147,7 +149,7 @@ export const RoutineDetailScreen = ({ routineId }: { routineId: string }) => {
   }
 
   return (
-    <TabScroll refreshing={refreshing} onRefresh={handleRefresh}>
+    <TabScroll refreshing={refreshing} onRefresh={handleRefresh} avoidsKeyboard>
       <Stack.Screen
         options={pushedHeaderOptionsOf({
           title: routine?.name ?? 'Routine',

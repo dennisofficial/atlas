@@ -1,0 +1,59 @@
+import { BACKLOG_STATE_WORD, backlogPullRequestUrlOf } from '@dltech/atlas-client/backlog'
+import { pullRequestNameOf } from '@dltech/atlas-core'
+import type { BacklogItemView } from '@dltech/atlas-protocol'
+import { ETextRole, Icon, Text, useTheme } from '@dltech/atlas-ui-native'
+import { space } from '@dltech/atlas-ui/tokens'
+import * as WebBrowser from 'expo-web-browser'
+import { StyleSheet, View } from 'react-native'
+
+import { FactRow } from '../../routines/fact-row'
+import { NavRow, Section } from '../../settings/settings-parts'
+import { STATE_ICON, stateColorOf } from '../backlog-row-words'
+import { holderLineOf } from './backlog-item-words'
+
+export const ItemFacts = ({ item }: { item: BacklogItemView }) => {
+  const theme = useTheme()
+  const { pullRequest } = item
+
+  const handleOpenPullRequest = () => {
+    if (pullRequest === null) return
+    void WebBrowser.openBrowserAsync(backlogPullRequestUrlOf(pullRequest))
+  }
+
+  return (
+    <Section>
+      <FactRow
+        label="State"
+        trailing={
+          <View style={styles.state}>
+            <Icon
+              icon={STATE_ICON[item.state]}
+              color={stateColorOf({ state: item.state, theme })}
+              size={16}
+            />
+            <Text size={ETextRole.Base}>{BACKLOG_STATE_WORD[item.state]}</Text>
+          </View>
+        }
+        {...(item.reason === null ? {} : { detail: item.reason })}
+      />
+      <FactRow label="Holder" value={holderLineOf(item)} />
+      <FactRow label="Routine" value={item.routineName ?? 'None'} />
+      {item.area.length === 0 ? null : <FactRow label="Area" value={item.area.join('\n')} mono />}
+      {pullRequest === null ? null : (
+        <NavRow
+          label="Pull request"
+          detail={`${pullRequestNameOf(pullRequest)} · ${pullRequest.state}`}
+          onPress={handleOpenPullRequest}
+        />
+      )}
+    </Section>
+  )
+}
+
+const styles = StyleSheet.create({
+  state: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: space(1.5),
+  },
+})
