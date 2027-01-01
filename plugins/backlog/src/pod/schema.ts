@@ -79,7 +79,25 @@ const CHANGED: readonly (keyof BacklogInput)[] = [
   'state',
 ]
 
+const OPTIONAL: Record<EBacklogAction, readonly (keyof BacklogInput)[]> = {
+  [EBacklogAction.List]: ['query', 'states', 'routine'],
+  [EBacklogAction.Read]: [],
+  [EBacklogAction.Add]: ['evidence', 'report', 'routine', 'place'],
+  [EBacklogAction.Update]: [...CHANGED, 'reason', 'basis', 'note'],
+  [EBacklogAction.Claim]: [],
+  [EBacklogAction.Release]: ['note'],
+  [EBacklogAction.Ask]: [],
+}
+
 type Issue = { path?: string; message: string }
+
+const foreignIssuesOf = (input: BacklogInput): Issue[] => {
+  const { action, ...given } = input
+  const taken: readonly string[] = [...REQUIRED[action], ...OPTIONAL[action]]
+  return Object.entries(given)
+    .filter(([field, value]) => value !== undefined && !taken.includes(field))
+    .map(([field]) => ({ path: field, message: `action "${action}" does not take ${field}` }))
+}
 
 const updateIssuesOf = (input: BacklogInput): Issue[] => {
   const issues: Issue[] = []
@@ -121,15 +139,20 @@ const routineIssuesOf = ({ action, routine }: BacklogInput): Issue[] => {
   return [{ path: 'routine', message: `routine "${routine}" works with action "list" only` }]
 }
 
-const issuesOf = (input: BacklogInput): Issue[] => {
+const fieldIssuesOf = (input: BacklogInput): Issue[] => {
   const missing = REQUIRED[input.action]
     .filter((field) => input[field] === undefined)
     .map((field) => ({ path: field, message: `action "${input.action}" needs ${field}` }))
+  return [...missing, ...foreignIssuesOf(input)]
+}
+
+const issuesOf = (input: BacklogInput): Issue[] => {
+  const fields = fieldIssuesOf(input)
   if (input.action === EBacklogAction.Update) {
-    return [...missing, ...updateIssuesOf(input), ...routineIssuesOf(input)]
+    return [...fields, ...updateIssuesOf(input), ...routineIssuesOf(input)]
   }
-  if (input.action === EBacklogAction.Ask) return [...missing, ...askIssuesOf(input)]
-  return [...missing, ...routineIssuesOf(input)]
+  if (input.action === EBacklogAction.Ask) return [...fields, ...askIssuesOf(input)]
+  return [...fields, ...routineIssuesOf(input)]
 }
 
 export const backlogInputSchema = backlogInputBase.superRefine((input, ctx) => {

@@ -103,6 +103,25 @@ describe('localBacklogOf', () => {
     expect(refused.item.sessionId).toBe('one')
   })
 
+  it('repeats a refused claim on a replay, and decides again on a new call', async () => {
+    const first = await openSession({ sessionId: 'one' })
+    const second = await openSession({ sessionId: 'two' })
+    const { number } = await add({ threadId: first, title: 'Flaky spec' })
+    await control.claim({ threadId: first, number, area: ['apps/api'] })
+    const call = { threadId: second, number, area: ['apps/web'] }
+
+    const refused = await control.claim({ ...call, stepKey: 'call-1.backlog.claim' })
+    await control.release({ threadId: first, number })
+    const replay = await control.claim({ ...call, stepKey: 'call-1.backlog.claim' })
+    const held = (await control.read({ threadId: second, number })).item.sessionId
+    const again = await control.claim({ ...call, stepKey: 'call-2.backlog.claim' })
+
+    expect(refused.ok).toBe(false)
+    expect(replay).toEqual(refused)
+    expect(held).toBeNull()
+    expect(again).toMatchObject({ ok: true, item: { sessionId: 'two' } })
+  })
+
   it('claims for the session when a nested thread calls', async () => {
     const main = await openSession({ sessionId: 'one' })
     await db.orm.public.Thread.create({

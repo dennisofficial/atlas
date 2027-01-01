@@ -79,6 +79,7 @@ definePlugin({
 - A search with `query` and no `states` looks in every state, which includes `dropped`.
 - In a routine run, `list` shows the items of that routine and `add` gives the routine the new item.
   `routine` takes a routine id, `all` (`list` only) or `none`.
+- An action refuses a field that it does not take, so nothing is lost in silence.
 - `state` takes `dropped`, `shipped` or `found`. `dropped` needs `reason`, and takes
   `basis`: the `commit` and the `files` that the drop depends on.
 - `report` holds up to 100,000 characters. `read` shows it last, and `list` leaves it out.
