@@ -245,10 +245,14 @@ engine is already a CDP client behind a thin `webContents` shape: `debugger.send
 
 ## 9. Chrome in the pod
 
-- **Who starts it: the daemon, as a session service.** `Xvfb :<n>` and one Chrome with
-  `--remote-debugging-port=0 --user-data-dir=/atlas/home/browser/<sessionId>` in the workload cgroup
+- **Who starts it: the daemon, as a session service.** `Xvfb :<n>` and one Chrome with an explicit
+  free port (`--remote-debugging-port=0` turns `navigator.webdriver` on) in the workload cgroup
   (`docs/architecture.md:338-352`), so it is memory-capped and dies with a stop. The tool starts it
   on first use, not at boot; the agent never starts it through bash.
+- **It runs as its own unprivileged user with Chrome's sandbox on.** Websites are not trusted, and the
+  pod holds the repository and tokens. Tried in a pod on 2027-01-01: the renderer had its own user
+  namespace and a seccomp filter, `navigator.webdriver` stayed false, and that user could not read a
+  root-only key file or the daemon's environment.
 - **Memory.** One browser process per session, not per tab; a few hundred MB inside the pod's 4 GB
   default (`apps/api/src/agent/AGENTS.md:34-36`), and the profile dies with the stop.
 - **The image already has Xvfb**, as a dependency that `playwright install --with-deps chromium`
