@@ -68,6 +68,7 @@ const answerOf = ({ route, input }: TCall): unknown => {
   if (route === 'routines.runs') return { runs: world.runs }
   if (route === 'routines.runNow') return { sessionId: 's-new' }
   if (route === 'models.list') return { providers: [] }
+  if (route === 'projects.list') return [{ id: 'p1', name: 'Harbor', additionalRepos: [] }]
   if (route !== 'backlog.list') return {}
   const states = statesOf(input)
   const shipped = states?.length === 1 && states[0] === EBacklogState.Shipped

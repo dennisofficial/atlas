@@ -1,6 +1,6 @@
 import type { FactoryJob } from '@dltech/atlas-protocol'
 
-import { type Held, heldValueOf, isClash, mergedValueOf } from './factory-held'
+import { type Held, isClash, mergedValueOf, patchedHeldOf, UNTOUCHED_FIELD } from '../held'
 import { type FactoryJobDraft, factoryJobDraftOf } from './factory-job-edit'
 
 export type FactoryJobField = keyof FactoryJobDraft
@@ -13,9 +13,9 @@ export type FactoryJobForm = {
 }
 
 const UNTOUCHED: FactoryJobHeld = {
-  enabled: { base: undefined, edited: undefined },
-  cron: { base: undefined, edited: undefined },
-  instructions: { base: undefined, edited: undefined },
+  enabled: UNTOUCHED_FIELD,
+  cron: UNTOUCHED_FIELD,
+  instructions: UNTOUCHED_FIELD,
 }
 
 export const factoryJobFormOf = ({
@@ -54,19 +54,10 @@ export const heldFactoryJobEditOf = ({
 }): FactoryJobHeld => {
   const fresh = factoryJobDraftOf(job)
   const mine = held ?? UNTOUCHED
-  const fieldOf = <T>(args: { held: Held<T>; fresh: T; next: T | undefined }): Held<T> =>
-    args.next === undefined
-      ? args.held
-      : heldValueOf({
-          ...args.held,
-          next: args.next,
-          shown: mergedValueOf({ ...args.held, fresh: args.fresh }),
-          fresh: args.fresh,
-        })
   return {
-    enabled: fieldOf({ held: mine.enabled, fresh: fresh.enabled, next: patch.enabled }),
-    cron: fieldOf({ held: mine.cron, fresh: fresh.cron, next: patch.cron }),
-    instructions: fieldOf({
+    enabled: patchedHeldOf({ held: mine.enabled, fresh: fresh.enabled, next: patch.enabled }),
+    cron: patchedHeldOf({ held: mine.cron, fresh: fresh.cron, next: patch.cron }),
+    instructions: patchedHeldOf({
       held: mine.instructions,
       fresh: fresh.instructions,
       next: patch.instructions,

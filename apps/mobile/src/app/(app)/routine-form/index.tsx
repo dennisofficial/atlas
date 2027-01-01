@@ -1,4 +1,5 @@
-import { routineSaveOf } from '@dltech/atlas-client/routines'
+import { type RoutineDraft, routineEditOf, routineSaveOf } from '@dltech/atlas-client/routines'
+import type { Routine } from '@dltech/atlas-protocol'
 import { Button, EButtonSize, EButtonVariant, Spinner, useTheme } from '@dltech/atlas-ui-native'
 import { router, Stack } from 'expo-router'
 import { useRef, useState } from 'react'
@@ -21,39 +22,62 @@ const handleClose = () => router.back()
 
 export default function RoutineFormScreen() {
   const theme = useTheme()
-  const { mode, routineId, draft, client, state, reload } = useRoutineForm()
+  const { mode, routineId, routine, draft, client, state, reload } = useRoutineForm()
   const inFlight = useRef(false)
   const [saving, setSaving] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const creating = mode === ERoutineFormMode.Create
   useModalDismissLock(saving)
 
-  const save = async () => {
-    if (client === null || draft === null || inFlight.current) return
-    const outcome = routineSaveOf(draft)
-    if (!outcome.ok) {
-      setFailure(outcome.reason)
-      return
-    }
+  const send = async (request: () => Promise<void>) => {
     inFlight.current = true
     setSaving(true)
     setFailure(null)
     try {
-      if (routineId === null) {
-        const created = await client.create({ ...outcome.body, projectId: draft.projectId })
-        notifyRoutinesChanged()
-        router.back()
-        router.push(routineDetailRouteOf({ routineId: created.routineId }))
-        return
-      }
-      await client.update({ ...outcome.body, routineId })
-      notifyRoutinesChanged()
-      router.back()
+      await request()
     } catch (error) {
       setFailure(messageOf(error))
       inFlight.current = false
       setSaving(false)
     }
+  }
+
+  const handleCreate = (next: RoutineDraft) => {
+    const outcome = routineSaveOf(next)
+    if (client === null || !outcome.ok) {
+      setFailure(outcome.ok ? null : outcome.reason)
+      return
+    }
+    void send(async () => {
+      const created = await client.create({ ...outcome.body, projectId: next.projectId })
+      notifyRoutinesChanged()
+      router.back()
+      router.push(routineDetailRouteOf({ routineId: created.routineId }))
+    })
+  }
+
+  const handleUpdate = ({ current, next }: { current: Routine; next: RoutineDraft }) => {
+    const outcome = routineEditOf({ routine: current, draft: next })
+    if (client === null || !outcome.ok) {
+      setFailure(outcome.ok ? null : outcome.reason)
+      return
+    }
+    const { update } = outcome
+    if (update === null) {
+      handleClose()
+      return
+    }
+    void send(async () => {
+      await client.update(update)
+      notifyRoutinesChanged()
+      router.back()
+    })
+  }
+
+  const handleSave = () => {
+    if (draft === null || inFlight.current) return
+    if (routineId === null) handleCreate(draft)
+    else if (routine !== undefined) handleUpdate({ current: routine, next: draft })
   }
 
   return (
@@ -91,7 +115,7 @@ export default function RoutineFormScreen() {
         accessibilityLabel={creating ? 'Create routine' : 'Save routine'}
         symbol="checkmark"
         disabled={saving || draft === null || client === null}
-        onPress={() => void save()}
+        onPress={handleSave}
       />
       {saving ? (
         <View style={styles.spinner}>

@@ -1,6 +1,6 @@
 import { EJobKind, type EMergePolicy } from '@dltech/atlas-core'
 
-import { type Held, heldValueOf, isClash, mergedValueOf } from './factory-held'
+import { type Held, heldValueOf, isClash, mergedValueOf } from '../held'
 import type { FactorySetupDraft, FactorySetupJob } from './factory-setup'
 
 export type FactorySetupHeld = { base: FactorySetupDraft; edited: FactorySetupDraft }
@@ -17,7 +17,7 @@ export const NO_FACTORY_CONFLICTS: FactorySetupConflicts = {
   openWorkLimit: false,
 }
 
-export const FACTORY_CHANGED_ELSEWHERE = 'Changed elsewhere. Saving keeps your choice.'
+export { CHANGED_ELSEWHERE as FACTORY_CHANGED_ELSEWHERE } from '../held'
 
 const isSameJob = (held: FactorySetupJob, job: FactorySetupJob): boolean => {
   if (held.routineId !== null) return held.routineId === job.routineId

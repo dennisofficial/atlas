@@ -2,8 +2,10 @@ import {
   ROUTINE_PUBLISHER_LABEL,
   ROUTINE_PUBLISHER_NOTE,
   ROUTINE_PUBLISHER_OPTIONS,
+  type RoutineField,
 } from '@dltech/atlas-client/routines'
 
+import { ConflictNote } from '../../routine-parts/conflict-note'
 import { FieldRow } from '../../settings/field-row'
 import { ChoiceRow } from '../../settings/choice-row'
 import { FormMessage } from '../../settings/form-message'
@@ -17,11 +19,13 @@ const PROMPT_NOTE =
   "The prompt is sent as the session's first message, unchanged. You and the agent both edit routines, and either side's changes show up here."
 
 export const RoutineForm = ({ failure }: { failure: string | null }) => {
-  const { mode, draft, patch, projects } = useRoutineForm()
+  const { mode, draft, conflicts, patch, projects } = useRoutineForm()
   if (draft === null) return null
   const projectOptions = projects.map((project) => ({ value: project.id, label: project.name }))
   const projectName =
     projects.find((project) => project.id === draft.projectId)?.name ?? draft.projectId
+  const noteOf = (...fields: RoutineField[]) =>
+    fields.some((field) => conflicts.has(field)) ? <ConflictNote /> : null
 
   return (
     <>
@@ -37,6 +41,7 @@ export const RoutineForm = ({ failure }: { failure: string | null }) => {
           onChangeText={(name) => patch({ name })}
           maxLength={120}
         />
+        {noteOf('name')}
         {mode === ERoutineFormMode.Edit ? (
           <Row label="Project" value={projectName} />
         ) : (
@@ -54,9 +59,12 @@ export const RoutineForm = ({ failure }: { failure: string | null }) => {
           options={ROUTINE_PUBLISHER_OPTIONS}
           onChange={(publisher) => patch({ publisher })}
         />
+        {noteOf('publisher')}
       </Section>
       <RoutineScheduleSection draft={draft} patch={patch} />
+      {noteOf('when', 'timezone', 'once')}
       <RoutineModelSection model={draft.model} patch={patch} />
+      {noteOf('model')}
       <Section title="Prompt" description={PROMPT_NOTE}>
         <FieldRow
           label="Prompt"
@@ -67,6 +75,7 @@ export const RoutineForm = ({ failure }: { failure: string | null }) => {
           maxLength={20_000}
           style={formStyles.prompt}
         />
+        {noteOf('prompt')}
       </Section>
     </>
   )

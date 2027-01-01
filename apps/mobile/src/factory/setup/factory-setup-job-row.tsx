@@ -12,7 +12,7 @@ import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
 import { useStackedText } from '../factory-stacked-text'
-import { FactoryConflictNote } from './factory-conflict-note'
+import { ConflictNote } from '../../routine-parts/conflict-note'
 import { JobScheduleRows } from './factory-job-schedule-rows'
 
 export const FactorySetupJobRow = ({
@@ -88,7 +88,7 @@ export const FactorySetupJobRow = ({
           {`Runs on ${otherZone}`}
         </Text>
       )}
-      {conflict ? <FactoryConflictNote /> : null}
+      {conflict ? <ConflictNote /> : null}
       {expanded ? <JobScheduleRows cron={job.cron} onChange={onSchedule} /> : null}
     </View>
   )

@@ -1,9 +1,9 @@
-import { FACTORY_CHANGED_ELSEWHERE } from '@dltech/atlas-client/factory'
+import { CHANGED_ELSEWHERE } from '@dltech/atlas-client/routines'
 import { ETextRole, Text, useTheme } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { StyleSheet } from 'react-native'
 
-export const FactoryConflictNote = () => {
+export const ConflictNote = () => {
   const theme = useTheme()
   return (
     <Text
@@ -12,7 +12,7 @@ export const FactoryConflictNote = () => {
       accessibilityLiveRegion="polite"
       style={styles.note}
     >
-      {FACTORY_CHANGED_ELSEWHERE}
+      {CHANGED_ELSEWHERE}
     </Text>
   )
 }

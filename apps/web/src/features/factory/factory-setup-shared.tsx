@@ -12,7 +12,7 @@ import { Input } from '@dltech/atlas-ui/components/input'
 import { NativeSelect, NativeSelectOption } from '@dltech/atlas-ui/components/native-select'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
-import { FactoryConflictNote } from './factory-conflict-note'
+import { ConflictNote } from '@/features/routines/parts/conflict-note'
 import { projectRepositoriesHref } from './factory-href'
 import { TOUCH_CONTROL_CLASS, TOUCH_SELECT_CLASS } from './factory-touch'
 
@@ -96,7 +96,7 @@ export function FactorySetupShared({
                 repository={repository}
                 onChange={(policy) => onPolicyChange({ repo: repository.repo, policy })}
               />
-              {conflicts.repositories.has(repository.repo) ? <FactoryConflictNote /> : null}
+              {conflicts.repositories.has(repository.repo) ? <ConflictNote /> : null}
             </Fragment>
           ))
         )}
@@ -120,7 +120,7 @@ export function FactorySetupShared({
             onChange={(event) => onLimitChange(event.target.value)}
           />
         </Field>
-        {conflicts.openWorkLimit ? <FactoryConflictNote /> : null}
+        {conflicts.openWorkLimit ? <ConflictNote /> : null}
         <p className="flex items-center justify-between gap-2 font-medium">
           Publishes as
           <span className="flex items-center gap-1.5 font-normal">

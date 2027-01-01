@@ -31,7 +31,7 @@ import { LibraryConfirmDialog } from '@/features/settings/parts/library-confirm-
 import { messageOf } from '@/features/threads/data/message-of'
 
 import { useRemoveFactoryJob, useUpdateFactoryJob } from './data/factory-api'
-import { FactoryConflictNote } from './factory-conflict-note'
+import { ConflictNote } from '@/features/routines/parts/conflict-note'
 import { FactoryJobPrompt } from './factory-job-prompt'
 import { FactoryScheduleFields } from './factory-schedule-fields'
 
@@ -71,7 +71,7 @@ function EditForm({
     setHeld((current) => heldFactoryJobEditOf({ job, held: current, patch }))
 
   const noteOf = (field: keyof FactoryJobDraft) =>
-    !busy && conflicts.has(field) ? <FactoryConflictNote /> : null
+    !busy && conflicts.has(field) ? <ConflictNote /> : null
 
   const handleSave = () => {
     const changes = factoryJobUpdateOf({ job, draft: form })

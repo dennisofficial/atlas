@@ -24,7 +24,7 @@ import { HeaderAction } from '../../settings/header-action'
 import { SwitchRow } from '../../settings/switch-row'
 import { EFactoryPage } from '../factory-page-state'
 import { FactoryPageStatus } from '../factory-page-status'
-import { FactoryConflictNote } from '../setup/factory-conflict-note'
+import { ConflictNote } from '../../routine-parts/conflict-note'
 import { JobScheduleRows } from '../setup/factory-job-schedule-rows'
 import { useFactoryView } from '../use-factory-view'
 import { useFactoryClient } from '../use-factory-client'
@@ -45,7 +45,7 @@ const JobForm = ({ view, job }: { view: FactoryView; job: FactoryJob }) => {
   const handleChange = (patch: Partial<FactoryJobDraft>) =>
     setHeld((current) => heldFactoryJobEditOf({ job, held: current, patch }))
   const noteOf = (field: keyof FactoryJobDraft) =>
-    !saving && conflicts.has(field) ? <FactoryConflictNote /> : null
+    !saving && conflicts.has(field) ? <ConflictNote /> : null
 
   const handleSave = async () => {
     const update = factoryJobUpdateOf({ job, draft })

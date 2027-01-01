@@ -109,6 +109,12 @@ export const modelPatchOf = (
     ? { model: null, effort: null, fast: null }
     : { model: choice.id, effort: choice.effort === '' ? null : choice.effort, fast: choice.fast }
 
+export const sameModelChoice = (left: RoutineModelChoice, right: RoutineModelChoice): boolean => {
+  const one = modelPatchOf(left)
+  const other = modelPatchOf(right)
+  return one.model === other.model && one.effort === other.effort && one.fast === other.fast
+}
+
 export const routineSaveOf = (draft: RoutineDraft): RoutineSave => {
   if (draft.name.trim() === '') return { ok: false, reason: 'Give the routine a name' }
   if (draft.prompt.trim() === '') {
