@@ -155,6 +155,17 @@ const BACKLOG_METHODS = [
   'backlogItemsOfPullRequest',
 ] as const
 
+const ROUTINE_KPI_METHODS = [
+  'listRoutineKpis',
+  'insertRoutineKpi',
+  'updateRoutineKpi',
+  'deleteRoutineKpi',
+  'upsertRoutineKpiPoint',
+  'insertRoutineKpiPoints',
+  'newestRoutineKpiPoints',
+  'announceRoutines',
+] as const
+
 const COORDINATION_METHODS = [
   'readLease',
   'readLeases',
@@ -213,6 +224,7 @@ type ControlTxMethod =
   | (typeof GITHUB_METHODS)[number]
   | (typeof MCP_TASK_METHODS)[number]
   | (typeof BACKLOG_METHODS)[number]
+  | (typeof ROUTINE_KPI_METHODS)[number]
   | (typeof COORDINATION_METHODS)[number]
 
 describe('control port surface', () => {
@@ -247,6 +259,7 @@ describe('control port surface', () => {
       ...GITHUB_METHODS,
       ...MCP_TASK_METHODS,
       ...BACKLOG_METHODS,
+      ...ROUTINE_KPI_METHODS,
       ...COORDINATION_METHODS,
     ]
     expect(new Set(all).size).toBe(all.length)

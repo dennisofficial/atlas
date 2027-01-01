@@ -218,6 +218,23 @@ throws `BacklogNotFoundError` when that user does not own the project. The rules
   `createSessionWithMessage` also accepts it. A scheduled run does not.
   A repeat call with the same receipt returns the first result. Use `readEffectReceipt(receipt)` to read it without another write.
 
+### Keep the KPIs of a routine
+
+`plane.routineKpis` is a `RoutineKpis`. Each call but `ofRoutines` takes a `RoutineKpiScope`
+(`userId`, `routineId`, an optional `projectId`) and throws `RoutineNotFoundError` when the scope does
+not own the routine. The field rules are in `@dltech/atlas-core`.
+- `list(scope)`: the KPIs in the order they were defined, each with its newest 24 readings.
+- `ofRoutines(routineIds)`: the same for many routines, as a map. It does not check an owner.
+- `define({ draft, points? })`: a `RoutineKpiDraft`, with earlier readings to move in. A routine has
+  at most three, also when two calls run at once.
+- `change({ key, patch })`: a `RoutineKpiPatch`. A `null` target removes the target.
+- `record({ key, value, sessionId })`: one reading per session. Recording again replaces it.
+- `remove({ key })`: deletes the KPI and its readings and answers `{ removed, kpis }`.
+- A refusal throws `RoutineKpiRefusedError` with the text to show. A `receipt` makes a write happen
+  once for a retried call.
+- Each write announces the project on `PG_ROUTINES_CHANGED_CHANNEL`. Deleting a routine deletes its
+  KPIs.
+
 ### Use a store
 
 - `ControlStorePort`, `ControlTx`, `StoredEvent`: the port that a store adapter implements. `readThreadWithClock` returns a thread row with the store clock of that read, and `listSessionDigests` returns its rows with the clock of the same statement, so a view, digest or roster read needs no separate clock call. A store can return `at` from `openAppend` for the view hooks. An injected clock takes precedence.

@@ -12,6 +12,7 @@ import type { ContentTx } from '../content-port'
 import type { ControlTx } from '../port'
 import type { McpTaskTx } from '../mcp-task-port'
 import type { PullRequestTx } from '../pull-request-port'
+import type { RoutineKpiTx } from '../routine-kpi-port'
 import type { SessionTx } from '../session-port'
 import type { SubscriptionTx } from '../subscription-port'
 import type { ThreadTx } from '../thread-port'
@@ -46,6 +47,7 @@ import { sessionTxOf } from './postgres-session-tx'
 import { threadTxOf } from './postgres-thread-tx'
 import { pullRequestTxOf, subscriptionTxOf } from './postgres-tracking-tx'
 import { mcpTaskTxOf } from './postgres-mcp-task-tx'
+import { routineKpiTxOf } from './postgres-routine-kpi-tx'
 
 type CoordinationTx = Omit<
   ControlTx,
@@ -57,6 +59,7 @@ type CoordinationTx = Omit<
   | keyof SubscriptionTx
   | keyof McpTaskTx
   | keyof BacklogTx
+  | keyof RoutineKpiTx
 >
 
 const leaseTxOf = (tx: Tx) =>
@@ -185,5 +188,6 @@ export const controlTxOf = (tx: Tx): ControlTx => ({
   ...subscriptionTxOf(tx),
   ...mcpTaskTxOf(tx),
   ...backlogTxOf(tx),
+  ...routineKpiTxOf(tx),
   ...coordinationTxOf(tx),
 })
