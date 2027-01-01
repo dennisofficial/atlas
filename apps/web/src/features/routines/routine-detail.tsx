@@ -28,6 +28,7 @@ import { EQueryState } from '@/lib/use-cloud-query'
 
 import { useRoutineRuns, useRunRoutineNow, useUpdateRoutine } from './data/routines-api'
 import { RoutineCreateSheet } from './routine-create-sheet'
+import { RoutineKpis } from './routine-kpis'
 import { RoutineRunList } from './routine-run-list'
 import { RoutineStatusWord } from './routine-status'
 
@@ -165,6 +166,8 @@ export function RoutineDetail({ routine }: { routine: Routine }) {
               {routine.prompt}
             </p>
           </section>
+
+          <RoutineKpis routine={routine} />
 
           <RoutineBacklog projectId={routine.projectId} routineId={routine.routineId} />
 
