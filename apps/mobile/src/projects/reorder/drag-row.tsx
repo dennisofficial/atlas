@@ -1,7 +1,7 @@
 import { useTheme } from '@dltech/atlas-ui-native'
 import { radius, space } from '@dltech/atlas-ui/tokens'
 import type { ReactNode } from 'react'
-import { StyleSheet } from 'react-native'
+import { type AccessibilityActionEvent, StyleSheet } from 'react-native'
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler'
 import Animated, {
   type SharedValue,
@@ -12,6 +12,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 
+import { moveActionsOf, moveTargetOf } from './move-actions'
 import {
   dropIndexOf,
   LIFT_AFTER_MS,
@@ -34,6 +35,7 @@ export interface IReorderDrag {
 export const DragRow = ({
   id,
   label,
+  index,
   count,
   drag,
   onLift,
@@ -43,6 +45,7 @@ export const DragRow = ({
 }: {
   id: string
   label: string
+  index: number
   count: number
   drag: IReorderDrag
   onLift: () => void
@@ -114,9 +117,17 @@ export const DragRow = ({
     }
   })
 
+  const handleAccessibilityAction = ({ nativeEvent }: AccessibilityActionEvent) => {
+    const to = moveTargetOf({ index, count, action: nativeEvent.actionName })
+    if (to !== undefined) onDrop({ id, to })
+  }
+
   return (
     <GestureDetector gesture={pan}>
       <Animated.View
+        accessible
+        accessibilityActions={moveActionsOf({ index, count })}
+        onAccessibilityAction={handleAccessibilityAction}
         accessibilityLabel={label}
         accessibilityHint="Touch and hold, then drag to move"
         style={[styles.row, { backgroundColor: theme.card }, animatedStyle]}

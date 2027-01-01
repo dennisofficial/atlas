@@ -99,11 +99,12 @@ export const BacklogReorderScreen = ({
         </Text>
       ) : null}
       <View style={{ height: items.length * REORDER_ROW_HEIGHT }}>
-        {items.map((item) => (
+        {items.map((item, index) => (
           <DragRow
             key={item.number}
             id={String(item.number)}
             label={`${item.title}, item ${item.number}`}
+            index={index}
             count={items.length}
             drag={{ positions, activeId, top }}
             onLift={handleLift}

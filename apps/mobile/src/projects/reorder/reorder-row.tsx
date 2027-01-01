@@ -11,6 +11,7 @@ const PHOTO_SIZE = 28
 
 export const ReorderRow = ({
   project,
+  index,
   count,
   drag,
   onLift,
@@ -18,6 +19,7 @@ export const ReorderRow = ({
   onDrop,
 }: {
   project: Project
+  index: number
   count: number
   drag: IReorderDrag
   onLift: () => void
@@ -29,6 +31,7 @@ export const ReorderRow = ({
     <DragRow
       id={project.id}
       label={project.name}
+      index={index}
       count={count}
       drag={drag}
       onLift={onLift}

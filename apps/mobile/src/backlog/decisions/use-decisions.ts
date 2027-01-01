@@ -12,6 +12,7 @@ export type IDecisions = {
   client: BacklogApi | null
   items: BacklogDecisionsOutput['items'] | null
   state: EResourceState
+  settled: number
   view: EDecisionsView
   reload: () => void
 }
@@ -23,7 +24,7 @@ export const useDecisions = (): IDecisions => {
       client === null ? null : client.decisions(),
     [client],
   )
-  const { data, state, reload } = useApiResource({ load, deps: [load] })
+  const { data, state, settled, reload } = useApiResource({ load, deps: [load] })
   useBacklogLive({ projectId: undefined, reload })
   const [lastFailed, setLastFailed] = useState(false)
   useEffect(() => {
@@ -31,5 +32,5 @@ export const useDecisions = (): IDecisions => {
   }, [state])
   const failed = state === EResourceState.Loading ? lastFailed : state === EResourceState.Failed
   const view = decisionsViewOf({ count: data?.length ?? null, state, failed })
-  return { client, items: data, state, view, reload }
+  return { client, items: data, state, settled, view, reload }
 }

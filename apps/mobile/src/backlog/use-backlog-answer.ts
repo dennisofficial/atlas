@@ -2,6 +2,7 @@ import type { BacklogAnswerChoice } from '@dltech/atlas-client/backlog'
 import type { BacklogItemSummary } from '@dltech/atlas-protocol'
 import { useCallback, useRef, useState } from 'react'
 
+import { clearAnswerDraft } from './answer-drafts'
 import { alertBacklogFailure, alertBacklogRefusal } from './backlog-alerts'
 import { decisionKeyOf, type IAnsweredNotice, sendBacklogAnswer } from './backlog-answer'
 import type { BacklogApi } from './backlog-api'
@@ -40,8 +41,12 @@ export const useBacklogAnswer = ({
     try {
       const result = await sendBacklogAnswer({ client, item, choice })
       if (result === undefined) return
-      if (result.ok) setNotice(result.notice)
-      else alertBacklogRefusal({ title, message: result.message })
+      if (!result.ok) {
+        alertBacklogRefusal({ title, message: result.message })
+        return
+      }
+      clearAnswerDraft(key)
+      setNotice(result.notice)
     } catch (error) {
       alertBacklogFailure({ title, error })
     } finally {

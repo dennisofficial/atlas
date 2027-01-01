@@ -41,7 +41,7 @@ export const BacklogScreen = ({
   const filter = backlogFilterOf({ choice, routines })
   const backlog = useBacklogList({ projectId, routineId: filter.routineId })
   const { refreshing, handleRefresh } = usePullRefresh({
-    state: backlog.state,
+    settled: backlog.settled,
     reload: backlog.reload,
   })
 

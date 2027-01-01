@@ -1,24 +1,14 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EResourceState } from '../../settings/api-resource-state'
-import { EPull, pullAfter } from '../use-pull-refresh'
-
-const after = (states: EResourceState[]): EPull =>
-  states.reduce<EPull>((pull, state) => pullAfter({ pull, state }), EPull.Asked)
+import { isPullRunning } from '../use-pull-refresh'
 
 describe('pull to refresh', () => {
-  it('keeps spinning until the reload it asked for has started', () => {
-    expect(after([EResourceState.Ready])).toBe(EPull.Asked)
+  it('spins from the pull until the next load settles', () => {
+    expect(isPullRunning({ pulledAt: 3, settled: 3 })).toBe(true)
+    expect(isPullRunning({ pulledAt: 3, settled: 4 })).toBe(false)
   })
 
-  it('stops when the reload ends, also when it fails', () => {
-    expect(after([EResourceState.Ready, EResourceState.Loading, EResourceState.Ready])).toBe(
-      EPull.Idle,
-    )
-    expect(after([EResourceState.Loading, EResourceState.Failed])).toBe(EPull.Idle)
-  })
-
-  it('ignores a reload that nobody pulled for', () => {
-    expect(pullAfter({ pull: EPull.Idle, state: EResourceState.Loading })).toBe(EPull.Idle)
+  it('does not spin for a load that nobody pulled for', () => {
+    expect(isPullRunning({ pulledAt: null, settled: 0 })).toBe(false)
   })
 })

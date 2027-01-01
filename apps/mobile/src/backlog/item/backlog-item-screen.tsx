@@ -33,8 +33,8 @@ export const BacklogItemScreen = ({
   number: number | undefined
 }) => {
   const barWidth = useContentWidth()
-  const { client, data, state, reload } = useBacklogItem({ projectId, number })
-  const { refreshing, handleRefresh } = usePullRefresh({ state, reload })
+  const { client, data, state, settled, reload } = useBacklogItem({ projectId, number })
+  const { refreshing, handleRefresh } = usePullRefresh({ settled, reload })
   const answering = useBacklogAnswer({ client, reload })
   const item = data?.item ?? null
   const now = Date.now()

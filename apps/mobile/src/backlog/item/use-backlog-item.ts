@@ -11,6 +11,7 @@ export type IBacklogItemResource = {
   client: BacklogApi | null
   data: BacklogReadOutput | null
   state: EResourceState
+  settled: number
   reload: () => void
 }
 
@@ -26,7 +27,7 @@ export const useBacklogItem = ({
     if (client === null || number === undefined) return null
     return client.read({ projectId, number })
   }, [client, projectId, number])
-  const { data, state, reload } = useApiResource({ load, deps: [load] })
+  const { data, state, settled, reload } = useApiResource({ load, deps: [load] })
   useBacklogLive({ projectId, reload })
 
   const held =
@@ -36,6 +37,7 @@ export const useBacklogItem = ({
     client,
     data: held,
     state: number === undefined ? EResourceState.Failed : state,
+    settled,
     reload,
   }
 }

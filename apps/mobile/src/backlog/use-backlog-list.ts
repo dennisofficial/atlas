@@ -14,6 +14,7 @@ type OpenLoad = Load & { closedTotal: number }
 export type IBacklogList = {
   client: BacklogApi | null
   state: EResourceState
+  settled: number
   items: readonly BacklogItemSummary[] | null
   total: number
   closedTotal: number
@@ -91,6 +92,7 @@ export const useBacklogList = ({
   return {
     client,
     state: open.state,
+    settled: open.settled,
     items: held?.items ?? null,
     total: held?.total ?? 0,
     closedTotal: held?.closedTotal ?? 0,

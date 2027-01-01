@@ -33,12 +33,11 @@ const alertFailure = ({ title, error }: { title: string; error: unknown }) =>
 
 export const RoutinesScreen = () => {
   const { api } = useAuth()
-  const { routines, projects, sessions, client, state, loaded, reload } = useRoutinesResource({
-    api,
-  })
+  const { routines, projects, sessions, client, state, settled, loaded, reload } =
+    useRoutinesResource({ api })
   const liveSessions = useRoutineRunWatch({ api, routines: loaded }) ?? sessions
   const shownState = shownResourceStateOf({ state, loaded: loaded !== null })
-  const { refreshing, handleRefresh } = usePullRefresh({ state, reload })
+  const { refreshing, handleRefresh } = usePullRefresh({ settled, reload })
   const [query, setQuery] = useState('')
   const groups = searchRoutineGroupsOf({ groups: routineGroupsOf({ routines, projects }), query })
   const { collapsed, toggle: handleToggleGroup } = useCollapsedRoutineGroups()

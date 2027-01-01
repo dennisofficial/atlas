@@ -24,8 +24,8 @@ const handleOpenSession = (sessionId: string) => router.push(sessionRouteOf({ se
 export const DecisionsScreen = () => {
   const theme = useTheme()
   const barWidth = useContentWidth()
-  const { client, items, state, view, reload } = useDecisions()
-  const { refreshing, handleRefresh } = usePullRefresh({ state, reload })
+  const { client, items, state, settled, view, reload } = useDecisions()
+  const { refreshing, handleRefresh } = usePullRefresh({ settled, reload })
   const answering = useBacklogAnswer({ client, reload })
 
   const renderBody = () => {

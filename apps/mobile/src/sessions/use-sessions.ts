@@ -4,7 +4,6 @@ import { useFocusEffect } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useAuth } from '../auth/auth-provider'
-import { notifyBacklogChanged } from '../backlog/backlog-changes'
 import { sessionLog } from '../thread/session/session-cache'
 import { sessionStream } from '../thread/session/session-stream'
 import { archiveStatesOf } from './archive-states'
@@ -99,7 +98,6 @@ export const useSessions = () => {
         notifyProjectsChanged()
         handleProjectsChanged()
       },
-      onBacklogChanged: notifyBacklogChanged,
     }).retain()
   }, [api, handleProjectsChanged])
 

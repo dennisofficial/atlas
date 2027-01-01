@@ -20,6 +20,7 @@ export type IRoutineDetailResource = {
   detail: RoutineDetailLoad | null
   runs: readonly RoutineRunRow[]
   state: EResourceState
+  settled: number
   runsState: EResourceState
   runsLoaded: boolean
   client: RoutinesApi | null
@@ -56,6 +57,7 @@ export const useRoutineDetailResource = ({
     detail: detail.data,
     runs: runs.data ?? [],
     state: detail.state,
+    settled: detail.settled,
     runsState: runs.state,
     runsLoaded: runs.data !== null,
     client,

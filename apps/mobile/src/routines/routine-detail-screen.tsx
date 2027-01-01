@@ -41,11 +41,9 @@ export const RoutineDetailScreen = ({ routineId }: { routineId: string }) => {
   const barWidth = useContentWidth()
   const { api } = useAuth()
   const { models } = useModels()
-  const { detail, runs, state, runsState, runsLoaded, client, reload } = useRoutineDetailResource({
-    api,
-    routineId,
-  })
-  const { refreshing, handleRefresh } = usePullRefresh({ state, reload })
+  const { detail, runs, state, settled, runsState, runsLoaded, client, reload } =
+    useRoutineDetailResource({ api, routineId })
+  const { refreshing, handleRefresh } = usePullRefresh({ settled, reload })
   const [starting, setStarting] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const now = Date.now()

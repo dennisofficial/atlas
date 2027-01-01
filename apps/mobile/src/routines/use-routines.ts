@@ -18,6 +18,7 @@ type RoutinesLoad = {
 export type IRoutinesResource = RoutinesLoad & {
   client: RoutinesApi | null
   state: EResourceState
+  settled: number
   loaded: Routine[] | null
   reload: () => void
 }
@@ -37,6 +38,7 @@ export const useRoutinesResource = ({ api }: { api: ApiClient | undefined }): IR
     ...(resource.data ?? EMPTY),
     client,
     state: resource.state,
+    settled: resource.settled,
     loaded: resource.data?.routines ?? null,
     reload: resource.reload,
   }

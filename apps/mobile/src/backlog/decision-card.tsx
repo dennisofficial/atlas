@@ -1,7 +1,6 @@
 import {
   type BacklogAnswerChoice,
   backlogAnswerOf,
-  NO_ANSWER,
   sessionToOpenOf,
 } from '@dltech/atlas-client/backlog'
 import { BACKLOG_NOTE_MAX } from '@dltech/atlas-core'
@@ -23,6 +22,8 @@ import { ChevronRight } from 'lucide-react-native'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
+import { answerDraftOf, keepAnswerDraft } from './answer-drafts'
+import { decisionKeyOf } from './backlog-answer'
 import { DecisionOptions } from './decision-options'
 
 export const SEND_ANSWER_LABEL = 'Send answer'
@@ -44,7 +45,8 @@ export const DecisionCard = ({
   onOpenSession?: ((sessionId: string) => void) | undefined
 }) => {
   const theme = useTheme()
-  const [choice, setChoice] = useState<BacklogAnswerChoice>(NO_ANSWER)
+  const key = decisionKeyOf(item)
+  const [choice, setChoice] = useState(() => answerDraftOf(key))
   const { decision } = item
   if (decision === null) return null
   const sessionId = sessionToOpenOf(item)
@@ -53,8 +55,13 @@ export const DecisionCard = ({
     .filter((part) => part !== null && part !== undefined)
     .join(' · ')
 
-  const handleSelect = (option: string | null) => setChoice((held) => ({ ...held, option }))
-  const handleText = (text: string) => setChoice((held) => ({ ...held, text }))
+  const handleChange = (change: Partial<BacklogAnswerChoice>) => {
+    const next = { ...choice, ...change }
+    keepAnswerDraft({ key, choice: next })
+    setChoice(next)
+  }
+  const handleSelect = (option: string | null) => handleChange({ option })
+  const handleText = (text: string) => handleChange({ text })
   const handleSend = () => onAnswer({ item, choice })
 
   return (
