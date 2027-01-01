@@ -113,7 +113,7 @@ describe('a background shell ending in the transcript', () => {
     )
 
     expect(entry.text).toBe(
-      'Background shell "Run full TUI suite" was killed after atlas lost contact with it',
+      'Background shell "Run full TUI suite" ended while atlas had lost contact with the sandbox',
     )
     expect(entry.failed).toBe(true)
   })

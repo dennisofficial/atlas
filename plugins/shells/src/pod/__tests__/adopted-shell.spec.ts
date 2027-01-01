@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import {
+  EKilledBy,
   EToolEffect,
   toCallId,
   toThreadId,
@@ -9,12 +10,15 @@ import {
 } from '@dltech/atlas-core'
 import { EShellRunStatus } from '@dltech/atlas-protocol'
 
+import { shellsPod } from '..'
 import { adoptedShellHook } from '../adopted-shell'
 import { recordShellEnding } from '../ending'
+import { reconcileShells } from '../reconcile'
 import { stateFor } from '../state'
 import { rig } from './support'
 
 const SHELL_ID = 'shell-1a2b3c4d'
+const EXEC_KEY = 'call-1.0'
 
 const bashCall = (input: Record<string, unknown> = { command: 'bun test' }): ToolCall => ({
   callId: toCallId('c1'),
@@ -63,7 +67,108 @@ const run = async (args: {
     signal: new AbortController().signal,
   })
 
+describe('a bash call whose sandbox stopped answering', () => {
+  it('records the start, then the real ending the sandbox still holds', async () => {
+    const harness = rig()
+    const shellId = await seedShellUnrecorded(harness)
+    const shell = harness.shells.get(shellId)
+    if (shell === undefined) throw new Error('no shell')
+    shell.info = { ...shell.info, status: EShellRunStatus.Exited, exitCode: 0 }
+
+    await run({ harness, result: backgrounded({ shellId, lostContact: true, execKey: EXEC_KEY }) })
+    await settle()
+
+    expect(harness.ctx.events().map((event) => event.type)).toContain('background-shell-started')
+    expect(harness.notices).toHaveLength(1)
+    expect(harness.notices[0]?.event).toMatchObject({ shellId, exitCode: 0 })
+  })
+
+  it('says contact was lost when the sandbox has no record of the command', async () => {
+    const harness = rig()
+
+    await run({ harness, result: backgrounded({ lostContact: true, execKey: EXEC_KEY }) })
+    await settle()
+
+    expect(harness.notices[0]?.event).toMatchObject({
+      shellId: SHELL_ID,
+      killedBy: EKilledBy.LostContact,
+    })
+  })
+
+  it('claims a command that still runs in the foreground instead of calling it lost', async () => {
+    const harness = rig()
+    harness.foreground.set(EXEC_KEY, 'bun test')
+
+    await run({ harness, result: backgrounded({ lostContact: true, execKey: EXEC_KEY }) })
+    await settle()
+
+    expect(harness.shells.get(SHELL_ID)?.info.status).toBe(EShellRunStatus.Running)
+    expect(harness.notices).toEqual([])
+
+    harness.finish(SHELL_ID, EShellRunStatus.Exited, 7)
+    await settle()
+    expect(
+      harness.ctx.events().filter((event) => event.type === 'background-shell-started'),
+    ).toHaveLength(1)
+  })
+
+  it('does not call the command lost when the claim goes unanswered', async () => {
+    const harness = rig()
+    harness.failing.add('exec.background')
+
+    await run({ harness, result: backgrounded({ lostContact: true, execKey: EXEC_KEY }) })
+    await settle()
+
+    expect(harness.notices).toEqual([])
+  })
+
+  it('lets a host that took the session over claim the command from the record', async () => {
+    const harness = rig()
+    harness.foreground.set(EXEC_KEY, 'bun test')
+    await harness.ctx.append([
+      {
+        type: 'tool-result',
+        callId: toCallId('c1'),
+        name: 'bash',
+        output: { backgrounded: true, lostContact: true, shellId: SHELL_ID, execKey: EXEC_KEY },
+      },
+      { type: 'background-shell-started', shellId: SHELL_ID, command: 'bun test', cwd: '/work' },
+    ])
+
+    await reconcileShells({ ctx: harness.ctx, state: stateFor(harness.ctx) })
+
+    expect(harness.shells.has(SHELL_ID)).toBe(true)
+    expect(harness.notices).toEqual([])
+  })
+
+  it('keeps the shell open while the sandbox is still away', async () => {
+    const harness = rig()
+    harness.failing.add('shells.list')
+
+    await run({ harness, result: backgrounded({ lostContact: true, execKey: EXEC_KEY }) })
+    await settle()
+
+    expect(harness.notices).toEqual([])
+  })
+})
+
 describe('a bash call the daemon moved to the background', () => {
+  it('records an ending that was dropped with the link before the start was recorded', async () => {
+    const harness = rig()
+    const shellId = await seedShellUnrecorded(harness)
+    const shell = harness.shells.get(shellId)
+    if (shell === undefined) throw new Error('no shell')
+    shell.info = { ...shell.info, status: EShellRunStatus.Exited, exitCode: 3 }
+    shellsPod.onDaemonRelinked?.({ ctx: harness.ctx })
+    await settle()
+
+    await run({ harness, result: backgrounded({ shellId }) })
+    await settle()
+
+    expect(harness.notices).toHaveLength(1)
+    expect(harness.notices[0]?.event).toMatchObject({ shellId, exitCode: 3 })
+  })
+
   it('records the start of the shell the call became, with where it ran', async () => {
     const harness = rig()
 

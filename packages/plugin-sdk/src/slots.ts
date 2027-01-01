@@ -263,6 +263,7 @@ export type PodSlot = {
   slash?: ((ctx: PluginPodContext) => PodSlash) | undefined
   onDaemonEvent?(frame: DaemonEventFrame): void
   onDaemonReady?(args: { ctx: PluginPodContext; hello: DaemonReady }): void
+  onDaemonRelinked?(args: { ctx: PluginPodContext }): void
 }
 
 export type ControlHook = AppendHook

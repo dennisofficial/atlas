@@ -99,7 +99,8 @@ export class RemoteCallsState {
       answers: this.answers,
       detached: () => this.detached,
       gone: () => this.closed || this.fenced,
-      linkReady: () => this.link.ready,
+      link: this.link,
+      timers: args.timers,
       bootId: () => this.linkBootId,
       ready: (signal) => this.readyWithin(signal),
       arrived: (frame) => {
@@ -122,7 +123,6 @@ export class RemoteCallsState {
       sendRun: (call) => this.sendRun(call),
       resizeReason: () => this.args.resizeReason(),
       settle: (call, result) => this.settle(call, result),
-      schedulePing: () => this.link.schedulePing(),
     })
   }
 

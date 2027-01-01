@@ -73,7 +73,7 @@ A `PodSlot` declares:
 - `resources`: the `PodResource` values the plugin loads, such as a skill directory.
 - `slash(ctx)`: the `PodSlash` source (`names()`, `load({name, argumentText})`); at most one plugin.
 - `childDeny`: tool names a sub-agent may not call.
-- `onDaemonEvent(frame)` handles a daemon event; `onDaemonReady({ctx, hello})` runs once per daemon boot, and `hello` holds `bootId` and `restart`.
+- `onDaemonEvent(frame)` handles a daemon event; `onDaemonReady({ctx, hello})` runs once per daemon boot, and `hello` holds `bootId` and `restart`. `onDaemonRelinked({ctx})` runs each time the link to the same daemon boot comes back; the daemon drops its events while the link is down, so read again what an event would have told you.
 
 `ctx` is a `PluginPodContext`. It gives `sessionId`, `workspaceDirectory`, `additionalRepoDirectories` (the clones of the project's additional repositories), `env()`, `append(drafts)`,
 `notify(event, {key})`, `view(name)`, `history()`, `events()`, `call(op)`, `live(frame)`, `onDaemonEvent(listener)`,

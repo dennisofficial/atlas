@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+
 import {
   CallInterruptedError,
   EProcessOutcome,
@@ -11,7 +13,9 @@ import {
 import {
   MAXIMUM_OUTPUT_CHARACTERS,
   mergeStreams,
+  NEVER_SENT_REASON,
   renderBackgroundedText,
+  renderLostContactText,
   renderModelText,
 } from './bash-output'
 import type { BashForegroundOutput, BashStillRunningOutput } from './bash-tool-output'
@@ -27,6 +31,9 @@ import {
 } from './shell-process'
 
 export const newShellId = (): string => `shell-${crypto.randomUUID().slice(0, 8)}`
+
+const replayedShellIdOf = (idempotencyKey: string): string =>
+  `shell-${createHash('sha256').update(idempotencyKey).digest('hex').slice(0, 8)}`
 
 const OOM_KILLED_EXIT_CODE = 137
 
@@ -91,6 +98,7 @@ export async function runForeground(args: {
   processes: ProcessPort
   env: Record<string, string>
   threadId: ThreadId
+  idempotencyKey: string
   signal: AbortSignal
   onOutput?: ((chunk: ToolOutputChunk) => void) | undefined
   foregroundOnly?: boolean | undefined
@@ -113,7 +121,7 @@ export async function runForeground(args: {
       durationMs: performance.now() - startedAt,
     })
 
-  const shellId = newShellId()
+  const shellId = replayedShellIdOf(args.idempotencyKey)
   const started = startShell({
     command: args.command,
     cwd: args.cwd,
@@ -145,13 +153,27 @@ export async function runForeground(args: {
   const { read, deadlineFired } = waited
   const merged = mergeStreams({ stdout: read.stdout, stderr: read.stderr })
 
-  if (read.outcome.kind === EProcessOutcome.Backgrounded) {
-    const rendered = renderBackgroundedText({
-      command: args.command,
-      shellId: read.outcome.shellId,
-      merged: merged.text,
-      timeoutMs: args.timeoutMs,
-    })
+  if (read.outcome.kind === EProcessOutcome.Unreachable && !read.outcome.mayHaveStarted) {
+    return {
+      ok: false,
+      reason: NEVER_SENT_REASON,
+      spanDetail: detailOf({ outcome: EBashExecOutcome.Unreachable }),
+    }
+  }
+
+  if (
+    read.outcome.kind === EProcessOutcome.Backgrounded ||
+    read.outcome.kind === EProcessOutcome.Unreachable
+  ) {
+    const lostContact = read.outcome.kind === EProcessOutcome.Unreachable
+    const lost =
+      read.outcome.kind === EProcessOutcome.Unreachable
+        ? { lostContact: true as const, execKey: read.outcome.execKey }
+        : {}
+    const shell = { command: args.command, shellId: read.outcome.shellId, merged: merged.text }
+    const rendered = lostContact
+      ? renderLostContactText(shell)
+      : renderBackgroundedText({ ...shell, timeoutMs: args.timeoutMs })
     return {
       ok: true,
       output: {
@@ -159,6 +181,7 @@ export async function runForeground(args: {
         description: args.description,
         shellId: read.outcome.shellId,
         backgrounded: true,
+        ...lost,
         timedOut: false,
         stdout: render(read.stdout),
         stderr: render(read.stderr),
@@ -166,7 +189,9 @@ export async function runForeground(args: {
       } satisfies BashStillRunningOutput,
       modelText: rendered.text,
       ...(rendered.envelope === undefined ? {} : { envelope: rendered.envelope }),
-      spanDetail: detailOf({ outcome: EBashExecOutcome.Timeout }),
+      spanDetail: detailOf({
+        outcome: lostContact ? EBashExecOutcome.Unreachable : EBashExecOutcome.Timeout,
+      }),
     }
   }
 

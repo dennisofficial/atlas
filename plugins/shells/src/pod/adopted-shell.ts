@@ -3,6 +3,7 @@ import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 import { z } from 'zod'
 
 import { recordShellEnding } from './ending'
+import { reconcileAfterLinkLoss } from './reconcile'
 import type { ShellPodState } from './state'
 import { hasStarted } from './status'
 
@@ -12,6 +13,7 @@ const backgroundedOutputSchema = z.object({
   command: z.string().min(1),
   description: z.string().optional(),
   input: z.literal(true).optional(),
+  execKey: z.string().min(1).optional(),
 })
 
 const workdirSchema = z.object({ workdir: z.string().min(1).optional() })
@@ -46,7 +48,12 @@ export const adoptedShellHook = (args: {
     const ending = args.state.unclaimed.get(adopted.shellId)
     if (ending === undefined) {
       args.state.live.note(adopted.shellId)
-      return { drafts: [started] }
+      if (adopted.execKey !== undefined) args.state.lostExecs.set(adopted.shellId, adopted.execKey)
+      const endingMayBeMissed = args.state.relinked || adopted.execKey !== undefined
+      if (!endingMayBeMissed) return { drafts: [started] }
+      await args.ctx.append([started])
+      void reconcileAfterLinkLoss({ ctx: args.ctx, state: args.state })
+      return {}
     }
     args.state.unclaimed.delete(adopted.shellId)
     await args.ctx.append([started])

@@ -12,8 +12,13 @@ type Heard = { ctx: PluginPodContext; hello: RemoteHello }
 const rig = (bootId: () => string | undefined = () => undefined) => {
   const listeners = new Set<(hello: RemoteHello) => void>()
   const heard: Heard[] = []
+  const relinked: PluginPodContext[] = []
   const pod = composePod([
-    { ...EMPTY_POD, onDaemonReady: (args) => void heard.push(args) },
+    {
+      ...EMPTY_POD,
+      onDaemonReady: (args) => void heard.push(args),
+      onDaemonRelinked: ({ ctx }) => void relinked.push(ctx),
+    },
     {
       ...EMPTY_POD,
       onDaemonReady: (args) => void heard.push({ ctx: args.ctx, hello: { ...args.hello } }),
@@ -33,7 +38,7 @@ const rig = (bootId: () => string | undefined = () => undefined) => {
   const say = (hello: RemoteHello): void => {
     for (const listener of [...listeners]) listener(hello)
   }
-  return { heard, say, abort, listeners }
+  return { heard, relinked, say, abort, listeners }
 }
 
 describe('watching the daemon link for a ready pod', () => {
@@ -74,6 +79,17 @@ describe('watching the daemon link for a ready pod', () => {
       { bootId: 'boot-2', restart: true },
       { bootId: 'boot-2', restart: true },
     ])
+  })
+
+  it('tells a pod each time the link to the same boot comes back, and not on a first hello', () => {
+    const { relinked, say } = rig()
+    say({ bootId: 'boot-1', restart: false })
+    expect(relinked).toEqual([])
+    say({ bootId: 'boot-1', restart: false })
+    say({ bootId: 'boot-1', restart: false })
+    expect(relinked).toEqual([CTX, CTX])
+    say({ bootId: 'boot-2', restart: true })
+    expect(relinked).toHaveLength(2)
   })
 
   it('stops listening when the holder lets the session go', () => {
