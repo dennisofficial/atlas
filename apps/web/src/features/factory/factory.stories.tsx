@@ -8,6 +8,12 @@ import { FactoryJobRoute } from './factory-job-route'
 import { FactoryOverviewRoute } from './factory-overview-route'
 import { FactoryProjectRoute } from './factory-project-route'
 import { FactorySettingsRoute } from './factory-settings-route'
+import {
+  missingSourceView,
+  otherZoneView,
+  playSaveOnOtherDevice,
+  startOtherDeviceStory,
+} from './factory-story-changes'
 import { STORY_BACKLOG, STORY_DECISIONS, storyList, storyView } from './factory-story-data'
 import { dependenciesJob, FAILED_JOBS, NEW_JOBS, storyAgo, storyDayAt } from './factory-story-jobs'
 import { FactoryStage, type StoryInput, type StoryReplies } from './factory-story-stage'
@@ -45,7 +51,7 @@ const JOB = at({
   ],
 })
 
-const runsOf = (): RoutineRunRow[] =>
+const runsOf = (state: ESessionStatus | undefined = ESessionStatus.Idle): RoutineRunRow[] =>
   [0, -1].map((days) => ({
     runId: `run${days}`,
     scheduledFor: storyDayAt({ days, hour: 8 }),
@@ -53,6 +59,7 @@ const runsOf = (): RoutineRunRow[] =>
     outcome: 'started',
     reason: null,
     sessionId: 's-run',
+    ...(state === undefined ? {} : { state }),
   }))
 
 const backlogOf = (items: typeof STORY_BACKLOG) => (input: StoryInput) => {
@@ -167,6 +174,63 @@ export const FactoryOff = project(() =>
 export const Job = story({
   parameters: JOB,
   replies: () => repliesOf({ view: storyView() }),
+  page: () => <FactoryJobRoute />,
+})
+
+export const StartedRun = story({
+  parameters: JOB,
+  replies: () => ({
+    ...repliesOf({ view: storyView() }),
+    'routines.runs': () => ({
+      runs: runsOf().map(({ state: _state, ...run }) => run),
+    }),
+  }),
+  page: () => <FactoryJobRoute />,
+})
+
+const settings = (replies: () => StoryReplies) =>
+  story({ parameters: SETTINGS, replies, page: () => <FactorySettingsRoute /> })
+
+export const OtherTimeZone = settings(() => repliesOf({ view: otherZoneView() }))
+
+export const MissingSource = settings(() => repliesOf({ view: missingSourceView() }))
+
+export const ChangedElsewhere = {
+  ...settings(() => {
+    const view = startOtherDeviceStory()
+    return { ...repliesOf({ view: view() }), 'factory.read': view }
+  }),
+  play: playSaveOnOtherDevice,
+}
+
+const busy = () =>
+  Response.json(
+    {
+      error: {
+        message: 'The database is busy.',
+        code: -32603,
+        data: { code: 'INTERNAL_SERVER_ERROR', httpStatus: 500 },
+      },
+    },
+    { status: 500 },
+  )
+
+export const DecisionsFailed = project(() => ({
+  ...repliesOf({ view: storyView() }),
+  'factory.list': busy,
+}))
+
+const longList = () => storyList({ decisions: STORY_DECISIONS, waiting: 60 })
+
+export const MoreThanShown = overview(() => ({ 'factory.list': longList }))
+
+export const MoreThanShownProject = project(() =>
+  repliesOf({ view: storyView({ shippedTotal: 72 }), list: longList() }),
+)
+
+export const MoreThanShownJob = story({
+  parameters: JOB,
+  replies: () => repliesOf({ view: storyView({ shippedTotal: 72 }), list: longList() }),
   page: () => <FactoryJobRoute />,
 })
 
