@@ -1,4 +1,4 @@
-import { hostOf } from './browser-control-input.js'
+import { hostOf } from './browser-page-url.js'
 
 const failureOf = (message) => ({ ok: false, message })
 

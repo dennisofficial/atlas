@@ -195,6 +195,7 @@
       "version": "2.0.0",
       "dependencies": {
         "@dltech/atlas-api-router": "workspace:*",
+        "@dltech/atlas-browser-engine": "workspace:*",
         "@dltech/atlas-client": "workspace:*",
         "@dltech/atlas-core": "workspace:*",
         "@dltech/atlas-notifications": "workspace:*",
@@ -558,6 +559,13 @@
         "ignore": "^5.3.2",
         "zod": "^4.4.3",
       },
+      "devDependencies": {
+        "@types/bun": "latest",
+      },
+    },
+    "packages/browser-engine": {
+      "name": "@dltech/atlas-browser-engine",
+      "version": "0.1.0",
       "devDependencies": {
         "@types/bun": "latest",
       },
@@ -1854,6 +1862,8 @@
     "@dltech/atlas-artifacts": ["@dltech/atlas-artifacts@workspace:packages/artifacts"],
 
     "@dltech/atlas-artifacts-host": ["@dltech/atlas-artifacts-host@workspace:apps/artifacts-host"],
+
+    "@dltech/atlas-browser-engine": ["@dltech/atlas-browser-engine@workspace:packages/browser-engine"],
 
     "@dltech/atlas-classifier": ["@dltech/atlas-classifier@workspace:packages/classifier"],
 

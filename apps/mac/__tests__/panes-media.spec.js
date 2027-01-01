@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 
 import { runBrowserAction } from '../browser-action.js'
-import { fakeContents } from './browser-action-fixture.js'
 import { lastStateOf, registryWith, RECT } from './pane-fixture.js'
+import { fakeContents } from './web-contents-fixture.js'
 
 const VIDEO = 'https://example.com/video.mp4#t=12.2,42.9'
 const STOPPED = `ERR_FAILED (-2) loading '${VIDEO}'`
