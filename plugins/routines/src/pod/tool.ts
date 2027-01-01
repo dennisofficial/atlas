@@ -16,6 +16,7 @@ import {
   updateRoutine,
 } from './actions'
 import { ROUTINE_DESCRIPTION } from './description'
+import { readRoutineFolder } from './read-folder'
 import { ERoutineAction, type RoutineInput, routineInputSchema } from './schema'
 
 export class RoutineTool extends SchemaTool<typeof routineInputSchema> {
@@ -23,7 +24,9 @@ export class RoutineTool extends SchemaTool<typeof routineInputSchema> {
   readonly description = ROUTINE_DESCRIPTION
   readonly effect = EToolEffect.Write
   override readonly isConcurrencySafe = (input: RoutineInput) =>
-    input.action === ERoutineAction.List || input.action === ERoutineAction.Get
+    input.action === ERoutineAction.List ||
+    input.action === ERoutineAction.Get ||
+    input.action === ERoutineAction.ReadFolder
   readonly inputSchema = routineInputSchema
   override readonly pathFields = TAKES_NO_PATHS
 
@@ -33,6 +36,7 @@ export class RoutineTool extends SchemaTool<typeof routineInputSchema> {
 
   protected override async run({
     input,
+    signal,
   }: ToolRun<typeof routineInputSchema>): Promise<ToolOutcome> {
     switch (input.action) {
       case ERoutineAction.List:
@@ -47,6 +51,8 @@ export class RoutineTool extends SchemaTool<typeof routineInputSchema> {
         return deleteRoutine({ ctx: this.ctx, input })
       case ERoutineAction.Run:
         return runRoutine({ ctx: this.ctx, input })
+      case ERoutineAction.ReadFolder:
+        return readRoutineFolder({ ctx: this.ctx, routineId: input.routineId ?? '', signal })
     }
   }
 }
