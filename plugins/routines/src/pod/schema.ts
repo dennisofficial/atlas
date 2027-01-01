@@ -1,3 +1,4 @@
+import { EPublisher } from '@dltech/atlas-core'
 import { z } from 'zod'
 
 export enum ERoutineAction {
@@ -17,6 +18,7 @@ const routineInputBase = z.strictObject({
   cron: z.string().min(1).max(120).optional(),
   timezone: z.string().min(1).max(80).optional(),
   once: z.boolean().optional(),
+  publisher: z.enum(EPublisher).optional(),
   enabled: z.boolean().optional(),
   model: z.string().min(1).nullable().optional(),
   effort: z.string().min(1).nullable().optional(),
@@ -40,6 +42,7 @@ const CHANGED: readonly (keyof RoutineInput)[] = [
   'cron',
   'timezone',
   'once',
+  'publisher',
   'enabled',
   'model',
   'effort',
