@@ -18,7 +18,7 @@ import {
 } from './backlog-tx-helpers'
 import type { ControlTx } from './port'
 
-const boardIn = async (args: {
+export const boardIn = async (args: {
   tx: ControlTx
   projectId: string
   number: number

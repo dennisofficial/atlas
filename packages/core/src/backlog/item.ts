@@ -20,6 +20,8 @@ export enum EBacklogPullRequestState {
 export const BACKLOG_TITLE_MAX = 200
 export const BACKLOG_PROBLEM_MAX = 10_000
 export const BACKLOG_EVIDENCE_MAX = 20_000
+export const BACKLOG_REPORT_MAX = 100_000
+export const BACKLOG_COMMIT_MAX = 64
 export const BACKLOG_NOTE_MAX = 4_000
 export const BACKLOG_OPTION_MAX = 500
 export const BACKLOG_OPTIONS_MIN = 2
@@ -61,6 +63,11 @@ export const backlogDecisionSchema = z.strictObject({
   answer: backlogAnswerSchema.nullable(),
 })
 
+export const backlogBasisSchema = z.strictObject({
+  commit: z.string().min(1).nullable(),
+  files: z.array(z.string().min(1)),
+})
+
 export const backlogItemSchema = z.strictObject({
   projectId: z.string().min(1),
   number: z.number().int().positive(),
@@ -68,11 +75,15 @@ export const backlogItemSchema = z.strictObject({
   routineId: z.string().min(1).nullable(),
   problem: z.string(),
   evidence: z.string(),
+  report: z.string(),
   position: z.number(),
   state: z.enum(EBacklogState),
   reason: z.string().nullable(),
+  basis: backlogBasisSchema.nullable(),
   sessionId: z.string().min(1).nullable(),
   claimedAt: z.string().nullable(),
+  foundBySessionId: z.string().min(1).nullable(),
+  lastSessionId: z.string().min(1).nullable(),
   area: z.array(z.string().min(1)),
   pullRequest: backlogPullRequestSchema.nullable(),
   decision: backlogDecisionSchema.nullable(),
@@ -84,6 +95,7 @@ export const backlogItemSchema = z.strictObject({
 export type BacklogPullRequest = z.infer<typeof backlogPullRequestSchema>
 export type BacklogAnswer = z.infer<typeof backlogAnswerSchema>
 export type BacklogDecision = z.infer<typeof backlogDecisionSchema>
+export type BacklogBasis = z.infer<typeof backlogBasisSchema>
 export type BacklogItem = z.infer<typeof backlogItemSchema>
 
 export const isClosedBacklogState = (state: EBacklogState): boolean =>

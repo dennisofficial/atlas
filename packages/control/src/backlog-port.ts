@@ -1,10 +1,6 @@
-import type {
-  BacklogEntry,
-  BacklogItem,
-  BacklogSeat,
-  EBacklogPullRequestState,
-  EBacklogState,
-} from '@dltech/atlas-core'
+import type { BacklogEntry, BacklogItem, BacklogSeat, EBacklogState } from '@dltech/atlas-core'
+
+import type { PrRef } from './pull-request-port'
 
 export type BacklogItemKey = { projectId: string; number: number }
 
@@ -27,19 +23,15 @@ export type BacklogNames = {
   routines: ReadonlyMap<string, string>
 }
 
-export type BacklogPullRequestKey = {
-  repo: string
-  number: number
-  notState?: EBacklogPullRequestState | undefined
-}
-
 export interface BacklogTx {
   lockBacklog(projectId: string): Promise<void>
   nextBacklogNumber(projectId: string): Promise<number>
   readBacklogItem(key: BacklogItemKey): Promise<BacklogItem | undefined>
   listBacklogItems(params: BacklogListParams): Promise<BacklogItem[]>
   countBacklogItems(params: BacklogFilter): Promise<number>
+  openBacklogDecisions(projectIds: readonly string[]): Promise<BacklogItem[]>
   backlogItemsHeldBy(sessionIds: readonly string[]): Promise<BacklogItem[]>
+  backlogItemsOfPullRequest(pullRequest: PrRef): Promise<BacklogItem[]>
   insertBacklogItem(item: BacklogItem): Promise<void>
   writeBacklogItem(item: BacklogItem): Promise<void>
   writeBacklogSeats(params: { projectId: string; seats: readonly BacklogSeat[] }): Promise<void>
@@ -50,4 +42,5 @@ export interface BacklogTx {
     routineIds: readonly string[]
   }): Promise<BacklogNames>
   readBacklogLimit(projectId: string): Promise<number | null>
+  announceBacklog(projectId: string): Promise<void>
 }

@@ -26,6 +26,13 @@ export class BacklogInvalidError extends Error {
   }
 }
 
+export class BacklogAnswerOvertakenError extends Error {
+  constructor(number: number) {
+    super(`the question of #${number} changed while its session was being restored`)
+    this.name = 'BacklogAnswerOvertakenError'
+  }
+}
+
 export class LeaseConflictError extends Error {
   constructor(sessionId: string) {
     super(`lease for ${sessionId} changed concurrently`)

@@ -16,6 +16,7 @@ import {
   stepBacklogItem,
 } from '@dltech/atlas-core'
 
+import { pullRequestLinkIn } from './backlog-pull-request-ops'
 import {
   type BacklogScope,
   type BacklogWrite,
@@ -25,13 +26,19 @@ import {
   writeStepIn,
 } from './backlog-tx-helpers'
 import { BacklogInvalidError } from './errors'
-import type { ControlTx } from './port'
+import type { ControlTx, PrRef } from './port'
+
+export type BacklogEditChange = Exclude<
+  BacklogChange,
+  { type: EBacklogChange.LinkPullRequest | EBacklogChange.PullRequestMoved }
+>
 
 export type BacklogDraft = {
   title: string
   routineId: string | null
   problem: string
   evidence: string
+  report?: string | undefined
 }
 
 const requireRoutineIn = async (args: {
@@ -83,6 +90,8 @@ export const addBacklogItemIn = async (args: {
   const { position, respaced } = await placedIn({ tx, projectId, number, place })
   const item: BacklogItem = {
     ...draft,
+    report: draft.report ?? '',
+    basis: null,
     projectId,
     number,
     position,
@@ -90,6 +99,8 @@ export const addBacklogItemIn = async (args: {
     reason: null,
     sessionId: null,
     claimedAt: null,
+    foundBySessionId: by.kind === EBacklogActor.Session ? by.sessionId : null,
+    lastSessionId: null,
     area: [],
     pullRequest: null,
     decision: null,
@@ -101,10 +112,11 @@ export const addBacklogItemIn = async (args: {
   await tx.insertBacklogItem(item)
   const entry = backlogEntryOf({ kind: EBacklogEntryKind.Added, by, at })
   await tx.insertBacklogEntries({ projectId, number, entries: [entry] })
+  await tx.announceBacklog(projectId)
   return item
 }
 
-const steppedThrough = (args: {
+export const steppedThrough = (args: {
   item: BacklogItem
   changes: readonly BacklogChange[]
   by: BacklogActor
@@ -125,30 +137,32 @@ const prepareChangeIn = async (args: {
   tx: ControlTx
   scope: BacklogScope
   change: BacklogChange
-  by: BacklogActor
 }): Promise<void> => {
-  const { tx, scope, change, by } = args
-  if (change.type === EBacklogChange.Edit) {
-    await requireRoutineIn({ tx, scope, routineId: change.fields.routineId })
-  }
-  const canTakeItem = change.type === EBacklogChange.LinkPullRequest
-  if (canTakeItem && by.kind === EBacklogActor.Session) {
-    await lockClaimantIn({ tx, scope, sessionId: by.sessionId })
-  }
+  const { tx, scope, change } = args
+  if (change.type !== EBacklogChange.Edit) return
+  await requireRoutineIn({ tx, scope, routineId: change.fields.routineId })
 }
 
 export const changeBacklogItemIn = async (args: {
   tx: ControlTx
   scope: BacklogScope
   number: number
-  changes: readonly BacklogChange[]
+  changes: readonly BacklogEditChange[]
   place?: BacklogPlace | undefined
+  pullRequest?: PrRef | undefined
   by: BacklogActor
   at: string
 }): Promise<BacklogWrite> => {
-  const { tx, scope, number, changes, place, by, at } = args
+  const { tx, scope, number, place, pullRequest, by, at } = args
   const { projectId } = scope
-  for (const change of changes) await prepareChangeIn({ tx, scope, change, by })
+  for (const change of args.changes) await prepareChangeIn({ tx, scope, change })
+  if (pullRequest !== undefined && by.kind === EBacklogActor.Session) {
+    await lockClaimantIn({ tx, scope, sessionId: by.sessionId })
+  }
+  const changes =
+    pullRequest === undefined
+      ? args.changes
+      : [await pullRequestLinkIn({ tx, pullRequest, by }), ...args.changes]
   await tx.lockBacklog(projectId)
   const held = await requireItemIn({ tx, scope, number })
   const step = steppedThrough({ item: held, changes, by, at })

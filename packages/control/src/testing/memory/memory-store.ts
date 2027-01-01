@@ -114,6 +114,14 @@ export class InMemoryControlStore extends ControlStorePort implements ChangeFeed
     this.controls.setBacklogLimit(params)
   }
 
+  forgetSession(sessionId: string): void {
+    this.controls.forgetSession(sessionId)
+  }
+
+  backlogChanges(projectId: string): number {
+    return this.controls.backlogChanges(projectId)
+  }
+
   setPrState(row: PrStateRow): void {
     this.controls.setPrState(row)
   }

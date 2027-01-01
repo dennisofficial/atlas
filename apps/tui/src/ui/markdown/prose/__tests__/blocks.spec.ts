@@ -114,6 +114,7 @@ describe('blocks that keep their own renderer', () => {
       kind: EProseBlock.Code,
       language: 'ts',
       source: 'const x = 1',
+      closed: true,
     })
   })
 

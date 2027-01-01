@@ -11,6 +11,7 @@ keywords:
   - group
   - delete project
   - repository
+  - backlog
 ---
 
 A project tells Atlas which repository a session clones, which branch sessions start from, and which settings every session in it inherits. Every session belongs to one project, and the sidebar groups sessions under that project.
@@ -33,8 +34,27 @@ Open **Projects** from the sidebar. Each row shows the project's photo, name and
 - Choose the row to open a new task with that project selected.
 - Choose the settings gear to open project settings.
 - Choose the archive icon to read that project's archived sessions.
+- Choose the list icon to open that project's backlog.
+
+Questions that agents ask about backlog items appear above the list, for all projects.
 
 A project created with **No repository** shows **No repository** in place of a repository name.
+
+## The project backlog
+
+Each project has one ordered list of work items, which you share with its agents.
+
+- **Web and Mac:** open it from the list icon of a project, in the sidebar or on the **Projects** page.
+- **iOS:** touch and hold a project on the **Projects** tab, then choose **Backlog**. The questions of all projects are on the **Routines** tab, under **Decisions**.
+- **Terminal:** `/backlog` shows the list of the session's project. You can read it there, not change it.
+
+The list has three parts:
+
+- **Needs your decision** comes first. Pick an option or write your own answer. The answer goes to the session that asked, as your message, and that session continues.
+- **Open** items are in order. Drag an item to change its place. On iOS, choose **Reorder** first.
+- **Shipped and dropped** holds the closed items. A dropped item keeps its reason.
+
+Choose an item to read its evidence and history, open the sessions that worked on it, start a session on it, edit it or drop it. The search covers open and closed items, and the filter shows the items of one [routine](/cloud/routines). The page of a routine shows the same list for that routine.
 
 ## Order projects in the sidebar
 

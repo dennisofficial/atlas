@@ -37,8 +37,8 @@ export function pickerChoices({
   if (needle.startsWith(HOME_MOUNT_PREFIX)) return []
   const choices = entries.map(choiceOf).filter((choice) => choice.toLowerCase().includes(needle))
   const rank = (choice: string) => (choice.toLowerCase().startsWith(needle) ? 0 : 1)
-  return choices
-    .toSorted((a, b) => rank(a) - rank(b) || a.length - b.length || a.localeCompare(b))
+  return [...choices]
+    .sort((a, b) => rank(a) - rank(b) || a.length - b.length || a.localeCompare(b))
     .slice(0, MAX_PICKER_CHOICES)
 }
 

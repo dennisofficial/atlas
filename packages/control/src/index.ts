@@ -41,6 +41,8 @@ export {
 } from './errors'
 export { Backlog, BACKLOG_LIST_LIMIT } from './backlog'
 export type { BacklogListRequest } from './backlog'
+export { backlogChangesOf } from './backlog-changes'
+export { followPullRequestIn } from './backlog-pull-request-ops'
 export type { BacklogDraft } from './backlog-ops'
 export type { BacklogScope } from './backlog-tx-helpers'
 export { idleReleaseGuardOf } from './idle-guard'

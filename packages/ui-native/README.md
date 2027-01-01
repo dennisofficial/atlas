@@ -7,7 +7,7 @@ palette and one type scale. `apps/mobile` is the only consumer.
 ## Owns
 
 - The native components: `Alert`, `Avatar`, `Bubble`, `Button`, `Card`, `CodeBlock`, `HarnessNotice`,
-  `Icon`, `Input`, `Markdown`, `Reasoning`, `RunCollapse`, `Separator`, `Spinner`, `Switch`, `Text`, `Trace`, `WorkedDivider`, `FilesChangedSummary`, `AtlasMark`,
+  `Icon`, `Input`, `KpiCard`, `Markdown`, `Reasoning`, `RunCollapse`, `Separator`, `Spinner`, `Switch`, `Text`, `Trace`, `WorkedDivider`, `FilesChangedSummary`, `AtlasMark`,
   `BrandMark` and `FileTypeIcon`.
 - The native theme hooks: `useTheme`, `useScheme`, `useIsDark`.
 - The text tone enum `ETextTone`. The package re-exports `ETextRole`, `EFontFamily` and
@@ -34,6 +34,13 @@ palette and one type scale. `apps/mobile` is the only consumer.
 ### Draw a surface
 
 - `Card`, `CardList`, `CardRow`: a card, and the rows of a divided list.
+- `KpiCard({ kpis })`: 1 to 3 numbers, each with its label, change, target and a small trend line, from
+  `IKpiCardItem` values the caller has already worded (`isGood` picks the change colour, `trend` is
+  scaled 0 to 1). `KpiCardPlaceholder({ count })` holds the same height. `KpiFenceProvider value={read}`
+  makes every `Markdown` below it draw a ` ```kpi ` fence: `ReadKpiFence` takes `{ source, closed }`
+  and returns a `KpiFenceReading`, `{ kpis }` or `{ pending }`, or `null` for a code block. Without a
+  provider the fence stays code. Pass `streaming` to a `Markdown` whose `value` is still arriving:
+  only then does an open fence wait. Otherwise it is read as it stands.
 - `Alert` with `EAlertTone`: a short message with an icon.
 - `HarnessNotice` with `EHarnessNoticeTone`: a notice from the harness. `meta` is a node pinned to the
   end of the notice's first line, such as a files-changed summary. Pass `markdown` to render the body in a labeled scroll view that fades at the bottom until you reach the end. Other bodies stay monospace.

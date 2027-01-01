@@ -135,6 +135,7 @@ describe('agentHostPrompt for a sub-agent', () => {
         'Artifacts',
         'Images',
         'Background shells',
+        'Backlog',
       ]) {
         expect(index).toContain(`- ${feature}:`)
       }
@@ -163,6 +164,7 @@ describe('agentHostPrompt for a sub-agent', () => {
     expect(paths).toContain('references/artifacts.md')
     expect(paths).toContain('references/subscriptions.md')
     expect(paths).toContain('references/routines.md')
+    expect(paths).toContain('references/backlog.md')
     for (const path of paths) expect(pages).toContain(path)
   })
 

@@ -42,6 +42,7 @@ describe('the agent host plugin composition', () => {
       expect(composedPlugins.pod.childDeny).toContain(name)
     }
     expect(composedPlugins.pod.childDeny).not.toContain('skill')
+    expect(composedPlugins.pod.childDeny).not.toContain('backlog')
   })
 
   it('registers the peer sessions plugin with its fragment', () => {
@@ -78,6 +79,7 @@ describe('the agent host plugin composition', () => {
       'spawn_session',
       'spawn_teammate',
       'routine',
+      'backlog',
       'list_projects',
       'skill_manage',
       'operator_shell_input',

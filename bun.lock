@@ -44,6 +44,7 @@
         "@dltech/atlas-notifications": "workspace:*",
         "@dltech/atlas-observability": "workspace:*",
         "@dltech/atlas-plugin-artifacts": "workspace:*",
+        "@dltech/atlas-plugin-backlog": "workspace:*",
         "@dltech/atlas-plugin-crew": "workspace:*",
         "@dltech/atlas-plugin-github": "workspace:*",
         "@dltech/atlas-plugin-images": "workspace:*",
@@ -711,7 +712,6 @@
         "@dltech/atlas-core": "workspace:*",
         "@dltech/atlas-native-commands": "workspace:*",
         "@dltech/atlas-observability": "workspace:*",
-        "@dltech/atlas-plugin-operator": "workspace:*",
         "@dltech/atlas-plugin-sdk": "workspace:*",
         "@dltech/atlas-protocol": "workspace:*",
         "async-sema": "3.1.1",
@@ -1168,6 +1168,19 @@
       "version": "0.1.0",
       "dependencies": {
         "@dltech/atlas-artifacts": "workspace:*",
+        "@dltech/atlas-core": "workspace:*",
+        "@dltech/atlas-plugin-sdk": "workspace:*",
+        "@dltech/atlas-protocol": "workspace:*",
+        "zod": "^4.4.3",
+      },
+      "devDependencies": {
+        "@types/bun": "latest",
+      },
+    },
+    "plugins/backlog": {
+      "name": "@dltech/atlas-plugin-backlog",
+      "version": "0.1.0",
+      "dependencies": {
         "@dltech/atlas-core": "workspace:*",
         "@dltech/atlas-plugin-sdk": "workspace:*",
         "@dltech/atlas-protocol": "workspace:*",
@@ -1889,6 +1902,8 @@
     "@dltech/atlas-observability": ["@dltech/atlas-observability@workspace:packages/observability"],
 
     "@dltech/atlas-plugin-artifacts": ["@dltech/atlas-plugin-artifacts@workspace:plugins/artifacts"],
+
+    "@dltech/atlas-plugin-backlog": ["@dltech/atlas-plugin-backlog@workspace:plugins/backlog"],
 
     "@dltech/atlas-plugin-crew": ["@dltech/atlas-plugin-crew@workspace:plugins/crew"],
 

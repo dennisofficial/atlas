@@ -68,8 +68,8 @@ a thread's event log.
 - `createThread({ sessionId, threadId })`, `head({ threadId })`, `readThread({ threadId })`.
 - `readCheckpoints({ threadId, foldVersion })`: the thread head, its visibility and up to three `ThreadCheckpoint` headers (every column but `state`) of that fold version whose `headHash` still equals `Event.hash` at their `atSeq`, newest first, plus `newest`, the first of them with its `state`. One statement outside a transaction, so a claim costs one round trip. `newest` is absent when the stored state cannot be unpacked.
 - `readCheckpoint({ threadId, foldVersion, atSeq })`: one full `ThreadCheckpoint` row with its `state`, or `undefined` when no such row exists (pruned since its header was read) or its state cannot be unpacked. A claim reads an older row this way, so it never transfers the states of rows it does not use.
-- `writeCheckpoint(row)`: stores a derived host-state row. It refuses (`{ written: false, refusal }`, `ECheckpointRefusal`) a digest that does not match, an `atSeq` past the head and a `headHash` that is not the event hash at `atSeq`. A row is stored in full at any size. The Postgres store compresses `state` (`zstd:` and base64) and reads a row an older release stored as plain JSON; `digest` and `stateBytes` describe the uncompressed state. An older `atSeq` never replaces a newer row of the same fold version. It keeps the three newest rows and one deep row (at least 1,000 events older) and drops the rows of every other fold version. It also sweeps up to 20 rows of other fold versions from any thread once they are an hour old. It holds no lease.
-- `readThreadSummaries({ threadIds, foldVersion })`: per thread `{ headSeq, headHash, checkpoint?: { atSeq, headHash, pendingInputs, owesEnding } }` from one statement. The checkpoint is fresh when `atSeq` and `headHash` equal the head.
+- `writeCheckpoint(row)`: stores a derived host-state row. It refuses (`{ written: false, refusal }`, `ECheckpointRefusal`) a digest that does not match, an `atSeq` past the head and a `headHash` that is not the event hash at `atSeq`. A row is stored in full at any size. The Postgres store compresses `state` (`zstd:` and base64) and reads a row an older release stored as plain JSON; `digest` and `stateBytes` describe the uncompressed state. An older `atSeq` never replaces a newer row of the same fold version. It keeps the three newest rows and one deep row (at least 1,000 events older) and drops the rows of every other fold version. It also sweeps up to 20 rows of other fold versions from any thread once they are an hour old. A row of `PENDING_INPUTS_FOLD` (core) is the stored count of a thread's waiting inputs: it keeps only its newest row, drops and sweeps no other row, and no other write drops or sweeps it, so it survives a change of the fold key. It holds no lease.
+- `readThreadSummaries({ threadIds, foldVersion })`: per thread `{ headSeq, headHash, checkpoint?: { atSeq, headHash, pendingInputs, owesEnding }, inputs?: { atSeq, headHash, pendingInputs } }` from one statement. `inputs` is the stored count of waiting inputs, the same under every `foldVersion`. Either row is fresh when its `atSeq` and `headHash` equal the head.
 - `queuedThreadIds({ sessionId })`: the threads of a session with an unconsumed inbox row, each once.
 - `append({ threadId, epoch, events, blobs? })`: returns an `AppendOutcome`. A refused append
   carries its `refusal` and the current head.
@@ -150,14 +150,27 @@ a thread's event log.
 `plane.backlog` is a `Backlog`. Every call takes the `BacklogScope` (`userId`, `projectId`) and
 throws `BacklogNotFoundError` when that user does not own the project. The rules are in
 `@dltech/atlas-core`, and `docs/slices/project-backlog.md` is the design.
-- `list({ states?, routineId?, query?, limit? })`: summaries without `problem` and `evidence`, in
+- `list({ states?, routineId?, query?, limit? })`: summaries without `problem`, `evidence` and `report`, in
   rank order, and the last closed first when every state is a closed one. The open states are the
   default. `routineId: null` reads the items without a routine. `query` matches every word in the
-  title, the problem, the evidence or the drop reason. `total` counts past `BACKLOG_LIST_LIMIT`.
+  title, the problem, the evidence, the report or the drop reason. `total` counts past `BACKLOG_LIST_LIMIT`.
 - `read({ number })`: one item with its history, or `undefined`.
 - `add({ draft, place?, by })`: a `BacklogDraft` at the end of the list or at `place`.
-- `change({ number, changes, place?, by })`: applies every `BacklogChange` or none of them.
+- `change({ number, changes, place?, pullRequest?, by })`: applies every `BacklogChange` or none of
+  them. `pullRequest` links one with the state it has now.
+- `followPullRequestIn({ tx, pullRequest, previousState, at })`: moves the items of a pull request in
+  the transaction that stores its state, and links a new one to the item its session works on.
 - `claim({ number, sessionId, area?, by })`: one session wins, also when many ask at once.
+- `start({ scope, by, request })`: creates a session, gives it the claim and posts the item as its
+  first message. A refusal creates no session. `talk` opens a session with the item as context and
+  claims nothing. Both return the `outcome` and the `modelRef` of the new session.
+- `answer({ scope, by, request })`: stores the answer, gives the item back to the session that asked
+  and posts the answer to it, in one transaction. An archived session is restored first. When the
+  session is gone, a new one of the same routine gets the item and the answer. The same answer sent
+  twice is posted once, and an answer to an older question throws `BacklogInvalidError`.
+- `decisions({ userId })`: the open questions of every project of the user, oldest first.
+- `backlogChangesOf(update)`: the `BacklogChange` list of a wire update.
+- Each write that changes something announces the project on `PG_BACKLOG_CHANGED_CHANNEL`.
 - `change` and `claim` return a `BacklogOutcome`. A refusal carries its kind, a `message` to show and
   the `holder`. An unknown item throws `BacklogItemNotFoundError`, and a wrong routine, place or
   session throws `BacklogInvalidError`. A `receipt` makes a write happen once for a retried call.

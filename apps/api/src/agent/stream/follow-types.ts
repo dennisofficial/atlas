@@ -2,6 +2,7 @@ import type { ControlPlane } from '@dltech/atlas-control'
 import type { HostTimers } from '@dltech/atlas-host'
 import type { LogPort, ProductAnalytics } from '@dltech/atlas-observability'
 import type {
+  BacklogChanged,
   EStreamSurface,
   SessionChange,
   SessionViewOutput,
@@ -40,6 +41,7 @@ export type SessionComputeReader = (args: {
 
 export type ProjectsChangedWatch = {
   onProjectsChanged(listener: (userId: string) => void): () => void
+  onBacklogChanged(listener: (change: BacklogChanged) => void): () => void
 }
 
 export type SurfaceRecord = {

@@ -1,5 +1,12 @@
-import type { BacklogEntry, BacklogItem, BacklogSeat } from '@dltech/atlas-core'
+import {
+  type BacklogEntry,
+  type BacklogItem,
+  type BacklogSeat,
+  EBacklogState,
+  normalizedPrRepo,
+} from '@dltech/atlas-core'
 import { lockAdvisoryXact, or, type Tx } from '@dltech/atlas-db'
+import { PG_BACKLOG_CHANGED_CHANNEL } from '@dltech/atlas-protocol'
 
 import {
   type BacklogFilter,
@@ -29,6 +36,7 @@ const filteredIn = (params: BacklogFilter & { tx: Tx }) => {
             item.title.ilike(word),
             item.problem.ilike(word),
             item.evidence.ilike(word),
+            item.report.ilike(word),
             item.reason.ilike(word),
           ),
         ),
@@ -49,6 +57,17 @@ const listIn = async (params: BacklogListParams & { tx: Tx }): Promise<BacklogIt
 const countIn = async (params: BacklogFilter & { tx: Tx }): Promise<number> => {
   const { total } = await filteredIn(params).aggregate((items) => ({ total: items.count() }))
   return total
+}
+
+const openDecisionsIn = async (params: {
+  tx: Tx
+  projectIds: readonly string[]
+}): Promise<BacklogItem[]> => {
+  if (params.projectIds.length === 0) return []
+  const rows = await params.tx.orm.public.BacklogItem.where({ state: EBacklogState.NeedsDecision })
+    .where((item) => item.projectId.in([...params.projectIds]))
+    .all()
+  return rows.map(toBacklogItem)
 }
 
 const nextNumberIn = async (params: { tx: Tx; projectId: string }): Promise<number> => {
@@ -133,6 +152,17 @@ const namesIn = async (params: {
   }
 }
 
+const announceBacklogIn = async (params: { tx: Tx; projectId: string }): Promise<void> => {
+  const { tx, projectId } = params
+  await tx.query(
+    tx.raw.sql`SELECT (pg_notify(${PG_BACKLOG_CHANGED_CHANNEL}, json_build_object(
+        'userId', p."ownerUserId", 'projectId', p."id")::text) IS NULL)::text AS "sent"
+      FROM "public"."Project" p WHERE p."id" = ${projectId}`
+      .returnsRow({ sent: 'pg/text@1' })
+      .build(),
+  )
+}
+
 export const backlogTxOf = (tx: Tx): BacklogTx => ({
   async lockBacklog(projectId) {
     await lockAdvisoryXact({ tx, key: `${LOCK_PREFIX}${projectId}` })
@@ -150,8 +180,18 @@ export const backlogTxOf = (tx: Tx): BacklogTx => ({
   async countBacklogItems(params) {
     return countIn({ tx, ...params })
   },
+  async openBacklogDecisions(projectIds) {
+    return openDecisionsIn({ tx, projectIds })
+  },
   async backlogItemsHeldBy(sessionIds) {
     return heldByIn({ tx, sessionIds })
+  },
+  async backlogItemsOfPullRequest({ repo, number }) {
+    const rows = await tx.orm.public.BacklogItem.where({
+      prRepo: normalizedPrRepo(repo),
+      prNumber: number,
+    }).all()
+    return rows.map(toBacklogItem)
   },
   async insertBacklogItem(item) {
     await tx.orm.public.BacklogItem.create(fromBacklogItem(item))
@@ -177,5 +217,8 @@ export const backlogTxOf = (tx: Tx): BacklogTx => ({
   async readBacklogLimit(projectId) {
     const row = await tx.orm.public.Project.select('backlogLimit').first({ id: projectId })
     return row?.backlogLimit ?? null
+  },
+  async announceBacklog(projectId) {
+    await announceBacklogIn({ tx, projectId })
   },
 })

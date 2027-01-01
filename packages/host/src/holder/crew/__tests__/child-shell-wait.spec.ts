@@ -112,6 +112,15 @@ describe('a sub-agent whose turn ends while its background shell runs', () => {
     expect(ofType(child, 'background-shell-ended')).toHaveLength(1)
     expect(await childAnswers({ rig, childId })).toBe(2)
     expect(parentStatusOf(await parentEvents(rig))).toBe(ESessionStatus.Idle)
+    const [summary] = await rig.plane.readThreadSummaries({
+      threadIds: [childId],
+      foldVersion: 'the fold of a later release',
+    })
+    expect(summary?.inputs).toEqual({
+      atSeq: summary?.headSeq ?? 0,
+      headHash: summary?.headHash ?? '',
+      pendingInputs: 0,
+    })
   }, 20_000)
 
   it('kills its shell and records the ending before it reports a stop', async () => {

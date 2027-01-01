@@ -182,6 +182,7 @@ export const MessageRowView = ({
           <Markdown
             value={row.text}
             selectable
+            streaming={row.streaming}
             renderDiagram={renderDiagram}
             sources={markdownSources}
             onCopyCode={copyCode}
@@ -193,6 +194,7 @@ export const MessageRowView = ({
             <Markdown
               value={row.text}
               selectable
+              streaming={row.streaming}
               renderDiagram={renderDiagram}
               sources={markdownSources}
               onCopyCode={copyCode}

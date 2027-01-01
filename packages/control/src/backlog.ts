@@ -1,18 +1,13 @@
 import {
   type BacklogActor,
-  type BacklogChange,
-  type BacklogEntry,
-  type BacklogItem,
   type BacklogPlace,
-  backlogRefusalText,
   EBacklogState,
   isClosedBacklogState,
   type JsonValue,
   OPEN_BACKLOG_STATES,
-  refusalHolderOf,
 } from '@dltech/atlas-core'
 import {
-  type BacklogEntryView,
+  type BacklogDecisionsOutput,
   type BacklogItemView,
   type BacklogListOutput,
   type BacklogOutcome,
@@ -21,18 +16,44 @@ import {
   backlogOutcomeSchema,
 } from '@dltech/atlas-protocol'
 
+import {
+  answerBacklogItemIn,
+  type BacklogAnswerDelivery,
+  type BacklogAnswerRequest,
+} from './backlog-answer-ops'
 import { claimBacklogItemIn } from './backlog-claim-ops'
-import { addBacklogItemIn, type BacklogDraft, changeBacklogItemIn } from './backlog-ops'
-import { type BacklogNames, EBacklogOrder } from './backlog-port'
+import {
+  addBacklogItemIn,
+  type BacklogDraft,
+  type BacklogEditChange,
+  changeBacklogItemIn,
+} from './backlog-ops'
+import { EBacklogOrder } from './backlog-port'
+import {
+  type BacklogStart,
+  type BacklogStartRequest,
+  type BacklogTalkRequest,
+  startBacklogItemIn,
+  talkAboutBacklogItemIn,
+} from './backlog-start-ops'
 import { type BacklogScope, type BacklogWrite, requireBacklogIn } from './backlog-tx-helpers'
+import {
+  backlogEntryViewOf,
+  backlogItemViewOf,
+  backlogNamesIn,
+  backlogOutcomeIn,
+  backlogSummaryOf,
+} from './backlog-views'
 import { onceInReceipt } from './effect-receipts'
-import type { ControlStorePort, ControlTx, EffectReceiptKey } from './port'
+import { BacklogAnswerOvertakenError } from './errors'
+import type { ControlStorePort, ControlTx, EffectReceiptKey, PrRef } from './port'
 
 export const BACKLOG_LIST_LIMIT = 200
 
 const SEARCH_WORDS = 8
 
 type Written = { by: BacklogActor; receipt?: EffectReceiptKey | undefined }
+type Opened = { outcome: BacklogOutcome; modelRef: string | null }
 
 export type BacklogListRequest = BacklogScope & {
   states?: readonly EBacklogState[] | undefined
@@ -46,45 +67,6 @@ const wordsOf = (query: string | undefined): string[] =>
     .split(/\s+/)
     .filter((word) => word !== '')
     .slice(0, SEARCH_WORDS)
-
-const present = (ids: readonly (string | null)[]): string[] => [
-  ...new Set(ids.filter((id) => id !== null)),
-]
-
-const namesOf = (args: {
-  tx: ControlTx
-  items: readonly BacklogItem[]
-  entries?: readonly BacklogEntry[] | undefined
-}): Promise<BacklogNames> =>
-  args.tx.readBacklogNames({
-    sessionIds: present([...args.items, ...(args.entries ?? [])].map((row) => row.sessionId)),
-    routineIds: present(args.items.map((item) => item.routineId)),
-  })
-
-const titleIn = (names: BacklogNames, sessionId: string | null): string | null =>
-  sessionId === null ? null : (names.sessions.get(sessionId) ?? null)
-
-const namedIn = (names: BacklogNames, item: Pick<BacklogItem, 'sessionId' | 'routineId'>) => ({
-  holderTitle: titleIn(names, item.sessionId),
-  routineName: item.routineId === null ? null : (names.routines.get(item.routineId) ?? null),
-})
-
-const outcomeOf = async (args: { tx: ControlTx; write: BacklogWrite }): Promise<BacklogOutcome> => {
-  const { tx, write } = args
-  const names = await namesOf({ tx, items: [write.item] })
-  const item = { ...write.item, ...namedIn(names, write.item) }
-  if (write.ok) return { ok: true, item }
-  const { refusal } = write
-  const sessionId = refusalHolderOf({ refusal, item })
-  const title = sessionId === null ? null : ((await tx.readSession({ sessionId }))?.title ?? null)
-  return {
-    ok: false,
-    refusal: refusal.kind,
-    message: backlogRefusalText({ refusal, item, holderTitle: title }),
-    holder: sessionId === null ? null : { sessionId, title },
-    item,
-  }
-}
 
 export class Backlog {
   constructor(
@@ -108,12 +90,26 @@ export class Backlog {
       await requireBacklogIn({ tx, scope: request })
       const items = await tx.listBacklogItems({ ...filter, order, limit })
       const total = items.length < limit ? items.length : await tx.countBacklogItems(filter)
-      const names = await namesOf({ tx, items })
-      const summaries = items.map(({ problem: _problem, evidence: _evidence, ...item }) => ({
-        ...item,
-        ...namedIn(names, item),
-      }))
-      return { items: summaries, total }
+      const names = await backlogNamesIn({ tx, items })
+      return { items: items.map((item) => backlogSummaryOf({ names, item })), total }
+    })
+  }
+
+  async decisions(request: { userId: string }): Promise<BacklogDecisionsOutput> {
+    return this.deps.store.transact(async (tx) => {
+      const projects = await tx.readOwnedProjects(request)
+      const items = await tx.openBacklogDecisions([...projects.keys()])
+      const names = await backlogNamesIn({ tx, items })
+      const askedAt = (item: (typeof items)[number]) => item.decision?.askedAt ?? ''
+      const oldestFirst = items.toSorted((left, right) =>
+        askedAt(left).localeCompare(askedAt(right)),
+      )
+      return {
+        items: oldestFirst.map((item) => ({
+          ...backlogSummaryOf({ names, item }),
+          projectName: projects.get(item.projectId) ?? '',
+        })),
+      }
     })
   }
 
@@ -124,14 +120,11 @@ export class Backlog {
       const item = await tx.readBacklogItem({ projectId, number })
       if (item === undefined) return undefined
       const entries = await tx.readBacklogEntries({ projectId, number })
-      const names = await namesOf({ tx, items: [item], entries })
-      const views = entries.map(
-        (entry): BacklogEntryView => ({
-          ...entry,
-          sessionTitle: titleIn(names, entry.sessionId),
-        }),
-      )
-      return { item: { ...item, ...namedIn(names, item) }, entries: views }
+      const names = await backlogNamesIn({ tx, items: [item], entries })
+      return {
+        item: backlogItemViewOf({ names, item }),
+        entries: entries.map((entry) => backlogEntryViewOf({ names, entry })),
+      }
     })
   }
 
@@ -145,7 +138,7 @@ export class Backlog {
       decode: (result) => backlogItemViewSchema.parse(result),
       run: async ({ tx, at }) => {
         const item = await addBacklogItemIn({ tx, scope, draft, place, by, at })
-        return { ...item, ...namedIn(await namesOf({ tx, items: [item] }), item) }
+        return backlogItemViewOf({ names: await backlogNamesIn({ tx, items: [item] }), item })
       },
     })
   }
@@ -154,15 +147,17 @@ export class Backlog {
     request: BacklogScope &
       Written & {
         number: number
-        changes: readonly BacklogChange[]
+        changes: readonly BacklogEditChange[]
         place?: BacklogPlace | undefined
+        pullRequest?: PrRef | undefined
       },
   ): Promise<BacklogOutcome> {
-    const { receipt, number, changes, place, by, ...scope } = request
+    const { receipt, number, changes, place, pullRequest, by, ...scope } = request
     return this.writeOutcome({
       scope,
       receipt,
-      run: ({ tx, at }) => changeBacklogItemIn({ tx, scope, number, changes, place, by, at }),
+      run: ({ tx, at }) =>
+        changeBacklogItemIn({ tx, scope, number, changes, place, pullRequest, by, at }),
     })
   }
 
@@ -178,6 +173,56 @@ export class Backlog {
     })
   }
 
+  async answer(
+    args: { scope: BacklogScope; by: BacklogActor } & { request: BacklogAnswerRequest },
+  ): Promise<{ outcome: BacklogOutcome; delivery: BacklogAnswerDelivery | null }> {
+    const attempt = () =>
+      this.inBacklog(args.scope, async ({ tx, at }) => {
+        const { write, delivery } = await answerBacklogItemIn({ tx, ...args, at })
+        return { outcome: await backlogOutcomeIn({ tx, write }), delivery }
+      })
+    return attempt().catch((failure: unknown) => {
+      if (failure instanceof BacklogAnswerOvertakenError) return attempt()
+      throw failure
+    })
+  }
+
+  async start(args: {
+    scope: BacklogScope
+    by: BacklogActor
+    request: BacklogStartRequest
+  }): Promise<Opened> {
+    return this.opened(args.scope, ({ tx, at }) => startBacklogItemIn({ tx, ...args, at }))
+  }
+
+  async talk(args: {
+    scope: BacklogScope
+    by: BacklogActor
+    request: BacklogTalkRequest
+  }): Promise<Opened> {
+    return this.opened(args.scope, ({ tx, at }) => talkAboutBacklogItemIn({ tx, ...args, at }))
+  }
+
+  private opened(
+    scope: BacklogScope,
+    open: (args: { tx: ControlTx; at: string }) => Promise<BacklogStart>,
+  ): Promise<Opened> {
+    return this.inBacklog(scope, async ({ tx, at }) => {
+      const { write, modelRef } = await open({ tx, at })
+      return { outcome: await backlogOutcomeIn({ tx, write }), modelRef }
+    })
+  }
+
+  private inBacklog<T>(
+    scope: BacklogScope,
+    run: (args: { tx: ControlTx; at: string }) => Promise<T>,
+  ): Promise<T> {
+    return this.deps.store.transact(async (tx) => {
+      await requireBacklogIn({ tx, scope })
+      return run({ tx, at: await this.deps.nowIn(tx) })
+    })
+  }
+
   private writeOutcome(args: {
     scope: BacklogScope
     receipt: EffectReceiptKey | undefined
@@ -187,7 +232,7 @@ export class Backlog {
       scope: args.scope,
       receipt: args.receipt,
       decode: (result) => backlogOutcomeSchema.parse(result),
-      run: async ({ tx, at }) => outcomeOf({ tx, write: await args.run({ tx, at }) }),
+      run: async ({ tx, at }) => backlogOutcomeIn({ tx, write: await args.run({ tx, at }) }),
     })
   }
 

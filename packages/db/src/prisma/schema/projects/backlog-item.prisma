@@ -6,11 +6,15 @@ model BacklogItem {
   title      String
   problem    String
   evidence   String                @default("")
+  report     String                @default("")
   position   Float
   state      String
   reason     String?
+  basis      Jsonb?
   sessionId  String?
   claimedAt  TimestamptzJsDate(3)?
+  foundBySessionId String?
+  lastSessionId    String?
   area       Jsonb                 @default(json`[]`)
   prRepo     String?
   prNumber   Int?

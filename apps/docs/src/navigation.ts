@@ -63,6 +63,7 @@ const cloud: Section[] = [
           { slug: 'pull-requests' },
           { slug: 'subscriptions' },
           { slug: 'routines' },
+          { slug: 'backlog' },
           { slug: 'notifications' },
         ],
       },

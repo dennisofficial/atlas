@@ -1,4 +1,4 @@
-import { EOperatorRequestOutcome } from '@dltech/atlas-plugin-operator/core'
+import { EOperatorRequestOutcome } from '@dltech/atlas-core'
 import { ECallFailure } from '@dltech/atlas-protocol'
 import { describe, expect, it } from 'bun:test'
 

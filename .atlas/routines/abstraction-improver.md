@@ -2,8 +2,8 @@
 
 ## Backlog (ranked)
 
-Items 3 and later come from the 2026-12-23 sweep; recheck callers before you start.
-1. Core v1 judge, second half (`packages/core/src/policy/classifier`: `corpus`, `evidence*`, `facts`, `signals`, `probes/*`, `triageOf`/`DEFAULT_CLASSIFIER_POLICY`, `grantsFrom`/`grantCovering`/`grantOffersOf`, about 1,400 lines plus specs): only its own specs call it. Keep `deed*`, `command/*`, `path-set`, what `foreign-checkout.ts` and `outside-project.ts` use of `shapes`, `jev`, `openai-decisions`, and the enums and `GrantOffer` that stored events need. `benign-shapes`, `damaging-shapes` and the probe specs also exercise the live `deedsOf`: compare core line coverage before and after, and move any lost case to `deed-of.spec.ts` or `command/`.
+Items 2 and later come from the 2026-12-23 sweep; recheck callers before you start.
+1. Core deed model (`packages/core/src/policy/classifier`: `deed*`, `command/verbs/*`, about 1,400 lines): its one live reader, `repeatableFor` in agent `loop-guard.ts`, only asks whether every `deed.action` is `ReadOnly`. Targets, summaries, cwds and the other 18 `EDeed` values reach no reader. Candidate: a read-only check on `readCommand` segments. Before you start: `claimsDeeds` is public in the SDK (`packages/sdk/docs/tools.md`), and a verb wrongly called read-only makes the loop guard cut real work, so compare both answers over every command in the specs.
 2. Credentials `RoutedAccountUsage` (`src/usage/routed-account-usage.ts`): spec-only. With it go core `AccountUsagePort` and `AccountStorePort`; check `AccountDraft` and the usage clients' own callers.
 3. Options no caller passes: core `cacheBreakpoints` options, web pod resize `canWait` (+ dead `useResizeConfirmation`), daemon `scanRepos` `maxDepth`, `mcp-add-dialog.tsx` `defaultOpen`/`initialTransport`, mac `defaultDesktopHome` `platformHome`, mobile `onResponse`.
 4. API: `browser-return/seal.ts` copies `mcp-oauth/seal.ts`; dead `_core/ports/thread-launcher.ts`, `SandboxPrincipal`/`PodPrincipal`, `client-rate-limit.ts`, `PR_STREAM_HEARTBEAT_INTERVAL_MS`.
@@ -268,3 +268,12 @@ Items 3 and later come from the 2026-12-23 sweep; recheck callers before you sta
 - Mutation-checked 10 breaks across `loop-guard`, `tool-lens` and `jev`; every case in both specs fails at least once. Restored byte for byte.
 - No other core file loses line coverage; the daemon bundle is byte-identical; every workspace that uses core or agent typechecks.
 - Open PRs #4003/#4005 claimed none of these files. `check-envelope.ts` allowlisted two deleted files: run the root `bun run lint` before a push, not only package checks.
+
+### 2027-01-01
+
+- Deleted the second half of the unused v1 judge in core: the seven risk probes, `signals`, `facts`, `evidence*`, `corpus`, triage and grant logic, `ESeverity`, the secret-shape helpers and three `deed.ts` helpers.
+- Kept the enums and `GrantOffer` that stored events need, and `isPersonalDotPath`/`insideTemporaryRoot`/`hasSegment`/`segmentsOf` for the two path policies.
+- Ran 1,669 mutants of the live command reader against the old and new specs: 7 kills were lost. Four new cases, which also pass on the old code, win back 6; the seventh is the text of an enum value nobody reads.
+- Line coverage showed 2 of the 4 gaps; the mutant comparison showed all of them.
+- The daemon bundle loses only the `DEFAULT_CLASSIFIER_POLICY` constant. All 51 workspaces that use core typecheck.
+- Open PRs #4040 and #4043 also edit `core/src/index.ts`; both sessions agreed to the split.

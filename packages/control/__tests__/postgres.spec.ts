@@ -6,9 +6,12 @@ import { PG_PRESENCE_LOCK_NAMESPACE } from '@dltech/atlas-protocol'
 
 import {
   describeControlPlaneBacklog,
+  describeControlPlaneBacklogAnswers,
+  describeControlPlaneBacklogPullRequests,
   describeControlPlaneBacklogClaimEnds,
   describeControlPlaneBacklogClaims,
   describeControlPlaneBacklogReceipts,
+  describeControlPlaneBacklogStart,
   describeControlPlaneBlobs,
   describeControlPlaneCheckpoints,
   describeControlPlaneChanges,
@@ -95,6 +98,14 @@ const conformanceParams = {
       [project.projectId, project.name],
     )
   },
+  forgetSession: async (sessionId: string) => {
+    await testDb().pool.query('DELETE FROM "public"."Session" WHERE "id" = $1', [sessionId])
+  },
+  backlogChanges: async (projectId: string) => {
+    const { backlogs } = await notifications.heard()
+    return backlogs.filter((change) => change.projectId === projectId && change.userId === 'user-1')
+      .length
+  },
   setBacklogLimit: async (params: { projectId: string; limit: number }) => {
     await testDb().pool.query('UPDATE "public"."Project" SET "backlogLimit" = $2 WHERE "id" = $1', [
       params.projectId,
@@ -128,8 +139,11 @@ const conformanceParams = {
 describeControlPlaneConformance(conformanceParams)
 describeControlPlaneBacklog(conformanceParams)
 describeControlPlaneBacklogClaims(conformanceParams)
+describeControlPlaneBacklogAnswers(conformanceParams)
+describeControlPlaneBacklogPullRequests(conformanceParams)
 describeControlPlaneBacklogClaimEnds(conformanceParams)
 describeControlPlaneBacklogReceipts(conformanceParams)
+describeControlPlaneBacklogStart(conformanceParams)
 describeControlPlaneSessions(conformanceParams)
 describeControlPlaneSessionBuckets(conformanceParams)
 describeControlPlaneSessionArchive(conformanceParams)

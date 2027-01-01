@@ -128,9 +128,50 @@ describe('deeds from a tool that declares its paths', () => {
 
     expect(deeds[0]?.action).toBe(EDeed.Unreadable)
   })
+
+  it('reads a write tool given none of its optional paths as routine', () => {
+    const deeds = deedsFrom({
+      name: 'enter_worktree',
+      input: { name: 'eng-500-sidebar' },
+      effect: EToolEffect.Destructive,
+      declaration: {
+        kind: EPathDeclaration.Declared,
+        fields: [{ ...absolute(EContentAccess.Amends), presence: EPathPresence.Optional }],
+      },
+    })
+
+    expect(deeds).toEqual([
+      {
+        action: EDeed.Routine,
+        toolName: 'enter_worktree',
+        targets: [],
+        cwd: undefined,
+        summary: 'enter_worktree was given none of the paths it can write',
+      },
+    ])
+  })
 })
 
 describe('deeds from a tool that declares nothing useful', () => {
+  it('reads a tool that says it touches no path as routine, however destructive its effect', () => {
+    const deeds = deedsFrom({
+      name: 'agent_stop',
+      input: { agentId: 'agent-1' },
+      effect: EToolEffect.Destructive,
+      declaration: { kind: EPathDeclaration.TouchesNoPaths },
+    })
+
+    expect(deeds).toEqual([
+      {
+        action: EDeed.Routine,
+        toolName: 'agent_stop',
+        targets: [],
+        cwd: undefined,
+        summary: 'agent_stop touches no path of its own',
+      },
+    ])
+  })
+
   it('refuses to classify a tool it does not know', () => {
     const deeds = deedsFrom({
       name: 'mcp__unknown__do',

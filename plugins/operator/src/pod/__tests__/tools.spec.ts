@@ -2,13 +2,20 @@ import { hostViewsOf } from '@dltech/atlas-plugin-sdk'
 import { podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 import { describe, expect, it } from 'bun:test'
 
-import { isParkedOutcome, toThreadId } from '@dltech/atlas-core'
+import {
+  EOperatorRequestKind,
+  isParkedOutcome,
+  OPERATOR_INPUT_TOOL,
+  OPERATOR_SHELL_INPUT_TOOL,
+  toThreadId,
+} from '@dltech/atlas-core'
 import {
   EMPTY_CREW,
   EMPTY_ANALYTICS,
   EMPTY_CLASSIFIER,
   EMPTY_MCP_CONTROL,
   EMPTY_ROUTINES,
+  EMPTY_BACKLOG,
   EMPTY_SESSIONS,
   EMPTY_WORKTREES,
   type PluginPodContext,
@@ -21,7 +28,6 @@ import {
 } from '@dltech/atlas-plugin-sdk'
 
 import { operatorPod } from '..'
-import { EOperatorRequestKind, OPERATOR_INPUT_TOOL, OPERATOR_SHELL_INPUT_TOOL } from '../../core'
 
 const SHELL_ID = 'shell-9f2c1a04'
 
@@ -35,6 +41,7 @@ const control: PodControl = {
   mcp: EMPTY_MCP_CONTROL,
   gateway: { apiKey: async () => undefined, imageModel: async () => undefined },
   routines: EMPTY_ROUTINES,
+  backlog: EMPTY_BACKLOG,
   subscriptions: EMPTY_SUBSCRIPTIONS,
   artifacts: EMPTY_ARTIFACTS,
   memory: {

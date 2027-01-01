@@ -104,6 +104,7 @@ consume it. The package ships TypeScript source with no build step.
 - `ai/prompt-input`, `ai/confirmation`, `ai/diff-viewer`, `ai/code-viewer`, `ai/file-tree`.
 - `ai/diff-viewer` `embedded`: drops the card frame, border and path/counts header, so an outer viewer owns the one header and the rows sit edge to edge. Inline diffs keep the card by default, and a zero total is left out of the header.
 - `ai/prompt-controls`: `PromptControls({ label, children })` is the prompt card with its controls row and no text field, for a thread the operator does not write to. `PromptControlsRow` is the row both cards share.
+- `ai/prompt-input` `onAttachFiles` adds the attach button, its file input, and the paste or drop of files. Without it the card offers no way to attach a file.
 - `ai/prompt-input` `onRetryAttachment`: a failed chip shows a visible `Retry` action and an `Upload failed` line beside its name. No retry shows for a ready or uploading chip, without a handler, or while sending. The chip takes the same handler as `onRetry`.
 - `ai/chat`, `ai/plan`, `ai/agents-panel`, `ai/terminal`, `ai/preview-browser`.
 - `ai/preview-new-tab`: `PreviewNewTab({ ports, onOpen })` lists the exposed ports for a new preview tab. `PreviewOffline({ port })` is the notice for a port that is not listening.
@@ -126,6 +127,12 @@ consume it. The package ships TypeScript source with no build step.
 - `ai/chat` `ref` takes a `ChatHandle`. `centerWithinItem({ itemId, selector })` brings the row with that id into view, then scrolls so the first element under it that matches `selector` sits in the middle of the viewport and takes focus. It retries for up to 10 frames while the row mounts, and returns `false` when no row has that id.
 - `ai/chat` `renderRail` receives `anchor`, `jumpToId(id)`, `offsetsOf(ids)` with one offset per id (`null` when that row is not in the list) and `scrollSizeOf()` for the whole list, so a surface can place its marks on a minimap of the transcript.
 - `ai/transcript-rail` draws the marks of one transcript on its right edge as one slider. A mark holds a `key` (the row to jump to), a `preview` (the slider's name) and the `text` its card shows. `positions` gives each mark its share of the scroll size, and `focus` sets its opacity. Hover or the arrow keys select the nearest mark, and a click or Enter calls `onJump(key)`. The rail hides when the pane has no room for its gutter, and `topInset` starts it below an overlaid header.
+- `ai/kpi-card`: `KpiCard({ kpis })` draws 1 to 3 numbers, each with its label, change, target and
+  a small trend line, from `KpiCardItem` values the caller has already worded (`isGood` picks the
+  change colour, `trend` is scaled 0 to 1). `KpiCardPlaceholder({ count })` holds the same height.
+  `KpiFenceProvider read={…}` makes every `ai/message-response` below it draw a ` ```kpi ` fence:
+  `read({ source, closed })` returns `{ kpis }`, `{ pending }` or `null` for a code block. Without a
+  provider the fence stays code.
 - `ai/diagram-repair`: `DiagramRepairProvider` gives every `ai/message-response` below it a repair
   handler, and each message hands over its own text, so a broken chart repairs wherever it renders.
   `repairDiagrams={false}` opts one message out, as a streaming reply does.

@@ -6,6 +6,7 @@ import { useTestDatabase } from '@dltech/atlas-db/testing'
 import {
   PG_CHANGE_CHANNEL,
   PG_HOST_CHANGE_CHANNEL,
+  PG_BACKLOG_CHANGED_CHANNEL,
   PG_PROJECTS_CHANGED_CHANNEL,
   PG_WAKE_CHANNEL,
   type SessionChange,
@@ -139,9 +140,11 @@ describe('pg change feed', () => {
     })
     const changes: SessionChange[] = []
     const projects: string[] = []
+    const backlogs: string[] = []
     let gaps = 0
     feed.onChange((change) => changes.push(change))
     feed.onProjectsChanged((userId) => projects.push(userId))
+    feed.onBacklogChanged(({ userId, projectId }) => backlogs.push(`${userId}/${projectId}`))
     feed.onGap(() => {
       gaps += 1
     })
@@ -160,6 +163,12 @@ describe('pg change feed', () => {
       await client.query(
         `SELECT pg_notify('${PG_PROJECTS_CHANGED_CHANNEL}', '{"userId":"user-a"}')`,
       )
+      await client.query(`SELECT pg_notify('${PG_BACKLOG_CHANGED_CHANNEL}', '{"userId":"u"}')`)
+      await client.query(
+        `SELECT pg_notify('${PG_BACKLOG_CHANGED_CHANNEL}', '{"userId":"user-a","projectId":"p1"}')`,
+      )
+      expect(await waitFor({ check: () => backlogs.length === 1 })).toBe(true)
+      expect(backlogs).toEqual(['user-a/p1'])
       expect(await waitFor({ check: () => changes.length === 2 && projects.length === 1 })).toBe(
         true,
       )

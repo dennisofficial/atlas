@@ -86,7 +86,8 @@ only what it can rebuild or drop.
 - `podControlOf(...)`: the control-plane client that a plugin's `PodControl` reaches. It passes
   `artifacts` through: `list`, `create`, `beginPublish`, `commitPublish`, `source`, `delete` and
   `data`. The six calls that change an artifact carry a step key, so a replay answers the recorded result,
-  and a read always asks the control plane.
+  and a read always asks the control plane. It passes `backlog` through in the same way: `add`,
+  `update`, `claim`, `release` and `ask` carry a step key, and `list` and `read` do not.
 - `SessionRuntime.classifier`, `SessionRuntime.classifierStatus`: the core `ClassifierPort` of a
   held session, wired into `ctx.classifier` for a plugin. The runtime factory builds the client.
 - `SessionRuntime.analytics`: the `PodAnalytics` a plugin reaches as `ctx.analytics`. The host adds

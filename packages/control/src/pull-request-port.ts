@@ -84,4 +84,8 @@ export interface PullRequestTx {
   readTrackedPullRequests(sessionIds: readonly string[]): Promise<TrackedPullRequestRow[]>
   upsertTrackingTarget(params: TrackingTarget): Promise<void>
   releasePullRequestTracking(params: ReleasePullRequestTrackingParams): Promise<void>
+  lockPullRequests(repo: string): Promise<void>
+  lockPullRequestHeads(heads: readonly PrHead[]): Promise<void>
+  readPullRequestState(pullRequest: PrRef): Promise<string | undefined>
+  openPullRequestsOfBranches(params: { sessionId: string; since: string }): Promise<PrRef[]>
 }

@@ -2,6 +2,7 @@ import { router } from 'expo-router'
 import { useCallback, useEffect, useState } from 'react'
 
 import { useAuth } from '../auth/auth-provider'
+import { backlogRouteOf } from '../backlog/backlog-routes'
 import { TabScroll } from '../layout/tab-scroll'
 import { EResourceState } from '../settings/api-resource-state'
 import { NoteRow } from '../settings/note-row'
@@ -50,6 +51,9 @@ export const ProjectsScreen = () => {
               now={now}
               onNewSession={() => router.push(newSessionRouteOf(project.id))}
               onSettings={() => router.push(projectSettingsRouteOf(project.id))}
+              onOpenBacklog={() =>
+                router.push(backlogRouteOf({ projectId: project.id, projectName: project.name }))
+              }
               onOpenArchive={() =>
                 router.push(archivedHrefOf({ projectId: project.id, projectName: project.name }))
               }

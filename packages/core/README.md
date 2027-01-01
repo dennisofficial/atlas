@@ -41,6 +41,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 - `eventsOfType({events, type})`: the events of one type, narrowed.
 - `openParkedCallsOf(events)`: the calls that still wait for a result.
+- `OPERATOR_INPUT_TOOL`, `OPERATOR_SHELL_INPUT_TOOL`, `OPERATOR_TOOL_NAMES`, `operatorRequestSchema`, `operatorAnswerPayloadSchema`, `operatorOutcomeSchema`, `EOperatorRequestKind`, `EOperatorRequestOutcome`: the parked calls that wait for the operator. They name the two tools, the request that a parked call carries (a prompt, and a `shellId` for the `shell` kind), the payload of the `operator-answer` inbox entry (`{ callId, sealedValue }` or `{ callId, cancel: true }`) and the outcome that the result records.
 - `latestResourceOf({events, resource})`: the newest value of a loaded resource.
 - `repeatsResourceIn({state, resource, fingerprint, value})`, `resourceScopeOf(fingerprint)`: whether a loaded value repeats the newest recorded one under the same cloud version and directory (the daemon instance and watch sequence do not count), so the host records a resource only when it changed. A `resource-loaded` value above `RESOURCE_SPILL_BYTES` (8 KiB) is stored as a blob reference by `spillBody`, whatever threshold the caller passes.
 - `repeatsLatestOf({events, draft})`: whether a draft repeats the body of the newest event of its type, so an announcement is not appended again.
@@ -149,7 +150,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `UsageReport`: a reading and the time it was fetched, so a surface can show its age.
 - `usageProviderOf(choice)`: the plan provider a session's model bills. `planUsageReadingsOf(usage)` returns one reading for each shown window: `kind`, `short`, `utilization` and `band`. `planUsageLabelOf(usage)` returns the text "Plan usage: 5-hour 68%, 7-day 41%". `WINDOW_SHORT` (`5h`, `7d`) and `WINDOW_LONG` name the windows.
 - `parseAnthropicUsage(body)`, `parseCodexUsage({ body, nowMs })`: the 5-hour and 7-day windows of a provider's plan usage body. A window the body does not state is `null`.
-- `maskTypedSecret(value)`, `maskStoredSecret(value)`: a secret with its core hidden. `looksSecretShaped({path})`, `namesASecretLiteral({text})`: whether a path is a secret file (`.env`, a key, `.ssh`) or a text holds a key literal.
+- `maskTypedSecret(value)`, `maskStoredSecret(value)`: a secret with its core hidden.
 
 ### Name an artifact's AI credential
 
@@ -203,6 +204,14 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 - `AgentModel`, `agentModelSchema`: the `ref`, `label`, `effort` and `fast` that `agent-spawned` and `agent-model-set` record. Older logs lack `effort` and `fast`.
 - `agentModelOf({choice, label})` builds it, `agentChoiceOf(model)` reads the `ModelChoice` back (`undefined` without an effort), and `agentModelSetOf({events, agentId})` gives the latest one of a log. `sameModelChoice(left, right)` compares two choices.
+
+### Read a KPI block
+
+- `kpiSchema`, `Kpi`, `KpiPoint`, `EKpiBetter`, `MAX_KPIS`: one KPI: `label`, `unit` (empty when absent), `better` (`lower` or `higher`), an optional `target`, and `points` of `{ at, value }` with `at` as an ISO date or date-time, oldest first. A fence holds one KPI or an array of 1 to 3.
+- `parseKpiBlock(source)`: the KPIs of a `kpi` fence body, or `null` for a body that is not valid.
+- `kpiChangeOf({ values, better })`, `IKpiChange`, `EKpiDirection`, `EKpiTone`: the last value against the one before it, or `null` for one reading.
+- `kpiViewOf(kpi)`, `IKpiView`: the words every surface shows (`value`, `suffix`, `change`, `isGood`, `target`, `summary`) and the `trend` of the newest 24 values scaled from 0 to 1, empty for one reading. `formatKpiNumber(value)` writes a number.
+- `kpiFenceOf({ source, closed })`, `KpiFence`: what to draw for a fence: `{ kpis }`, `{ pending }` with the number of placeholders while an open body is still arriving, or `null` for a code block. `isKpiLanguage(language)` names the fence, and `KPI_FENCE_LANGUAGE` is `kpi`.
 
 ### Read a diff
 
@@ -367,7 +376,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 - `stepBacklogItem({ item, change, by, at })` and `claimBacklogItem({ item, sessionId, area?, board, by, at })` return the next `BacklogItem` with the `BacklogEntry` rows of its history, or a `BacklogRefusal`. A `BacklogBoard` is the other open items and the limit of the project. `backlogRefusalText` names the holder in words.
 - `placeInBacklog({ seats, number, place })`: the position for a `BacklogPlace`, and the seats to move when a gap is used up. `pathsOverlap({ left, right })`: whether two claimed paths can touch the same file.
-- `sessionJustFailed({ before, after, now })`: whether this append is the one that made a session fail. `autoLinkTargetOf(held)`: the one item that waits for the pull request of its session.
+- `sessionJustFailed({ before, after, now })`: whether this append is the one that made a session fail. `autoLinkTargetOf(held)`: the one item that waits for the pull request of its session. `backlogStartText({ item, note?, refusal? })`, `backlogAnswerText({ item, refusal? })` and `backlogTalkText({ item, note })`: the messages that a session gets when the operator starts it on an item, answers its question, or talks about the item.
 
 ### Order projects on the sidebar
 

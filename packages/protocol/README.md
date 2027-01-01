@@ -108,6 +108,8 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   the Cloud settings of a session changed. `settings` names the changed
   `ECloudSetting` values of `@dltech/atlas-core`.
   `cloudChangedOfPayload` returns `undefined` for a payload that it cannot parse.
+- `PG_BACKLOG_CHANGED_CHANNEL`, `backlogChangedSchema`, `backlogChangedOfPayload(payload)`: the
+  notice that the backlog of a project changed. `userId` names the owner of `projectId`.
 - `PG_PROJECTS_CHANGED_CHANNEL`, `projectsChangedSchema`, `projectsChangedOfPayload(payload)`: the
   notice that a user's own projects changed, which today means their sidebar order. `userId` names
   the owner, and a reader refreshes that user's project list only.
@@ -207,8 +209,16 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - `sessionDraftPutInputSchema`, `sessionDraftGetInputSchema`, `sessionDraftClearInputSchema`: the
   unsent message of a session, or of the composer before a session exists.
 - `backlogListOutputSchema`, `backlogReadOutputSchema`, `backlogOutcomeSchema`: what the project
-  backlog answers. `BacklogItemView` adds the `holderTitle` and the `routineName` to an item, and
-  `BacklogItemSummary` leaves out its `problem` and `evidence`.
+  backlog answers. `BacklogItemView` adds the `holderTitle`, the `routineName` and the `sessions` that
+  `found`, `asked` about and `worked` on an item, each a `BacklogSessionLink` or `null`.
+  `BacklogItemSummary` leaves out its `problem`, `evidence` and `report`. `backlogDecisionsOutputSchema`: the
+  open questions of every project of the user, each with its `projectName`.
+- `backlogListInputSchema`, `backlogReadInputSchema`, `backlogAddInputSchema`,
+  `backlogUpdateInputSchema`, `backlogAnswerInputSchema`, `backlogReleaseInputSchema`,
+  `backlogStartInputSchema`, `backlogTalkInputSchema`, `backlogStartOutputSchema`,
+  `backlogAnswerOutputSchema`: the `backlog` router. An answer names the `askedAt` of its question
+  and returns the session that got it. An update moves an
+  item with `place` and closes or reopens it with `to`.
 - `routineListInputSchema`, `routineCreateInputSchema`, `routineUpdateInputSchema`,
   `routineRunsInputSchema`: list, create, update and read the runs of a routine.
   `routineRunOutputSchema` answers the `sessionId` that a run starts.
@@ -269,7 +279,8 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - A `sessions` subscribe answers with `snapshot` rows, then `upsert` and `remove` deltas for sessions
   that join or leave the list. A `projects-changed` frame carries no rows: it says that the owner's
   project list or its order changed, and the client reads `projects.list` again. It is additive to
-  `STREAM_PROTOCOL_VERSION`, so a client that predates it drops the frame as unknown.
+  `STREAM_PROTOCOL_VERSION`, so a client that predates it drops the frame as unknown. A
+  `backlog-changed` frame works the same way: it names the `projectId` whose backlog to read again.
 - `EStreamBrowser`: the browser family that a session subscribe can declare in `browser`. It is the
   `@dltech/atlas-core` enum, re-exported.
 - `streamCacheStoreSchema`: the optional `cacheStore` of a session subscribe. It accepts a lowercase

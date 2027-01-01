@@ -41,7 +41,7 @@ Gives a thread its sub-agents and its git worktrees. The main thread starts a su
 - `designer` designs, prototypes, builds or reviews an interface. Its [prompt](src/core/agent-types.ts) asks it to check the rendered result and report any checks it could not run. A review brief calls for findings, not edits. See [design prompt sources](../../docs/research/designer-agent.md).
 - `parseRepoAgentType({ text, fallbackName, definedIn })`: reads one `.agents/agents` file. The result holds the type, or the reason the parser refuses the type.
 - `reservationOf(name)`: says why a name is not available to a repository agent type, such as a built-in name.
-- `foldCrew(state, event)`: folds the agent events into the `crew` rows. `crewOfEvents(events)` applies the fold to a list.
+- `foldCrew(state, event)`: folds the agent events into the `crew` rows. An `input-posted` event that carries the ending settles its row at once, so a client shows the sub-agent finished while the parent is still busy. `endedAt` keeps the time of that ending. `crewOfEvents(events)` applies the fold to a list.
 
 A repository agent type is a Markdown file with frontmatter and a prompt body:
 
@@ -84,7 +84,7 @@ ending is lost. This is accepted behavior. Do not report or fix it.
 | Kind       | Name                                   | What it adds                                                                                                                                                                                                        |
 | ---------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Tool       | `agent_spawn`                          | Starts a sub-agent with `agentType`, `intent`, `brief` and an optional `worktree`, and names its group size. Without `worktree` the sub-agent shares the worktree its parent is in, adopted so it cannot remove it. |
-| Tool       | `agent_stop`                           | Ends a sub-agent after the step it takes.                                                                                                                                                                           |
+| Tool       | `agent_stop`                           | Stops a sub-agent at once. It cuts the step the sub-agent is taking, and a tool that does not answer the stop is abandoned after 5 s.                                                                               |
 | Tool       | `agent_list`                           | Lists the sub-agents of this thread with their status, turns, tool calls and last tool.                                                                                                                             |
 | Tool       | `enter_worktree`                       | Creates a worktree by `name`, or adopts an existing one by `path`.                                                                                                                                                  |
 | Tool       | `exit_worktree`                        | Leaves the worktree with `keep` or `remove`.                                                                                                                                                                        |
@@ -103,12 +103,12 @@ ending is lost. This is accepted behavior. Do not report or fix it.
 
 `crewCoreSlots` declares no events. Its two commands stay out of the menu:
 
-| Command           | Arguments                           | What it does                                                                                      |
-| ----------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `/agent`          | `<say\|stop> <id> [text]`           | Message a sub-agent, or stop it. Runs in the host, never in a session catalogue.                  |
-| `agent-model-set` | `{ agentId, model, effort, fast? }` | Run one sub-agent on another model, effort or fast mode. A client sends it; it has no typed form. |
+| Command           | Arguments                           | What it does                                                                                                |
+| ----------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `/agent`          | `<say\|stop> <id> [text]`           | Message a sub-agent, or stop it. Runs in the host, never in a session catalogue.                            |
+| `agent-model-set` | `{ agentId, model, effort, fast? }` | Run one sub-agent on another model, effort or fast mode. A client sends the arguments; it has no text form. |
 
-`/agent say <id> <text>` queues the text on the child and reopens a child that had ended. The `/agent`
+`/agent say <id> <text>` queues the text on the child and reopens a child that had ended. A message that arrives before a stop completes restarts the child. The `/agent`
 handler in `crewPod` calls `ctx.crew.say`, and `/agent stop` calls `ctx.crew.stop` with
 `by: EKilledBy.User`, so the ending names the operator. The `agent_stop` tool leaves `by` out, which
 means the model. Both actions run between two steps of a running main turn. `text` is at most 20,000 characters (`AGENT_TEXT_LIMIT`). Refusals: `No sub-agent with that id is in this session`, and

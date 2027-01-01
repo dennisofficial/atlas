@@ -133,6 +133,10 @@ describe('access grants at group scope', () => {
 
     const layers = await api.layered({ scope: groupScope(groupId) })
     expect(layers.map((layer) => layer.layer)).toEqual(['personal', 'group'])
+    expect(layers.map((layer) => layer.grants.map((grant) => grant.name))).toEqual([
+      ['ONLY_ME'],
+      ['GROUP_KEY'],
+    ])
   })
 
   it('moves a group member between grants and keeps the emptied auto grant', async () => {

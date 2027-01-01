@@ -38,6 +38,7 @@ The headless client library that web, the TUI and the mobile app share.
 | `@dltech/atlas-client/speech`                   | The read-aloud player and the audio port. Import speech settings from `@dltech/atlas-client/settings`.                                                                                                                             |
 | `@dltech/atlas-client/artifacts`                | The artifact data editor: the value text, its parse, the key rule, the size label, the entry order and the draft reducer.                                                                                                          |
 | `@dltech/atlas-client/routines`                 | The routine schedule summary, the routine state, the meta line, the detail lines, the project groups, the run outcome words, and the draft and schedule form a routine is edited with.                                             |
+| `@dltech/atlas-client/backlog`                  | The groups, the filter, the moves, the words and the forms of a project backlog.                                                                                                                                                   |
 | `@dltech/atlas-client/browser`                  | The browser workspace state, its durable sync, the tab selection of its shortcuts, and the API it reads and writes.                                                                                                                |
 | `@dltech/atlas-client/browser-return`           | The outcomes a browser sign-in brought back, held by the state of its start link.                                                                                                                                                  |
 | `@dltech/atlas-client/loopback`                 | Bun-only browser-return and provider loopback listeners, shared by the TUI and the Mac host.                                                                                                                                       |
@@ -79,7 +80,7 @@ The headless client library that web, the TUI and the mobile app share.
   `SessionLogSnapshot.completeFrom` marks the first sequence from which the cache holds every row the transcript shows.
 - A restore shows every cached row of the transcript: each row that survives a rewind, including the rows a summary covers, with the summary marker in its place. `SessionWindow.agentEvents` is the same window read the way the agent reads it, and the context meter, the rewind and summarize points, the summary target and the view fold use that reading. A cached snapshot of another `SESSION_LOG_STRUCTURE_VERSION` is dropped and refetched. Once live, the follower fills gaps from sequence 1 to the tail in ranges of 1,000 events.
   A failed fill resumes when the follower next goes live. `close()` stops the fill.
-- `createSessionsFeed({ follow, write, onProjectsChanged })` holds the session list, as a `SessionsFeed`. `onProjectsChanged` runs for a saved project-order change and for every session snapshot, including the reconnect and gap snapshots, so a surface refetches only projects and closes the read/subscribe race. A session upsert or remove never calls it.
+- `createSessionsFeed({ follow, write, onProjectsChanged, onBacklogChanged })` holds the session list, as a `SessionsFeed`. `onBacklogChanged(projectId)` runs for a change of that project's backlog, and with `undefined` for every session snapshot, when any backlog can have changed. `onProjectsChanged` runs for a saved project-order change and for every session snapshot, including the reconnect and gap snapshots, so a surface refetches only projects and closes the read/subscribe race. A session upsert or remove never calls it.
 - `StreamTransport`, `StreamScheduler`, `StreamNetworkSignal`, `systemStreamScheduler`,
   `browserNetworkSignal`: the ports that a surface supplies. `StreamTransport.events` is optional, and
   `StreamSubscriptionHandlers` is the frame, failure and end callback set it calls.
@@ -209,6 +210,17 @@ The headless client library that web, the TUI and the mobile app share.
 - `schedulePhraseOf(fields)`, `scheduleChoiceItems`, `scheduleNumberOf({ next, fallback })`: the sentence a pick writes, the labelled choice lists, and the number a choice gives.
 - `ESchedulePreview`, `schedulePreviewOf({ cron, timezone, once?, from })`: the summary and next runs, or why there are none. Pass `once` to preview one run.
 - `routineTimezoneOf(stored)` (from `./settings`): the stored default routine timezone, or this device's.
+
+### Show and edit a project backlog
+
+- `backlogGroupsOf(items)`: the open questions first, oldest question first, then the open items in rank order, then the closed ones, each as a `BacklogGroup`. An empty group is left out.
+- `routineFilterOf(choice)`, `ofRoutine({ items, routineId })`, `ALL_ROUTINES`, `NO_ROUTINE`: the filter by routine.
+- `backlogMoveOf({ numbers, number, to })`, `movedItems({ items, move })`: the place to send for a drag, and the order to show until the server answers.
+- `BACKLOG_STATE_WORD`, `backlogMetaOf(item)`, `backlogEntryLineOf(entry)`, `backlogAnswerLineOf(decision)`, `backlogPullRequestUrlOf(pullRequest)`: the words of an item and of its history.
+- `backlogSessionsOf(item)`, `sessionToOpenOf(item)`: the sessions that worked on, asked about and found an item, each once with its roles, and the one that the talk action opens.
+- `backlogDraftOf({ item?, routineId? })`, `backlogSaveOf(draft)`: the add and edit form, and the body to send or the reason it cannot save. `backlogEditOf({ before, after })` gives only the fields an edit changed, or `undefined`, so an edit does not overwrite a field that someone else changed.
+- `backlogActionsOf(item)`: whether the operator can start a session on an item, release it, drop it or reopen it.
+- `backlogAnswerOf({ decision, choice })`, `NO_ANSWER`: the answer to send, an option, own words or both, or `undefined` while there is none.
 
 ### Read skills
 

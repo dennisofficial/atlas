@@ -79,6 +79,7 @@ describe.skipIf(REDIS_URL === undefined)(
       expect(result?.event).toMatchObject({ output: { backgrounded: true, lostContact: true } })
       expect(atOf(result) - atOf(dispatched)).toBeLessThan(WINDOW_MS + HOST_GRACE_MS + SLACK_MS)
 
+      daemon.proxy.drop()
       daemon.proxy.clear()
       await releaseFifo({ path: gateFifo })
       const events = await rig.waitForSeq({

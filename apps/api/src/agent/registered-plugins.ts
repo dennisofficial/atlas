@@ -1,3 +1,7 @@
+import { backlogClient } from '@dltech/atlas-plugin-backlog/client'
+import { backlogControl } from '@dltech/atlas-plugin-backlog/control'
+import { backlogCoreSlots } from '@dltech/atlas-plugin-backlog/core'
+import { backlogPod } from '@dltech/atlas-plugin-backlog/pod'
 import {
   composePlugins,
   definePlugin,
@@ -100,6 +104,14 @@ const pluginsOf = (pods: ConfiguredPods): readonly Plugin[] => [
     pod: routinesPod,
     control: routinesControl,
     client: routinesClient,
+    transport: 'none',
+  }),
+  definePlugin({
+    name: 'backlog',
+    ...backlogCoreSlots,
+    pod: backlogPod,
+    control: backlogControl,
+    client: backlogClient,
     transport: 'none',
   }),
   definePlugin({

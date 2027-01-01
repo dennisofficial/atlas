@@ -17,6 +17,7 @@ import type { z } from 'zod'
 import { runAppendHooks, type AppendHook } from './append-hooks'
 import { missingBlobHashes, verifyBlobWrites } from './blob-ops'
 import { endBacklogClaimsIn } from './backlog-claim-ops'
+import { linkPullRequestOfBranchesIn } from './backlog-pull-request-ops'
 import { UnknownThreadError } from './errors'
 import { initialLease } from './lease-ops'
 import { parseAppendEvents } from './parse-append'
@@ -252,6 +253,16 @@ export const appendIn = async (params: {
     }
     await runViewHooks({ ...moved, hooks: params.viewHooks })
     await endClaimsOfFailureIn({ ...moved, events: parsed.events })
+  }
+  const observed =
+    seat === undefined ? [] : branchRowsOf({ sessionId: row.sessionId, events: parsed.events })
+  if (observed.length > 0) {
+    await linkPullRequestOfBranchesIn({
+      tx,
+      sessionId: row.sessionId,
+      heads: observed,
+      at: params.nowIn ?? (() => tx.now()),
+    })
   }
   return { ok: true, head: accepted.head }
 }

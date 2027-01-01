@@ -13,11 +13,9 @@ import { UserFileMountsRouter } from '../user-file-mounts/user-file-mounts.route
 import { UserFileMountsService } from '../user-file-mounts/user-file-mounts.service'
 import { buildSessionTrpcApp, dataOf, trpcMutation, trpcQuery } from '../session-trpc-test-app'
 import { AccessGrantsRouter } from './access-grants.router'
-import { GroupAccessGrantsService } from './group-access-grants.service'
+import { AccessGrantScopes } from './access-grant-scopes'
 import { LayeredAccessGrantsService } from './layered-access-grants.service'
 import { AccessGrantsService } from './access-grants.service'
-import { PersonalAccessGrantsService } from './personal-access-grants.service'
-import { ProjectAccessGrantsService } from './project-access-grants.service'
 import { RelocateAccessGrantsService } from './access-grant-relocation'
 
 export const PERSONAL: AccessScope = { kind: EAccessScope.Personal }
@@ -60,8 +58,8 @@ export const buildAccessGrantsApp = (): Promise<INestApplication> =>
       SecretsRouter,
       UserFileMountsService,
       UserFileMountsRouter,
+      AccessGrantScopes,
       AccessGrantsService,
-      GroupAccessGrantsService,
       GroupsService,
       GroupResourcesRouter,
       GroupResourcesService,
@@ -69,8 +67,6 @@ export const buildAccessGrantsApp = (): Promise<INestApplication> =>
       GroupInstructionsService,
       LayeredAccessGrantsService,
       ProjectGroupsRouter,
-      PersonalAccessGrantsService,
-      ProjectAccessGrantsService,
       RelocateAccessGrantsService,
       AccessGrantsRouter,
     ],

@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'87121b5e5c2ba0359769fdde31415248271af9651b03bf1ae39951e1236000b9'>;
+  StorageHashBase<'c7529c624c5462d024378c2df71125b988ae731bb83402f136bddac7cf4514e7'>;
 export type ExecutionHash =
   ExecutionHashBase<'1124237bcf45298eece68dafe258a92a511a43333fd13b5b31c1bbd762b8ee25'>;
 export type ProfileHash =
@@ -404,11 +404,14 @@ export namespace Models {
   };
   export type public_BacklogItem = {
     area: FieldOutputTypes['public']['BacklogItem']['area'];
+    basis: FieldOutputTypes['public']['BacklogItem']['basis'];
     claimedAt: FieldOutputTypes['public']['BacklogItem']['claimedAt'];
     closedAt: FieldOutputTypes['public']['BacklogItem']['closedAt'];
     createdAt: FieldOutputTypes['public']['BacklogItem']['createdAt'];
     decision: FieldOutputTypes['public']['BacklogItem']['decision'];
     evidence: FieldOutputTypes['public']['BacklogItem']['evidence'];
+    foundBySessionId: FieldOutputTypes['public']['BacklogItem']['foundBySessionId'];
+    lastSessionId: FieldOutputTypes['public']['BacklogItem']['lastSessionId'];
     number: FieldOutputTypes['public']['BacklogItem']['number'];
     position: FieldOutputTypes['public']['BacklogItem']['position'];
     prNumber: FieldOutputTypes['public']['BacklogItem']['prNumber'];
@@ -417,6 +420,7 @@ export namespace Models {
     problem: FieldOutputTypes['public']['BacklogItem']['problem'];
     projectId: FieldOutputTypes['public']['BacklogItem']['projectId'];
     reason: FieldOutputTypes['public']['BacklogItem']['reason'];
+    report: FieldOutputTypes['public']['BacklogItem']['report'];
     routineId: FieldOutputTypes['public']['BacklogItem']['routineId'];
     sessionId: FieldOutputTypes['public']['BacklogItem']['sessionId'];
     state: FieldOutputTypes['public']['BacklogItem']['state'];
@@ -2343,6 +2347,12 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
+                readonly basis: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly claimedAt: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -2378,6 +2388,18 @@ type ContractBase = Omit<
                     readonly kind: 'literal';
                     readonly value: DefaultLiteralValue<'pg/text@1', ''>;
                   };
+                  readonly many: false;
+                };
+                readonly foundBySessionId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly lastSessionId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly number: {
@@ -2426,6 +2448,16 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly report: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', ''>;
+                  };
                   readonly many: false;
                 };
                 readonly routineId: {
@@ -10244,6 +10276,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
               };
+              readonly basis: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
               readonly claimedAt: {
                 readonly nullable: true;
                 readonly type: {
@@ -10276,6 +10312,14 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly foundBySessionId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly lastSessionId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly number: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -10306,6 +10350,10 @@ type ContractBase = Omit<
               };
               readonly reason: {
                 readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly report: {
+                readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly routineId: {
@@ -10375,11 +10423,14 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly area: { readonly column: 'area' };
+                readonly basis: { readonly column: 'basis' };
                 readonly claimedAt: { readonly column: 'claimedAt' };
                 readonly closedAt: { readonly column: 'closedAt' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly decision: { readonly column: 'decision' };
                 readonly evidence: { readonly column: 'evidence' };
+                readonly foundBySessionId: { readonly column: 'foundBySessionId' };
+                readonly lastSessionId: { readonly column: 'lastSessionId' };
                 readonly number: { readonly column: 'number' };
                 readonly position: { readonly column: 'position' };
                 readonly prNumber: { readonly column: 'prNumber' };
@@ -10388,6 +10439,7 @@ type ContractBase = Omit<
                 readonly problem: { readonly column: 'problem' };
                 readonly projectId: { readonly column: 'projectId' };
                 readonly reason: { readonly column: 'reason' };
+                readonly report: { readonly column: 'report' };
                 readonly routineId: { readonly column: 'routineId' };
                 readonly sessionId: { readonly column: 'sessionId' };
                 readonly state: { readonly column: 'state' };

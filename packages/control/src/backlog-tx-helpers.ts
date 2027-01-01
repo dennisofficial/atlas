@@ -69,4 +69,5 @@ export const writeStepIn = async (args: {
   if (item === before) return
   await tx.writeBacklogItem(item)
   await tx.insertBacklogEntries({ projectId: item.projectId, number: item.number, entries })
+  await tx.announceBacklog(item.projectId)
 }

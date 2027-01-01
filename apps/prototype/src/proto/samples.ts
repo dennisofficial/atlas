@@ -21,6 +21,7 @@ export const PROTO_SAMPLES: Record<string, ProtoSample[]> = {
     { label: 'Paused', path: '/routines/rte-inbox-triage' },
   ],
   '/projects/[projectId]/archived': [{ label: 'atlas', path: '/projects/atlas/archived' }],
+  '/projects/[projectId]/backlog': [{ label: 'atlas', path: '/projects/atlas/backlog' }],
   '/projects/[projectId]/settings/overview': [
     { label: 'atlas', path: '/projects/atlas/settings/overview' },
     { label: 'rs-crm', path: '/projects/rs-crm/settings/overview' },

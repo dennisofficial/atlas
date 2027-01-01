@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import { DEEP_ROW_DISTANCE, KEPT_CHECKPOINT_ROWS } from '@dltech/atlas-core'
+import { DEEP_ROW_DISTANCE, KEPT_CHECKPOINT_ROWS, PENDING_INPUTS_FOLD } from '@dltech/atlas-core'
 
 import { UnknownThreadError } from './errors'
 import type { CheckpointWrite, ControlTx, ThreadRow, ThreadSummaryRow } from './port'
@@ -49,9 +49,13 @@ export const writeCheckpointIn = async (params: {
   const refusal = await refusalOf({ tx, thread, row })
   if (refusal !== undefined) return { written: false, refusal }
   if (!(await tx.upsertCheckpoint(row))) return { written: false }
+  const own = { threadId: row.threadId, foldVersion: row.foldVersion }
+  if (row.foldVersion === PENDING_INPUTS_FOLD) {
+    await tx.pruneCheckpoints({ ...own, keepNewest: 1, deepBefore: 0 })
+    return { written: true }
+  }
   await tx.pruneCheckpoints({
-    threadId: row.threadId,
-    foldVersion: row.foldVersion,
+    ...own,
     keepNewest: KEPT_CHECKPOINT_ROWS,
     deepBefore: row.atSeq - DEEP_ROW_DISTANCE,
   })
@@ -75,7 +79,9 @@ export const checkpointsToDelete = (params: {
   const deep = own.find((row) => row.atSeq <= params.deepBefore)
   if (deep !== undefined) kept.add(deep.atSeq)
   return params.rows.filter((row) =>
-    row.foldVersion === params.foldVersion ? !kept.has(row.atSeq) : true,
+    row.foldVersion === params.foldVersion
+      ? !kept.has(row.atSeq)
+      : ![row.foldVersion, params.foldVersion].includes(PENDING_INPUTS_FOLD),
   )
 }
 

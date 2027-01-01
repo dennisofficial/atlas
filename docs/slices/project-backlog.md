@@ -60,7 +60,7 @@ client to read the project list again. It starts as a Postgres `NOTIFY` in the w
 | D3  | One advisory lock per project covers every write. Claims are atomic, numbers and ranks cannot collide, and the write volume is a few rows a minute.         |
 | D4  | A claim belongs to a session, not to a thread. It has no expiry: a session that sleeps for a day still holds it. The operator can release it.               |
 | D5  | A claim ends in the transaction that archives the session or records its failure. No sweep looks for dead claims.                                           |
-| D6  | A question for the operator ends the claim. The answer puts the item back in the list, and any session can act on it.                                       |
+| D6  | A question for the operator ends the claim. The answer gives the item back to the session that asked, as in D14.                                            |
 | D7  | An item keeps the link to its last pull request, with its state. A reopened pull request therefore finds its item again.                                    |
 | D8  | A pull request links itself when the session that opened it holds exactly one item in progress. With more than one, the agent names the item.               |
 | D9  | Nothing deletes an item. A dropped item keeps its reason, and the list can be searched, so a ruled-out finding stays ruled out.                             |
@@ -68,6 +68,13 @@ client to read the project list again. It starts as a Postgres `NOTIFY` in the w
 | D11 | An item is stored once, in its project, with the routine that owns it or none. A run sees and adds items of its own routine unless it asks for more.        |
 | D12 | A claim names the files or folders it will change. It is refused when that area overlaps with an item that another session works on.                        |
 | D13 | A project can limit how many items are in progress or in review (`Project.backlogLimit`). No limit is the default. The factory settings will set it.        |
+| D14 | An answer is an ordinary operator message to the session that asked, posted in the transaction that stores the answer and gives that session the claim.     |
+| D15 | When that session is archived, the answer restores it. When it cannot be restored, a new session of the same routine gets the item and the answer.          |
+| D16 | An item keeps the session that found it, the one that asked and the last one that worked on it. Each one opens its transcript.                              |
+| D17 | The operator can talk about any item: in a session it has, or in a new one that gets the item as context and does not claim it.                             |
+| D18 | `backlog.decisions` returns the open questions of every project of the user, so an answer does not need the page of one project.                            |
+| D19 | An item can hold a long `report`, because the report of a sub-agent is lost with its session. The list leaves it out, and the search reads it.              |
+| D20 | A drop can name the commit and the files that it depends on (`basis`). When those files have changed since, a session can look at the finding again.        |
 
 ## 4. States
 
@@ -82,7 +89,8 @@ stateDiagram-v2
   found --> needs_decision: ask
   in_progress --> needs_decision: ask
   in_review --> needs_decision: ask
-  needs_decision --> found: answer
+  needs_decision --> in_progress: answer, the asking session has it again
+  needs_decision --> found: answer, the asking session cannot take it
   needs_decision --> in_review: answer, pull request still open
   found --> dropped: drop
   in_progress --> dropped: drop
@@ -109,6 +117,11 @@ Rules that the picture does not show:
   does not add to it.
 - A link of a pull request is never refused for the area or the limit: the work exists already.
 
+**An answer acts once.** The project lock covers the answer, the claim and the message. A question
+takes one answer: the same answer sent again changes nothing, and another one is refused. When the
+area or the limit refuses the claim, the answer still reaches the session, and the message tells it
+to claim the item first.
+
 **What counts as failed.** The session status `failed`, `start-failed` or `setup-failed`, with no
 turn open and no message waiting that will start the session again. The message of a failed start
 does not count. A missing or used-up credential is not a failure: the session
@@ -117,9 +130,10 @@ session, it claims the item again.
 
 ## 5. Data
 
-`BacklogItem`: key `(projectId, number)`. `routineId, title, problem, evidence, position, state,
-reason` (why it was dropped), `sessionId, claimedAt` and `area` (the claim), `prRepo, prNumber,
-prState`, `decision`, `createdAt, updatedAt, closedAt`.
+`BacklogItem`: key `(projectId, number)`. `routineId, title, problem, evidence, report, position,
+state, reason` (why it was dropped), `basis {commit, files}` (what the drop depends on),
+`sessionId, claimedAt` and `area` (the claim), `prRepo, prNumber, prState`, `decision`, `createdAt,
+updatedAt, closedAt`.
 
 `decision` holds the last question as JSON: `question, options, recommended, why, askedAt, askedBy`
 and `answer {option, text, at}`. Earlier questions stay in the history.
@@ -131,22 +145,35 @@ Both tables cascade from `Project`. A deleted routine leaves its items in the pr
 owner. `position` is a float between its neighbours. When a gap is used
 up, the write spreads the open items out again under the same lock.
 
-**Lock order.** Session row, then pull request row, then backlog lock. Each path takes them in that
-order: a claim locks its session first, so it cannot pass an archive that is in flight. A link takes
-`FOR SHARE` on the `GithubPrState` row first, so a merge that arrives at the same time is either
-read by the link or finds the link.
+**Lock order.** Session row, then the pull request lock of the repository (`gh-pr:<repo>`, the one
+the webhook path holds), then the lock of the head branch (`gh-pr-head:<repo>:<branch>`), then the
+backlog lock. Each path takes them in that order: a claim locks its session first, so it cannot pass
+an archive that is in flight. A link takes the pull request lock first, so a merge that arrives at
+the same time is either read by the link or finds the link.
+
+**Automatic links.** `writePrStateRow` links a pull request when it appears or reopens and the
+sessions on its head branch hold one waiting item. When the webhook comes before the branch is
+known, the append that records the branch links it, if the session first saw the branch after its
+claim. Both take the lock of the head branch before they look, so one of them always sees the
+other. A session that checks out an older pull request while it works on an item can link that one.
+The agent or the operator corrects it with a link to the right one.
+
+**Tracking.** The sweep keeps the pull request of every open item tracked for its project owner
+(`renewBacklogPullTargets`), so a merge ships the item also when its session and every subscription
+are gone.
 
 ## 6. Agent tool
 
 One tool, `backlog`, for the project of the session. In a run of a routine, `list` shows the items
 of that routine and `add` gives it the new item. `routine` names another routine, `all` or `none`.
-A sub-agent cannot call the tool, as with `routine`: the claim belongs to the session, and the
-parent keeps the list free of duplicates.
+A sub-agent has the tool, and every action works in it: it reads the dropped items and adds its own
+findings. The actor and the claim are the session of the calling thread. The answer to its `ask` goes
+to the main thread of the session.
 
 | Action    | Needs                                               | What it does                                                                                              |
 | --------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `list`    | nothing                                             | The open items in rank order. `query` and `states` search every item, dropped ones included.              |
-| `read`    | `item`                                              | One item with its evidence, its decision and its history.                                                 |
+| `read`    | `item`                                              | One item with its evidence, its report, its decision and its history.                                     |
 | `add`     | `title`, `problem`                                  | Add an item, at the end or at `place`.                                                                    |
 | `update`  | `item` and one other field                          | Change the text, the routine or the rank. Link a `pullRequest`. Set `state` to dropped, shipped or found. |
 | `claim`   | `item`, `area`                                      | Take the item for this session, or learn who has it or who works in the same files.                       |
@@ -161,25 +188,45 @@ parent keeps the list free of duplicates.
 - **iOS:** the same list, the item, the answer, add, edit, reorder and drop.
 - **Start a session on it:** the API creates the session, gives it the claim and posts the first
   message in one transaction.
-- **TUI:** decided in the last PR, by cost.
+- **TUI:** `/backlog` lists the items and shows one. It does not edit or answer.
 
 The factory page comes later and reuses the web list component.
 
 ## 8. Out of scope
 
 An importer for the Cubix branch, a push notification for a question, more than one assignee,
-due dates, estimates, and a backlog for a session without a project.
+due dates, estimates, and a backlog for a session without a project. Also a `reverted` state for a
+pull request, because GitHub reports a revert as one more pull request, and a check that reopens a
+dropped item when the files of its basis change. An agent compares the basis itself.
 
 ## 9. PRs
 
 | PR  | Holds                                                                                             |
 | --- | ------------------------------------------------------------------------------------------------- |
 | 1   | This spec, the rules in `core`, the tables, the store, and claims that end on archive and failure |
-| 2   | The `backlog` router, the live frame, `start`, and the agent tool                                 |
-| 3   | Pull requests: the link, the automatic link and the moves, through the webhook path               |
-| 4   | The web and Mac page                                                                              |
-| 5   | The iOS screens, and the TUI decision                                                             |
+| 2   | The `backlog` router, the live frame and `start`                                                  |
+| 3   | The sessions of an item, answers that wake the asking session, and the open decisions of a user   |
+| 4   | Pull requests: the link, the automatic link and the moves, through the webhook path               |
+| 5   | The web and Mac page                                                                              |
+| 6   | The agent tool, after the page that can answer its questions                                      |
+| 7   | The iOS screens                                                                                   |
+| 8   | `/backlog` in the TUI: a list that you can read, without edits or answers                         |
 
 ## 10. Live check
 
-Not run yet.
+Run in production on 2027-01-01, on release `2d5b215b7`, in a throwaway project with a real model.
+
+| Check                                                                   | Result                                                                            |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| A session searches the backlog, closed items included, and adds an item | Added #1 with its report                                                          |
+| Two sessions claim #1 at the same time                                  | One got it. The other was refused and told which session has it                   |
+| The holder asks a question, and the operator answers on byatlas.io      | The claim ended. The answer started a turn in the asking session 0.3 s after send |
+| The asking session acts on the answer                                   | Once: it claimed, edited and released the item                                    |
+| A second, different answer to the same question                         | Refused, and the session got no message                                           |
+| A new session reads the item                                            | It stated the decision                                                            |
+| The sandbox of the holder sleeps                                        | The claim stayed                                                                  |
+| The holder is archived                                                  | The item returned to `found`, and the open page showed it without a reload        |
+| A read-only sub-agent lists the backlog and adds an item                | Added #2, recorded under its session                                              |
+
+Not checked in production: a pull request that moves an item, and a failed session that gives its
+claim back. Specs cover both, the first through the webhook path.

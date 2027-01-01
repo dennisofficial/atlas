@@ -93,20 +93,21 @@ const relayPaidHangs = (args: { plane: ControlPlane; log: LogPort }): Append => 
 }
 
 const revokeThrowsTwice = (args: { plane: ControlPlane; log: LogPort }): Revoke => {
-  let thrown = 0
+  const thrownBySession = new Map<string, number>()
   return async (params) => {
-    if (thrown >= 2) return args.plane.revoke(params)
-    thrown += 1
+    const thrown = (thrownBySession.get(params.sessionId) ?? 0) + 1
+    if (thrown > 2) return args.plane.revoke(params)
+    thrownBySession.set(params.sessionId, thrown)
     announce({ log: args.log, message: `fault: revoke throws ${thrown}` })
     throw new Error('injected revoke failure')
   }
 }
 
 const postDuringRevoke = (args: { plane: ControlPlane; log: LogPort }): Revoke => {
-  let posted = false
+  const postedTo = new Set<string>()
   return async (params) => {
-    if (!posted) {
-      posted = true
+    if (!postedTo.has(params.sessionId)) {
+      postedTo.add(params.sessionId)
       await args.plane.post({
         sessionId: params.sessionId,
         kind: INBOX_KIND_MESSAGE,

@@ -1,24 +1,21 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 
-import { EResourceState } from '../settings/api-resource-state'
+export const isPullRunning = (args: { pulledAt: number | null; settled: number }): boolean =>
+  args.pulledAt === args.settled
 
 export const usePullRefresh = ({
-  state,
+  settled,
   reload,
 }: {
-  state: EResourceState
+  settled: number
   reload: () => void
 }): { refreshing: boolean; handleRefresh: () => void } => {
-  const [refreshing, setRefreshing] = useState(false)
-
-  useEffect(() => {
-    if (refreshing && state !== EResourceState.Loading) setRefreshing(false)
-  }, [refreshing, state])
+  const [pulledAt, setPulledAt] = useState<number | null>(null)
 
   const handleRefresh = useCallback(() => {
-    setRefreshing(true)
+    setPulledAt(settled)
     reload()
-  }, [reload])
+  }, [settled, reload])
 
-  return { refreshing, handleRefresh }
+  return { refreshing: isPullRunning({ pulledAt, settled }), handleRefresh }
 }

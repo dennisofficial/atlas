@@ -106,11 +106,12 @@ describe('sessions list index', () => {
     index: SessionsListIndex
     userId: string
     id: string
+    projectId?: string
   }): { subscription: SessionsSubscription; frames: OutgoingFrame[] } => {
     const frames: OutgoingFrame[] = []
     const subscription = new SessionsSubscription({
       id: args.id,
-      projectId: undefined,
+      projectId: args.projectId,
       connection: {
         userId: args.userId,
         version: STREAM_PROTOCOL_VERSION,
@@ -145,6 +146,25 @@ describe('sessions list index', () => {
     expect(theirs.frames.filter((frame) => frame.type === 'projects-changed')).toEqual([])
     mine.subscription.stop()
     theirs.subscription.stop()
+  })
+
+  it('pushes a backlog change to the lists of that user that show the project', async () => {
+    const { index, subscription, frames } = await rig()
+    await subscription.begin()
+    const elsewhere = subscriber({ index, userId: OWNER, id: 'list-2', projectId: 'project-2' })
+    const theirs = subscriber({ index, userId: 'user-b', id: 'list-b' })
+    await elsewhere.subscription.begin()
+    await theirs.subscription.begin()
+
+    index.handleBacklogChanged({ userId: OWNER, projectId: 'project-1' })
+
+    expect(frames('backlog-changed')).toEqual([
+      { type: 'backlog-changed', id: 'list', projectId: 'project-1' },
+    ])
+    for (const other of [elsewhere, theirs]) {
+      expect(other.frames.filter((frame) => frame.type === 'backlog-changed')).toEqual([])
+      other.subscription.stop()
+    }
   })
 
   it('pushes nothing once that user has no open subscription', async () => {

@@ -10,6 +10,7 @@ import { SettingsFileIconsProvider } from '@/features/settings/file-icons-provid
 import { BrowserOpenOffScreen } from '@/features/threads/panel/preview/desktop/browser-open-off-screen'
 import { PaneReports } from '@/features/threads/panel/preview/desktop/pane-reports'
 import { PreviewFrameLayer } from '@/features/threads/panel/preview/preview-frame-layer'
+import { KpiMarkdownProvider } from '@/features/threads/transcript/kpi-markdown-provider'
 import { QueryProvider } from '@/lib/query-provider'
 
 export default function PrivateLayout({ children }: { children: ReactNode }) {
@@ -18,11 +19,13 @@ export default function PrivateLayout({ children }: { children: ReactNode }) {
       <BrowserReturnReader />
       <SettingsFileIconsProvider>
         <SessionGate>
-          <AnalyticsIdentity />
-          {children}
-          <PreviewFrameLayer />
-          <PaneReports />
-          <BrowserOpenOffScreen />
+          <KpiMarkdownProvider>
+            <AnalyticsIdentity />
+            {children}
+            <PreviewFrameLayer />
+            <PaneReports />
+            <BrowserOpenOffScreen />
+          </KpiMarkdownProvider>
         </SessionGate>
       </SettingsFileIconsProvider>
       <Toaster />

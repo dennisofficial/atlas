@@ -1,4 +1,5 @@
 import {
+  EInputKind,
   INBOX_KIND_EVENT,
   INBOX_KIND_RECORD,
   INBOX_KIND_RETRY,
@@ -11,7 +12,6 @@ import {
   type RecordEvent,
 } from '@dltech/atlas-core'
 import { INBOX_KIND_MESSAGE } from '@dltech/atlas-protocol'
-import { INBOX_KIND_OPERATOR_ANSWER } from '@dltech/atlas-plugin-operator/core'
 
 import { planAtStepBoundary } from './boundary-command'
 import { childRetryAgentIdOf } from './child-retry'
@@ -67,9 +67,9 @@ export const drainLoggedAnswers = async (args: {
   if (args.operatorAnswers === undefined) return false
   let wakesTurn = false
   for (const input of args.pending.pending) {
-    if (input.kind !== INBOX_KIND_OPERATOR_ANSWER || args.staged.has(input.inboxId)) continue
+    if (input.kind !== EInputKind.OperatorAnswer || args.staged.has(input.inboxId)) continue
     const entry = await args.readEntry(input.inboxId)
-    if (entry === undefined || entry.kind !== INBOX_KIND_OPERATOR_ANSWER) continue
+    if (entry === undefined || entry.kind !== EInputKind.OperatorAnswer) continue
     if (await drainAnswer({ ...args, entry })) wakesTurn = true
   }
   return wakesTurn
@@ -100,7 +100,7 @@ export const drainEntries = async (args: {
       await consumeQuietly({ ...args.glue, entry })
       continue
     }
-    if (entry.kind === INBOX_KIND_OPERATOR_ANSWER) {
+    if (entry.kind === EInputKind.OperatorAnswer) {
       if (await drainAnswer({ ...args, entry })) wakesTurn = true
       continue
     }

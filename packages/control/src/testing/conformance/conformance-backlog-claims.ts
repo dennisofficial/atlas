@@ -175,11 +175,7 @@ export function describeControlPlaneBacklogClaims(params: ConformanceParams): vo
 
     it('leaves an item with an open pull request in review when the session ends', async () => {
       const pullRequest = { repo: 'acme/app', number: 7, state: EBacklogPullRequestState.Open }
-      await backlog.change(
-        1,
-        { type: EBacklogChange.LinkPullRequest, pullRequest },
-        sessionActor('a'),
-      )
+      await backlog.link(1, sessionActor('a'))
       await plane.setSessionArchived({ sessionId: 'a', archivedAt: T0 })
       expect((await backlog.read(1)).item).toMatchObject({
         state: EBacklogState.InReview,

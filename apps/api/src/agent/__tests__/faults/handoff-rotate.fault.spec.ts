@@ -1,7 +1,12 @@
 import { EInputConsumed, type RecordEvent } from '@dltech/atlas-core'
 import { expect } from 'bun:test'
 
-import { describeHandoff, waitUntil, type HandoffContext } from '../../testing/handoff-suite'
+import {
+  describeHandoff,
+  UNSETTLED_DRAIN_ABORT_CAP_MS,
+  waitUntil,
+  type HandoffContext,
+} from '../../testing/handoff-suite'
 import { EHostFault } from '../../testing/host-faults'
 import type { HostProcess } from '../../testing/fault-rig'
 
@@ -28,7 +33,10 @@ describeHandoff({
       scripts: {
         [ctx.sessionId]: [{ text: 'host a finished' }, { text: 'the handoff brief' }],
       },
-      knobs: { fault: EHostFault.CommandOutcomeHangs },
+      knobs: {
+        fault: EHostFault.CommandOutcomeHangs,
+        drainAbortCapMs: UNSETTLED_DRAIN_ABORT_CAP_MS,
+      },
     })
     await ctx.rig.claim({ sessionId: ctx.sessionId, label: 'host-a', timeoutMs: 30_000 })
     await waitUntil({

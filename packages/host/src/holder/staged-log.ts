@@ -3,12 +3,14 @@ import { z } from 'zod'
 import {
   attachmentSchema,
   attachmentsOf,
+  EInputKind,
   EMessageOrigin,
   INBOX_KIND_EVENT,
   INBOX_KIND_RECORD,
   inboxEventOf,
   INBOX_KIND_RETRY,
   INBOX_KIND_STOP,
+  operatorAnswerPayloadSchema,
   pendingNoticesOf,
   pendingRecordsOf,
   userSaidOf,
@@ -23,10 +25,6 @@ import {
 import { INBOX_KIND_WITHDRAW } from '@dltech/atlas-control'
 import type { Command, CommandHandler } from '@dltech/atlas-commands'
 import { INBOX_KIND_MESSAGE, inboxMessageSchema, type InboxMessage } from '@dltech/atlas-protocol'
-import {
-  INBOX_KIND_OPERATOR_ANSWER,
-  operatorAnswerPayloadSchema,
-} from '@dltech/atlas-plugin-operator/core'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
 import { isCommandKind } from './command-intake'
@@ -144,7 +142,7 @@ export const postedDraftsOf = (params: {
     ]
   }
   if (entry.kind === INBOX_KIND_WITHDRAW) return []
-  if (entry.kind === INBOX_KIND_OPERATOR_ANSWER) return answerPostedDraftsOf(entry)
+  if (entry.kind === EInputKind.OperatorAnswer) return answerPostedDraftsOf(entry)
   if (entry.kind === INBOX_KIND_MESSAGE) {
     const parsed = inboxMessageSchema.safeParse(jsonOf(entry.payload))
     if (!parsed.success) return []
@@ -192,7 +190,7 @@ export const loggedNoticesOf = (params: {
 }
 
 export const stagesUnprepared = (kind: string): boolean =>
-  kind === INBOX_KIND_MESSAGE || kind === INBOX_KIND_EVENT || kind === INBOX_KIND_OPERATOR_ANSWER
+  kind === INBOX_KIND_MESSAGE || kind === INBOX_KIND_EVENT || kind === EInputKind.OperatorAnswer
 
 export const logStagedInputs = async (params: {
   fetch: () => Promise<InboxEntry[]>

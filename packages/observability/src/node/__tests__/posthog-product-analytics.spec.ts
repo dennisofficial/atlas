@@ -122,6 +122,20 @@ describe('serverObservability', () => {
     expect(observability.errors).toBeInstanceOf(NullErrorReporter)
   })
 
+  it('hands back null implementations for a server that no deploy started', () => {
+    const observability = serverObservability({ version: '0.1.0', env: {}, deployed: false })
+
+    expect(observability.analytics).toBeInstanceOf(NullProductAnalytics)
+    expect(observability.errors).toBeInstanceOf(NullErrorReporter)
+  })
+
+  it('reports from a deployed server', async () => {
+    const observability = serverObservability({ version: '1.2.3', env: {}, deployed: true })
+
+    expect(observability.analytics).toBeInstanceOf(PosthogProductAnalytics)
+    await observability.analytics.flush()
+  })
+
   it('honours an explicit telemetry opt-out', () => {
     const observability = serverObservability({
       version: '1.2.3',

@@ -5,6 +5,7 @@ import type { SessionSummary } from '@dltech/atlas-protocol'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 
+import { refreshBacklog } from '@/features/backlog/data/backlog-api'
 import { fetchSessions } from '@/features/sessions/data/sessions-api'
 import { sessionLog, sessionStream } from '@/features/sessions/data/session-stream'
 import { track } from '@/lib/analytics/analytics'
@@ -34,6 +35,7 @@ const feedOf = (queryClient: QueryClient): SessionsFeed => {
       )
     },
     onProjectsChanged: () => requestProjectsRefresh(queryClient),
+    onBacklogChanged: (projectId) => void refreshBacklog({ client: queryClient, projectId }),
   })
   feeds.set(queryClient, feed)
   return feed

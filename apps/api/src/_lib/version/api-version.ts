@@ -21,9 +21,12 @@ export const deployEnvOf = (env: {
   VERCEL_GIT_COMMIT_SHA: env.get('VERCEL_GIT_COMMIT_SHA'),
 })
 
-/** The running API build: a deploy stamp first, then its commit, then the package version. */
-export const apiVersion = (deploy: IDeployEnv): string =>
+const deployStampOf = (deploy: IDeployEnv): string | undefined =>
   shortCommitOf(deploy.ATLAS_APP_VERSION) ??
   nonEmpty(deploy.RENDER_GIT_COMMIT)?.slice(0, COMMIT_LENGTH) ??
-  nonEmpty(deploy.VERCEL_GIT_COMMIT_SHA)?.slice(0, COMMIT_LENGTH) ??
-  manifest.version
+  nonEmpty(deploy.VERCEL_GIT_COMMIT_SHA)?.slice(0, COMMIT_LENGTH)
+
+export const isDeployedBuild = (deploy: IDeployEnv): boolean => deployStampOf(deploy) !== undefined
+
+/** The running API build: a deploy stamp first, then its commit, then the package version. */
+export const apiVersion = (deploy: IDeployEnv): string => deployStampOf(deploy) ?? manifest.version

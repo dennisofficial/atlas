@@ -218,11 +218,13 @@ export class HeldSession {
         takeOver,
         settle: () =>
           settleAndAdoptOf({
+            takeOver,
             crew,
             deps,
             runtime,
             record,
             threadId,
+            epoch: lease.epoch,
             continueChildren: !archiveStopPending,
           }),
         commands: archiveStopPending ? async () => undefined : wired.recoverCommands,

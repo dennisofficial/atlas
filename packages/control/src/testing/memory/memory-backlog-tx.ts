@@ -1,4 +1,9 @@
-import { type BacklogEntry, type BacklogItem } from '@dltech/atlas-core'
+import {
+  type BacklogEntry,
+  type BacklogItem,
+  EBacklogState,
+  normalizedPrRepo,
+} from '@dltech/atlas-core'
 
 import {
   type BacklogFilter,
@@ -12,7 +17,7 @@ import type { MemoryTxScope } from './memory-tx-scope'
 const keyOf = (key: BacklogItemKey): string => `${key.projectId}#${key.number}`
 
 const textOf = (item: BacklogItem): string =>
-  [item.title, item.problem, item.evidence, item.reason ?? ''].join('\n').toLowerCase()
+  [item.title, item.problem, item.evidence, item.report, item.reason ?? ''].join('\n').toLowerCase()
 
 const withoutDeletedRoutine = (params: { state: State; item: BacklogItem }): BacklogItem => {
   const { item, state } = params
@@ -59,9 +64,20 @@ export const backlogTxOf = ({ state }: MemoryTxScope): BacklogTx => {
     async countBacklogItems(params) {
       return filteredIn({ state, ...params }).length
     },
+    async openBacklogDecisions(projectIds) {
+      return itemsOf(state).filter(
+        (item) => item.state === EBacklogState.NeedsDecision && projectIds.includes(item.projectId),
+      )
+    },
     async backlogItemsHeldBy(sessionIds) {
       return itemsOf(state).filter(
         (item) => item.sessionId !== null && sessionIds.includes(item.sessionId),
+      )
+    },
+    async backlogItemsOfPullRequest({ repo, number }) {
+      return itemsOf(state).filter(
+        ({ pullRequest }) =>
+          pullRequest?.repo === normalizedPrRepo(repo) && pullRequest.number === number,
       )
     },
     async insertBacklogItem(item) {
@@ -100,6 +116,9 @@ export const backlogTxOf = ({ state }: MemoryTxScope): BacklogTx => {
     },
     async readBacklogLimit(projectId) {
       return state.projects.get(projectId)?.backlogLimit ?? null
+    },
+    async announceBacklog(projectId) {
+      state.backlogChanges.push(projectId)
     },
   }
 }

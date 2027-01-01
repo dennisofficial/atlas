@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it } from 'bun:test'
-import { chainHash, digestOf, toThreadId, type RecordEvent } from '@dltech/atlas-core'
+import {
+  chainHash,
+  digestOf,
+  PENDING_INPUTS_FOLD,
+  toThreadId,
+  type RecordEvent,
+} from '@dltech/atlas-core'
 
 import { ECheckpointRefusal } from '../../checkpoint-ops'
 import { UnknownThreadError } from '../../errors'
@@ -250,6 +256,35 @@ export function describeControlPlaneCheckpoints(params: ConformanceParams): void
         foldVersion: '2',
       })
       expect(other[0]?.checkpoint).toBeUndefined()
+    })
+
+    const countInputs = (atSeq: number, pendingInputs: number) =>
+      write(atSeq, { foldVersion: PENDING_INPUTS_FOLD, pendingInputs })
+
+    const summaryOf = async (foldVersion: string) =>
+      (await harness.plane.readThreadSummaries({ threadIds: [THREAD], foldVersion }))[0]
+
+    it('answers the counted inputs of a thread under every fold version', async () => {
+      expect((await summaryOf(VERSION))?.inputs).toBeUndefined()
+      await countInputs(20, 0)
+      const head = events[19]
+      if (head === undefined) throw new Error('no such event')
+      const counted = { atSeq: 20, headHash: chainHash(head), pendingInputs: 0 }
+      expect((await summaryOf(VERSION))?.inputs).toEqual(counted)
+      expect((await summaryOf('2'))?.inputs).toEqual(counted)
+      expect((await summaryOf(VERSION))?.checkpoint).toBeUndefined()
+    })
+
+    it('keeps the input count and the checkpoints of a thread apart', async () => {
+      await write(10)
+      await write(12)
+      await countInputs(15, 1)
+      await countInputs(18, 2)
+      expect((await readRows(VERSION)).map((row) => row.atSeq)).toEqual([12, 10])
+      expect((await readRows(PENDING_INPUTS_FOLD)).map((row) => row.atSeq)).toEqual([18])
+      await write(20, { foldVersion: 'b'.repeat(64) })
+      expect(await readRows(VERSION)).toEqual([])
+      expect((await summaryOf(VERSION))?.inputs).toMatchObject({ atSeq: 18, pendingInputs: 2 })
     })
 
     it('lists each thread with an unconsumed inbox row once', async () => {

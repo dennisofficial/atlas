@@ -1,12 +1,7 @@
 import { Sema } from 'async-sema'
 
-import { contextFileKindOf, contextMediaKindOf, contextMimeOf } from '@dltech/atlas-core'
-import type {
-  ContextContentStore,
-  ContextFileRow,
-  ContextFileWrite,
-  ControlPlane,
-} from '@dltech/atlas-control'
+import { contextFileKindOf, contextMimeOf } from '@dltech/atlas-core'
+import type { ContextContentStore, ContextFileWrite, ControlPlane } from '@dltech/atlas-control'
 import {
   ESpan,
   logFieldsOf,
@@ -20,6 +15,7 @@ import { newKey, type RemoteCalls } from '../../calls/remote-calls'
 import { DaemonFileSystemPort } from '../../calls/ports/filesystem'
 import { DaemonProcessPort } from '../../calls/ports/process'
 import { pooledMap } from '../crew/pooled-map'
+import { ContextRowCopy, isStale } from './context-row-copy'
 import { contextFilePathOf, scanContextDir, type ScannedFile } from './daemon-context'
 
 const WATCH_DEBOUNCE_MS = 1000
@@ -48,19 +44,12 @@ export type ContextMirrorArgs = {
 
 type StoredFile = { path: string; sha256: string; size: number }
 
-const isStale = (args: { file: ScannedFile; row: ContextFileRow | undefined }): boolean => {
-  const { file, row } = args
-  if (row === undefined || row.size !== file.size || row.mtimeMs !== file.mtimeMs) return true
-  if (row.mime !== contextMimeOf(file.path)) return true
-  const mediaKind = contextMediaKindOf(file.path)
-  return mediaKind !== null && row.kind !== mediaKind
-}
-
 export class ContextMirror {
   private readonly args: ContextMirrorArgs
   private readonly watchId: string
   private readonly files: DaemonFileSystemPort
   private readonly processes: DaemonProcessPort
+  private readonly rows: ContextRowCopy
   private readonly commits = new Sema(COMMIT_TRANSACTIONS_AT_ONCE)
   private readonly storing = new Map<string, Promise<void>>()
   private turning: Promise<void> | undefined
@@ -75,6 +64,7 @@ export class ContextMirror {
     this.watchId = `context-${args.sessionId}`
     this.files = new DaemonFileSystemPort({ calls: args.remoteCalls })
     this.processes = new DaemonProcessPort({ calls: args.remoteCalls })
+    this.rows = new ContextRowCopy(args)
   }
 
   start(): void {
@@ -111,13 +101,19 @@ export class ContextMirror {
     return this.turning
   }
 
+  rescanInFull(): Promise<void> {
+    this.rows.forget()
+    return this.rescanNow()
+  }
+
   private async turn(): Promise<void> {
     try {
       while (this.queued && !this.stopped) {
         this.queued = false
-        await this.rescan().catch((error: unknown) =>
-          this.fail({ phase: EContextMirrorPhase.Scan, error }),
-        )
+        await this.rescan().catch((error: unknown) => {
+          this.rows.forget()
+          this.fail({ phase: EContextMirrorPhase.Scan, error })
+        })
       }
     } finally {
       this.turning = undefined
@@ -144,11 +140,10 @@ export class ContextMirror {
   private async rescanWithin(span: SpanHandle): Promise<void> {
     const scan = await scanContextDir({ processes: this.processes, root: this.args.root })
     if (scan.missing) return span.set({ files: 0, extra: { 'mirror.missing': true } })
-    const rows = await this.args.plane.listContextFiles({ sessionId: this.args.sessionId })
-    const byPath = new Map(rows.map((row) => [row.path, row]))
+    const { byPath, remembered } = await this.rows.read()
     const scannedPaths = new Set(scan.files.map((file) => file.path))
     const changed = scan.files.filter((file) => isStale({ file, row: byPath.get(file.path) }))
-    const gone = rows.map((row) => row.path).filter((path) => !scannedPaths.has(path))
+    const gone = [...byPath.keys()].filter((path) => !scannedPaths.has(path))
     const removed = scan.complete ? gone : []
     span.set({
       files: scan.files.length,
@@ -156,6 +151,7 @@ export class ContextMirror {
         'mirror.changed': changed.length,
         'mirror.removed': removed.length,
         'mirror.capped': scan.capped,
+        'mirror.remembered': remembered,
       },
     })
     const published = await pooledMap({
@@ -167,6 +163,7 @@ export class ContextMirror {
     const mirrored = published.filter((path) => path !== undefined)
     if (removed.length > 0) {
       await this.args.plane.removeContextFiles({ sessionId: this.args.sessionId, paths: removed })
+      this.rows.removed(removed)
     }
     const touched = [...mirrored, ...removed]
     if (touched.length === 0) return
@@ -189,8 +186,14 @@ export class ContextMirror {
         write,
         content: this.args.content,
       })
-      return committed ? write.path : undefined
+      if (!committed) {
+        this.rows.forget()
+        return undefined
+      }
+      this.rows.written(write)
+      return write.path
     } catch (error: unknown) {
+      this.rows.forget()
       this.fail({ phase: EContextMirrorPhase.Store, path: file.path, error })
       return undefined
     } finally {

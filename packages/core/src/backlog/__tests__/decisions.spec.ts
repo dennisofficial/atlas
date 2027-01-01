@@ -59,23 +59,21 @@ describe('a decision', () => {
     ])
   })
 
-  it('lets the operator correct an answer until a session claims the item', () => {
+  it('takes one answer for a question, also while no session holds the item', () => {
     const asked = stepped({ item: itemOf(), change: ask }).item
     const first = stepped({
       item: asked,
       change: { type: EBacklogChange.Answer, option: 'Delete it' },
     }).item
-    const correction = {
-      type: EBacklogChange.Answer as const,
-      option: 'Keep it one more release',
-    }
-    expect(stepped({ item: first, change: correction }).item.decision?.answer?.option).toBe(
+    const second = { type: EBacklogChange.Answer as const, option: 'Keep it one more release' }
+    const refusal = { kind: EBacklogRefusal.NotAsked }
+    expect(step({ item: first, change: second })).toMatchObject({ refusal })
+    const taken = claimed({ item: first, sessionId: 'b' }).item
+    expect(step({ item: taken, change: second })).toMatchObject({ refusal })
+    const askedAgain = stepped({ item: first, change: ask }).item
+    expect(stepped({ item: askedAgain, change: second }).item.decision?.answer?.option).toBe(
       'Keep it one more release',
     )
-    const taken = claimed({ item: first, sessionId: 'b' }).item
-    expect(step({ item: taken, change: correction })).toMatchObject({
-      refusal: { kind: EBacklogRefusal.Held },
-    })
   })
 
   it('refuses an unknown option, an empty answer and an item without a question', () => {

@@ -1,3 +1,5 @@
+import { PENDING_INPUTS_FOLD } from '@dltech/atlas-core'
+
 import { checkpointsToDelete, STALE_CHECKPOINT_AGE_MS } from '../../checkpoint-ops'
 import type {
   CheckpointKey,
@@ -100,16 +102,15 @@ export const sweepStaleCheckpointsIn = (params: {
   now: string
 }): void => {
   const cutoff = Date.parse(params.now) - STALE_CHECKPOINT_AGE_MS
+  const kept = [params.foldVersion, PENDING_INPUTS_FOLD]
   const stale = [...params.state.checkpoints.values()].flatMap((rows) =>
-    rows.filter(
-      (row) => row.foldVersion !== params.foldVersion && Date.parse(row.createdAt) < cutoff,
-    ),
+    rows.filter((row) => !kept.includes(row.foldVersion) && Date.parse(row.createdAt) < cutoff),
   )
   stale.sort((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt))
   const doomed = new Set(stale.slice(0, params.limit).map(checkpointKey))
   for (const [threadId, rows] of params.state.checkpoints) {
-    const kept = rows.filter((row) => !doomed.has(checkpointKey(row)))
-    if (kept.length !== rows.length) params.state.checkpoints.set(threadId, kept)
+    const left = rows.filter((row) => !doomed.has(checkpointKey(row)))
+    if (left.length !== rows.length) params.state.checkpoints.set(threadId, left)
   }
 }
 
@@ -121,12 +122,10 @@ export const readThreadSummariesIn = (params: {
   params.threadIds.flatMap((threadId) => {
     const thread = params.state.threads.get(threadId)
     if (thread === undefined) return []
-    const [newest] = readCheckpointRowsIn({
-      state: params.state,
-      threadId,
-      foldVersion: params.foldVersion,
-      limit: 1,
-    })
+    const newestOf = (foldVersion: string): CheckpointRow | undefined =>
+      readCheckpointRowsIn({ state: params.state, threadId, foldVersion, limit: 1 })[0]
+    const newest = newestOf(params.foldVersion)
+    const inputs = newestOf(PENDING_INPUTS_FOLD)
     return [
       {
         threadId,
@@ -140,6 +139,15 @@ export const readThreadSummariesIn = (params: {
                 headHash: newest.headHash,
                 pendingInputs: newest.pendingInputs,
                 owesEnding: newest.owesEnding,
+              },
+            }),
+        ...(inputs === undefined
+          ? {}
+          : {
+              inputs: {
+                atSeq: inputs.atSeq,
+                headHash: inputs.headHash,
+                pendingInputs: inputs.pendingInputs,
               },
             }),
       },

@@ -81,6 +81,7 @@ export const claimBacklogItem = (args: {
       ...item,
       state: item.state === EBacklogState.Found ? EBacklogState.InProgress : item.state,
       sessionId,
+      lastSessionId: sessionId,
       claimedAt: isHolder ? item.claimedAt : at,
       area,
       updatedAt: at,
