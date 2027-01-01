@@ -36,6 +36,7 @@ model Session {
   podParkedAt        TimestamptzJsDate(3)?
   podParkError       String?
   routineId          String?
+  publisher          String               @default("operator")
   readSeq            Int?
   lastSurface        String                @default("web")
   threads      Thread[]

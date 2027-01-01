@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'bun:test'
 
+import { EPublisher } from '@dltech/atlas-core'
+
 import { ControlPlane } from '../../control-plane'
 import type { ControlStorePort, RoutineRow, RoutineRunOutcome } from '../../port'
 import type { RoutinesConformanceParams } from './conformance-routines'
@@ -24,6 +26,7 @@ const routineParams = (params: {
   cron: '0 * * * *',
   timezone: 'UTC',
   once: false,
+  publisher: EPublisher.Operator,
   enabled: params.enabled ?? true,
   modelRef: null,
   modelEffort: null,
@@ -57,6 +60,7 @@ export function describeControlPlaneRoutineCrud(params: RoutinesConformanceParam
         cron: '0 * * * *',
         timezone: 'UTC',
         once: false,
+        publisher: EPublisher.Operator,
         enabled: true,
         modelRef: null,
         modelEffort: null,
@@ -98,6 +102,7 @@ export function describeControlPlaneRoutineCrud(params: RoutinesConformanceParam
           prompt: 'new prompt',
           enabled: false,
           modelRef: 'anthropic/claude-sonnet-4-6',
+          publisher: EPublisher.AtlasBot,
         },
         nextRunAt: at(120),
         at: at(5),
@@ -107,6 +112,7 @@ export function describeControlPlaneRoutineCrud(params: RoutinesConformanceParam
         prompt: 'new prompt',
         enabled: false,
         modelRef: 'anthropic/claude-sonnet-4-6',
+        publisher: EPublisher.AtlasBot,
         cron: '0 * * * *',
         nextRunAt: at(120),
         createdAt: T0,

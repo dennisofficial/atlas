@@ -2,6 +2,7 @@ import type { PodsEnv } from '@dltech/atlas-pods/env'
 import type { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
 import { sandboxConfigOf, SessionNotFoundError } from '@dltech/atlas-pods/config/sandbox-config'
 import type { Db } from '@dltech/atlas-db'
+import { publisherOf } from '@dltech/atlas-core'
 import { z } from 'zod'
 
 import type { AgentHostConfig, ConfigSource, WorkspaceConfig } from './agent-host-config'
@@ -105,6 +106,7 @@ export class ConfigReader implements ConfigSource {
     return {
       userId,
       projectId,
+      publisher: publisherOf(session.publisher),
       ...(session.routineId === null
         ? {}
         : {

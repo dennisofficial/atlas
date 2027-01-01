@@ -1,6 +1,6 @@
 import { hostViewsOf } from '@dltech/atlas-plugin-sdk'
 import { podLogOf } from '@dltech/atlas-plugin-sdk/testing'
-import { toThreadId } from '@dltech/atlas-core'
+import { EPublisher, toThreadId } from '@dltech/atlas-core'
 import {
   EMPTY_CREW,
   EMPTY_ANALYTICS,
@@ -29,6 +29,7 @@ export const routineRow = (patch: Partial<Routine> = {}): Routine => ({
   cron: '0 9 * * 1-5',
   timezone: 'Europe/London',
   once: false,
+  publisher: EPublisher.Operator,
   enabled: true,
   model: null,
   effort: null,
@@ -74,6 +75,7 @@ export const fakeRoutines = (
         cron: input.cron,
         timezone: input.timezone,
         once: input.once ?? false,
+        publisher: input.publisher ?? EPublisher.Operator,
         enabled: input.enabled ?? true,
         model: input.model ?? null,
         effort: input.effort ?? null,

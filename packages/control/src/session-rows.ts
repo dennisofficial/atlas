@@ -1,4 +1,10 @@
-import type { SessionStatus, ETurnEndedBy, ETurnOutcome, TurnNotify } from '@dltech/atlas-core'
+import type {
+  EPublisher,
+  SessionStatus,
+  ETurnEndedBy,
+  ETurnOutcome,
+  TurnNotify,
+} from '@dltech/atlas-core'
 import type { SessionSandboxStatus } from '@dltech/atlas-protocol'
 
 export type ControlSessionRow = {
@@ -33,6 +39,7 @@ export type ControlSessionRow = {
   podParkedAt: string | null
   podParkError: string | null
   routineId: string | null
+  publisher: EPublisher
 }
 
 export const isReadableSession = (session: ControlSessionRow): boolean =>

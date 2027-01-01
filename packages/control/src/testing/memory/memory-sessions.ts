@@ -1,3 +1,4 @@
+import { EPublisher } from '@dltech/atlas-core'
 import type { ControlSessionRow } from '../../port'
 import { sessionRowOf, type SessionRow, type State } from './memory-state'
 
@@ -180,6 +181,7 @@ export const createSessionIn = (params: {
   nested?: boolean | undefined
   podSessionId?: string | undefined
   routineId?: string | undefined
+  publisher?: EPublisher | undefined
   at: string
 }): void => {
   const { state } = params
@@ -219,6 +221,7 @@ export const createSessionIn = (params: {
     podParkedAt: null,
     podParkError: null,
     routineId: params.routineId ?? null,
+    publisher: params.publisher ?? EPublisher.Operator,
   })
   state.leases.set(params.sessionId, {
     sessionId: params.sessionId,

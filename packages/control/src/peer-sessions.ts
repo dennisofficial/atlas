@@ -103,6 +103,7 @@ export const spawnPeerIn = async (params: {
       ...(params.title === undefined ? {} : { title: params.title }),
       mainThreadId: params.mainThreadId,
       spawnedBySessionId: spawner.sessionId,
+      publisher: spawner.publisher,
       nested: params.nested,
       at: params.at,
     })

@@ -1,4 +1,4 @@
-import type { ToolOutcome } from '@dltech/atlas-core'
+import { EPublisher, type ToolOutcome } from '@dltech/atlas-core'
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 import { isRoutineFinished, type Routine } from '@dltech/atlas-protocol'
 
@@ -15,10 +15,13 @@ const nextRunOf = (routine: Routine): string =>
 
 const onceOf = (routine: Routine): string => (routine.once ? ', one time' : '')
 
+const publishedByOf = (routine: Routine): string =>
+  routine.publisher === EPublisher.AtlasBot ? ', published by the Atlas bot' : ''
+
 const lineFor = (routine: Routine): string =>
   `${routine.routineId}  ${routine.name}  ${routine.cron} in ${routine.timezone}${onceOf(routine)}  ${stateOf(
     routine,
-  )}  next ${nextRunOf(routine)}  last session ${routine.lastSessionId ?? 'none'}`
+  )}${publishedByOf(routine)}  next ${nextRunOf(routine)}  last session ${routine.lastSessionId ?? 'none'}`
 
 const summaryOf = (routine: Routine) => ({
   routineId: routine.routineId,
@@ -26,6 +29,7 @@ const summaryOf = (routine: Routine) => ({
   cron: routine.cron,
   timezone: routine.timezone,
   once: routine.once,
+  publisher: routine.publisher,
   enabled: routine.enabled,
   nextRunAt: routine.nextRunAt,
   lastSessionId: routine.lastSessionId,
@@ -34,7 +38,9 @@ const summaryOf = (routine: Routine) => ({
 const settingsOf = (routine: Routine): string =>
   `model ${routine.model ?? 'from the project default'}, effort ${
     routine.effort ?? 'from the project default'
-  }, fast ${routine.fast === null ? 'from the project default' : String(routine.fast)}`
+  }, fast ${routine.fast === null ? 'from the project default' : String(routine.fast)}, publisher ${
+    routine.publisher === EPublisher.AtlasBot ? 'Atlas bot' : 'operator'
+  }`
 
 const detailOf = (routine: Routine): ToolOutcome =>
   done({
@@ -91,6 +97,7 @@ export const createRoutine = async (args: {
       ...(input.effort === undefined || input.effort === null ? {} : { effort: input.effort }),
       ...(input.fast === undefined || input.fast === null ? {} : { fast: input.fast }),
       ...(input.once === undefined ? {} : { once: input.once }),
+      ...(input.publisher === undefined ? {} : { publisher: input.publisher }),
       ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
     })
     return done({
@@ -115,6 +122,7 @@ export const updateRoutine = async (args: {
       ...(input.cron === undefined ? {} : { cron: input.cron }),
       ...(input.timezone === undefined ? {} : { timezone: input.timezone }),
       ...(input.once === undefined ? {} : { once: input.once }),
+      ...(input.publisher === undefined ? {} : { publisher: input.publisher }),
       ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
       ...(input.model === undefined ? {} : { model: input.model }),
       ...(input.effort === undefined ? {} : { effort: input.effort }),

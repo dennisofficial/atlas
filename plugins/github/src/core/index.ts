@@ -1,5 +1,6 @@
 export * from './ci-watch'
 export * from './presentation'
+export * from './publish-plan'
 export * from './pull-request-display'
 export * from './pull-request-snapshot'
 export * from './run-target'

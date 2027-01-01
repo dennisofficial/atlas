@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import {
   EPendingWork,
+  EPublisher,
   ETurnCause,
   ETurnEndedBy,
   ETurnOutcome,
@@ -389,6 +390,7 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
         podParkedAt: null,
         podParkError: null,
         routineId: null,
+        publisher: EPublisher.Operator,
       })
       expect(await plane.head({ threadId: THREAD })).toEqual({ seq: 0, hash: expect.any(String) })
       expect(await plane.readSession({ sessionId: 'unknown' })).toBeUndefined()

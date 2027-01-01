@@ -1,4 +1,4 @@
-import { type Hash, type InboxEntry, type Lease, toThreadId } from '@dltech/atlas-core'
+import { type Hash, type InboxEntry, type Lease, publisherOf, toThreadId } from '@dltech/atlas-core'
 
 import type {
   ControlSessionRow,
@@ -76,6 +76,7 @@ export const toSessionRow = (row: {
   podParkedAt: Date | null
   podParkError: string | null
   routineId: string | null
+  publisher: string
 }): ControlSessionRow => ({
   sessionId: row.id,
   userId: row.userId,
@@ -108,6 +109,7 @@ export const toSessionRow = (row: {
   podParkedAt: row.podParkedAt === null ? null : iso(row.podParkedAt),
   podParkError: row.podParkError,
   routineId: row.routineId,
+  publisher: publisherOf(row.publisher),
 })
 
 export const toRoutineRow = (row: {
@@ -119,6 +121,7 @@ export const toRoutineRow = (row: {
   cron: string
   timezone: string
   once: boolean
+  publisher: string
   enabled: boolean
   modelRef: string | null
   modelEffort: string | null
@@ -137,6 +140,7 @@ export const toRoutineRow = (row: {
   cron: row.cron,
   timezone: row.timezone,
   once: row.once,
+  publisher: publisherOf(row.publisher),
   enabled: row.enabled,
   modelRef: row.modelRef,
   modelEffort: row.modelEffort,
@@ -157,6 +161,7 @@ export const fromRoutineRow = (row: RoutineRow) => ({
   cron: row.cron,
   timezone: row.timezone,
   once: row.once,
+  publisher: row.publisher,
   enabled: row.enabled,
   modelRef: row.modelRef,
   modelEffort: row.modelEffort,

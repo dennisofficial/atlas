@@ -52,6 +52,7 @@ export type HostKnobs = {
   instanceIdFile?: string
   remoteDir?: string
   signingKey?: boolean
+  atlasBot?: boolean
   /** gives every session a routine folder, kept in the S3 server at this address */
   routineFolderEndpoint?: string
 }

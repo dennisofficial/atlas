@@ -3,6 +3,7 @@ export * from './fake-timers'
 export * from './real-redis.fixture'
 export * from './drain.fixture'
 export * from '../github-app-sync.fixture'
+export * from '../github-bot.fixture'
 export * from '../github-delivery.checks.fixture'
 export {
   CHECK_SUITE_PAYLOAD,

@@ -1,4 +1,4 @@
-import type { JsonValue } from '@dltech/atlas-core'
+import { EPublisher, type JsonValue } from '@dltech/atlas-core'
 import { z } from 'zod'
 
 import type { RoutineRow } from './routine-rows'
@@ -13,6 +13,7 @@ const storedRoutineSchema = z.object({
   cron: z.string(),
   timezone: z.string(),
   once: z.boolean().default(false),
+  publisher: z.enum(EPublisher).default(EPublisher.Operator),
   enabled: z.boolean(),
   modelRef: z.string().nullable(),
   modelEffort: z.string().nullable(),

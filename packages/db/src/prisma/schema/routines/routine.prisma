@@ -9,6 +9,7 @@ model Routine {
   timezone      String
   enabled       Boolean               @default(true)
   once          Boolean               @default(false)
+  publisher     String                @default("operator")
   modelRef      String?
   modelEffort   String?
   modelFast     Boolean?

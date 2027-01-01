@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'bun:test'
 
+import { EPublisher } from '@dltech/atlas-core'
+
 import type { ControlStorePort, RoutineRow } from '../../port'
 import type { ConformanceParams } from './conformance'
 import { describeControlPlaneRoutineCrud } from './conformance-routine-crud'
@@ -26,6 +28,7 @@ const routineOf = (params: {
   cron: '0 * * * *',
   timezone: 'UTC',
   once: false,
+  publisher: EPublisher.Operator,
   enabled: params.enabled ?? true,
   modelRef: null,
   modelEffort: null,
@@ -171,6 +174,74 @@ export function describeControlPlaneRoutines(params: RoutinesConformanceParams):
       ])
       expect((await harness.plane.readSession({ sessionId: 'now-session' }))?.routineId).toBe(
         'digest',
+      )
+    })
+
+    it('keeps on a session the publisher its routine had when the run started', async () => {
+      const harness = makeHarness(params.makeStore())
+      await harness.plane.createRoutine({
+        ...routineOf({ routineId: 'factory', nextRunAt: at(0) }),
+        publisher: EPublisher.AtlasBot,
+      })
+      await harness.plane.runRoutine({
+        routineId: 'factory',
+        scheduledFor: at(0),
+        now: T0,
+        wedgedAfterMs: 5 * 60_000,
+        nextOccurrence: () => at(60),
+        createSessionId: () => ({ sessionId: 'scheduled', mainThreadId: 'scheduled-thread' }),
+      })
+      await harness.plane.runRoutineNow({
+        routineId: 'factory',
+        userId: 'user-1',
+        sessionId: 'by-hand',
+        mainThreadId: 'by-hand-thread',
+      })
+      await harness.plane.updateRoutine({
+        routineId: 'factory',
+        userId: 'user-1',
+        patch: { publisher: EPublisher.Operator },
+        at: T0,
+      })
+      await harness.plane.runRoutineNow({
+        routineId: 'factory',
+        userId: 'user-1',
+        sessionId: 'after-edit',
+        mainThreadId: 'after-edit-thread',
+      })
+      await harness.plane.createSession({
+        sessionId: 'composed',
+        userId: 'user-1',
+        projectId: 'project-1',
+        mainThreadId: 'composed-thread',
+      })
+      const publisherOfSession = async (sessionId: string) =>
+        (await harness.plane.readSession({ sessionId }))?.publisher
+      expect(await publisherOfSession('scheduled')).toBe(EPublisher.AtlasBot)
+      expect(await publisherOfSession('by-hand')).toBe(EPublisher.AtlasBot)
+      expect(await publisherOfSession('after-edit')).toBe(EPublisher.Operator)
+      expect(await publisherOfSession('composed')).toBe(EPublisher.Operator)
+    })
+
+    it('gives a session spawned by a bot run the same publisher', async () => {
+      const harness = makeHarness(params.makeStore())
+      await harness.plane.createRoutine({
+        ...routineOf({ routineId: 'factory', nextRunAt: at(60) }),
+        publisher: EPublisher.AtlasBot,
+      })
+      await harness.plane.runRoutineNow({
+        routineId: 'factory',
+        userId: 'user-1',
+        sessionId: 'parent',
+        mainThreadId: 'parent-thread',
+      })
+      await harness.plane.spawnPeer({
+        spawnerSessionId: 'parent',
+        sessionId: 'teammate',
+        mainThreadId: 'teammate-thread',
+      })
+      expect((await harness.plane.readSession({ sessionId: 'teammate' }))?.publisher).toBe(
+        EPublisher.AtlasBot,
       )
     })
 

@@ -1,5 +1,6 @@
 import {
   ARCHIVE_STOP_PAYLOAD,
+  EPublisher,
   ESubscriptionActor,
   ESubscriptionEnd,
   EClaimEnd,
@@ -31,6 +32,7 @@ export const createSessionIn = async (params: {
   nested?: boolean | undefined
   podSessionId?: string | undefined
   routineId?: string | undefined
+  publisher?: EPublisher | undefined
   at: string
 }): Promise<SessionModelRow> => {
   const { tx, model, ...session } = params

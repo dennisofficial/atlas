@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'bun:test'
-import { EPodPowerPhase, ESessionStatus, ETurnEndedBy, ETurnOutcome } from '@dltech/atlas-core'
+import {
+  EPodPowerPhase,
+  EPublisher,
+  ESessionStatus,
+  ETurnEndedBy,
+  ETurnOutcome,
+} from '@dltech/atlas-core'
 
 import {
   ECredentialSource,
@@ -141,6 +147,7 @@ const routine = {
   cron: '0 7 * * *',
   timezone: 'America/New_York',
   once: false,
+  publisher: EPublisher.Operator,
   enabled: true,
   model: null,
   effort: null,

@@ -1,5 +1,5 @@
 {
-  "hash": "c7529c624c5462d024378c2df71125b988ae731bb83402f136bddac7cf4514e7",
+  "hash": "b5718cb7758c5e50a5f43903448215b48170759593bdf13105d8ef37f9d5a008",
   "invariants": [
     "drop-v2-compat-views",
     "pg-squeeze-github-webhook-inbox",

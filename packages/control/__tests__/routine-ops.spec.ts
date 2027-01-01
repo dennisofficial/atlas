@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'bun:test'
 import {
   chainEvents,
   EMessageOrigin,
+  EPublisher,
   toRunId,
   toThreadId,
   type RecordEventBody,
@@ -33,6 +34,7 @@ const routineOf = (params: {
   cron: '0 * * * *',
   timezone: 'UTC',
   once: params.once ?? false,
+  publisher: EPublisher.Operator,
   enabled: params.enabled ?? true,
   modelRef: 'anthropic/claude-sonnet-4-6',
   modelEffort: 'high',

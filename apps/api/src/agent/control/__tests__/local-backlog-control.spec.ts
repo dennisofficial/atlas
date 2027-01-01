@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'bun:test'
 
 import { ControlPlane } from '@dltech/atlas-control'
 import { PostgresControlStore } from '@dltech/atlas-control/postgres'
-import { EBacklogActor, EBacklogState } from '@dltech/atlas-core'
+import { EBacklogActor, EBacklogState, EPublisher } from '@dltech/atlas-core'
 import { seedUser, useTestDatabase } from '@dltech/atlas-db/testing'
 import { EBacklogRoutineWord } from '@dltech/atlas-plugin-sdk'
 import { INBOX_KIND_MESSAGE, inboxMessageSchema } from '@dltech/atlas-protocol'
@@ -52,6 +52,7 @@ describe('localBacklogOf', () => {
       modelRef: null,
       modelEffort: null,
       modelFast: null,
+      publisher: EPublisher.Operator,
       nextRunAt: NOW,
       lastRunAt: null,
       lastSessionId: null,

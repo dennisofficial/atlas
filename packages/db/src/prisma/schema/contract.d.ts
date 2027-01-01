@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'c7529c624c5462d024378c2df71125b988ae731bb83402f136bddac7cf4514e7'>;
+  StorageHashBase<'b5718cb7758c5e50a5f43903448215b48170759593bdf13105d8ef37f9d5a008'>;
 export type ExecutionHash =
   ExecutionHashBase<'1124237bcf45298eece68dafe258a92a511a43333fd13b5b31c1bbd762b8ee25'>;
 export type ProfileHash =
@@ -1153,6 +1153,7 @@ export namespace Models {
     once: FieldOutputTypes['public']['Routine']['once'];
     projectId: FieldOutputTypes['public']['Routine']['projectId'];
     prompt: FieldOutputTypes['public']['Routine']['prompt'];
+    publisher: FieldOutputTypes['public']['Routine']['publisher'];
     timezone: FieldOutputTypes['public']['Routine']['timezone'];
     updatedAt: FieldOutputTypes['public']['Routine']['updatedAt'];
     userId: FieldOutputTypes['public']['Routine']['userId'];
@@ -1216,6 +1217,7 @@ export namespace Models {
     podSizeGeneration: FieldOutputTypes['public']['Session']['podSizeGeneration'];
     podWaitingSince: FieldOutputTypes['public']['Session']['podWaitingSince'];
     projectId: FieldOutputTypes['public']['Session']['projectId'];
+    publisher: FieldOutputTypes['public']['Session']['publisher'];
     readSeq: FieldOutputTypes['public']['Session']['readSeq'];
     routineId: FieldOutputTypes['public']['Session']['routineId'];
     sandboxInstanceId: FieldOutputTypes['public']['Session']['sandboxInstanceId'];
@@ -7330,6 +7332,16 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly publisher: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'operator'>;
+                  };
+                  readonly many: false;
+                };
                 readonly timezone: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -7829,6 +7841,16 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly publisher: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'operator'>;
+                  };
                   readonly many: false;
                 };
                 readonly readSeq: {
@@ -14684,6 +14706,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly publisher: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly timezone: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -14732,6 +14758,7 @@ type ContractBase = Omit<
                 readonly once: { readonly column: 'once' };
                 readonly projectId: { readonly column: 'projectId' };
                 readonly prompt: { readonly column: 'prompt' };
+                readonly publisher: { readonly column: 'publisher' };
                 readonly timezone: { readonly column: 'timezone' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly userId: { readonly column: 'userId' };
@@ -15037,6 +15064,10 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly publisher: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly readSeq: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -15265,6 +15296,7 @@ type ContractBase = Omit<
                 readonly podSizeGeneration: { readonly column: 'podSizeGeneration' };
                 readonly podWaitingSince: { readonly column: 'podWaitingSince' };
                 readonly projectId: { readonly column: 'projectId' };
+                readonly publisher: { readonly column: 'publisher' };
                 readonly readSeq: { readonly column: 'readSeq' };
                 readonly routineId: { readonly column: 'routineId' };
                 readonly sandboxInstanceId: { readonly column: 'sandboxInstanceId' };

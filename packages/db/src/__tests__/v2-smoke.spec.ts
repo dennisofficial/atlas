@@ -29,6 +29,7 @@ const sessionRow = () => ({
   podRetiredAt: null,
   lastSurface: 'web',
   routineId: null,
+  publisher: 'operator',
   readSeq: null,
   podDesiredVcpus: null,
   podDesiredMemoryGb: null,

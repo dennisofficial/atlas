@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import type { JsonValue } from '@dltech/atlas-core'
+import { EPublisher, type JsonValue } from '@dltech/atlas-core'
 import {
   isRoutineFinished,
   type Routine,
@@ -112,6 +112,7 @@ export const routineOf = (row: RoutineRow): Routine => ({
   cron: row.cron,
   timezone: row.timezone,
   once: row.once,
+  publisher: row.publisher,
   enabled: row.enabled,
   model: row.modelRef,
   effort: row.modelEffort,
@@ -177,6 +178,7 @@ export const routineCreateOf = async (
     cron: args.input.cron,
     timezone: args.input.timezone,
     once,
+    publisher: args.input.publisher ?? EPublisher.Operator,
     enabled: args.input.enabled ?? true,
     modelRef: args.input.model ?? null,
     modelEffort: args.input.effort ?? null,
@@ -215,6 +217,7 @@ export const routineUpdateOf = async (
     ...(args.input.cron === undefined ? {} : { cron: args.input.cron }),
     ...(args.input.timezone === undefined ? {} : { timezone: args.input.timezone }),
     ...(args.input.once === undefined ? {} : { once: args.input.once }),
+    ...(args.input.publisher === undefined ? {} : { publisher: args.input.publisher }),
     ...(enabled === undefined ? {} : { enabled }),
     ...(args.input.model === undefined ? {} : { modelRef: args.input.model }),
     ...(args.input.effort === undefined ? {} : { modelEffort: args.input.effort }),

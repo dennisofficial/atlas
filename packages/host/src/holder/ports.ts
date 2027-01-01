@@ -27,7 +27,12 @@ import type {
   ToolRegistry,
 } from '@dltech/atlas-agent'
 import type { TracePort } from '@dltech/atlas-observability'
-import type { ComposedPlugins, PodAnalytics, PodRuntimeScope } from '@dltech/atlas-plugin-sdk'
+import type {
+  ComposedPlugins,
+  PodAnalytics,
+  PodBot,
+  PodRuntimeScope,
+} from '@dltech/atlas-plugin-sdk'
 import type { CloudChanged, LiveFrame } from '@dltech/atlas-protocol'
 
 import type { RemoteCalls } from '../calls/remote-calls'
@@ -163,6 +168,7 @@ export type SessionRuntime = {
   terminalStreams?: (() => number) | undefined
   panelHolds?: (() => number) | undefined
   env?: (() => Promise<Record<string, string>>) | undefined
+  bot?: PodBot | undefined
   prepare(onStep?: PrepareStepReporter): Promise<PrepareResult>
   cloudChanged?: ((changed: readonly ECloudSetting[]) => void) | undefined
   syncCloud?(args: { recorded: CloudSynced; podReady: boolean }): Promise<CloudSynced | undefined>

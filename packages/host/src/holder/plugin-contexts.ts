@@ -173,6 +173,7 @@ export const pluginPodContextsOf = (args: PluginPodContextsArgs): PluginPodConte
     }),
     append,
     ...(args.subAgent === undefined ? {} : { subAgent: args.subAgent }),
+    ...(runtime.bot === undefined ? {} : { bot: runtime.bot }),
     notify: async (event, options) =>
       await (args.notify === undefined
         ? postNoticeToSession({ deps, event, key: options.key })

@@ -1,4 +1,4 @@
-import { parseRef } from '@dltech/atlas-core'
+import { EPublisher, parseRef } from '@dltech/atlas-core'
 import { z } from 'zod'
 
 export const routineRunOutcomeSchema = z.enum(['started', 'skipped-busy', 'skipped', 'failed'])
@@ -11,6 +11,7 @@ export const routineSchema = z.strictObject({
   cron: z.string().min(1),
   timezone: z.string().min(1),
   once: z.boolean(),
+  publisher: z.enum(EPublisher),
   enabled: z.boolean(),
   model: z.string().nullable(),
   effort: z.string().nullable(),
@@ -45,6 +46,7 @@ export const routineCreateInputSchema = z.strictObject({
   cron: z.string().min(1).max(120),
   timezone: z.string().min(1).max(80),
   once: z.boolean().optional(),
+  publisher: z.enum(EPublisher).optional(),
   enabled: z.boolean().optional(),
   model: routineModelRefSchema.nullable().optional(),
   effort: z.string().min(1).nullable().optional(),
@@ -58,6 +60,7 @@ export const routineUpdateInputSchema = z.strictObject({
   cron: z.string().min(1).max(120).optional(),
   timezone: z.string().min(1).max(80).optional(),
   once: z.boolean().optional(),
+  publisher: z.enum(EPublisher).optional(),
   enabled: z.boolean().optional(),
   model: routineModelRefSchema.nullable().optional(),
   effort: z.string().min(1).nullable().optional(),

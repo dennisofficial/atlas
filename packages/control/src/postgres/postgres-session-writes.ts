@@ -1,3 +1,4 @@
+import { EPublisher } from '@dltech/atlas-core'
 import type { Tx } from '@dltech/atlas-db'
 
 import type { ControlSessionRow } from '../port'
@@ -21,6 +22,7 @@ export const createSessionIn = async (params: {
   nested?: boolean | undefined
   podSessionId?: string | undefined
   routineId?: string | undefined
+  publisher?: EPublisher | undefined
   at: string
 }): Promise<void> => {
   await params.tx.orm.public.Session.create({
@@ -45,6 +47,7 @@ export const createSessionIn = async (params: {
     nested: params.nested ?? true,
     podSessionId: params.podSessionId ?? null,
     routineId: params.routineId ?? null,
+    publisher: params.publisher ?? EPublisher.Operator,
   })
   await params.tx.orm.public.Lease.create({
     sessionId: params.sessionId,

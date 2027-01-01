@@ -1,4 +1,5 @@
 export * from './analytics'
+export * from './bot'
 export * from './compose-pod'
 export * from './event-registry'
 export * from './latch'
