@@ -69,6 +69,12 @@ describe('closing an item', () => {
     ).toBeNull()
   })
 
+  it('does not take over files that an older drop left on an open item', () => {
+    const left = itemOf({ basis: { commit: 'c4fe593f9', files: ['apps/web/src/theme.ts'] } })
+    const change = { type: EBacklogChange.Drop as const, reason: 'another reason' }
+    expect(stepped({ item: left, change }).item.basis).toBeNull()
+  })
+
   it('ships without a pull request', () => {
     const { item } = stepped({
       item: heldBy('a'),

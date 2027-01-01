@@ -140,7 +140,8 @@ const sameBasis = (left: BacklogBasis | null, right: BacklogBasis | null): boole
 const stepDrop = ({ item, change, by, at }: StepArgs<EBacklogChange.Drop>): BacklogStep => {
   if (isHeldByAnother({ item, by })) return refused(EBacklogRefusal.Held)
   if (item.state === EBacklogState.Shipped) return refused(EBacklogRefusal.Closed)
-  const { reason, basis = item.basis } = change
+  const standing = item.state === EBacklogState.Dropped ? item.basis : null
+  const { reason, basis = standing } = change
   const same = item.reason === reason && sameBasis(item.basis, basis)
   if (item.state === EBacklogState.Dropped && same) return unchanged(item)
   const dropped = closedAs({ item, state: EBacklogState.Dropped, reason, at })
