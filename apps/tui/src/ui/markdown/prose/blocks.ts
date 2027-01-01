@@ -1,5 +1,6 @@
 import { marked, type Token, type Tokens } from 'marked'
 
+import { EFenceState, fenceState } from '../fence-state'
 import { EInline, type InlineNode, inlineNodes } from './inline'
 import { lazyLinkDestinations, type LinkDestinations } from './link-destinations'
 import { superscriptNumber } from './unicode'
@@ -61,6 +62,7 @@ export type ProseBlock =
       readonly kind: EProseBlock.Code
       readonly language: string
       readonly source: string
+      readonly closed: boolean
     }
   | { readonly kind: EProseBlock.Table; readonly markdown: string }
 
@@ -177,6 +179,7 @@ function blockOf(args: { token: Token; context: Context }): readonly ProseBlock[
         kind: EProseBlock.Code,
         language: code.lang?.trim().split(/\s+/)[0]?.toLowerCase() ?? '',
         source: code.text.replace(/\n$/, ''),
+        closed: fenceState(code.raw) === EFenceState.Closed,
       },
     ]
   }

@@ -150,10 +150,10 @@ a thread's event log.
 `plane.backlog` is a `Backlog`. Every call takes the `BacklogScope` (`userId`, `projectId`) and
 throws `BacklogNotFoundError` when that user does not own the project. The rules are in
 `@dltech/atlas-core`, and `docs/slices/project-backlog.md` is the design.
-- `list({ states?, routineId?, query?, limit? })`: summaries without `problem` and `evidence`, in
+- `list({ states?, routineId?, query?, limit? })`: summaries without `problem`, `evidence` and `report`, in
   rank order, and the last closed first when every state is a closed one. The open states are the
   default. `routineId: null` reads the items without a routine. `query` matches every word in the
-  title, the problem, the evidence or the drop reason. `total` counts past `BACKLOG_LIST_LIMIT`.
+  title, the problem, the evidence, the report or the drop reason. `total` counts past `BACKLOG_LIST_LIMIT`.
 - `read({ number })`: one item with its history, or `undefined`.
 - `add({ draft, place?, by })`: a `BacklogDraft` at the end of the list or at `place`.
 - `change({ number, changes, place?, pullRequest?, by })`: applies every `BacklogChange` or none of

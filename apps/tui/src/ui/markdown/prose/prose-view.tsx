@@ -4,32 +4,26 @@ import React, { useMemo } from 'react'
 import { BLANK_BORDER } from '../../borders'
 import { SourceSpan } from '../../selection/source-span'
 import { theme } from '../../theme'
-import { FencedBlock } from '../fenced-block'
+import { Fence } from '../fence'
 import { TableBlock } from '../table-block'
 import { EProseBlock, type ListItem, type ProseBlock, type SourcedBlock } from './blocks'
 import { proseBlocksFor } from './growing-blocks'
 import { InlineRun } from './inline-view'
 import {
-  bulletFor,
   DEFINITION_MARKER,
   FOOTNOTE_RULE_CELLS,
   headingInk,
   inlineCodeSlab,
   itemForeground,
-  markerInk,
-  ordinalFor,
+  markerFor,
   QUOTE_RAIL,
   quoteRailInk,
   RULE_CHAR,
-  TASK_CHECKED,
-  TASK_UNCHECKED,
 } from './prose-style'
 
 const QUOTE_BORDER = { ...BLANK_BORDER, vertical: QUOTE_RAIL }
 
 const QUOTE_TEXT_PAD = 2
-
-const ORDINAL_COLUMN = 2
 
 type Frame = {
   readonly width: number
@@ -116,7 +110,14 @@ const Block = React.memo(function Block(props: {
   if (block.kind === EProseBlock.Definitions) return <Definitions block={block} frame={frame} />
   if (block.kind === EProseBlock.Footnotes) return <Footnotes block={block} frame={frame} />
   if (block.kind === EProseBlock.Code) {
-    return <FencedBlock language={block.language} source={block.source} width={frame.width} />
+    return (
+      <Fence
+        language={block.language}
+        source={block.source}
+        width={frame.width}
+        closed={block.closed || !frame.streaming}
+      />
+    )
   }
   return <TableBlock markdown={block.markdown} width={frame.width} streaming={frame.streaming} />
 })
@@ -205,21 +206,6 @@ function Children(props: { item: ListItem; frame: Frame; depth: number }): React
       )}
     </>
   )
-}
-
-function markerFor(args: { item: ListItem; ordered: boolean; depth: number; position: number }): {
-  text: string
-  fg: string
-} {
-  if (args.item.checked !== null) {
-    return args.item.checked
-      ? { text: `${TASK_CHECKED} `, fg: theme.ok }
-      : { text: `${TASK_UNCHECKED} `, fg: theme.hint }
-  }
-  if (!args.ordered) return { text: `${bulletFor(args.depth)} `, fg: markerInk(args) }
-
-  const ordinal = ordinalFor({ index: args.position, depth: args.depth })
-  return { text: `${ordinal.padStart(ORDINAL_COLUMN)} `, fg: markerInk(args) }
 }
 
 function Quote(props: {

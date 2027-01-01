@@ -77,13 +77,13 @@ export class BacklogService {
   }
 
   add({ userId, input }: By<BacklogAddInput>): Promise<BacklogItemView> {
-    const { projectId, title, routineId = null, problem, evidence = '', place } = input
+    const { projectId, title, routineId = null, problem, evidence = '', report, place } = input
     return this.plane.backlog
       .add({
         userId,
         projectId,
         by: OPERATOR,
-        draft: { title, routineId, problem, evidence },
+        draft: { title, routineId, problem, evidence, report },
         place,
       })
       .catch(refused)

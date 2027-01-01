@@ -15,6 +15,7 @@ import {
 } from '@dltech/atlas-ui/components/empty'
 import type { Project } from '@dltech/atlas-wire/web'
 
+import { BacklogDecisions } from '@/features/backlog/backlog-decisions'
 import { QueryGate } from '@/features/settings/data/shared/query-gate'
 import { fetchProjects } from '@/features/projects/data/projects-api'
 import { PROJECTS_KEY } from '@/lib/cloud-keys'
@@ -83,6 +84,7 @@ export function ProjectsView() {
             New project
           </Button>
         </header>
+        <BacklogDecisions />
         <QueryGate query={query} label="projects" skeleton={<ProjectListSkeleton />}>
           {(projects) =>
             projects.length === 0 ? (

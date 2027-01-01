@@ -1365,6 +1365,13 @@
                   "kind": "scalar"
                 }
               },
+              "basis": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/jsonb@1",
+                  "kind": "scalar"
+                }
+              },
               "claimedAt": {
                 "nullable": true,
                 "type": {
@@ -1479,6 +1486,13 @@
                   "kind": "scalar"
                 }
               },
+              "report": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "routineId": {
                 "nullable": true,
                 "type": {
@@ -1574,6 +1588,9 @@
                 "area": {
                   "column": "area"
                 },
+                "basis": {
+                  "column": "basis"
+                },
                 "claimedAt": {
                   "column": "claimedAt"
                 },
@@ -1618,6 +1635,9 @@
                 },
                 "reason": {
                   "column": "reason"
+                },
+                "report": {
+                  "column": "report"
                 },
                 "routineId": {
                   "column": "routineId"
@@ -13048,6 +13068,11 @@
                   },
                   "nullable": false
                 },
+                "basis": {
+                  "codecId": "pg/jsonb@1",
+                  "dataType": "pg/jsonb",
+                  "nullable": true
+                },
                 "claimedAt": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
@@ -13135,6 +13160,15 @@
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": true
+                },
+                "report": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": ""
+                  },
+                  "nullable": false
                 },
                 "routineId": {
                   "codecId": "pg/text@1",
@@ -21357,7 +21391,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "a43fffa881615536830c6444b445e0b91f51aa7c43094ca6215a328040e6512a"
+    "storageHash": "b5718cb7758c5e50a5f43903448215b48170759593bdf13105d8ef37f9d5a008"
   },
   "execution": {
     "executionHash": "1124237bcf45298eece68dafe258a92a511a43333fd13b5b31c1bbd762b8ee25",

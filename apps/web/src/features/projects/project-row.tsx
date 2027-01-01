@@ -1,9 +1,10 @@
 import Link from 'next/link'
-import { ArchiveIcon, SettingsIcon } from 'lucide-react'
+import { ArchiveIcon, ListTodoIcon, SettingsIcon } from 'lucide-react'
 
 import { Button } from '@dltech/atlas-ui/components/button'
 import type { Project } from '@dltech/atlas-wire/web'
 
+import { backlogHrefOf } from '@/features/backlog/backlog-href'
 import {
   EProjectSettingsSection,
   hrefOfProjectSection,
@@ -35,6 +36,15 @@ export function ProjectRow({ project }: { project: Project }) {
           </span>
         </span>
       </Link>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={`${project.name} backlog`}
+        nativeButton={false}
+        render={<Link href={backlogHrefOf({ projectId: project.id })} />}
+      >
+        <ListTodoIcon />
+      </Button>
       <Button
         variant="ghost"
         size="icon"

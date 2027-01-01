@@ -1,14 +1,23 @@
 import React, { useMemo } from 'react'
 
+import { isKpiLanguage } from '@dltech/atlas-core'
+
 import { SourceSpan } from '../selection/source-span'
 import { theme } from '../theme'
-import { FencedBlock, fenceWidth } from './fenced-block'
+import { Fence } from './fence'
+import { fenceWidth } from './fenced-block'
 import { ProseView } from './prose/prose-view'
 import { registerFallbackRenderer, registerFencedRenderer } from './registry'
 import { codeRenderer, plainRenderer } from './renderers/code'
 import { diffRenderer } from './renderers/diff'
 import { lexicalRenderer } from './renderers/lexical'
-import { growingSegments, type MarkdownSegment, segmentMarkdown, steadySegments } from './segment'
+import {
+  EFenceState,
+  growingSegments,
+  type MarkdownSegment,
+  segmentMarkdown,
+  steadySegments,
+} from './segment'
 import { TableBlock } from './table-block'
 
 // Registration order is precedence. `lexicalRenderer` precedes `codeRenderer` because the code
@@ -27,7 +36,7 @@ const fenceMeasures = new WeakMap<FenceSegment, { forWidth: number; measured: nu
 function levelledWidth(args: { segments: readonly MarkdownSegment[]; width: number }): number {
   let levelled = 0
   for (const segment of args.segments) {
-    if (segment.kind !== 'fence') continue
+    if (segment.kind !== 'fence' || isKpiLanguage(segment.language)) continue
     levelled = Math.max(levelled, measuredFence({ segment, width: args.width }))
   }
   return levelled
@@ -126,12 +135,13 @@ const Segment = React.memo(function Segment(
   if (segment.kind === 'fence') {
     return (
       <SourceSpan source={segment.raw}>
-        <FencedBlock
+        <Fence
           language={segment.language}
           filename={segment.filename}
           source={segment.source}
           width={props.width}
           streaming={props.live}
+          closed={!props.live || segment.state === EFenceState.Closed}
           attached={props.hugsNext}
           levelled={props.levelled}
         />

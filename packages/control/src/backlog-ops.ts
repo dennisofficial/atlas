@@ -38,6 +38,7 @@ export type BacklogDraft = {
   routineId: string | null
   problem: string
   evidence: string
+  report?: string | undefined
 }
 
 const requireRoutineIn = async (args: {
@@ -89,6 +90,8 @@ export const addBacklogItemIn = async (args: {
   const { position, respaced } = await placedIn({ tx, projectId, number, place })
   const item: BacklogItem = {
     ...draft,
+    report: draft.report ?? '',
+    basis: null,
     projectId,
     number,
     position,

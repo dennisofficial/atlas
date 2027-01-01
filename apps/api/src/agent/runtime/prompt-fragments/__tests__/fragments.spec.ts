@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import {
   ALL_PROMPT_GROUPS,
   SUB_AGENT_PROMPT_GROUPS,
+  kpiSchema,
   type EPromptGroup,
   type PromptContext,
 } from '@dltech/atlas-core'
@@ -98,6 +99,13 @@ describe('context and discretion', () => {
     expect(text).toContain('Markdown, tables and fenced code')
     expect(text).toContain('diagrams and charts')
     expect(text).not.toContain('xychart-beta')
+  })
+
+  it('offers a kpi block only for numbers over time, with every field it needs', () => {
+    const text = new OutputShapeFragment().text()
+    expect(text).toContain('```kpi')
+    expect(text).toContain('numbers tracked over time, never as decoration')
+    for (const field of Object.keys(kpiSchema.shape)) expect(text).toContain(field)
   })
 
   it('tells the agent that only a Markdown image reaches the operator', () => {
