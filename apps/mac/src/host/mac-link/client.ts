@@ -7,6 +7,7 @@ import {
   type MacLinkTransport,
 } from '@dltech/atlas-protocol/mac-link'
 
+import { activityFrameOf, createHeldActivity, type OperatorActivity } from './activity'
 import { macLinkUrlOf } from './url'
 
 export const BACKOFF_BASE_MS = 500
@@ -28,6 +29,7 @@ export type MacLinkClient = {
   start(): void
   stop(): void
   send(frame: MacClientFrame): void
+  activity(activity: OperatorActivity): void
   status(): { connected: boolean; attempts: number }
 }
 
@@ -70,9 +72,15 @@ export const createMacLinkClient = (args: {
   let reconnect: ReturnType<typeof setTimeout> | undefined
   let silenceWatch: ReturnType<typeof setInterval> | undefined
   let lastHeardAt = 0
+  const held = createHeldActivity({ now })
 
   function send(frame: MacClientFrame): void {
     socket?.send(JSON.stringify(frame))
+  }
+
+  function activity(report: OperatorActivity): void {
+    if (connected) send(activityFrameOf(report))
+    else held.keep(report)
   }
 
   function start(): void {
@@ -149,10 +157,13 @@ export const createMacLinkClient = (args: {
     }
     const frame = parsed.data
     switch (frame.type) {
-      case 'ready':
+      case 'ready': {
         connected = true
         attempts = 0
+        const report = held.take()
+        if (report !== undefined) send(activityFrameOf(report))
         return
+      }
       case 'ping':
         send({ type: 'pong' })
         return
@@ -196,7 +207,7 @@ export const createMacLinkClient = (args: {
     }, delay)
   }
 
-  const client: MacLinkClient = { start, stop, send, status }
+  const client: MacLinkClient = { start, stop, send, activity, status }
   sink = args.sink?.(send) ?? NO_SINK
   return client
 }

@@ -5,6 +5,7 @@ import {
   type MacHostFrame,
 } from '@dltech/atlas-protocol/mac-link'
 
+import { ACTIVITY_FRESH_MS } from '../activity'
 import { BACKOFF_BASE_MS, createMacLinkClient, type MacFrameSink } from '../client'
 
 type FakeSocket = {
@@ -287,6 +288,39 @@ describe('createMacLinkClient', () => {
     client.stop()
     client.send({ type: 'pong' })
     expect(framesOf(fake.sockets[0] as FakeSocket)).toEqual([{ type: 'pong' }])
+  })
+
+  test('says where the operator is as soon as the link is ready', () => {
+    const { client, fake } = clientOf()
+    client.start()
+    fake.sockets[0]?.onopen?.()
+    client.activity({ sessionId: 's1' })
+    client.activity({})
+    expect(framesOf(fake.sockets[0] as FakeSocket).map((frame) => frame.type)).toEqual(['hello'])
+
+    fake.sockets[0]?.onmessage?.({ data: host({ type: 'ready', deviceId: 'dev-1' }) })
+    expect(framesOf(fake.sockets[0] as FakeSocket).slice(1)).toEqual([
+      { type: 'activity', sessionId: 's1' },
+    ])
+
+    client.activity({ sessionId: 's2' })
+    client.activity({})
+    expect(framesOf(fake.sockets[0] as FakeSocket).slice(2)).toEqual([
+      { type: 'activity', sessionId: 's2' },
+      { type: 'activity' },
+    ])
+  })
+
+  test('drops a report that grew old while the link was down', () => {
+    const { client, fake } = clientOf()
+    client.start()
+    client.activity({ sessionId: 's1' })
+
+    fake.passes(ACTIVITY_FRESH_MS + 1)
+    fake.fire()
+    fake.sockets[1]?.onmessage?.({ data: host({ type: 'ready', deviceId: 'dev-1' }) })
+
+    expect(framesOf(fake.sockets[1] as FakeSocket)).toEqual([])
   })
 
   test('ignores a malformed host frame', () => {

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
+import { asAgentPointer } from '../browser-agent-input.js'
 import { createWindowLayers } from '../window-layers.js'
 import { FakeView, fakeWindow } from './window-layer-fixture.js'
 
@@ -192,6 +193,42 @@ describe('createWindowLayers', () => {
     expect(calls).toEqual(['host', 'browser'])
     layers.destroy()
     expect(handlers.size).toBe(0)
+  })
+
+  test('tells where the operator clicked or typed, never the agent or a moving pointer', async () => {
+    const { win, content } = fakeWindow()
+    const handlersOf = () => {
+      const handlers = new Map()
+      return {
+        handlers,
+        contents: {
+          on: (name, callback) => handlers.set(name, callback),
+          off: (name) => handlers.delete(name),
+          focus: () => undefined,
+        },
+      }
+    }
+    const hostSide = handlersOf()
+    const browser = handlersOf()
+    content.addChildView(new FakeView(hostSide.contents))
+    const seen = []
+    const layers = createWindowLayers({
+      win,
+      View: FakeView,
+      onOperatorInput: (input) => seen.push(input),
+    })
+    layers.addCover({ id: 'pane:s1:tab-1', view: new FakeView(), contents: browser.contents })
+
+    hostSide.handlers.get('before-input-event')({}, { type: 'keyDown', key: 'a' })
+    browser.handlers.get('before-mouse-event')({}, { type: 'mouseMove' })
+    await asAgentPointer({
+      contents: browser.contents,
+      send: async () => browser.handlers.get('before-mouse-event')({}, { type: 'mouseDown' }),
+    })
+    browser.handlers.get('before-mouse-event')({}, { type: 'mouseDown' })
+
+    expect(seen).toEqual([{ paneId: undefined }, { paneId: 'pane:s1:tab-1' }])
+    layers.destroy()
   })
 
   test('keeps browser input through floating layers until a blocking dialog opens', () => {
