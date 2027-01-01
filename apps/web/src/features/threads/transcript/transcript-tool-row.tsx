@@ -9,6 +9,7 @@ import { TOOL_KINDS } from '@dltech/atlas-ui/ai/internal/kinds'
 import { EToolKind, EToolState } from '@dltech/atlas-ui/ai/tool'
 
 import { TranscriptMcpMark } from './mcp-icons'
+import { TranscriptCommand } from './transcript-command'
 import { EditToolRow, type EditCallItem } from './transcript-edit-row'
 import { EToolFamily, type ToolCallItem } from '../data/transcript-items'
 import { viewOfItem, type ToolPictureItem } from '../data/transcript-tools'
@@ -72,8 +73,17 @@ export const ToolRow = memo(function ToolRow({
       : call.state === EToolState.AwaitingApproval
         ? undefined
         : call.output
-  const { image } = call
-  const showOutput = image !== undefined || (outputText !== undefined && outputText.length > 0)
+  const { image, command } = call
+  const showOutput =
+    image !== undefined ||
+    command !== undefined ||
+    (outputText !== undefined && outputText.length > 0)
+  const body =
+    command !== undefined ? (
+      <TranscriptCommand callId={call.id} command={command} />
+    ) : image !== undefined ? (
+      <OpenedPicture image={image} />
+    ) : undefined
 
   if (isOpenableEdit(call) && (onOpenChanges !== null || call.change !== undefined)) {
     return <EditToolRow call={call} icon={iconOf(call)} onOpenChanges={onOpenChanges} />
@@ -88,7 +98,7 @@ export const ToolRow = memo(function ToolRow({
       description={descriptionOf(call)}
       showOutput={showOutput}
       {...(title === undefined ? {} : { title })}
-      {...(image === undefined ? {} : { body: <OpenedPicture image={image} /> })}
+      {...(body === undefined ? {} : { body })}
       {...(outputText === undefined ? {} : { outputText })}
     />
   )

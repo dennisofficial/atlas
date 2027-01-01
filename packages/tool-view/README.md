@@ -31,6 +31,7 @@ One pure tool-call graph shared by Atlas Cloud and `@byatlas/agent-sdk`. It read
 - `liveToolRuns({ calls, cwd })`: the runs of the calls that a stream pushes before the log reaches them.
 - `settled(call)`, `succeeded(call)`: whether a call has finished, and whether it is neither failed nor denied.
 - `classify({ call, cwd })`: one classification per call, memoised.
+- `commandViewOf(call)`: a `bash` call as a terminal shows it: the `command`, its `ECommandPhase` (`Waiting`, `Running` or `Ended`), the cleaned `output` once it ended, the `exitCode` and the `shellId` it continued as. It is `undefined` for every other tool. `terminalTextOf(raw)` strips escape sequences and keeps the last state of a line that rewrites itself.
 - `toolViewOf({ call, cwd?, openTaskCallIds? })`, `toolViewsOf(calls)`: the structured view a renderer draws. A call whose id is in `openTaskCallIds` carries `serverTask: true`.
 - `openTaskCallIdsOf(tasks)`, `isOpenTaskCall(args)`, `MCP_TASK_RUNNING_NOTE`: the open MCP tasks' call ids as one set that keeps its identity while the tasks do not change, whether a call is one of them, and the elapsed-slot words `Running on the server` that `cloudElapsedOf` gives it.
 - `attachmentsOf(events)`: the context each call attached, by call id.

@@ -18,12 +18,14 @@ import {
   SessionHolder,
   systemTimers,
   DRAIN_IN_FLIGHT_CAP_MS,
+  type CommandOutputPort,
   type NotifyDispatch,
 } from '@dltech/atlas-host'
 import { createPgHostPresence } from '../presence/pg-host-presence'
 import { startHostWatch, type HostWatch } from '../presence/pg-host-watch'
 import { logFieldsOf } from '@dltech/atlas-observability'
 import { ScriptedModel, type ScriptedModelStep } from '@dltech/atlas-agent/testing'
+import { commandOutputRelayOf, createCommandOutputBus } from '../bus/command-output-bus'
 import { createHostBus } from '../bus/host-bus'
 import { startPgWakeListener } from '../bus/pg-wake-listener'
 import { createRedisLiveFrames } from '../bus/redis-live-frames'
@@ -58,13 +60,20 @@ const daemonUrls = (): Record<string, string> | undefined => {
   return JSON.parse(raw) as Record<string, string>
 }
 
-const tapToolOutput = (liveFrames: ReturnType<typeof createRedisLiveFrames>): void => {
+const tappedOutput = (output: CommandOutputPort): CommandOutputPort => {
   const path = process.env.TOOL_OUTPUT_FILE
-  if (path === undefined || path === '') return
-  const live = liveFrames.live.bind(liveFrames)
-  liveFrames.live = (args) => {
-    if (args.frame.type === 'tool-output') appendFileSync(path, args.frame.text)
-    return live(args)
+  if (path === undefined || path === '') return output
+  return {
+    open: (call) => {
+      const tail = output.open(call)
+      return {
+        push: (text) => {
+          appendFileSync(path, text)
+          tail.push(text)
+        },
+        close: () => tail.close(),
+      }
+    },
   }
 }
 
@@ -170,10 +179,16 @@ const main = async (): Promise<void> => {
     plane,
   })
   const liveFrames = createRedisLiveFrames({ url: requireEnv('REDIS_URL'), log })
-  tapToolOutput(liveFrames)
+  const commandOutput = createCommandOutputBus({ url: requireEnv('REDIS_URL'), log })
   const podCalls = createRedisPodCallBus({ url: requireEnv('REDIS_URL'), log })
   const wakes = startPgWakeListener({ url: requireEnv('DATABASE_DIRECT_URL'), log })
-  const bus = hops.busOf(createHostBus({ wakes, liveFrames }))
+  const bus = hops.busOf(
+    createHostBus({
+      wakes,
+      liveFrames,
+      commandOutput: tappedOutput(commandOutputRelayOf(commandOutput)),
+    }),
+  )
   const timers = { now: () => Date.now(), ...systemTimers }
   const sandbox = new FixedEndpointSandboxProvider({
     url: daemonUrl,
@@ -302,6 +317,7 @@ const main = async (): Promise<void> => {
     await pgPresence.close()
     await wakes.close()
     await liveFrames.close()
+    await commandOutput.close()
     await podCalls.close()
     await pool.end()
     process.exit(0)

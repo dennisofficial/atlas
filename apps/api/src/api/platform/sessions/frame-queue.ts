@@ -1,16 +1,14 @@
-import { METRICS_RING_SIZE, type PodMetricsFrame } from '@dltech/atlas-protocol'
-
-const CAPACITY = METRICS_RING_SIZE
-
-export class PodMetricsQueue {
-  private frames: PodMetricsFrame[] = []
+export class FrameQueue<Frame> {
+  private frames: Frame[] = []
   private ended = false
   private readonly waiters: (() => void)[] = []
 
-  push(frame: PodMetricsFrame): void {
+  constructor(private readonly capacity: number) {}
+
+  push(frame: Frame): void {
     if (this.ended) return
     this.frames.push(frame)
-    if (this.frames.length > CAPACITY) this.frames.shift()
+    if (this.frames.length > this.capacity) this.frames.shift()
     this.wake()
   }
 
@@ -20,7 +18,7 @@ export class PodMetricsQueue {
     this.wake()
   }
 
-  async next(): Promise<PodMetricsFrame | undefined> {
+  async next(): Promise<Frame | undefined> {
     while (this.frames.length === 0) {
       if (this.ended) return undefined
       await new Promise<void>((resolve) => this.waiters.push(resolve))

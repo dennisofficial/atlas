@@ -1,5 +1,6 @@
 import type { SaidUpload, JsonValue, RecordEvent } from '@dltech/atlas-core'
 import { EStreamResetReason, STREAM_PROTOCOL_MIN_VERSION } from '@dltech/atlas-protocol'
+import type { CommandOutputInput } from '@dltech/atlas-protocol'
 import type { CommandEntry } from '@dltech/atlas-commands'
 import type {
   FilesSearchInput,
@@ -161,6 +162,8 @@ export type FakeCalls = {
   artifactDataGet: ArtifactDataKeyBody[]
   artifactDataSet: ArtifactDataSetBody[]
   artifactDataDelete: ArtifactDataKeyBody[]
+  watchCommandOutput: CommandOutputInput[]
+  releaseCommandOutput: CommandOutputInput[]
 }
 
 export type FakeSessionClient = SessionClient & {
@@ -201,6 +204,7 @@ export type FakeSessionClient = SessionClient & {
     offset: number
     text: string
   }) => void
+  pushCommandOutput: (args: { callId: string; text: string }) => void
   pushChanges: (reply: SessionChangesOutput) => void
   refuseChanges: (status: number) => void
   pushReset: (args: { sessionId: string; tailFrom?: number }) => void
@@ -416,7 +420,11 @@ export const fakeSessionClient = (args: {
     artifactDataGet: [],
     artifactDataSet: [],
     artifactDataDelete: [],
+    watchCommandOutput: [],
+    releaseCommandOutput: [],
   }
+
+  const commandListeners = new Map<string, (value: unknown) => void>()
 
   let frames = 0
   const nextId = (): string => {
@@ -831,6 +839,19 @@ export const fakeSessionClient = (args: {
     calls,
     connection,
     staged: createSessionStagedStore(),
+    subscribeCommandOutput: (input, handlers) => {
+      calls.watchCommandOutput.push(input)
+      commandListeners.set(input.callId, handlers.onData)
+      return {
+        unsubscribe: () => {
+          calls.releaseCommandOutput.push(input)
+          commandListeners.delete(input.callId)
+        },
+      }
+    },
+    pushCommandOutput: ({ callId, text }) => {
+      commandListeners.get(callId)?.({ epoch: 1, source: 'fake', offset: 0, text })
+    },
     close: () => connection.close(),
     queueTrees: (next) => {
       trees.push(...next)

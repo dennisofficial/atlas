@@ -53,6 +53,7 @@ export const reactNativeMock = () => ({
     },
   },
   Linking: { openURL: async () => undefined },
+  Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
   ScrollView: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
   useWindowDimensions: () => ({ width: 440, height: 956 }),
   AppState: {
@@ -99,6 +100,10 @@ export const uiNativeMock = () => ({
   Markdown: () => null,
   Icon: () => null,
   Spinner: () => null,
+  Trace: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
+  TraceLine: () => null,
+  ETraceStatus: { Running: 'running', Error: 'error' },
+  TextSpan: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
   Text: ({
     children,
     tone,
@@ -114,8 +119,18 @@ export const uiNativeMock = () => ({
 
 export const lucideNativeMock = () => ({
   ArrowUpRight: () => null,
+  Bot: () => null,
   ChevronDown: () => null,
+  ChevronRight: () => null,
   ClockArrowDown: () => null,
   ExternalLink: () => null,
+  FilePen: () => null,
+  FileText: () => null,
+  Globe: () => null,
+  ListChecks: () => null,
+  Search: () => null,
+  Sparkles: () => null,
+  Terminal: () => null,
+  Wrench: () => null,
   X: () => null,
 })

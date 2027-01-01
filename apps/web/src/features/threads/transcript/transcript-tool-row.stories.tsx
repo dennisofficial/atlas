@@ -74,3 +74,47 @@ export const HeldCalls = {
     </div>
   ),
 }
+
+const ENDED_COMMANDS: readonly ToolCall[] = [
+  {
+    ...open({
+      id: 'e1',
+      name: 'bash',
+      input: {
+        command: 'date -u +%FT%TZ; timeout 25 ssh node-1 "docker ps && df -h /"',
+        description: 'Check the node',
+      },
+    }),
+    state: ECallState.Ok,
+    output: {
+      stdout: '2027-01-01T05:27:14Z\nweb       Up 3 days\npostgres  Up 3 days\n',
+      stderr: '',
+      exitCode: 0,
+    },
+    settledAt: '2026-12-25T05:51:23.732Z',
+  },
+  {
+    ...open({
+      id: 'e2',
+      name: 'bash',
+      input: { command: 'bunx tsc --noEmit', description: 'Typecheck the app' },
+    }),
+    state: ECallState.Ok,
+    output: {
+      stdout: "src/app.ts(4,7): error TS2322: Type 'string' is not assignable to type 'number'.\n",
+      stderr: '',
+      exitCode: 2,
+    },
+    settledAt: '2026-12-25T05:51:25.732Z',
+  },
+]
+
+export const Commands = {
+  render: () => (
+    <div className="mx-auto flex max-w-3xl flex-col px-4 py-6">
+      {ENDED_COMMANDS.map((call) => (
+        <ToolRow key={call.callId} call={toolCallItemOf(call)} onOpenChanges={null} />
+      ))}
+    </div>
+  ),
+}

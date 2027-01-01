@@ -13,6 +13,7 @@ import { dispatchableScopeKey, ScopedToolDispatcher } from '../calls/call-scope'
 import { InFlightSteps } from '../calls/step-detach'
 import { BranchObserver } from './branch-observer'
 import { threadCheckpointsOf } from './command-checkpoints'
+import { withCommandOutput } from './command-output-dispatcher'
 import { crashSettleOf } from './crash-settle'
 import { oomObserverOf, type OomObserver } from './oom-observer'
 import { podSampleObserverOf, type PodSampleObserver } from './pod-sample-observer'
@@ -206,13 +207,14 @@ export const createLoopRunner = (
         declarations: pod.tools.declarations(),
         selected: selectedToolNamesOfState(record.eventCache().hostState()),
       }),
-    dispatch: new ScopedToolDispatcher({
-      inner: hookedToolsOf({
-        registry: pod.tools,
-        hooks: pod.hooks,
-        trace: runtime.trace,
+    dispatch: withCommandOutput({
+      inner: new ScopedToolDispatcher({
+        inner: hookedToolsOf({ registry: pod.tools, hooks: pod.hooks, trace: runtime.trace }),
+        daemonTools: runtime.daemonTools,
       }),
-      daemonTools: runtime.daemonTools,
+      sessionId: deps.sessionId,
+      epoch: args.epoch,
+      output: deps.bus.commandOutput,
     }),
     intake,
     contextRelief: args.rotation.contextRelief(),

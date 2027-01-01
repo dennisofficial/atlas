@@ -1,5 +1,6 @@
 import React from 'react'
 
+import { CommandOutputProvider } from '../ui/components/blocks/command-output'
 import { useKeyHandlerStack } from './use-key-handler-stack'
 import type { ChatScreenHostProps } from './chat-screen-host-props'
 import { ChatScreen } from './chat-screen'
@@ -239,7 +240,10 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
   if (agent.screen !== null) return agent.screen
 
   return (
-    <>
+    <CommandOutputProvider
+      sessionId={props.sessionId}
+      subscribe={props.client.subscribeCommandOutput}
+    >
       <ChatScreen
         transcript={transcript}
         composer={composer}
@@ -282,6 +286,6 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
         speech={speech}
       />
       {panels.render(props.width)}
-    </>
+    </CommandOutputProvider>
   )
 }

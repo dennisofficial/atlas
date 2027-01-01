@@ -42,10 +42,13 @@ import { TerminalRouter } from './terminal.router'
 import { TerminalService } from './terminal.service'
 import { SessionsService } from './sessions.service'
 import { PodMetricsService } from './pod-metrics.service'
+import { CommandOutputRouter } from './command-output.router'
+import { CommandOutputService } from './command-output.service'
 import { PodPowerService } from './pod-power.service'
 import { PodSizingService } from './pod-sizing.service'
 import { Agent37InstanceStatus, LiveAgent37InstanceStatus } from './agent37-instance-status'
 import { Agent37StatusRefreshService } from './agent37-status-refresh.service'
+import { HealthModule } from '../health/health.module'
 import { PreviewsModule } from '../previews/previews.module'
 import { RedisModule } from '../../../_lib/redis/redis.module'
 import { NotificationsRouter } from './notifications.router'
@@ -81,7 +84,7 @@ export const controlPlaneProvider: Provider = {
 }
 
 @Module({
-  imports: [AnalyticsModule, PreviewsModule, RedisModule],
+  imports: [AnalyticsModule, HealthModule, PreviewsModule, RedisModule],
   providers: [
     controlPlaneProvider,
     { provide: ProjectAccess, useClass: DbProjectAccess },
@@ -93,6 +96,8 @@ export const controlPlaneProvider: Provider = {
     { provide: COMMAND_REGISTRY, useFactory: nativeCommandRegistry },
     SessionsService,
     PodMetricsService,
+    CommandOutputService,
+    CommandOutputRouter,
     PodSizingService,
     PodPowerService,
     {

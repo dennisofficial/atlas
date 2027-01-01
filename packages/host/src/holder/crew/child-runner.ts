@@ -11,6 +11,7 @@ import type { PodCrew } from '@dltech/atlas-plugin-sdk'
 
 import { dispatchableScopeKey, ScopedToolDispatcher } from '../../calls/call-scope'
 import { InFlightSteps } from '../../calls/step-detach'
+import { withCommandOutput } from '../command-output-dispatcher'
 import type { HeldSessionDeps } from '../held-session-deps'
 import { cloudSyncOf, pluginPodContextsOf, pluginToolsOf } from '../plugin-pod'
 import { resourcesInBag } from '../plugin-resource-state'
@@ -121,13 +122,14 @@ export const childRunnerOf = (args: {
         declarations: registry.declarations(),
         selected: selectedToolNamesOfState(record.eventCache().hostState()),
       }),
-    dispatch: new ScopedToolDispatcher({
-      inner: hookedToolsOf({
-        registry,
-        hooks,
-        trace: runtime.trace,
+    dispatch: withCommandOutput({
+      inner: new ScopedToolDispatcher({
+        inner: hookedToolsOf({ registry, hooks, trace: runtime.trace }),
+        daemonTools: runtime.daemonTools,
       }),
-      daemonTools: runtime.daemonTools,
+      sessionId: deps.sessionId,
+      epoch: args.epoch,
+      output: deps.bus.commandOutput,
     }),
     intake: args.intake,
     output: liveOutputOf({

@@ -72,6 +72,38 @@ describe('toolRowModelOf', () => {
     expect(rowOf(editCall(held)).description).toBe('')
   })
 
+  it('lets a command open while it waits, runs and after it ends', () => {
+    const bash = { name: 'bash', input: { command: 'bun test' }, output: undefined, modelText: '' }
+    const unsettled = { ...bash, state: ECallState.Pending, settledAt: null }
+
+    for (const call of [
+      editCall({ ...unsettled, waiting: true }),
+      editCall(unsettled),
+      editCall(bash),
+    ]) {
+      const row = rowOf(call)
+
+      expect(row.canOpen).toBe(true)
+      expect(row.startsOpen).toBe(false)
+      expect(row.command?.command).toBe('bun test')
+    }
+  })
+
+  it('opens a failed command that printed nothing', () => {
+    const row = rowOf(
+      editCall({
+        name: 'bash',
+        input: { command: 'false' },
+        output: { stdout: '', stderr: '', exitCode: 1 },
+        modelText: '',
+        state: ECallState.Failed,
+      }),
+    )
+
+    expect(row.startsOpen).toBe(true)
+    expect(row.command?.exitCode).toBe(1)
+  })
+
   it('gives a call with nothing to show no toggle', () => {
     const row = rowOf(editCall({ name: 'read', output: { path: 'src/a.ts' }, modelText: '' }))
 

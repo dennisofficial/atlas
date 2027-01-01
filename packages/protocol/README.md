@@ -106,6 +106,14 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   `projectsChangedOfPayload` returns `undefined` for a payload that it cannot parse.
 - `sessionChangeSchema`, `SessionChange`: one change notice. The optional `domains` (`ESessionChangeDomain`: `Record`, `Worktree`, `PullRequest`) name what the write changed. A change without `domains` is unknown and a reader must refresh everything.
 - `frameStampSchema`, `compareFrameStamp({left, right})`: order two frames.
+- `commandOutputFrameSchema`, `CommandOutputFrame`: one piece of a running command's output. `offset` counts
+  the characters printed before `text`, and `source` changes when another host takes the command over, which
+  restarts the offsets. `epoch` is the lease epoch of that host, so a reader drops a late frame of an
+  older one. `commandOutputWatchSchema` is a viewer's lease on one call, and its `seen` names what the
+  viewer already has, so a renewal gets only what it missed.
+  `COMMAND_OUTPUT_WATCH_CHANNEL` and `commandOutputChannel({sessionId, callId})` name the channels, and
+  `COMMAND_OUTPUT_TAIL_CHARACTERS` is the most a viewer is sent at once. `commandOutputInputSchema` and
+  `commandOutputStreamSchema` type the `commandOutput.watch` subscription.
 
 ### Read preview tunnel recovery
 

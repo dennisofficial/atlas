@@ -32,6 +32,7 @@ import { useOpenTaskCallIds } from './open-task-calls'
 import { AgentOpenLink } from './agent-open-link'
 import { ChangeBody } from './change-body'
 import { changeOf, pathOf } from './change-rows'
+import { CommandTerminal } from './command-terminal'
 import { toolRowModelOf } from './tool-row-model'
 import { ToolPicture } from './tool-picture'
 import { pictureOf } from '../tool-pictures'
@@ -79,7 +80,7 @@ const ToolRowBodyContent = ({
   const theme = useTheme()
   const change = useMemo(() => changeOf(call), [call.name, call.input, call.output, call.state])
   const picture = pictureOf(call)
-  const { view, title, description, output, canOpen, startsOpen } = toolRowModelOf({
+  const { view, title, description, output, command, canOpen, startsOpen } = toolRowModelOf({
     call,
     change,
     picture,
@@ -125,6 +126,10 @@ const ToolRowBodyContent = ({
             ) : picture !== undefined ? (
               <ToolCall.Content style={[styles.content, { borderLeftColor: theme.border }]}>
                 <ToolPicture picture={picture} sessionId={sessionId} />
+              </ToolCall.Content>
+            ) : command !== undefined ? (
+              <ToolCall.Content style={[styles.content, { borderLeftColor: theme.border }]}>
+                <CommandTerminal view={command} sessionId={sessionId} callId={call.callId} />
               </ToolCall.Content>
             ) : (
               <ToolCall.Content style={[styles.content, { borderLeftColor: theme.border }]}>

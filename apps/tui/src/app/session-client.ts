@@ -1,4 +1,5 @@
 import { createApiClient, sessionStreamTransport } from '@dltech/atlas-api-router'
+import type { CommandOutputSubscribe } from '@dltech/atlas-client/session'
 import {
   createStreamConnection,
   type StreamConnection,
@@ -20,6 +21,7 @@ export type SessionClient = {
   api: SessionApi
   connection: StreamConnection
   staged: SessionStagedStore
+  subscribeCommandOutput: CommandOutputSubscribe
   close: () => void
 }
 
@@ -63,6 +65,8 @@ export const createSessionClient = (args: {
     api: sessionApiOf({ api: client, onAuthLost: args.onAuthLost }),
     connection,
     staged: createSessionStagedStore(),
+    subscribeCommandOutput: (input, handlers) =>
+      client.commandOutput.watch.subscribe(input, handlers),
     close: () => connection.close(),
   }
 }

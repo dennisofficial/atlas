@@ -209,6 +209,11 @@ only what it can rebuild or drop.
 
 - `LiveStepBuffer`, `LIVE_FLUSH_MS`, `LIVE_FLUSH_BYTES`, `LIVE_STEP_CAP_BYTES`: buffer the output
   of a step and flush it to the live channel. It streams text, reasoning and tool-call input.
+- `CommandOutputRelay({ bus, timers, newSource })`: the `CommandOutputPort` behind `HostBus.commandOutput`.
+  `open({ sessionId, callId, epoch })` returns the `CommandOutputTail` of one running `bash` call. It keeps the
+  newest output in memory and publishes it through the `CommandOutputBusPort` every
+  `COMMAND_OUTPUT_FLUSH_MS`, and only while a watch on that call is live. An unwatched command publishes
+  nothing and arms no timer.
 - `ChangesSnapshotter`, `fingerprintOf`, `changeCheckoutId`, `changeRepoOf`: snapshot the files a
   session changed. The checkout id is `sha256(sessionId, repo, realpath(worktreePath))`, so it is
   session-scoped: one worktree path keeps two rows for two sessions.

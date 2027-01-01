@@ -1,6 +1,7 @@
 import {
   cloudElapsedOf,
   cloudTextOf,
+  commandViewOf,
   ECallKind,
   ECallState,
   EDetail,
@@ -22,6 +23,7 @@ import {
   type ToolView,
   type WorkCall,
   workCallOf,
+  type CommandView,
 } from '@dltech/atlas-client/transcript'
 import { EToolKind, EToolState } from '@dltech/atlas-ui/ai/tool'
 
@@ -60,6 +62,7 @@ export type ToolCallItem = {
   path?: string
   change?: EditBody
   image?: ToolPictureItem
+  command?: CommandView
   at?: string
   settledAt?: string
   output?: string
@@ -217,6 +220,7 @@ function buildToolItem({ call, openTaskCallIds }: ToolItemInput): ToolCallItem {
   const path = kind === EToolKind.Edit ? view.path : undefined
   const change = kind === EToolKind.Edit ? editBodyOf({ call, state }) : undefined
   const image = pictureOf(call)
+  const command = commandViewOf(call)
   return {
     id: call.callId,
     name: call.name,
@@ -234,6 +238,7 @@ function buildToolItem({ call, openTaskCallIds }: ToolItemInput): ToolCallItem {
     ...(path === undefined ? {} : { path }),
     ...(change === undefined ? {} : { change }),
     ...(image === undefined ? {} : { image }),
+    ...(command === undefined ? {} : { command }),
     ...(state === EToolState.Done && clipped(call.modelText) !== undefined
       ? { output: clipped(call.modelText) }
       : {}),

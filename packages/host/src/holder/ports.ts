@@ -33,6 +33,7 @@ import type { CloudChanged, LiveFrame } from '@dltech/atlas-protocol'
 import type { RemoteCalls } from '../calls/remote-calls'
 import type { FilesReadyGate } from '../calls/files-ready-gate'
 import type { WorkspaceGate } from '../calls/workspace-gate'
+import type { CommandOutputPort } from './command-output-relay'
 import type { PictureStore } from './record/record-pictures'
 import type { AttachmentCapture } from './record/record-captures'
 
@@ -41,6 +42,7 @@ export type HostBus = {
   onResync(listener: () => void): () => void
   onCloudChanged?(listener: (change: CloudChanged) => void): () => void
   live(args: { key: string; frame: LiveFrame }): Promise<void>
+  commandOutput?: CommandOutputPort | undefined
   panelHold(args: { sessionId: string; ttlMs: number }): Promise<void>
   onPanelHold(listener: (hold: { sessionId: string; ttlMs: number }) => void): () => void
   panelHoldMs?(sessionId: string): Promise<number>

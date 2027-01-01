@@ -211,6 +211,11 @@ wake, not a stream the pod holds open:
   and a single host. No timer or scheduled job is involved.
 - Redis carries live frames only (token deltas, tool output). Nothing durable and no wake depends on it,
   so an outage costs live streaming and nothing else.
+- The output of a running `bash` call is published on demand. The holder keeps the newest tail in
+  memory (`CommandOutputRelay`) and publishes it, batched, only while a viewer holds a lease on that
+  call. An open terminal row subscribes to `commandOutput.watch`, which asks for a lease of 15 s and
+  renews it every 5 s. A new lease gets the tail first, so a late viewer and a viewer that outlives a
+  host handoff see what the command already printed. Other tools still stream on the session channel.
 
 ## 6. Where each piece of state moves
 
