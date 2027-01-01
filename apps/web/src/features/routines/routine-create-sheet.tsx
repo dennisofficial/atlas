@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { z } from 'zod'
 
 import { draftOf, routineSaveOf, type RoutineDraft } from '@dltech/atlas-client/routines'
-import type { Routine } from '@dltech/atlas-protocol'
+import { isRoutineFinished, type Routine } from '@dltech/atlas-protocol'
 import { Button } from '@dltech/atlas-ui/components/button'
 import { Field, FieldDescription, FieldLabel } from '@dltech/atlas-ui/components/field'
 import { Input } from '@dltech/atlas-ui/components/input'
@@ -19,6 +19,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@dltech/atlas-ui/components/sheet'
+import { Switch } from '@dltech/atlas-ui/components/switch'
 
 import {
   ROUTINE_TIMEZONE_KEY,
@@ -142,6 +143,22 @@ function RoutineForm({
         </Field>
 
         <h2 className="text-xs font-medium text-muted-foreground">Schedule</h2>
+        {routine === undefined || isRoutineFinished(routine) ? null : (
+          <Field orientation="horizontal">
+            <Switch
+              id="routine-enabled"
+              aria-label="Run on schedule"
+              checked={draft.enabled}
+              onCheckedChange={(enabled) => patch({ enabled })}
+            />
+            <div className="flex flex-col gap-0.5">
+              <FieldLabel htmlFor="routine-enabled">Run on schedule</FieldLabel>
+              <FieldDescription>
+                Off pauses the routine. The prompt, KPIs and backlog are kept.
+              </FieldDescription>
+            </div>
+          </Field>
+        )}
         <RoutineScheduleField
           when={draft.when}
           timezone={draft.timezone}

@@ -4,7 +4,7 @@ import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-q
 import { useCallback } from 'react'
 
 import { type BacklogMove, movedItems } from '@dltech/atlas-client/backlog'
-import { CLOSED_BACKLOG_STATES } from '@dltech/atlas-core'
+import { CLOSED_BACKLOG_STATES, EBacklogState } from '@dltech/atlas-core'
 import type {
   BacklogAnswerInput,
   BacklogDecisionsOutput,
@@ -37,6 +37,9 @@ export const openBacklogKeyOf = (scope: ListScope): string =>
 
 const closedBacklogKeyOf = (scope: ListScope): string =>
   `${projectPrefixOf(scope.projectId)}closed:${listKeyOf(scope)}`
+
+const shippedBacklogKeyOf = (scope: ListScope): string =>
+  `${projectPrefixOf(scope.projectId)}shipped:${listKeyOf(scope)}`
 
 const itemKeyOf = ({ projectId, number }: ItemKey): string =>
   `${projectPrefixOf(projectId)}item:${number}`
@@ -91,6 +94,21 @@ export function useClosedBacklog(scope: ListScope): CloudQuery<BacklogListOutput
     [projectId, routineId, search],
   )
   return useCloudQuery({ key: closedBacklogKeyOf(scope), load })
+}
+
+export function useShippedBacklog({
+  projectId,
+  routineId,
+}: {
+  projectId: string
+  routineId: string
+}): CloudQuery<BacklogListOutput> {
+  const load = useCallback(
+    () =>
+      cloudCall(api.backlog.list.query({ projectId, routineId, states: [EBacklogState.Shipped] })),
+    [projectId, routineId],
+  )
+  return useCloudQuery({ key: shippedBacklogKeyOf({ projectId, routineId }), load })
 }
 
 export function useBacklogItem({ projectId, number }: ItemKey): CloudQuery<BacklogReadOutput> {

@@ -21,6 +21,7 @@ import { QueryGate } from '@/features/settings/data/shared/query-gate'
 import { BacklogListSkeleton } from './backlog-list-parts'
 import { BacklogOpenItems } from './backlog-open-items'
 import { BacklogRankedRow } from './backlog-ranked-row'
+import { backlogHrefOf } from './backlog-href'
 import { useOpenBacklog } from './data/backlog-api'
 
 const openItemsOf = (list: BacklogListOutput) =>
@@ -136,7 +137,7 @@ export function BacklogRankedList({
         }}
       </QueryGate>
       <Link
-        href={`/projects/${encodeURIComponent(projectId)}/backlog`}
+        href={backlogHrefOf({ projectId, routine: routineId })}
         className="w-fit rounded-sm text-xs text-muted-foreground outline-hidden hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
       >
         Search and closed items

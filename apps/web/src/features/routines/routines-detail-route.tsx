@@ -5,35 +5,19 @@ import { useRouteParam } from '@/lib/route-param'
 
 import { useRoutines } from './data/routines-api'
 import { RoutineDetail } from './routine-detail'
+import { RoutineGone, RoutinePageFailure, RoutinePageLoading } from './routine-page-states'
 
 export function RoutineDetailRoute() {
   const routineId = useRouteParam('routineId')
   const routines = useRoutines()
-  if (routines.state === EQueryState.Failed) {
-    return (
-      <div className="flex h-full items-center justify-center text-sm text-destructive">
-        Routines did not load: {routines.error.message}
-      </div>
-    )
+  const page = () => {
+    if (routines.state === EQueryState.Failed) {
+      return <RoutinePageFailure error={routines.error} onRetry={routines.reload} />
+    }
+    if (routines.state === EQueryState.Loading) return <RoutinePageLoading />
+    const routine = routines.data.find((candidate) => candidate.routineId === routineId)
+    if (routine === undefined) return <RoutineGone />
+    return <RoutineDetail key={routine.routineId} routine={routine} />
   }
-  if (routines.state === EQueryState.Loading) {
-    return (
-      <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-        Loading routine…
-      </div>
-    )
-  }
-  const routine = routines.data.find((candidate) => candidate.routineId === routineId)
-  if (routine === undefined) {
-    return (
-      <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-        No routine with id {routineId}
-      </div>
-    )
-  }
-  return (
-    <div className="flex h-full min-h-0 flex-col">
-      <RoutineDetail routine={routine} />
-    </div>
-  )
+  return <div className="flex h-full min-h-0 flex-col">{page()}</div>
 }

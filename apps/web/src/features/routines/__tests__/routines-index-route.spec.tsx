@@ -8,6 +8,7 @@ import { fakeFetch, trpcOk } from '@/features/threads/data/__tests__/trpc-fake'
 
 const replace = mock((_href: string) => {})
 let query = ''
+const realSheet = { ...(await import('../routine-create-sheet')) }
 
 mock.module('next/navigation', () => ({
   ...realNavigation,
@@ -41,6 +42,7 @@ const mount = async (search: string): Promise<HTMLElement> => {
     '@/lib/__tests__/query-test-provider'
   )
   const { createRoot } = await import('react-dom/client')
+  const { SidebarProvider } = await import('@dltech/atlas-ui/components/sidebar')
   const { RoutinesIndexRoute } = await import('../routines-index-route')
   const host = document.createElement('div')
   root = createRoot(host)
@@ -48,7 +50,9 @@ const mount = async (search: string): Promise<HTMLElement> => {
   await act(async () =>
     root?.render(
       <TestQueryProvider client={client}>
-        <RoutinesIndexRoute />
+        <SidebarProvider>
+          <RoutinesIndexRoute />
+        </SidebarProvider>
       </TestQueryProvider>,
     ),
   )
@@ -71,6 +75,7 @@ beforeAll(() => {
 
 afterAll(async () => {
   mock.module('next/navigation', () => realNavigation)
+  mock.module('../routine-create-sheet', () => realSheet)
   await unregisterDom()
 })
 

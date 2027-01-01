@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { EKpiBetter } from '@dltech/atlas-core'
 import type { RoutineKpi } from '@dltech/atlas-protocol'
 
-import { RoutineKpiSection } from './routine-kpi-section'
+import { KpiSection } from './kpi-section'
 
 const pointsOf = (values: readonly number[]): RoutineKpi['points'] =>
   values.map((value, index) => ({
@@ -62,12 +62,13 @@ function Page({ initial }: { initial: readonly RoutineKpi[] }) {
   const [kpis, setKpis] = useState(initial)
   const handleRemove = (key: string) => setKpis(kpis.filter((kpi) => kpi.key !== key))
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-6 bg-background px-4 py-5 text-foreground sm:px-6">
-      <p className="text-xs text-muted-foreground">
-        Run now starts immediately, off schedule, and leaves the next run where it is.
-      </p>
-      <RoutineKpiSection kpis={kpis} onRemove={handleRemove} />
-      <h2 className="text-xs text-muted-foreground">Backlog</h2>
+    <div className="mx-auto flex max-w-[800px] flex-col gap-6 bg-background px-4 py-5 text-sm text-foreground sm:px-6">
+      <KpiSection
+        kpis={kpis}
+        emptyWords="No readings yet. The routine can track up to three KPIs."
+        showTargets
+        onRemove={handleRemove}
+      />
     </div>
   )
 }

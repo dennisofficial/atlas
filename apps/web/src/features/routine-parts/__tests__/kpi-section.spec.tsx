@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { EKpiBetter } from '@dltech/atlas-core'
 import type { RoutineKpi } from '@dltech/atlas-protocol'
 
-import { RoutineKpiSection } from '../routine-kpi-section'
+import { KpiSection } from '../kpi-section'
 
 const findings: RoutineKpi = {
   key: 'findings',
@@ -27,15 +27,17 @@ const unread: RoutineKpi = {
 }
 
 const render = (kpis: readonly RoutineKpi[] | undefined) =>
-  renderToStaticMarkup(<RoutineKpiSection kpis={kpis} onRemove={() => undefined} />)
+  renderToStaticMarkup(
+    <KpiSection kpis={kpis} emptyWords="No readings yet." showTargets onRemove={() => undefined} />,
+  )
 
-describe('RoutineKpiSection', () => {
-  it('renders nothing for a routine without KPIs, and for an API that sends none', () => {
-    expect(render([])).toBe('')
+describe('KpiSection', () => {
+  it('renders nothing for an API that sends none, and says when there are none', () => {
     expect(render(undefined)).toBe('')
+    expect(render([])).toContain('No readings yet.')
   })
 
-  it('shows each KPI as a row with its reading and signed change', () => {
+  it('shows each KPI as a row with its reading, change and target', () => {
     const html = render([findings, unread])
 
     for (const text of [
@@ -46,11 +48,11 @@ describe('RoutineKpiSection', () => {
       '29',
       '−6',
       'Outdated direct dependencies',
-      'no reading yet',
+      'No readings yet',
     ]) {
       expect(html).toContain(text)
     }
-    expect(html.split('data-slot="kpi"').length - 1).toBe(2)
+    expect(html.split('<li').length - 1).toBe(2)
   })
 
   it('offers the actions of each KPI by name', () => {
@@ -58,5 +60,12 @@ describe('RoutineKpiSection', () => {
 
     expect(html).toContain('aria-label="Actions for High-severity dependency findings"')
     expect(html).toContain('aria-label="Actions for Outdated direct dependencies"')
+  })
+
+  it('has no targets and no actions where they are not asked for', () => {
+    const html = renderToStaticMarkup(<KpiSection kpis={[findings]} emptyWords="None." />)
+
+    expect(html).not.toContain('target ≤ 0')
+    expect(html).not.toContain('Actions for')
   })
 })
