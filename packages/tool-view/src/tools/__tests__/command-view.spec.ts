@@ -43,8 +43,21 @@ describe('commandViewOf', () => {
       phase: ECommandPhase.Ended,
       output: 'no such file',
       exitCode: 2,
-      shellId: undefined,
+      continuation: undefined,
     })
+  })
+
+  it('says where a command that left the foreground went', () => {
+    const left = (output: Record<string, unknown>) =>
+      commandViewOf(
+        aCall({
+          name: 'bash',
+          input: { command: 'build' },
+          output: { stdout: '', stderr: '', backgrounded: true, shellId: 'shell-1', ...output },
+        }),
+      )?.continuation
+    expect(left({})).toBe('Continues in the background as shell-1')
+    expect(left({ lostContact: true })).toBe('The sandbox stopped answering. Tracked as shell-1')
   })
 
   it('shows stderr after stdout', () => {

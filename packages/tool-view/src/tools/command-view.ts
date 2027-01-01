@@ -14,7 +14,7 @@ export type CommandView = {
   phase: ECommandPhase
   output: string
   exitCode: number | null
-  shellId: string | undefined
+  continuation: string | undefined
 }
 
 const ESCAPE_SEQUENCE =
@@ -46,6 +46,14 @@ const printedBy = (call: ToolCall): string => {
   return typeof stdout === 'string' ? '' : (call.note ?? call.modelText)
 }
 
+const continuationOf = (output: Record<string, unknown>): string | undefined => {
+  const shellId = str(output.shellId)
+  if (shellId === undefined) return undefined
+  return output.lostContact === true
+    ? `The sandbox stopped answering. Tracked as ${shellId}`
+    : `Continues in the background as ${shellId}`
+}
+
 export const commandViewOf = (call: ToolCall): CommandView | undefined => {
   if (call.name !== POD_BASH_TOOL) return undefined
   const output = outputOf(call)
@@ -57,6 +65,6 @@ export const commandViewOf = (call: ToolCall): CommandView | undefined => {
     phase,
     output: phase === ECommandPhase.Ended ? terminalTextOf(printedBy(call)) : '',
     exitCode: num(output.exitCode) ?? null,
-    shellId: str(output.shellId),
+    continuation: continuationOf(output),
   }
 }

@@ -8,9 +8,9 @@ import { useCommandOutput } from '../data/use-command-output'
 import { useToolPictureSession } from './tool-picture-session'
 
 const noteOf = (args: { command: CommandView; output: string }): string | undefined => {
-  const { phase, shellId } = args.command
+  const { phase, continuation } = args.command
   if (phase === ECommandPhase.Waiting) return 'Waiting to run'
-  if (shellId !== undefined) return `Continues in the background as ${shellId}`
+  if (continuation !== undefined) return continuation
   if (args.output !== '') return undefined
   return phase === ECommandPhase.Running ? 'No output yet' : 'No output'
 }

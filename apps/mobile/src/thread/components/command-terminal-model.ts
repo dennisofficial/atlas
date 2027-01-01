@@ -13,7 +13,7 @@ export enum ETerminalNote {
 export type TerminalBody = {
   output: string
   clipped: boolean
-  note: ETerminalNote | undefined
+  note: string | undefined
   exit: string | undefined
 }
 
@@ -43,7 +43,7 @@ export const terminalBodyOf = ({
   return {
     output: clipped ? newestOf(printed) : printed,
     clipped,
-    note: printed.length === 0 ? noteOf(view.phase) : undefined,
+    note: view.continuation ?? (printed.length === 0 ? noteOf(view.phase) : undefined),
     exit: failedExit ? `Exit code ${view.exitCode}` : undefined,
   }
 }

@@ -9,7 +9,7 @@ const view = (extra: Partial<CommandView> = {}): CommandView => ({
   phase: ECommandPhase.Running,
   output: '',
   exitCode: null,
-  shellId: undefined,
+  continuation: undefined,
   ...extra,
 })
 
@@ -36,6 +36,15 @@ describe('terminalBodyOf', () => {
   it('keeps the live text until the ended command has its output', () => {
     expect(terminalBodyOf({ view: ended(), live: 'half' }).output).toBe('half')
     expect(terminalBodyOf({ view: ended({ output: 'whole' }), live: 'half' }).output).toBe('whole')
+  })
+
+  it('says where a command went when it left the foreground, with or without output', () => {
+    const continuation = 'Continues in the background as shell-1'
+    const left = (output: string) =>
+      terminalBodyOf({ view: ended({ exitCode: null, output, continuation }), live: '' })
+
+    expect(left('').note).toBe(continuation)
+    expect(left('started').note).toBe(continuation)
   })
 
   it('names a non-zero exit code only', () => {
