@@ -16,6 +16,7 @@ import {
   type RoutineCreateInput,
   type RoutineKpiRemoveOutput,
   type RoutineListOutput,
+  type RoutinePromptOutput,
   type RoutineRunOutput,
   type RoutineRunsOutput,
   type RoutineUpdateInput,
@@ -133,6 +134,14 @@ export class RoutinesService {
         routineId: args.routineId,
         limit: args.limit,
       })
+    } catch (failure) {
+      return refused(failure)
+    }
+  }
+
+  async runPrompt(args: { userId: string; routineId: string }): Promise<RoutinePromptOutput> {
+    try {
+      return await this.plane.factory.runPrompt(args)
     } catch (failure) {
       return refused(failure)
     }
