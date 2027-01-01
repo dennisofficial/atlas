@@ -2,9 +2,9 @@ import { ETextRole, ETextTone, Icon, Separator, Text, useTheme } from '@dltech/a
 import { space } from '@dltech/atlas-ui/tokens'
 import { ChevronRight, FolderGit2 } from 'lucide-react-native'
 import { Fragment } from 'react'
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 
-const STACKED_FONT_SCALE = 1.35
+import { useStackedText } from '../factory-stacked-text'
 
 export type TFactoryProjectRow = {
   projectId: string
@@ -17,7 +17,7 @@ export type TFactoryProjectRow = {
 
 const ProjectRow = ({ row, onPress }: { row: TFactoryProjectRow; onPress: () => void }) => {
   const theme = useTheme()
-  const stacked = useWindowDimensions().fontScale >= STACKED_FONT_SCALE
+  const stacked = useStackedText()
   const trailing = (
     <Text size={ETextRole.Xs} tone={ETextTone.Muted} style={stacked ? null : styles.trailing}>
       {row.trailing}

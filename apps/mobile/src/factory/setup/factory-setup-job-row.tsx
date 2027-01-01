@@ -6,6 +6,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react-native'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
+import { useStackedText } from '../factory-stacked-text'
 import { JobScheduleRows } from './factory-job-schedule-rows'
 
 export const FactorySetupJobRow = ({
@@ -18,6 +19,7 @@ export const FactorySetupJobRow = ({
   onSchedule: (cron: string) => void
 }) => {
   const theme = useTheme()
+  const stacked = useStackedText()
   const [open, setOpen] = useState(false)
   const expanded = open && job.enabled
 
@@ -31,42 +33,44 @@ export const FactorySetupJobRow = ({
           disabled={job.missing !== null}
           onValueChange={onToggle}
         />
-        <Text
-          size={ETextRole.Sm}
-          tone={job.missing === null ? ETextTone.Foreground : ETextTone.Muted}
-          style={styles.name}
-        >
-          {job.name}
-        </Text>
-        {job.missing === null ? null : (
+        <View style={stacked ? styles.stackedCopy : styles.inlineCopy}>
           <Text
-            size={ETextRole.Xs}
-            tone={ETextTone.Muted}
-            style={styles.aside}
-            accessibilityLabel={missingSourceText({ kind: job.kind, source: job.missing })}
+            size={ETextRole.Sm}
+            tone={job.missing === null ? ETextTone.Foreground : ETextTone.Muted}
+            style={stacked ? null : styles.name}
           >
-            {`Needs ${DATA_SOURCE_NAMES[job.missing]}`}
+            {job.name}
           </Text>
-        )}
-        {job.enabled ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Schedule of ${job.name}, ${jobScheduleShortOf(job.cron)}`}
-            accessibilityState={{ expanded }}
-            hitSlop={space(3)}
-            onPress={() => setOpen((shown) => !shown)}
-            style={styles.schedule}
-          >
-            <Text size={ETextRole.Xs} tone={ETextTone.Muted} style={styles.aside}>
-              {jobScheduleShortOf(job.cron)}
+          {job.missing === null ? null : (
+            <Text
+              size={ETextRole.Xs}
+              tone={ETextTone.Muted}
+              style={stacked ? null : styles.aside}
+              accessibilityLabel={missingSourceText({ kind: job.kind, source: job.missing })}
+            >
+              {`Needs ${DATA_SOURCE_NAMES[job.missing]}`}
             </Text>
-            <Icon
-              icon={expanded ? ChevronUp : ChevronDown}
-              color={theme.mutedForeground}
-              size={14}
-            />
-          </Pressable>
-        ) : null}
+          )}
+          {job.enabled ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Schedule of ${job.name}, ${jobScheduleShortOf(job.cron)}`}
+              accessibilityState={{ expanded }}
+              hitSlop={space(3)}
+              onPress={() => setOpen((shown) => !shown)}
+              style={styles.schedule}
+            >
+              <Text size={ETextRole.Xs} tone={ETextTone.Muted} style={styles.aside}>
+                {jobScheduleShortOf(job.cron)}
+              </Text>
+              <Icon
+                icon={expanded ? ChevronUp : ChevronDown}
+                color={theme.mutedForeground}
+                size={14}
+              />
+            </Pressable>
+          ) : null}
+        </View>
       </View>
       {expanded ? <JobScheduleRows cron={job.cron} onChange={onSchedule} /> : null}
     </View>
@@ -81,6 +85,17 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: space(4),
     paddingVertical: space(2),
+  },
+  inlineCopy: {
+    alignItems: 'center',
+    flex: 1,
+    flexDirection: 'row',
+    gap: space(3),
+  },
+  stackedCopy: {
+    alignItems: 'flex-start',
+    flex: 1,
+    gap: space(0.5),
   },
   name: {
     flex: 1,

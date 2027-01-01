@@ -15,17 +15,17 @@ import {
 import { space, typeScale } from '@dltech/atlas-ui/tokens'
 import { ChevronRight } from 'lucide-react-native'
 import { Fragment } from 'react'
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 
 import { DEVICE_TIME_ZONE } from './factory-device-zone'
+import { useStackedText } from './factory-stacked-text'
 
-const STACKED_FONT_SCALE = 1.35
 const TREND_WIDTH = space(12)
 const TREND_HEIGHT = space(6)
 
 const JobRow = ({ job, onPress }: { job: FactoryJob; onPress: () => void }) => {
   const theme = useTheme()
-  const stacked = useWindowDimensions().fontScale >= STACKED_FONT_SCALE
+  const stacked = useStackedText()
   const headline = headlineKpiOf(job)
   const kpi = headline === null ? null : routineKpiViewOf(headline)
   const note = factoryJobNoteOf({ job, now: Date.now(), timeZone: DEVICE_TIME_ZONE })
