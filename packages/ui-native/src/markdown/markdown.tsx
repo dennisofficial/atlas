@@ -6,6 +6,7 @@ import { Text } from '../text'
 import { useTheme } from '../use-theme'
 import { List, Table } from './blocks'
 import { CodeBlock } from './code-block'
+import { KpiFenceOr, KpiStreamingContext } from './kpi-fence'
 import { EMdBlock, type MdBlock, isMermaidBlock, parseMarkdown } from './parse'
 import { MdLinkPressContext } from './link-context'
 import { ProseRun, proseStyleOf } from './prose-run'
@@ -31,6 +32,7 @@ export interface IMarkdownProps {
   onCopyCode?: (value: string) => void | Promise<void>
   onLinkPress?: (href: string) => boolean
   speech?: IMarkdownSpeech
+  streaming?: boolean
 }
 
 type RenderDiagram = ((args: IRenderDiagramArgs) => ReactNode) | undefined
@@ -114,7 +116,9 @@ const Block = ({
     }
     return (
       <Skipped active={skipped}>
-        <CodeBlock block={block} onCopy={onCopyCode} />
+        <KpiFenceOr block={block}>
+          <CodeBlock block={block} onCopy={onCopyCode} />
+        </KpiFenceOr>
       </Skipped>
     )
   }
@@ -211,6 +215,7 @@ const MarkdownContent = ({
   onCopyCode,
   onLinkPress,
   speech,
+  streaming = false,
 }: IMarkdownProps) => {
   const blocks = useMemo(
     () => parseMarkdown(value, { breaks, isCaptured: sources?.isCaptured }),
@@ -233,18 +238,20 @@ const MarkdownContent = ({
   )
   return (
     <MdLinkPressContext.Provider value={onLinkPress}>
-      <View style={styles.root}>
-        <Pieces
-          blocks={blocks}
-          selectable={selectable}
-          body={{ ...BODY, tone, size: compact ? ETextRole.Sm : BODY.size }}
-          renderDiagram={renderDiagram}
-          sources={sources}
-          onCopyCode={onCopyCode}
-          speech={speech}
-          speechIndex={speechIndex}
-        />
-      </View>
+      <KpiStreamingContext.Provider value={streaming}>
+        <View style={styles.root}>
+          <Pieces
+            blocks={blocks}
+            selectable={selectable}
+            body={{ ...BODY, tone, size: compact ? ETextRole.Sm : BODY.size }}
+            renderDiagram={renderDiagram}
+            sources={sources}
+            onCopyCode={onCopyCode}
+            speech={speech}
+            speechIndex={speechIndex}
+          />
+        </View>
+      </KpiStreamingContext.Provider>
     </MdLinkPressContext.Provider>
   )
 }

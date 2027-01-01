@@ -1,6 +1,7 @@
 import { TextAttributes } from '@opentui/core'
 
 import { glyph, theme } from '../../theme'
+import type { ListItem } from './blocks'
 import type { InlineMarks } from './inline'
 
 export const FOOTNOTE_RULE_CELLS = 8
@@ -20,6 +21,8 @@ export const TASK_UNCHECKED = glyph.available
 const BULLETS = ['•', '◦'] as const
 
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz'
+
+const ORDINAL_COLUMN = 2
 
 export type Ink = { readonly fg: string; readonly attributes: number }
 
@@ -63,6 +66,23 @@ export function ordinalFor(args: { index: number; depth: number }): string {
 export function markerInk(args: { ordered: boolean; depth: number }): string {
   if (!args.ordered) return theme.hint
   return args.depth === 0 ? theme.meta : theme.hint
+}
+
+export function markerFor(args: {
+  item: ListItem
+  ordered: boolean
+  depth: number
+  position: number
+}): { text: string; fg: string } {
+  if (args.item.checked !== null) {
+    return args.item.checked
+      ? { text: `${TASK_CHECKED} `, fg: theme.ok }
+      : { text: `${TASK_UNCHECKED} `, fg: theme.hint }
+  }
+  if (!args.ordered) return { text: `${bulletFor(args.depth)} `, fg: markerInk(args) }
+
+  const ordinal = ordinalFor({ index: args.position, depth: args.depth })
+  return { text: `${ordinal.padStart(ORDINAL_COLUMN)} `, fg: markerInk(args) }
 }
 
 export function quoteRailInk(level: number): string {

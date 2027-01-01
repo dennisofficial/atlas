@@ -16,11 +16,14 @@ import {
   CodeBlockTitle,
 } from '#components/code-block'
 import { loadHighlighter } from '#lib/highlighter'
+import { KpiCard, KpiCardPlaceholder } from '../kpi-card'
+import { useKpiFenceReader, type ReadKpiFence } from './kpi-fence-context'
 
 type MarkdownCodeProps = ComponentProps<'code'> & ExtraProps
 
 const LANGUAGE_CLASS = /language-([^\s]+)/
 const MERMAID_LANGUAGE = 'mermaid'
+const KPI_LANGUAGE = 'kpi'
 const PLAIN_LANGUAGE = 'text'
 
 export function languageOf(className: string | undefined): string {
@@ -93,6 +96,22 @@ function FencedCode({ source, language }: { source: string; language: string }) 
   )
 }
 
+function FencedKpi({
+  source,
+  language,
+  read,
+}: {
+  source: string
+  language: string
+  read: ReadKpiFence
+}) {
+  const incomplete = useIsCodeFenceIncomplete()
+  const reading = read({ source, closed: !incomplete })
+  if (reading === null) return <FencedCode source={source} language={language} />
+  if ('pending' in reading) return <KpiCardPlaceholder count={reading.pending} />
+  return <KpiCard kpis={reading.kpis} />
+}
+
 function InlineCode({ node: _node, className, ...props }: MarkdownCodeProps) {
   return (
     <code
@@ -107,10 +126,16 @@ function InlineCode({ node: _node, className, ...props }: MarkdownCodeProps) {
 }
 
 export function MarkdownCode(props: MarkdownCodeProps) {
+  const readKpi = useKpiFenceReader()
   if (!('data-block' in props)) return <InlineCode {...props} />
 
   const language = languageOf(props.className)
   if (language === MERMAID_LANGUAGE) return <defaultComponents.code {...props} />
 
-  return <FencedCode source={codeTextOf(props.children)} language={language} />
+  const source = codeTextOf(props.children)
+  if (readKpi !== undefined && language.toLowerCase() === KPI_LANGUAGE) {
+    return <FencedKpi source={source} language={language} read={readKpi} />
+  }
+
+  return <FencedCode source={source} language={language} />
 }

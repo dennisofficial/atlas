@@ -1,4 +1,5 @@
-import { useIsDark, useTheme } from '@dltech/atlas-ui-native'
+import { kpiFenceOf } from '@dltech/atlas-core'
+import { KpiFenceProvider, useIsDark, useTheme } from '@dltech/atlas-ui-native'
 import { useFonts } from 'expo-font'
 import * as Linking from 'expo-linking'
 import { ObserveRoot, useObserve } from 'expo-observe'
@@ -126,7 +127,9 @@ const RootLayout = () => {
               {analyticsEnabled ? <PushRegistrationCapture /> : null}
               <SettingsProvider>
                 <ThemeModeSync />
-                <RootStack fontsReady={fontsLoaded || fontError !== null} />
+                <KpiFenceProvider value={kpiFenceOf}>
+                  <RootStack fontsReady={fontsLoaded || fontError !== null} />
+                </KpiFenceProvider>
                 <StatusBar style={dark ? 'light' : 'dark'} />
               </SettingsProvider>
             </AuthProvider>
