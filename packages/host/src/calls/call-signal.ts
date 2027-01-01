@@ -1,6 +1,6 @@
 import type { Pending } from './remote-calls-frames'
 
-const mayExistInPod = (call: Pending): boolean =>
+export const mayExistInPod = (call: Pending): boolean =>
   call.sent || call.replayed === true || call.attachOnly === true
 
 export const attachCallSignal = (args: {

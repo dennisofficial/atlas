@@ -1,5 +1,6 @@
 import { podControlStub, podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 import {
+  EDaemonAnswer,
   toThreadId,
   type EventBody,
   type EventDraft,
@@ -46,6 +47,12 @@ const VIEWS = hostViewsOf({ hostViews: shellsCoreSlots.hostViews, resources: [] 
 export const rig = () => {
   const log: RecordEvent[] = []
   const shells = new Map<string, FakeShell>()
+  const foreground = new Map<string, string>()
+  const answers = new Map<string, EDaemonAnswer | undefined>()
+  const callAnswer = async (key: string): Promise<EDaemonAnswer | undefined> => {
+    if (answers.has(key)) return answers.get(key)
+    return foreground.has(key) ? EDaemonAnswer.Running : EDaemonAnswer.NeverSeen
+  }
   const listeners = new Set<(frame: DaemonEventFrame) => void>()
   const calls: CallOp[] = []
   const failing = new Set<string>()
@@ -82,10 +89,12 @@ export const rig = () => {
   const call = async (op: CallOp): Promise<CallResult> => {
     calls.push(op)
     if (failing.has(op.op)) return failed(op.op, 'the daemon is gone')
-    if (op.op === 'shells.launch') {
+    const claimed = op.op === 'exec.background' ? foreground.get(op.execKey) : undefined
+    if (op.op === 'exec.background' && claimed === undefined) return ok(op.op, { adopted: false })
+    if (op.op === 'shells.launch' || op.op === 'exec.background') {
       const info: ShellInfo = {
         shellId: op.shellId,
-        command: op.command,
+        command: op.op === 'shells.launch' ? op.command : (claimed ?? ''),
         pid: 100 + shells.size,
         startedAt: '2026-11-08T10:00:00.000Z',
         status: EShellRunStatus.Running,
@@ -94,7 +103,7 @@ export const rig = () => {
         totalBytes: 0,
       }
       shells.set(op.shellId, { info, buffer: Buffer.alloc(0) })
-      return ok(op.op, info)
+      return ok(op.op, op.op === 'shells.launch' ? info : { adopted: true, info })
     }
     if (op.op === 'shells.list')
       return ok(
@@ -125,6 +134,7 @@ export const rig = () => {
   const notices: { event: EventBody; key: string }[] = []
   const ctx: PluginPodContext = {
     control: podControlStub,
+    callAnswer,
     resources: EMPTY_POD_RESOURCES,
     crew: EMPTY_CREW,
     messages: EMPTY_MESSAGES,
@@ -172,6 +182,8 @@ export const rig = () => {
     runtime,
     log,
     shells,
+    foreground,
+    answers,
     calls,
     liveFrames,
     print,

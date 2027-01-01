@@ -100,6 +100,16 @@ export const callLostAcrossBoot = (args: {
 
 export const interruptedMessage = interruptedByRestartMessage
 
+export class DaemonUnreachableError extends Error {
+  readonly mayHaveStarted: boolean
+
+  constructor(args: { mayHaveStarted: boolean }) {
+    super('the sandbox did not report the end of the command in time')
+    this.name = 'DaemonUnreachableError'
+    this.mayHaveStarted = args.mayHaveStarted
+  }
+}
+
 export class ReadyTimeoutError extends Error {
   constructor(timeoutMs: number) {
     super(`the sandbox did not answer within ${Math.ceil(timeoutMs / 1000)}s`)

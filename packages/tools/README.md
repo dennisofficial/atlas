@@ -48,7 +48,7 @@ Cloud and the SDK compose these classes over the ports that the host supplies.
 
 ### Run a command
 
-- `BashTool`: run one command in the foreground, in the background or with stdin. A foreground command moves to the background after 60 s; with `foregroundOnly` it is killed at `timeoutMs` instead.
+- `BashTool`: run one command in the foreground, in the background or with stdin. A foreground command moves to the background after 60 s, and a sandbox that does not report back hands the turn back with `lostContact`; with `foregroundOnly` it is killed at `timeoutMs` instead.
 - `ShellLauncher`, `ShellLaunchArgs`, `ShellLaunchOutcome`: the seam a host implements to start a background shell.
 - `BashOutput`: the foreground, still-running and background shapes of a result.
 - `bashDescription({ backgroundAfterMs })` and the refusals (`noOpRefusal`, `watchRefusal`, `idlingRefusal`): the model-facing prose.

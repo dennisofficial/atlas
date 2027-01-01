@@ -22,6 +22,7 @@ export enum EProcessOutcome {
   OomKilled = 'oom-killed',
   Interrupted = 'interrupted',
   Backgrounded = 'backgrounded',
+  Unreachable = 'unreachable',
 }
 
 export type ProcessOutcome =
@@ -30,6 +31,12 @@ export type ProcessOutcome =
   | { readonly kind: EProcessOutcome.OomKilled; readonly memory?: OomMemory | undefined }
   | { readonly kind: EProcessOutcome.Interrupted; readonly message?: string | undefined }
   | { readonly kind: EProcessOutcome.Backgrounded; readonly shellId: string }
+  | {
+      readonly kind: EProcessOutcome.Unreachable
+      readonly shellId: string
+      readonly execKey: string
+      readonly mayHaveStarted: boolean
+    }
 
 export type ProcessHandle = {
   readonly stdout: ReadableStream<Uint8Array>

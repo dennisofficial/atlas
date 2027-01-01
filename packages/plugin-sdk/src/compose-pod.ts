@@ -15,6 +15,7 @@ export type ComposedPod = {
   slash(ctx: PluginPodContext): PodSlash | undefined
   onDaemonEvent(frame: DaemonEventFrame): void
   onDaemonReady(args: { ctx: PluginPodContext; hello: DaemonReady }): void
+  onDaemonRelinked(args: { ctx: PluginPodContext }): void
 }
 
 const concat = <T>(lists: readonly (readonly T[] | undefined)[]): T[] =>
@@ -101,6 +102,9 @@ export const composePod = (pods: readonly PodSlot[]): ComposedPod => {
     },
     onDaemonReady: (ready) => {
       for (const pod of pods) pod.onDaemonReady?.(ready)
+    },
+    onDaemonRelinked: (relinked) => {
+      for (const pod of pods) pod.onDaemonRelinked?.(relinked)
     },
   })
 }

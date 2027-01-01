@@ -36,7 +36,7 @@ A shell lives in the pod. When the pod stops or goes to sleep, its shells stop w
 
 ## Your shell is not the agent's shell
 
-The agent runs its own commands. A command that runs longer than a minute becomes a **background shell**: it keeps going, the agent is free to do other work, and the result reaches the agent when the command ends. Those shells are not your tabs.
+The agent runs its own commands. A command that runs longer than a minute becomes a **background shell**: it keeps going, the agent is free to do other work, and the result reaches the agent when the command ends. If Atlas loses contact with the sandbox while a command runs, the agent stops waiting shortly after that minute and gets the result once the sandbox answers again. Those shells are not your tabs.
 
 Find the agent's background shells in the Details pane under **Background**. Each row opens that shell's output. This matters when you want to know what is still running in the pod before you stop it, or what is holding a port. In the terminal client, `/shells` opens the same list.
 

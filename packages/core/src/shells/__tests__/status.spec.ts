@@ -25,7 +25,9 @@ describe('the sentence a shell ends on', () => {
   })
 
   it('names a lost shell as killed rather than finished', () => {
-    expect(killedBy(EKilledBy.LostContact)).toBe('was killed because atlas lost contact with it')
+    expect(killedBy(EKilledBy.LostContact)).toBe(
+      'ended while atlas had lost contact with the sandbox, so its result is unknown',
+    )
   })
 
   it('names an out-of-memory kill as the kernel running it out of memory', () => {

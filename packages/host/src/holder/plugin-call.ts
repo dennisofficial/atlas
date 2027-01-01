@@ -41,9 +41,10 @@ type PlannedCall = {
   scopeKey?: string | undefined
 }
 
-const SIDE_EFFECT_FREE_OPS: ReadonlySet<CallOp['op']> = new Set([
+const REPEATABLE_OPS: ReadonlySet<CallOp['op']> = new Set([
   'changes.read',
   'changes.scan',
+  'exec.background',
   'git.read',
   'oom.list',
   'previews.status',
@@ -55,7 +56,7 @@ const SIDE_EFFECT_FREE_OPS: ReadonlySet<CallOp['op']> = new Set([
   'watch.status',
 ])
 
-const isStepFreeOp = (op: CallOp['op']): boolean => isReadOnlyOp(op) || SIDE_EFFECT_FREE_OPS.has(op)
+const isStepFreeOp = (op: CallOp['op']): boolean => isReadOnlyOp(op) || REPEATABLE_OPS.has(op)
 
 const MCP_OPS_WITHOUT_A_STEP: ReadonlySet<CallOp['op']> = new Set([
   'mcp.close',

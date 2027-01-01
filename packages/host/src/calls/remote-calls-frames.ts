@@ -28,6 +28,7 @@ export type Pending = {
   dispatchBootId?: string | undefined
   detachOnHandoff?: boolean | undefined
   detach?: (() => void) | undefined
+  acceptedByDaemon?: (() => void) | undefined
 }
 
 export const interruptedResult = (op: string): CallResult =>
@@ -143,7 +144,11 @@ export const handleDaemonFrame = (state: FrameSink, frame: DaemonFrame): void =>
     state.emitEvent(frame)
     return
   }
-  if (frame.kind === 'run-reply' || frame.kind === 'health') return
+  if (frame.kind === 'run-reply') {
+    state.pending.get(frame.key)?.acceptedByDaemon?.()
+    return
+  }
+  if (frame.kind === 'health') return
   if (frame.kind === 'pong') return
   if (frame.kind === 'acked') {
     state.settleAck({ key: frame.key, found: true })

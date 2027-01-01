@@ -19,6 +19,9 @@ const USER_KILLED =
 const POD_RESTARTED =
   'The pod restarted, so this shell ended with it. Nothing it was doing failed on its own. Start it again if you still need what it was doing.'
 
+const LOST_CONTACT =
+  'The sandbox answers again and has no record of this shell. The command may have finished, or it may never have started. Check its effects before you run it again.'
+
 const droppedNote = (characters: number): string =>
   `[${characters} characters were lost before this point: the shell printed faster than it was read.]`
 
@@ -74,6 +77,8 @@ export function backgroundShellBlock(
   const sections = [headline]
 
   if (event.cause === EShellEndCause.PodRestarted) sections.push(POD_RESTARTED)
+
+  if (event.killedBy === EKilledBy.LostContact) sections.push(LOST_CONTACT)
 
   if (event.killedBy === EKilledBy.User) sections.push(USER_KILLED)
 

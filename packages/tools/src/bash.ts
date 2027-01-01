@@ -19,6 +19,7 @@ import {
 } from '@dltech/atlas-core'
 
 import { startBackgroundShell } from './bash-background'
+import { NEVER_SENT_REASON } from './bash-output'
 import { runForeground } from './bash-foreground'
 import {
   bashDescription,
@@ -43,6 +44,23 @@ export const bashInputSchema = withFallbackShellName(
     input: z.boolean().optional(),
   }),
 )
+
+const UNANSWERED = Symbol('unanswered')
+
+const answeredWithin = async <T>(args: {
+  asked: Promise<T>
+  ms: number
+}): Promise<T | typeof UNANSWERED> => {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const expired = new Promise<typeof UNANSWERED>((resolve) => {
+    timer = setTimeout(() => resolve(UNANSWERED), args.ms)
+  })
+  try {
+    return await Promise.race([args.asked, expired])
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 const description = bashDescription({ backgroundAfterMs: BACKGROUND_AFTER_MS })
 
@@ -81,6 +99,7 @@ export class BashTool extends SchemaTool<typeof bashInputSchema> {
     signal,
     projectDirectory,
     threadId,
+    idempotencyKey,
     onOutput,
   }: ToolRun<typeof bashInputSchema>): Promise<ToolOutcome> {
     if (signal.aborted)
@@ -90,7 +109,11 @@ export class BashTool extends SchemaTool<typeof bashInputSchema> {
     const cwd = input.workdir ?? projectDirectory
 
     if (input.workdir !== undefined) {
-      const directory = await this.deps.files.stat({ path: input.workdir }).catch(() => undefined)
+      const directory = await answeredWithin({
+        asked: this.deps.files.stat({ path: input.workdir }).catch(() => undefined),
+        ms: BACKGROUND_AFTER_MS,
+      })
+      if (directory === UNANSWERED) return { ok: false, reason: NEVER_SENT_REASON }
       if (directory === undefined) {
         return {
           ok: false,
@@ -147,6 +170,7 @@ export class BashTool extends SchemaTool<typeof bashInputSchema> {
       processes: this.deps.processes,
       env: await this.shellEnvOf(),
       threadId,
+      idempotencyKey,
       signal,
       onOutput,
       ...(this.deps.foregroundOnly === true ? { foregroundOnly: true } : {}),

@@ -4,10 +4,21 @@ import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 import type { ShellPodState } from './state'
 import { hasEnded } from './status'
 
+export enum ELostShell {
+  PodRestarted = 'pod-restarted',
+  LinkLost = 'link-lost',
+}
+
+const causeOf = (lost: ELostShell) =>
+  lost === ELostShell.LinkLost
+    ? { killedBy: EKilledBy.LostContact }
+    : { killedBy: EKilledBy.Unrecorded, cause: EShellEndCause.PodRestarted }
+
 export const recordQuietShellEnding = async (args: {
   ctx: PluginPodContext
   state: ShellPodState
   shell: ShellLifecycle
+  lost: ELostShell
 }): Promise<void> => {
   const { ctx, state, shell } = args
   if (state.endings.has(shell.shellId)) return
@@ -23,8 +34,7 @@ export const recordQuietShellEnding = async (args: {
         ...(shell.description === undefined ? {} : { description: shell.description }),
         ...(shell.bootId === undefined ? {} : { bootId: shell.bootId }),
         status: EShellStatus.Killed,
-        killedBy: EKilledBy.Unrecorded,
-        cause: EShellEndCause.PodRestarted,
+        ...causeOf(args.lost),
         output: '',
         droppedCharacters: 0,
         remainingCharacters: 0,

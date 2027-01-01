@@ -14,6 +14,8 @@ export type BashStillRunningOutput = {
   description: string
   shellId: string
   backgrounded: true
+  lostContact?: true | undefined
+  execKey?: string | undefined
   timedOut: boolean
   stdout: string
   stderr: string

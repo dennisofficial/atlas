@@ -44,7 +44,9 @@ function killEnding(killedBy: EKilledBy | undefined): string {
   if (killedBy === EKilledBy.Timeout) return 'was killed for outliving its timeout'
   if (killedBy === EKilledBy.Rewind) return 'was killed by a rewind'
   if (killedBy === EKilledBy.Rotation) return 'was killed because the sandbox was being replaced'
-  if (killedBy === EKilledBy.LostContact) return 'was killed because atlas lost contact with it'
+  if (killedBy === EKilledBy.LostContact) {
+    return 'ended while atlas had lost contact with the sandbox, so its result is unknown'
+  }
   if (killedBy === EKilledBy.IdlePark)
     return 'was stopped because the sandbox parked after sitting idle'
   if (killedBy === EKilledBy.Fault) return 'ended permanently on a fault it cannot recover from'

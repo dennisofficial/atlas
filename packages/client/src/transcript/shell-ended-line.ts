@@ -16,7 +16,9 @@ const killedOutcome = (killedBy: EKilledBy | undefined): string => {
   if (killedBy === EKilledBy.SessionEnd) return 'was killed when the sandbox went to sleep'
   if (killedBy === EKilledBy.Timeout) return 'ran past its timeout'
   if (killedBy === EKilledBy.Rewind) return 'was killed by a rewind'
-  if (killedBy === EKilledBy.LostContact) return 'was killed after atlas lost contact with it'
+  if (killedBy === EKilledBy.LostContact) {
+    return 'ended while atlas had lost contact with the sandbox'
+  }
   if (killedBy === EKilledBy.Unrecorded) return 'was killed when the previous session ended'
   if (killedBy === EKilledBy.OutOfMemory) return 'ran out of memory'
   return 'was killed'
