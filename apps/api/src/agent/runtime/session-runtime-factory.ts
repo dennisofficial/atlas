@@ -445,7 +445,7 @@ export const createSessionRuntimeFactory = (
           })
     const promptArgs = {
       identity: () => models.main.identity,
-      extraFragments: args.plugins?.pod.prompts ?? [],
+      extraFragments: [...(args.plugins?.pod.prompts ?? []), ...publishing.prompts],
       spawner: promptSpawner,
     }
     return {

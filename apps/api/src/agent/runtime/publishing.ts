@@ -1,6 +1,6 @@
-import { EPublisher, githubRepoOfRemoteUrl } from '@dltech/atlas-core'
+import { EPublisher, githubRepoOfRemoteUrl, type PromptFragment } from '@dltech/atlas-core'
 import type { GithubBot, GithubBotAccess } from '@dltech/atlas-github'
-import { githubIdentityLookup } from '@dltech/atlas-plugin-github/pod'
+import { BotPublishingFragment, githubIdentityLookup } from '@dltech/atlas-plugin-github/pod'
 import type { PodBot } from '@dltech/atlas-plugin-sdk'
 
 import type { AgentHostConfig, WorkspaceConfig } from '../config/agent-host-config'
@@ -17,6 +17,7 @@ export type Publishing = {
   identityOf: IdentityLookup
   signingKey: Pick<SigningKeyReader, 'read'> | undefined
   envSecrets: EnvSecretsSource | undefined
+  prompts: readonly PromptFragment[]
   bot?: PodBot | undefined
 }
 
@@ -65,7 +66,6 @@ const botPublishingOf = (args: PublishingArgs): Publishing => {
         if (repos.length === 0) return null
         const access = await accessTo(repos)
         if (!access.ok) throw new Error(access.reason)
-        // a token whose identity is unknown would give commits no author, so the read fails instead
         await botOrThrow().identity({ token: access.token })
         return access.token
       },
@@ -73,6 +73,7 @@ const botPublishingOf = (args: PublishingArgs): Publishing => {
     identityOf: async ({ token }) => await botOrThrow().identity({ token }),
     signingKey: undefined,
     envSecrets: args.envSecrets === undefined ? undefined : withoutGithubTokens(args.envSecrets),
+    prompts: [new BotPublishingFragment()],
     bot: {
       access: async ({ repo }) => {
         if (args.bot === undefined) return { ok: false, reason: UNAVAILABLE }
@@ -91,5 +92,6 @@ export const publishingOf = (args: PublishingArgs): Publishing => {
     identityOf: githubIdentityLookup({ fetch: args.githubFetch }),
     signingKey: args.signingKey,
     envSecrets: args.envSecrets,
+    prompts: [],
   }
 }

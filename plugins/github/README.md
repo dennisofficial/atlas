@@ -1,6 +1,6 @@
 # @dltech/atlas-plugin-github
 
-Subscribe a thread to a GitHub pull request or workflow run, so the events reach the thread as notices. The plugin holds the two providers, the target parsers, the presentation and the `subscription` tool.
+Subscribe a thread to a GitHub pull request or workflow run, so the events reach the thread as notices. The plugin holds the two providers, the target parsers, the presentation and the `subscription` tool. In a session that publishes as the Atlas bot, it also holds the `publish_branch` tool.
 
 ## Owns
 
@@ -12,6 +12,7 @@ Subscribe a thread to a GitHub pull request or workflow run, so the events reach
 - The policy hook that denies a `bash` call which watches or polls CI.
 - The control hook that records the tracking targets of a pushed branch.
 - `githubIdentityLookup`: the git author name and email for a GitHub token.
+- The `publish_branch` tool, and the prompt fragment that tells a bot session to use it.
 - The one rule for how a pull request shows on a surface: its glyph, its tone, its state word,
   its conflicts, its checks and its auto-merge marker.
 
@@ -20,6 +21,7 @@ Subscribe a thread to a GitHub pull request or workflow run, so the events reach
 - Subscription storage and delivery. The subscription plane in `packages/control` owns them, and the `PodSubscriptions` port carries them.
 - GitHub webhook intake and the pull request state. `@dltech/atlas-github` owns both.
 - The `bash` tool. `apps/api` owns it (`apps/api/src/agent/agent-tools/bash.ts`).
+- Who a session publishes as, and the bot's token and git identity. `apps/api` decides them and `@dltech/atlas-github` mints the token. The pod gets them through `ctx.bot`.
 - The card that shows a subscription. Each client draws it from the subscription view.
 
 ## Entry points
@@ -27,7 +29,7 @@ Subscribe a thread to a GitHub pull request or workflow run, so the events reach
 | Import                                | Use it for                                                                                                                                   |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@dltech/atlas-plugin-github/core`    | The providers, `parseTargetInput`, `parseRunTargetInput`, the presenters and the `subscriptions` fold.                                       |
-| `@dltech/atlas-plugin-github/pod`     | `githubPod`: the `subscription` tool, the CI hook, the prompt fragment and `githubIdentityLookup`.                                           |
+| `@dltech/atlas-plugin-github/pod`     | `githubPod`: the `subscription` and `publish_branch` tools, the CI hook, the prompt fragments and `githubIdentityLookup`.                    |
 | `@dltech/atlas-plugin-github/control` | `githubControl`, `trackingTargetHook` and `TRACKING_TARGET_TTL_MS`: the hook that records the tracking targets, and the time one stays live. |
 | `@dltech/atlas-plugin-github/client`  | `githubClient`: the client hook for the `subscription-*` events.                                                                             |
 
@@ -86,6 +88,33 @@ finished run) gets its final notice at once, the subscription ends, and the repl
 `github.workflow-run` subscription ends after its one notice, whether it names a run or a selector. A
 `github.pull-request` subscription delivers every notice, and its reply lists them.
 
+### Publish as the Atlas bot
+
+`publish_branch` publishes the checked-out branch to `origin`, so the commits show as Verified.
+`githubPod` offers it only when the pod context has `bot`, which is a session of a routine that
+publishes as the Atlas bot. `directory` names another checkout; without it, the tool uses the
+project directory.
+
+The tool does these steps:
+1. It reads the repository from `remote.origin.url` and asks `ctx.bot` for a token for it.
+2. It uploads the local commits to a temporary `refs/atlas-bot/<sha>` ref. The ref is not a
+   branch, so it starts no branch workflow. The tool deletes it before it returns.
+3. It creates each commit again with `POST /repos/{repo}/git/commits`, with the same tree, message
+   and parents and no author or committer. GitHub then signs it as the App's bot.
+4. It moves the branch forward only, and points the local branch at the new commits. The index and
+   the working tree stay as they are.
+
+It publishes nothing and gives a reason when:
+- the branch on `origin` has commits that `HEAD` does not have;
+- the commits change `.github/workflows/` and the App lacks the `workflows: write` permission;
+- GitHub does not mark a new commit as Verified;
+- `HEAD` is detached, or `origin` is not a GitHub repository;
+- the App cannot publish to the repository.
+
+A repeated call creates no commit that the branch already has: the tool matches a commit on
+`origin` by its tree, message and parents. `publishPlanOf`, `parseCommitLog` and
+`COMMIT_LOG_FORMAT` in `/core` hold that match as pure code.
+
 ### Refuse a CI watch
 
 - `ciWatchIntent({ command })`: says whether a shell command watches or polls a pull request or a run, and which one.
@@ -97,9 +126,13 @@ finished run) gets its final notice at once, the subscription ends, and the repl
 | Kind       | Name                                 | What it adds                                                                                                                                                                                                                    |
 | ---------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Tool       | `subscription`                       | Subscribes the thread to a provider, unsubscribes one, or lists the subscriptions.                                                                                                                                              |
+| Tool       | `publish_branch`                     | Publishes the current branch as the Atlas bot. Offered only when `ctx.bot` is set.                                                                                                                                              |
 | Hook       | `github-block-ci-watch` (beforeTool) | Denies a `bash` command that watches or polls CI. The refusal names the subscription that makes the wait unnecessary.                                                                                                           |
 | Prompt     | `github.ci-feed`                     | Directs the main thread to subscribe to `github.pull-request` after each push or PR creation. Use `github.workflow-run` for one run. Assign each actionable round to a fresh `ci` sub-agent. See `references/subscriptions.md`. |
 | Child deny | `subscription`                       | A sub-agent cannot subscribe.                                                                                                                                                                                                   |
+
+`BotPublishingFragment` (`github.bot-publishing`) is not in `githubPod.prompts`. The host adds it
+to a bot session.
 
 ### Core tier (`githubCoreSlots`)
 

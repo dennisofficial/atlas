@@ -75,7 +75,8 @@ const runtimeFor = async (publisher: EPublisher) => {
         names: ['GH_TOKEN', 'OTHER'],
       }),
     },
-    githubFetch: (async () => Response.json({ id: 7, login: 'operator' })) as typeof fetch,
+    githubFetch: (async () =>
+      Response.json({ id: 7, login: 'operator' })) as unknown as typeof fetch,
     sandbox,
     daemonSecret: SECRET,
     timers: { now: () => Date.now(), ...systemTimers },

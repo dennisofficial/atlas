@@ -1,5 +1,5 @@
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
-import { ECallStatus } from '@dltech/atlas-protocol'
+import { ECallStatus, EExecOutcome } from '@dltech/atlas-protocol'
 
 export type GhRun = { ok: true; text: string } | { ok: false; reason: string }
 
@@ -8,6 +8,8 @@ type CommandArgs = {
   argv: readonly string[]
   cwd?: string | undefined
   signal?: AbortSignal | undefined
+  env?: Readonly<Record<string, string>> | undefined
+  timeoutMs?: number | undefined
 }
 
 const runCommand = async (args: CommandArgs & { program: string }): Promise<GhRun> => {
@@ -17,6 +19,8 @@ const runCommand = async (args: CommandArgs & { program: string }): Promise<GhRu
       op: 'exec',
       argv: [...args.argv],
       ...(args.cwd === undefined ? {} : { cwd: args.cwd }),
+      ...(args.env === undefined ? {} : { env: { ...args.env } }),
+      ...(args.timeoutMs === undefined ? {} : { timeoutMs: args.timeoutMs }),
     },
     {
       ...(args.signal === undefined ? {} : { signal: args.signal }),
@@ -27,6 +31,9 @@ const runCommand = async (args: CommandArgs & { program: string }): Promise<GhRu
   )
   const text = new TextDecoder().decode(Buffer.concat(chunks)).trim()
   if (result.status !== ECallStatus.Ok) return { ok: false, reason: result.error.message }
+  if (result.op === 'exec' && result.value.outcome === EExecOutcome.TimedOut) {
+    return { ok: false, reason: `${args.program} did not finish in time. ${text}`.trim() }
+  }
   if (result.op !== 'exec' || result.value.exitCode !== 0) {
     return {
       ok: false,

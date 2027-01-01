@@ -74,6 +74,7 @@ describe('publishing as the operator', () => {
     expect(own.github).toBe(operator)
     expect(own.signingKey).toBe(signingKey)
     expect(own.envSecrets).toBe(secrets)
+    expect(own.prompts).toEqual([])
     expect(own.bot).toBeUndefined()
     expect(github.calls).toEqual([])
   })
@@ -130,6 +131,10 @@ describe('publishing as the Atlas bot', () => {
 
   it('sets up no signing key', () => {
     expect(publishing().signingKey).toBeUndefined()
+  })
+
+  it('tells the agent how to publish', () => {
+    expect(publishing().prompts.map((prompt) => prompt.id)).toEqual(['github.bot-publishing'])
   })
 
   it('withholds a GitHub token stored as a secret', async () => {
