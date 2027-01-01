@@ -1,4 +1,4 @@
-import type { ModelChoice } from '@dltech/atlas-core'
+import type { EPublisher, ModelChoice } from '@dltech/atlas-core'
 import type { SessionModelAsk } from '@dltech/atlas-models'
 
 import type {
@@ -54,6 +54,7 @@ export interface SessionTx {
     nested?: boolean | undefined
     podSessionId?: string | undefined
     routineId?: string | undefined
+    publisher?: EPublisher | undefined
     at: string
   }): Promise<void>
   setSessionModel(params: { sessionId: string } & SessionModelRow): Promise<boolean>

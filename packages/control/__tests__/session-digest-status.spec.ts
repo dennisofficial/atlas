@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   EPodPowerPhase,
+  EPublisher,
   ESessionStatus,
   ETurnCause,
   type Hash,
@@ -95,6 +96,7 @@ const ROW: SessionDigestRow = {
   podParkedAt: null,
   podParkError: null,
   routineId: null,
+  publisher: EPublisher.Operator,
   lastEventAt: null,
   lastAssistantSeq: 0,
   lastTurn: null,

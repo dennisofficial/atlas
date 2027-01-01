@@ -1,3 +1,5 @@
+import type { EPublisher } from '@dltech/atlas-core'
+
 import type { ControlTx, RoutineRow } from './port'
 
 export type RoutinePatch = {
@@ -6,6 +8,7 @@ export type RoutinePatch = {
   cron?: string | undefined
   timezone?: string | undefined
   once?: boolean | undefined
+  publisher?: EPublisher | undefined
   enabled?: boolean | undefined
   modelRef?: string | null | undefined
   modelEffort?: string | null | undefined
@@ -24,6 +27,7 @@ const patched = (
   ...(patch.cron === undefined ? {} : { cron: patch.cron }),
   ...(patch.timezone === undefined ? {} : { timezone: patch.timezone }),
   ...(patch.once === undefined ? {} : { once: patch.once }),
+  ...(patch.publisher === undefined ? {} : { publisher: patch.publisher }),
   ...(patch.enabled === undefined ? {} : { enabled: patch.enabled }),
   ...(patch.modelRef === undefined ? {} : { modelRef: patch.modelRef }),
   ...(patch.modelEffort === undefined ? {} : { modelEffort: patch.modelEffort }),

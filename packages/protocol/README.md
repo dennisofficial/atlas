@@ -201,7 +201,9 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - `sessionDraftPutInputSchema`, `sessionDraftGetInputSchema`, `sessionDraftClearInputSchema`: the
   unsent message of a session, or of the composer before a session exists.
 - `routineListInputSchema`, `routineCreateInputSchema`, `routineUpdateInputSchema`,
-  `routineRunsInputSchema`: list, create, update and read the runs of a routine.
+  `routineRunsInputSchema`: list, create, update and read the runs of a routine. A routine's
+  `publisher` (`EPublisher` from core) says who publishes its runs: the operator or the Atlas bot.
+  The create and update inputs take it as an option, and a create without it means the operator.
   `routineRunOutputSchema` answers the `sessionId` that a run starts.
   `isRoutineFinished(routine)` tells whether a one-time routine already had its run.
 - `browserWorkspaceStateSchema`, `BrowserWorkspaceState`, `browserTabSchema` and `BrowserTabState`:

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, setSystemTime } from 'bun:test'
 
+import { EPublisher } from '@dltech/atlas-core'
+
 import type { RoutineRow } from '../src/routine-rows'
 import type { RoutinePatch } from '../src/routine-crud'
 import {
@@ -23,6 +25,7 @@ const rowOf = (patch: Partial<RoutineRow> = {}): RoutineRow => ({
   cron: '0 9 * * 1-5',
   timezone: 'Europe/London',
   once: false,
+  publisher: EPublisher.Operator,
   enabled: true,
   modelRef: null,
   modelEffort: null,
@@ -77,6 +80,7 @@ const fakePlane = (rows: readonly RoutineRow[] = []) => {
         ...(patch.cron === undefined ? {} : { cron: patch.cron }),
         ...(patch.timezone === undefined ? {} : { timezone: patch.timezone }),
         ...(patch.once === undefined ? {} : { once: patch.once }),
+        ...(patch.publisher === undefined ? {} : { publisher: patch.publisher }),
         ...(patch.enabled === undefined ? {} : { enabled: patch.enabled }),
         ...(patch.modelRef === undefined ? {} : { modelRef: patch.modelRef }),
         ...(patch.modelEffort === undefined ? {} : { modelEffort: patch.modelEffort }),
@@ -134,6 +138,35 @@ describe('routineCreateOf', () => {
     await expect(
       routineCreateOf({ plane, userId: 'u1', input: { ...input, cron: 'every morning' } }),
     ).rejects.toBeInstanceOf(RoutineInvalidError)
+  })
+
+  it('publishes as the operator unless the routine asks for the Atlas bot', async () => {
+    const { plane, routines } = fakePlane()
+    const plain = await routineCreateOf({ plane, userId: 'u1', input })
+    const bot = await routineCreateOf({
+      plane,
+      userId: 'u1',
+      input: { ...input, publisher: EPublisher.AtlasBot },
+    })
+    expect(plain.publisher).toBe(EPublisher.Operator)
+    expect(bot.publisher).toBe(EPublisher.AtlasBot)
+    expect(routines.get(bot.routineId)?.publisher).toBe(EPublisher.AtlasBot)
+  })
+
+  it('changes the publisher only when an update names one', async () => {
+    const { plane } = fakePlane([rowOf({ publisher: EPublisher.AtlasBot })])
+    const renamed = await routineUpdateOf({
+      plane,
+      userId: 'u1',
+      input: { routineId: 'r1', name: 'renamed' },
+    })
+    expect(renamed.publisher).toBe(EPublisher.AtlasBot)
+    const switched = await routineUpdateOf({
+      plane,
+      userId: 'u1',
+      input: { routineId: 'r1', publisher: EPublisher.Operator },
+    })
+    expect(switched.publisher).toBe(EPublisher.Operator)
   })
 })
 
