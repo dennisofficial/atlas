@@ -1,10 +1,11 @@
 import type { FactoryJob } from '@dltech/atlas-protocol'
 
-import { isFailedFactoryJob, isRunningFactoryJob } from './factory-jobs'
+import { isFailedFactoryJob, isRunningFactoryJob, isWaitingFactoryJob } from './factory-jobs'
 import { factoryTimeWordsOf } from './factory-words'
 
 export enum EFactoryStatus {
   Failed = 'failed',
+  Waiting = 'waiting',
   Running = 'running',
   FirstRun = 'first-run',
   Quiet = 'quiet',
@@ -66,6 +67,15 @@ export const factoryStatusOf = (args: {
       job: failed,
       title: `${failed.routine.name} failed at ${clockOf({ iso: failed.lastRun.at, timeZone })}`,
       description: failed.lastRun.reason ?? NO_REASON,
+    })
+  }
+  const waiting = jobs.find(isWaitingFactoryJob)
+  if (waiting !== undefined) {
+    return jobStatusOf({
+      kind: EFactoryStatus.Waiting,
+      job: waiting,
+      title: `${waiting.routine.name} is waiting for you`,
+      description: 'Its session stopped until you answer. Open it to go on.',
     })
   }
   const running = jobs.find(isRunningFactoryJob)

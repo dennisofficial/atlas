@@ -1,4 +1,4 @@
-import { type ESessionStatus, isFailedFactoryRun } from '@dltech/atlas-core'
+import { ESessionStatus, isFailedFactoryRun } from '@dltech/atlas-core'
 import type { FactoryJob, RoutineKpi, RoutineRunRow, SessionSummary } from '@dltech/atlas-protocol'
 
 import { isRoutineSessionLive } from '../routines/routine-state'
@@ -7,6 +7,7 @@ import { factoryDayWordOf } from './factory-words'
 
 export enum EFactoryRunState {
   Running = 'running',
+  Waiting = 'waiting',
   Completed = 'completed',
   Failed = 'failed',
   Skipped = 'skipped',
@@ -15,11 +16,17 @@ export enum EFactoryRunState {
 
 export const FACTORY_RUN_WORD: Record<EFactoryRunState, string> = {
   [EFactoryRunState.Running]: 'Running',
+  [EFactoryRunState.Waiting]: 'Waiting for you',
   [EFactoryRunState.Completed]: 'Completed',
   [EFactoryRunState.Failed]: 'Failed',
   [EFactoryRunState.Skipped]: 'Skipped',
   [EFactoryRunState.Started]: 'Started',
 }
+
+const WAITING_STATES: ReadonlySet<ESessionStatus> = new Set([
+  ESessionStatus.WaitingForOperator,
+  ESessionStatus.WaitingForCredentials,
+])
 
 export const factoryRunStateOf = (run: {
   outcome: RoutineRunRow['outcome']
@@ -28,6 +35,7 @@ export const factoryRunStateOf = (run: {
   if (isFailedFactoryRun(run)) return EFactoryRunState.Failed
   if (run.outcome !== 'started') return EFactoryRunState.Skipped
   if (run.state === null) return EFactoryRunState.Started
+  if (WAITING_STATES.has(run.state)) return EFactoryRunState.Waiting
   return isRoutineSessionLive(run.state) ? EFactoryRunState.Running : EFactoryRunState.Completed
 }
 
@@ -68,6 +76,9 @@ export const isFailedFactoryJob = (job: FactoryJob): boolean =>
 
 export const isRunningFactoryJob = (job: FactoryJob): boolean =>
   job.lastRun !== null && factoryRunStateOf(job.lastRun) === EFactoryRunState.Running
+
+export const isWaitingFactoryJob = (job: FactoryJob): boolean =>
+  job.lastRun !== null && factoryRunStateOf(job.lastRun) === EFactoryRunState.Waiting
 
 export const headlineKpiOf = (job: FactoryJob): RoutineKpi | null => job.routine.kpis?.[0] ?? null
 

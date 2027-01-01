@@ -1,7 +1,12 @@
 import { isFailedFactoryRun } from '@dltech/atlas-core'
 import type { FactoryProjectSummary, Routine, SessionSummary } from '@dltech/atlas-protocol'
 
-import { liveSessionStatesOf } from './factory-jobs'
+import {
+  EFactoryRunState,
+  FACTORY_RUN_WORD,
+  factoryRunStateOf,
+  liveSessionStatesOf,
+} from './factory-jobs'
 
 export enum EFactoryProjectState {
   On = 'on',
@@ -12,6 +17,7 @@ export enum EFactoryProjectState {
 export enum EFactoryBadge {
   Decisions = 'decisions',
   Failed = 'failed',
+  Waiting = 'waiting',
   Off = 'off',
 }
 
@@ -81,6 +87,13 @@ const workLineOf = (summary: Pick<FactoryProjectSummary, 'shipped' | 'inReview'>
     .filter((part) => part !== null)
     .join(' · ')
 
+const waitingJobsOf = (summary: Pick<FactoryProjectSummary, 'lastRuns'>) =>
+  summary.lastRuns.filter((run) => factoryRunStateOf(run) === EFactoryRunState.Waiting)
+
+export const factoryProjectAlertsOf = (summary: FactoryProjectSummary): boolean =>
+  factoryProjectStateOf(summary) === EFactoryProjectState.On &&
+  (summary.failedJobs.length > 0 || waitingJobsOf(summary).length > 0)
+
 export const factoryProjectLineOf = (args: {
   summary: FactoryProjectSummary
   hasRun: boolean
@@ -92,6 +105,12 @@ export const factoryProjectLineOf = (args: {
   const [failed, ...others] = summary.failedJobs
   if (failed !== undefined) {
     return others.length === 0 ? `${failed.name} failed` : `${others.length + 1} jobs failed`
+  }
+  const [waiting, ...alsoWaiting] = waitingJobsOf(summary)
+  if (waiting !== undefined) {
+    return alsoWaiting.length === 0
+      ? `${waiting.name} is waiting for you`
+      : `${alsoWaiting.length + 1} jobs are waiting for you`
   }
   const work = workLineOf(summary)
   if (work !== '') return work
@@ -106,6 +125,14 @@ export const factoryProjectBadgesOf = (summary: FactoryProjectSummary): readonly
   if (factoryProjectStateOf(summary) !== EFactoryProjectState.On) {
     return [...badges, { kind: EFactoryBadge.Off, label: 'Off' }]
   }
-  if (summary.failedJobs.length > 0) badges.push({ kind: EFactoryBadge.Failed, label: 'Failed' })
+  if (summary.failedJobs.length > 0) {
+    return [...badges, { kind: EFactoryBadge.Failed, label: 'Failed' }]
+  }
+  if (waitingJobsOf(summary).length > 0) {
+    badges.push({
+      kind: EFactoryBadge.Waiting,
+      label: FACTORY_RUN_WORD[EFactoryRunState.Waiting],
+    })
+  }
   return badges
 }
