@@ -15,6 +15,7 @@ import {
   describeControlPlaneContextFiles,
   describeControlPlaneContextRestore,
   describeControlPlaneFactory,
+  describeControlPlaneFactoryReads,
   describeControlPlaneFactoryRepeats,
   describeControlPlaneFactoryRuns,
   describeControlPlaneClaimCommands,
@@ -111,6 +112,7 @@ const factoryParams = {
 }
 
 describeControlPlaneFactory(factoryParams)
+describeControlPlaneFactoryReads(factoryParams)
 describeControlPlaneFactoryRepeats(factoryParams)
 describeControlPlaneFactoryRuns(factoryParams)
 

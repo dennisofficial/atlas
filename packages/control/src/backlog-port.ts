@@ -8,6 +8,7 @@ export type BacklogFilter = {
   projectId: string
   states?: readonly EBacklogState[] | undefined
   routineId?: string | null | undefined
+  closedSince?: string | undefined
   words?: readonly string[] | undefined
 }
 

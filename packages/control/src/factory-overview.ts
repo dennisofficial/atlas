@@ -7,7 +7,7 @@ import type {
 } from '@dltech/atlas-protocol'
 
 import { backlogNamesIn, backlogSummaryOf } from './backlog-views'
-import { factoryJobsIn, shippedSinceIn } from './factory-views'
+import { factoryJobsIn, shippedCountIn } from './factory-views'
 import type { ControlTx } from './port'
 
 export type FactoryProjectDraft = {
@@ -54,7 +54,7 @@ const projectDraftIn = async (args: {
       projectId,
       projectName: project.name,
       factory: factory === null ? null : { enabled: factory.enabled },
-      shipped: (await shippedSinceIn({ tx, projectId, since })).length,
+      shipped: await shippedCountIn({ tx, projectId, since }),
       inReview: await tx.countBacklogItems({ projectId, states: [EBacklogState.InReview] }),
       decisions: 0,
     },

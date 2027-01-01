@@ -28,11 +28,15 @@ const withoutDeletedRoutine = (params: { state: State; item: BacklogItem }): Bac
 const itemsOf = (state: State): BacklogItem[] =>
   [...state.backlog.values()].map((item) => withoutDeletedRoutine({ state, item }))
 
+const closedFrom = (item: BacklogItem, since: string): boolean =>
+  item.closedAt !== null && Date.parse(item.closedAt) >= Date.parse(since)
+
 const filteredIn = (params: BacklogFilter & { state: State }): BacklogItem[] =>
   itemsOf(params.state).filter((item) => {
     if (item.projectId !== params.projectId) return false
     if (params.states !== undefined && !params.states.includes(item.state)) return false
     if (params.routineId !== undefined && item.routineId !== params.routineId) return false
+    if (params.closedSince !== undefined && !closedFrom(item, params.closedSince)) return false
     return (params.words ?? []).every((word) => textOf(item).includes(word.toLowerCase()))
   })
 

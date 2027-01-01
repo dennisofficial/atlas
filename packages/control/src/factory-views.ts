@@ -63,21 +63,29 @@ export const factoryJobsIn = async (args: {
   return jobs
 }
 
+const shippedFilterOf = (args: { projectId: string; since: string }) => ({
+  projectId: args.projectId,
+  states: [EBacklogState.Shipped],
+  closedSince: args.since,
+})
+
+export const shippedCountIn = (args: {
+  tx: ControlTx
+  projectId: string
+  since: string
+}): Promise<number> => args.tx.countBacklogItems(shippedFilterOf(args))
+
 export const shippedSinceIn = async (args: {
   tx: ControlTx
   projectId: string
   since: string
 }): Promise<BacklogItemSummary[]> => {
-  const { tx, projectId, since } = args
-  const closed = await tx.listBacklogItems({
-    projectId,
-    states: [EBacklogState.Shipped],
+  const { tx } = args
+  const items = await tx.listBacklogItems({
+    ...shippedFilterOf(args),
     order: EBacklogOrder.LastClosed,
     limit: BACKLOG_LIST_LIMIT,
   })
-  const items = closed.filter(
-    (item) => item.closedAt !== null && Date.parse(item.closedAt) >= Date.parse(since),
-  )
   const names = await backlogNamesIn({ tx, items })
   return items.map((item) => backlogSummaryOf({ names, item }))
 }
@@ -107,6 +115,7 @@ export const factoryViewIn = async (args: {
       factory === null ? (project.backlogLimit ?? DEFAULT_OPEN_WORK_LIMIT) : project.backlogLimit,
     jobs: await factoryJobsIn({ tx, project }),
     shipped: await shippedSinceIn({ tx, projectId, since }),
+    shippedTotal: await shippedCountIn({ tx, projectId, since }),
     missingSources: missingDataSourcesOf(names),
   }
 }

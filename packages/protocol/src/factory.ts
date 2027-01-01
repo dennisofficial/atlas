@@ -36,6 +36,7 @@ export const factoryViewSchema = z.strictObject({
   openWorkLimit: z.number().int().nullable(),
   jobs: z.array(factoryJobSchema),
   shipped: z.array(backlogItemSummarySchema),
+  shippedTotal: z.number().int().min(0),
   missingSources: z.array(z.enum(EDataSource)),
 })
 

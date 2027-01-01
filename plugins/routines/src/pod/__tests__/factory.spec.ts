@@ -29,6 +29,7 @@ const view = (patch: Partial<FactoryView> = {}): FactoryView => ({
     },
   ],
   shipped: [],
+  shippedTotal: 0,
   missingSources: [EDataSource.Posthog],
   ...patch,
 })
