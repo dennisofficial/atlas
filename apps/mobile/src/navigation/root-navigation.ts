@@ -1,6 +1,6 @@
 import type { Href } from 'expo-router'
 
-import { isSessionsPath, SESSIONS_HREF } from './tabs'
+import { isSessionsPath, isTabPath, SESSIONS_HREF } from './tabs'
 
 export const SETTINGS_HREF = '/settings'
 
@@ -28,6 +28,27 @@ export const sessionOpenOf = ({
   const href = sessionsTabHrefOf({ selected: id })
   if (isSessionsPath(pathname)) return { action: ENavigationAction.Replace, href }
   return { action: ENavigationAction.ResetStack, href }
+}
+
+export const sessionArrivalOf = ({
+  pathname,
+  id,
+  selected,
+}: {
+  pathname: string
+  id: string
+  selected: string | null
+}): TNavigationAction[] => {
+  const arrival: TNavigationAction = {
+    action: ENavigationAction.Replace,
+    href: sessionsTabHrefOf({ selected: id }),
+  }
+  if (isSessionsPath(pathname)) return [arrival]
+  const surfacing: TNavigationAction = {
+    action: isTabPath(pathname) ? ENavigationAction.Replace : ENavigationAction.ResetStack,
+    href: sessionsTabHrefOf({ selected }),
+  }
+  return selected === id ? [surfacing] : [surfacing, arrival]
 }
 
 export const tabBarHiddenOf = ({

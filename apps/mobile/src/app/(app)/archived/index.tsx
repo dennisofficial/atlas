@@ -1,8 +1,9 @@
 import { ETextRole, ETextTone, Text } from '@dltech/atlas-ui-native'
-import { router, Stack, useLocalSearchParams } from 'expo-router'
+import { Stack, useLocalSearchParams } from 'expo-router'
 
 import { useAuth } from '../../../auth/auth-provider'
 import { TabScroll } from '../../../layout/tab-scroll'
+import { openSession } from '../../../navigation/open-session'
 import { useProjectsResource } from '../../../projects/use-projects'
 import { ArchiveRow } from '../../../sessions/archive-row'
 import { ARCHIVE_SEARCH_PLACEHOLDER, archiveStatusOf } from '../../../sessions/archive-query'
@@ -64,7 +65,7 @@ export default function ArchivedSessionsScreen() {
             summary={summary}
             projectName={projectNameOf(summary.projectId)}
             now={now}
-            onOpen={() => router.push(`/sessions/${encodeURIComponent(summary.sessionId)}`)}
+            onOpen={() => openSession(summary.sessionId)}
             onRestore={() => archive.restore(summary.sessionId)}
           />
         ))}

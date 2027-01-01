@@ -6,7 +6,7 @@ import { router } from 'expo-router'
 import { CircleAlert, ListFilter, ListTodo, SearchX } from 'lucide-react-native'
 import { Pressable, StyleSheet, View } from 'react-native'
 
-import { sessionRouteOf } from '../routines/routine-routes'
+import { openSession } from '../navigation/open-session'
 import { EResourceState } from '../settings/api-resource-state'
 import { Section } from '../settings/settings-parts'
 import { AnsweredNotice } from './answered-notice'
@@ -21,8 +21,6 @@ import { DecisionCard } from './decision-card'
 import { unlistedDecisionsOf } from './unlisted-decisions'
 import { useBacklogAnswer } from './use-backlog-answer'
 import type { IBacklogList } from './use-backlog-list'
-
-const handleOpenSession = (sessionId: string) => router.push(sessionRouteOf({ sessionId }))
 
 const handleOpenItem = (item: BacklogItemSummary) =>
   router.push(backlogItemRouteOf({ projectId: item.projectId, number: item.number }))
@@ -114,7 +112,7 @@ export const BacklogList = ({
       {answering.notice === null ? null : (
         <AnsweredNotice
           notice={answering.notice}
-          onOpenSession={handleOpenSession}
+          onOpenSession={openSession}
           onDismiss={answering.dismiss}
         />
       )}
@@ -130,7 +128,7 @@ export const BacklogList = ({
               sending={answering.sending.has(decisionKeyOf(item))}
               onAnswer={answering.answer}
               onOpenItem={() => handleOpenItem(item)}
-              onOpenSession={handleOpenSession}
+              onOpenSession={openSession}
             />
           ))}
         </View>

@@ -6,8 +6,8 @@ import { Pressable, StyleSheet } from 'react-native'
 
 import { TabScroll } from '../../layout/tab-scroll'
 import { useContentWidth } from '../../layout/use-content-width'
+import { openSession } from '../../navigation/open-session'
 import { pushedHeaderOptionsOf } from '../../navigation/header-options'
-import { sessionRouteOf } from '../../routines/routine-routes'
 import { usePullRefresh } from '../../routines/use-pull-refresh'
 import { EResourceState } from '../../settings/api-resource-state'
 import { HeaderAction } from '../../settings/header-action'
@@ -22,8 +22,6 @@ import { ItemFacts } from './item-facts'
 import { ItemHistory, ItemSessions } from './item-sessions'
 import { ItemTextSections } from './item-text-sections'
 import { useBacklogItem } from './use-backlog-item'
-
-const handleOpenSession = (sessionId: string) => router.push(sessionRouteOf({ sessionId }))
 
 export const BacklogItemScreen = ({
   projectId,
@@ -83,7 +81,7 @@ export const BacklogItemScreen = ({
           {answering.notice === null ? null : (
             <AnsweredNotice
               notice={answering.notice}
-              onOpenSession={handleOpenSession}
+              onOpenSession={openSession}
               onDismiss={answering.dismiss}
             />
           )}
@@ -93,7 +91,7 @@ export const BacklogItemScreen = ({
               item={item}
               sending={answering.sending.has(decisionKeyOf(item))}
               onAnswer={answering.answer}
-              onOpenSession={handleOpenSession}
+              onOpenSession={openSession}
             />
           )}
           <ItemFacts item={item} />

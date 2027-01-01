@@ -20,9 +20,9 @@ import { useBacklogList } from '../backlog/use-backlog-list'
 import { useModels } from '../composer/use-models'
 import { TabScroll } from '../layout/tab-scroll'
 import { useContentWidth } from '../layout/use-content-width'
+import { openSession } from '../navigation/open-session'
 import { pushedHeaderOptionsOf } from '../navigation/header-options'
 import { DecisionsSection } from '../routine-parts/decisions-section'
-import { handleOpenSession } from '../routine-parts/open-session'
 import { PageActions } from '../routine-parts/page-actions'
 import { PageHeading } from '../routine-parts/page-heading'
 import { PageKpis } from '../routine-parts/page-kpis'
@@ -108,7 +108,7 @@ export const RoutineDetailScreen = ({ routineId }: { routineId: string }) => {
             retrying={actions.starting}
             retryLabel="Retry run"
             onRetry={actions.runNow}
-            onOpenSession={handleOpenSession}
+            onOpenSession={openSession}
             onResume={actions.toggle}
             onEdit={handleEdit}
           />

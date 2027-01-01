@@ -3,7 +3,7 @@ import type { Routine } from '@dltech/atlas-protocol'
 import { useState } from 'react'
 
 import { alertBacklogFailure } from '../backlog/backlog-alerts'
-import { handleOpenSession } from '../routine-parts/open-session'
+import { openSession } from '../navigation/open-session'
 import type { RoutinesApi } from './routines-api'
 
 export const useRunRoutine = (client: Pick<RoutinesApi, 'runNow'> | null) => {
@@ -16,7 +16,7 @@ export const useRunRoutine = (client: Pick<RoutinesApi, 'runNow'> | null) => {
         if (client === null) return
         try {
           const { sessionId } = await client.runNow({ routineId })
-          handleOpenSession(sessionId)
+          openSession(sessionId)
         } catch (error) {
           alertBacklogFailure({ title: `Could not run ${name}`, error })
         }

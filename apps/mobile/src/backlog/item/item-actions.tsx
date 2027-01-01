@@ -1,9 +1,8 @@
 import { backlogActionsOf, sessionToOpenOf } from '@dltech/atlas-client/backlog'
 import type { BacklogItemView } from '@dltech/atlas-protocol'
-import { router } from 'expo-router'
 import { useState } from 'react'
 
-import { sessionRouteOf } from '../../routines/routine-routes'
+import { openSession } from '../../navigation/open-session'
 import { confirmDestructive } from '../../settings/confirm'
 import { ActionRow, EActionTone, Section } from '../../settings/settings-parts'
 import type { BacklogApi } from '../backlog-api'
@@ -15,8 +14,6 @@ enum EItemField {
   Talk = 'talk',
   Drop = 'drop',
 }
-
-const handleOpenSession = (sessionId: string) => router.push(sessionRouteOf({ sessionId }))
 
 export const ItemActions = ({
   item,
@@ -38,7 +35,7 @@ export const ItemActions = ({
 
   const handleTalk = () => {
     if (sessionId === undefined) toggleField(EItemField.Talk)
-    else handleOpenSession(sessionId)
+    else openSession(sessionId)
   }
 
   const handleSendFirstMessage = async (text: string) => {
@@ -49,7 +46,7 @@ export const ItemActions = ({
     })
     if (outcome?.ok !== true || !('sessionId' in outcome)) return
     setField(null)
-    handleOpenSession(outcome.sessionId)
+    openSession(outcome.sessionId)
   }
 
   const handleStart = async () => {
@@ -58,7 +55,7 @@ export const ItemActions = ({
       title: `Could not start #${number}`,
       send: (api) => api.start(key),
     })
-    if (outcome?.ok === true && 'sessionId' in outcome) handleOpenSession(outcome.sessionId)
+    if (outcome?.ok === true && 'sessionId' in outcome) openSession(outcome.sessionId)
   }
 
   const handleDrop = async (reason: string) => {

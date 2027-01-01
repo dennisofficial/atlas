@@ -15,8 +15,3 @@ export const editRoutineRouteOf = ({ routineId }: { routineId: string }): Href =
 })
 
 export const ROUTINE_TIMEZONE_ROUTE: Href = '/routine-form/timezone'
-
-export const sessionRouteOf = ({ sessionId }: { sessionId: string }): Href => ({
-  pathname: '/sessions/[id]',
-  params: { id: sessionId },
-})
