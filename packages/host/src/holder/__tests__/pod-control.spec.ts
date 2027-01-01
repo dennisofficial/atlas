@@ -84,6 +84,23 @@ const routinesStub: PodControlClient['routines'] = {
   run: async () => {
     throw new Error('this test runs no routine')
   },
+  kpis: {
+    list: async () => {
+      throw new Error('this test lists no routine KPIs')
+    },
+    define: async () => {
+      throw new Error('this test defines no routine KPI')
+    },
+    change: async () => {
+      throw new Error('this test changes no routine KPI')
+    },
+    record: async () => {
+      throw new Error('this test records no routine KPI')
+    },
+    remove: async () => {
+      throw new Error('this test removes no routine KPI')
+    },
+  },
 }
 
 const backlogStub: PodControlClient['backlog'] = {
