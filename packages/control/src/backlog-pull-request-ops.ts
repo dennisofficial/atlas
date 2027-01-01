@@ -135,15 +135,13 @@ export const followPullRequestIn = async (args: {
   const { head, number } = args.pullRequest
   const pullRequest = { repo: normalizedPrRepo(args.pullRequest.repo), number }
   const state = backlogPullRequestStateOf(args.pullRequest.state)
+  if (previousState !== null && backlogPullRequestStateOf(previousState) === state) return
   const linked = await tx.backlogItemsOfPullRequest(pullRequest)
   if (linked.length > 0) {
     await moveLinkedItemsIn({ tx, linked, pullRequest, state, at })
     return
   }
-  const wasOpen =
-    previousState !== null &&
-    backlogPullRequestStateOf(previousState) === EBacklogPullRequestState.Open
-  if (head === null || wasOpen || state !== EBacklogPullRequestState.Open) return
+  if (head === null || state !== EBacklogPullRequestState.Open) return
   const sessionIds = await tx.sessionsTrackingHead(head)
   const waiting = autoLinkTargetOf(await tx.backlogItemsHeldBy(sessionIds))
   if (waiting === undefined) return
