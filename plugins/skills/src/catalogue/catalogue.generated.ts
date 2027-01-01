@@ -16,7 +16,7 @@ export const BUILT_IN_SKILL_CATALOGUE: readonly BuiltInSkillCatalogueEntry[] = [
       { path: "references/cloud.md", digest: "2602b30d0c6d6f27031d41447f244c2731931fbf5744183f36edba350bea7a23", sizeBytes: 8493, isText: true },
       { path: "references/config.md", digest: "06813129b28a0e0a4d23163a26809ec51c67b617e71a0eb5d78d3e0d0e6a0161", sizeBytes: 9141, isText: true },
       { path: "references/memory.md", digest: "6ddd29d1190cee36defadf20ee1630b8b1ca5df93c4540ec0377923d57858779", sizeBytes: 2313, isText: true },
-      { path: "references/routines.md", digest: "5e6415491706d4cdbe8ec94fa7a1336f82659846385d5605e8d182e1f84155db", sizeBytes: 2694, isText: true },
+      { path: "references/routines.md", digest: "44d17239f48e5be1393802d8e8e7025deacf54285232fec7c9195637189bd713", sizeBytes: 3318, isText: true },
       { path: "references/services.md", digest: "4bf156c3e14d5c68d4137205f3fcdced15fbc782c18c0fe26f95d4b4f8cdb975", sizeBytes: 12885, isText: true },
       { path: "references/subscriptions.md", digest: "ce614b05662caca98d3fb5d54565cafa82d94e46ee659a391118851cf0ceb3f0", sizeBytes: 2517, isText: true },
       { path: "references/worktrees.md", digest: "47d2646631eac4d470e6417239789da1cd2f5c81a6a04c7d49b243cf81da5c02", sizeBytes: 5988, isText: true },

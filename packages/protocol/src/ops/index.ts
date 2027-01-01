@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { changesOpSchemas, changesResultSchemas } from './changes'
 import { execEventSchemas, execOpSchemas, execResultSchemas } from './exec'
 import { filesEventSchemas, filesOpSchemas, filesResultSchemas } from './files'
+import { folderOpSchemas, folderResultSchemas } from './folder'
 import { gitEventSchemas, gitOpSchemas, gitResultSchemas } from './git'
 import { mcpEventSchemas, mcpOpSchemas, mcpResultSchemas } from './mcp'
 import { metricsEventSchemas, metricsOpSchemas, metricsResultSchemas } from './metrics'
@@ -18,6 +19,7 @@ export const callOpSchema = z.discriminatedUnion('op', [
   ...changesOpSchemas,
   ...execOpSchemas,
   ...filesOpSchemas,
+  ...folderOpSchemas,
   ...gitOpSchemas,
   ...mcpOpSchemas,
   ...metricsOpSchemas,
@@ -33,6 +35,7 @@ export const okCallResultSchema = z.discriminatedUnion('op', [
   ...changesResultSchemas,
   ...execResultSchemas,
   ...filesResultSchemas,
+  ...folderResultSchemas,
   ...gitResultSchemas,
   ...mcpResultSchemas,
   ...metricsResultSchemas,
@@ -71,6 +74,7 @@ export type DaemonEvent = z.infer<typeof daemonEventSchema>
 export * from './changes'
 export * from './exec'
 export * from './files'
+export * from './folder'
 export * from './git'
 export * from './mcp'
 export * from './metrics'

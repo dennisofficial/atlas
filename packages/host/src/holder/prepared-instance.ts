@@ -45,14 +45,15 @@ export class PreparedInstance {
     const state = args.record.eventCache().hostState()
     if (!preparedBeforeOfState(state) || setupInFlightOfState(state)) return
     const recorded = preparedInstanceOfState(state)
-    if (recorded === result.instanceId) return
-    if (result.reused === true && recorded !== undefined) return
+    const sameInstance =
+      recorded === result.instanceId || (result.reused === true && recorded !== undefined)
+    if (sameInstance && (result.notices ?? []).length === 0) return
     await recordPrepare({
       record: args.record,
       threadId: args.threadId,
       runId: this.args.deps.ids.nextRunId(),
       inboxHead: 0,
-      result: { ...result, reused: false },
+      result: { ...result, reused: sameInstance },
       attempt: undefined,
       resuming: false,
       started: [],

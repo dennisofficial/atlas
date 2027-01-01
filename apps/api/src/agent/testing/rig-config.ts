@@ -4,6 +4,7 @@ import { z } from 'zod'
 
 import type { ConfigSource } from '../config/agent-host-config'
 import { fakeModelSourceOf } from './model-source'
+import { rigRoutineRunOf } from './rig-routine-folder'
 
 export class JsonLog extends LogPort {
   record(entry: Parameters<LogPort['record']>[0]): void {
@@ -37,13 +38,14 @@ const publishingFromEnv = () =>
     : { publisher: undefined, remoteUrl: process.env.REMOTE_URL ?? null }
 
 export const testSource = (): ConfigSource => ({
-  read: async () => {
+  read: async ({ sessionId }) => {
     const model = { configured: false as const, gap: 'scripted model in test' }
     const { publisher, remoteUrl } = publishingFromEnv()
     return {
       userId: 'user-1',
       projectId: 'proj-1',
       ...(publisher === undefined ? {} : { publisher }),
+      ...rigRoutineRunOf(sessionId),
       model,
       models: fakeModelSourceOf(model),
       classifier: { on: false, reason: 'no classifier model is set' },

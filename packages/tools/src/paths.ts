@@ -1,6 +1,11 @@
 import { join } from 'node:path'
 
-import { ATLAS_HOME_ENV, SANDBOX_HOME_PATH, type ThreadId } from '@dltech/atlas-core'
+import {
+  ATLAS_HOME_ENV,
+  ATLAS_ROUTINE_DIR_ENV,
+  SANDBOX_HOME_PATH,
+  type ThreadId,
+} from '@dltech/atlas-core'
 
 export const THREADS_DIRECTORY_NAME = 'threads'
 export const CONTEXT_DIRECTORY_NAME = 'context'
@@ -22,6 +27,7 @@ export type SessionPaths = {
   threadDir: string
   contextDir: string
   imagesDir: string
+  routineDir?: string | undefined
 }
 
 export type PathEnvironment = Readonly<Record<string, string | undefined>>
@@ -48,6 +54,7 @@ export const sessionEnvironmentOf = (paths: SessionPaths): Record<string, string
   [ATLAS_SESSION_DIR_ENV]: paths.sessionDir,
   [ATLAS_THREAD_DIR_ENV]: paths.threadDir,
   [ATLAS_CONTEXT_DIR_ENV]: paths.contextDir,
+  ...(paths.routineDir === undefined ? {} : { [ATLAS_ROUTINE_DIR_ENV]: paths.routineDir }),
 })
 
 export const pathEnvironmentOf = (paths: SessionPaths): Record<string, string> => ({

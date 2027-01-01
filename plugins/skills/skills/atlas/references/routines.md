@@ -38,6 +38,12 @@ Nobody answers questions during the run. Name the goal, the repository facts it 
 
 A bot run needs the App on the repository and the operator's own push access there. A change under `.github/workflows/` also needs the App's `workflows: write` permission. In that run, commit with `git`, publish with `publish_branch` instead of `git push`, and use `gh` for the pull request.
 
+## Keep state between runs
+
+Each routine has one folder that lasts between its runs: `$ATLAS_ROUTINE_DIR` in every run. It is an ordinary directory and Atlas saves changes by itself. `NOTES.md` is shown to each new run, and executables in `bin/` are on PATH. Say in the prompt what the run must note there. `.git`, `node_modules` and symbolic links are not saved. A session that no routine started has no folder, so you cannot fill it from here: let the first run create what it needs.
+
+When two runs change one file, both versions stay. The other one is named like `NOTES.other-run-1a2b3c4d.md`. Merge it, then delete it.
+
 ## Change or stop a routine
 
 - `update` with `enabled: false` pauses. `delete` removes the routine and keeps its past sessions.

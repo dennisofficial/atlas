@@ -35,10 +35,13 @@ export type { SandboxConfig } from '@dltech/atlas-pods/config/sandbox-config'
 
 export type SkillIndexEntry = { name: string; description: string; scope: SkillScope }
 
+export type RoutineRun = { routineId: string; snapshot: string }
+
 export type AgentHostConfig = {
   userId: string
   projectId: string | null
   publisher?: EPublisher | undefined
+  routineRun?: RoutineRun | undefined
   model: ModelConfig
   models: ModelSource
   classifier: ClassifierConfig

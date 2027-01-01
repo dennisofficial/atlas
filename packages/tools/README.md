@@ -55,7 +55,7 @@ Cloud and the SDK compose these classes over the ports that the host supplies.
 
 ### Resolve a session path
 
-- `sessionPathsOf({ threadId, home? })`: the session, thread, context and images directories.
+- `sessionPathsOf({ threadId, home? })`: the session, thread, context and images directories. A caller adds `routineDir` for the run of a routine.
 - `sessionEnvironmentOf(paths)`, `pathEnvironmentOf(paths)`, `shellEnvironmentOf({ paths, base })`: the variables the tools read and the shell sees.
 - `PathEnvironment`: the environment a tool resolves a path against. `pathEnvironmentNote`: the prompt fragment that tells the model how to use it.
 

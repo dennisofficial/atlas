@@ -61,7 +61,7 @@ import { sandboxWakeWatchOf, wakeTrackerOf } from './sandbox-wake-watch'
 import { instanceIdReaderOf } from './instance-id'
 import { daemonSessionOf } from './daemon-session'
 import { wakeBookkeepingOf, type PodSizingStore } from './wake-bookkeeping'
-import type { ComposedPlugins, ECloudSetting } from '@dltech/atlas-plugin-sdk'
+import { mergeHooks, type ComposedPlugins, type ECloudSetting } from '@dltech/atlas-plugin-sdk'
 import type { GithubBot } from '@dltech/atlas-github'
 import { agentHostPrompt } from './prompt'
 import { sessionHooksOf } from './session-hooks'
@@ -85,6 +85,7 @@ import { sessionModelsOf, type SessionModels } from './model-port'
 import { modelLabelOf } from '../config/model-labels'
 import { podAnalyticsOf, podLifecycleCaptureOf } from './pod-analytics'
 import { additionalReposOf, workspaceRepoMap } from './workspace-repo-map'
+import { sessionRoutineFolderOf, type RoutineFolderAccess } from './routine-folder'
 
 export { SandboxNotConfiguredError }
 
@@ -122,6 +123,7 @@ export type SessionRuntimeFactoryArgs = {
   sessions?: FastRefusalSessions | undefined
   podSizing?: PodSizingStore | undefined
   browser?: BrowserControl | undefined
+  routineFolders?: RoutineFolderAccess | undefined
 }
 
 export const createSessionRuntimeFactory = (
@@ -149,7 +151,7 @@ export const createSessionRuntimeFactory = (
       credentials: config.sandbox.credentials,
     }
     const sandboxName = sandboxNameOf(sandboxSessionId)
-    const paths = sessionPathsOf({ threadId, home: args.sandboxHome })
+    const sessionPaths = sessionPathsOf({ threadId, home: args.sandboxHome })
     const podSize = config.podSize
     const desiredVcpus = podSize?.desiredVcpus ?? config.sandbox.vcpus
     const desiredMemoryGb =
@@ -203,6 +205,16 @@ export const createSessionRuntimeFactory = (
     })
 
     const { calls } = daemonSession
+    const routineFolder = sessionRoutineFolderOf({
+      run: config.routineRun,
+      accessOf: args.routineFolders,
+      home: sessionPaths.home,
+      threadId,
+      calls,
+      now: args.timers.now,
+      log: args.log,
+    })
+    const paths = { ...sessionPaths, routineDir: routineFolder?.root }
     const processes = new DaemonProcessPort({
       calls,
       capabilities: () => calls.daemonCapabilities(),
@@ -314,6 +326,7 @@ export const createSessionRuntimeFactory = (
       steps,
       shellEnv,
       refreshSecrets,
+      pullRoutineFolder: routineFolder?.pull,
       onFilesMounted,
       projectFiles: args.projectFiles,
       cloudVersions,
@@ -489,7 +502,10 @@ export const createSessionRuntimeFactory = (
       daemonTools: new Set(daemonToolList.map((tool) => tool.name)),
       effectOf: (name) => byName.get(name)?.effect,
       assembly: defaultPipeline({
-        prompt: agentHostPrompt({ ...promptArgs }),
+        prompt: agentHostPrompt({
+          ...promptArgs,
+          extraFragments: [...promptArgs.extraFragments, ...(routineFolder?.prompts ?? [])],
+        }),
         launchDirectory,
         additionalRepos,
       }),
@@ -514,7 +530,10 @@ export const createSessionRuntimeFactory = (
               userId: config.userId,
               pathsOf: (threadId) => ({
                 baseDirectory: launchDirectory,
-                variables: pathEnvironmentOf(sessionPathsOf({ threadId, home: paths.home })),
+                variables: pathEnvironmentOf({
+                  ...sessionPathsOf({ threadId, home: paths.home }),
+                  routineDir: paths.routineDir,
+                }),
               }),
               files: gatedFiles,
               mediaStore: args.mediaStore,
@@ -536,7 +555,10 @@ export const createSessionRuntimeFactory = (
       baseBranchOf: (repoPath) =>
         repoAt(repoPath)?.base ?? prepareController.checkedOutBaseOf(repoPath),
       plugins: args.plugins,
-      ...(hooks === undefined ? {} : { hooks }),
+      hooks: mergeHooks([
+        hooks ?? {},
+        routineFolder?.hooks({ gate: prepareController.workspaceGate }) ?? {},
+      ]),
       runningShells: () => countRunningShells({ calls }),
       env: sessionShellEnv,
       ...(publishing.bot === undefined ? {} : { bot: publishing.bot }),

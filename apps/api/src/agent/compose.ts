@@ -55,6 +55,7 @@ import { podReplaceHandlerOf } from '../_lib/pod-replace/pod-replace-handler'
 import { podResizeCancelHandlerOf } from '../_lib/pod-resize/pod-resize-cancel-handler'
 import { podResizeHandlerOf } from '../_lib/pod-resize/pod-resize-handler'
 import { SANDBOX_HOME_PATH } from '@dltech/atlas-core'
+import type { RoutineFolderAccess } from './runtime/routine-folder'
 import { startFailureReason } from './start-failure-reason'
 import {
   createSessionRuntimeFactory,
@@ -93,6 +94,7 @@ export type ComposeAgentHostArgs = {
   mcpConfig: McpConfigPort
   icons?: McpIconService | undefined
   projectPhotos?: ProjectPhotoPort | undefined
+  routineFolders?: RoutineFolderAccess | undefined
   dispatcher: JobsProjectDispatcher
   notify?: NotifyDispatch | undefined
   parkArchived?: ParkArchivedPod | undefined
@@ -130,6 +132,7 @@ export const composeAgentHost = (args: ComposeAgentHostArgs): SessionHolder => {
       plugins: composedPlugins,
       configWrites: cloudConfigStore(args.env),
       projectPhotos: args.projectPhotos,
+      routineFolders: args.routineFolders,
       envSecrets: envSecretsReader(args.env),
       access: accessSourceOf(args.env),
       projectFiles: projectFilesSourceOf(args.env),

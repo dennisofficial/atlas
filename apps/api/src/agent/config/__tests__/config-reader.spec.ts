@@ -84,6 +84,20 @@ describe('ConfigReader', () => {
     )
   })
 
+  it('names the routine of a run and its snapshot, and nothing for another session', async () => {
+    const { db } = testDb()
+    await seedOwner(db)
+    expect((await readerOver(db).read({ sessionId: 's-1' })).routineRun).toBeUndefined()
+    await db.orm.public.Session.where({ id: 's-1' }).update({
+      routineId: 'routine-1',
+      createdAt: new Date('2027-01-01T07:00:00.000Z'),
+    })
+    expect((await readerOver(db).read({ sessionId: 's-1' })).routineRun).toEqual({
+      routineId: 'routine-1',
+      snapshot: '2027-01-01T07:00:00.000Z-s-1',
+    })
+  })
+
   it('reports a retired gap for a session still pinned to its owner byok credential', async () => {
     const { db } = testDb()
     await seedOwner(db)
