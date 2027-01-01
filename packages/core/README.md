@@ -204,6 +204,14 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `AgentModel`, `agentModelSchema`: the `ref`, `label`, `effort` and `fast` that `agent-spawned` and `agent-model-set` record. Older logs lack `effort` and `fast`.
 - `agentModelOf({choice, label})` builds it, `agentChoiceOf(model)` reads the `ModelChoice` back (`undefined` without an effort), and `agentModelSetOf({events, agentId})` gives the latest one of a log. `sameModelChoice(left, right)` compares two choices.
 
+### Read a KPI block
+
+- `kpiSchema`, `Kpi`, `KpiPoint`, `EKpiBetter`, `MAX_KPIS`: one KPI: `label`, `unit` (empty when absent), `better` (`lower` or `higher`), an optional `target`, and `points` of `{ at, value }` with `at` as an ISO date or date-time, oldest first. A fence holds one KPI or an array of 1 to 3.
+- `parseKpiBlock(source)`: the KPIs of a `kpi` fence body, or `null` for a body that is not valid.
+- `kpiChangeOf({ values, better })`, `IKpiChange`, `EKpiDirection`, `EKpiTone`: the last value against the one before it, or `null` for one reading.
+- `kpiViewOf(kpi)`, `IKpiView`: the words every surface shows (`value`, `suffix`, `change`, `isGood`, `target`, `summary`) and the `trend` of the newest 24 values scaled from 0 to 1, empty for one reading. `formatKpiNumber(value)` writes a number.
+- `kpiFenceOf({ source, closed })`, `KpiFence`: what to draw for a fence: `{ kpis }`, `{ pending }` with the number of placeholders while an open body is still arriving, or `null` for a code block. `isKpiLanguage(language)` names the fence, and `KPI_FENCE_LANGUAGE` is `kpi`.
+
 ### Read a diff
 
 - `FileChangeCounter.add(patch)` returns whether the totals changed. `totals()` returns a snapshot of distinct paths and cumulative added and removed lines, or `null` before the first file. `agent-files-changed` carries the running totals for one sub-agent without taking a turn.
