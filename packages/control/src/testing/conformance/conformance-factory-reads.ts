@@ -1,5 +1,13 @@
 import { beforeEach, describe, expect, it } from 'bun:test'
-import { EBacklogActor, EBacklogState } from '@dltech/atlas-core'
+import {
+  EBacklogActor,
+  EBacklogState,
+  EJobKind,
+  ESessionStatus,
+  ETurnCause,
+  toCallId,
+  type RecordEventBody,
+} from '@dltech/atlas-core'
 
 import {
   type FactoryConformanceParams,
@@ -7,10 +15,12 @@ import {
   factoryHarnessOf,
   turnOn,
 } from './conformance-factory'
-import { PROJECT, T0, USER } from './support'
+import { FAILED_TURN } from './conformance-backlog-claim-ends'
+import { HOLDER_HOST, mint, PROJECT, said, T0, USER } from './support'
 
 const SCOPE = { userId: USER, projectId: PROJECT }
 const LONG_AGO = '2026-10-01T00:00:00.000Z'
+const FIRST_RUN = '2026-11-03T07:00:00.000Z'
 
 const decisionAt = (number: number) => ({
   question: `question ${number}`,
@@ -61,6 +71,85 @@ export function describeControlPlaneFactoryReads(params: FactoryConformanceParam
         }
       })
     }
+
+    const startJobRun = async (): Promise<void> => {
+      await turnOn(harness, { jobs: [{ kind: EJobKind.TestHealth }] })
+      const [job] = await harness.plane.listRoutines({ userId: USER, projectId: PROJECT })
+      await harness.plane.runRoutine({
+        routineId: job?.routineId ?? '',
+        scheduledFor: FIRST_RUN,
+        now: FIRST_RUN,
+        wedgedAfterMs: 60_000,
+        nextOccurrence: () => '2026-11-04T07:00:00.000Z',
+        createSessionId: () => ({ sessionId: 'run-1', mainThreadId: 'run-thread-1' }),
+      })
+    }
+
+    const appendToRun = async (bodies: readonly RecordEventBody[]): Promise<void> => {
+      const { epoch } = await harness.plane.grant({ sessionId: 'run-1', hostId: HOLDER_HOST })
+      const from = await harness.plane.head({ threadId: 'run-thread-1' })
+      const outcome = await harness.plane.append({
+        threadId: 'run-thread-1',
+        epoch,
+        events: mint({ bodies: [...bodies], epoch, from, threadId: 'run-thread-1' }),
+      })
+      if (!outcome.ok) throw new Error(JSON.stringify(outcome.refusal))
+    }
+
+    const lastRunAndFailures = async () => {
+      const view = await harness.plane.factory.read(SCOPE)
+      const listed = await harness.plane.factory.overview({ userId: USER, since: T0 })
+      return { lastRun: view.jobs[0]?.lastRun, failed: listed.projects[0]?.failedJobs ?? [] }
+    }
+
+    it('says why a run failed after it started', async () => {
+      await startJobRun()
+      await appendToRun(FAILED_TURN)
+
+      const { lastRun, failed } = await lastRunAndFailures()
+
+      expect(lastRun).toMatchObject({
+        outcome: 'started',
+        state: ESessionStatus.Failed,
+        reason: 'boom',
+      })
+      expect(failed.map((entry) => entry.reason)).toEqual(['boom'])
+    })
+
+    it('gives no reason to a run that has not failed', async () => {
+      await startJobRun()
+      await appendToRun([
+        said('go'),
+        { type: 'turn-started', turnId: 'turn-1', cause: ETurnCause.Input },
+        { type: 'tool-called', callId: toCallId('call-1'), name: 'bash', input: {}, ordinal: 0 },
+        { type: 'tool-dispatched', callId: toCallId('call-1'), name: 'bash' },
+      ])
+
+      const { lastRun, failed } = await lastRunAndFailures()
+
+      expect(lastRun).toMatchObject({ state: ESessionStatus.RunningTool, reason: null })
+      expect(failed).toEqual([])
+    })
+
+    it('keeps the reason of a run that could not start', async () => {
+      await turnOn(harness, { jobs: [{ kind: EJobKind.TestHealth }] })
+      const [job] = await harness.plane.listRoutines({ userId: USER, projectId: PROJECT })
+      await harness.store.transact((tx) =>
+        tx.insertRoutineRun({
+          id: 'failed-run',
+          routineId: job?.routineId ?? '',
+          scheduledFor: FIRST_RUN,
+          outcome: 'failed',
+          reason: 'failed: no dispatch',
+          at: FIRST_RUN,
+        }),
+      )
+
+      const { lastRun, failed } = await lastRunAndFailures()
+
+      expect(lastRun).toMatchObject({ state: null, reason: 'failed: no dispatch' })
+      expect(failed.map((entry) => entry.reason)).toEqual(['failed: no dispatch'])
+    })
 
     it('counts everything that shipped since the date, and lists a part of it', async () => {
       await turnOn(harness, { jobs: [] })

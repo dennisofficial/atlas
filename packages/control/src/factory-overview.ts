@@ -1,4 +1,4 @@
-import { ESessionStatus } from '@dltech/atlas-core'
+import { isFailedFactoryRun } from '@dltech/atlas-core'
 import type {
   FactoryFailedJob,
   FactoryListOutput,
@@ -15,21 +15,12 @@ import type { StaleDigestView } from './session-digest-view'
 
 export const FACTORY_DECISIONS_LIMIT = 50
 
-const FAILED_STATES: ReadonlySet<ESessionStatus> = new Set([
-  ESessionStatus.Failed,
-  ESessionStatus.StartFailed,
-  ESessionStatus.SetupFailed,
-])
-
 const failedJobOf = (args: {
   row: RoutineRow
   lastRun: FactoryRun | undefined
 }): FactoryFailedJob[] => {
   const { row, lastRun } = args
-  if (lastRun === undefined) return []
-  const failed =
-    lastRun.outcome === 'failed' || (lastRun.state !== null && FAILED_STATES.has(lastRun.state))
-  if (!failed) return []
+  if (lastRun === undefined || !isFailedFactoryRun(lastRun)) return []
   const { at, reason, sessionId } = lastRun
   return [{ routineId: row.routineId, name: row.name, at, reason, sessionId }]
 }

@@ -1,7 +1,8 @@
-import type { PluginViewFold, SessionStatus } from '@dltech/atlas-core'
+import { isFailedFactoryRun, type PluginViewFold, type SessionStatus } from '@dltech/atlas-core'
 import type { FactoryRun } from '@dltech/atlas-protocol'
 
 import type { ControlTx } from './port'
+import type { RoutineRunRow } from './routine-rows'
 import {
   currentStateOf,
   digestStatusOf,
@@ -53,17 +54,23 @@ const sessionStatusesIn = async (
   return { statuses, stale }
 }
 
+const factoryRunOf = (args: {
+  row: RoutineRunRow
+  statuses: ReadonlyMap<string, SessionStatus>
+}): FactoryRun => {
+  const { id, at, outcome, reason, sessionId } = args.row
+  const status = sessionId === null ? undefined : args.statuses.get(sessionId)
+  const run = { runId: id, at, outcome, reason, sessionId, state: status?.state ?? null }
+  if (reason !== null || !isFailedFactoryRun(run)) return run
+  return { ...run, reason: status?.reason ?? null }
+}
+
 export const lastRunsIn = async (
   args: RunContext & { tx: ControlTx; routineIds: readonly string[] },
 ): Promise<LastRuns> => {
   const rows = await args.tx.latestRoutineRuns(args.routineIds)
   const sessionIds = rows.flatMap((row) => (row.sessionId === null ? [] : [row.sessionId]))
   const { statuses, stale } = await sessionStatusesIn({ ...args, sessionIds })
-  const runs = new Map(
-    rows.map(({ routineId, id, at, outcome, reason, sessionId }) => {
-      const state = sessionId === null ? null : (statuses.get(sessionId)?.state ?? null)
-      return [routineId, { runId: id, at, outcome, reason, sessionId, state }]
-    }),
-  )
+  const runs = new Map(rows.map((row) => [row.routineId, factoryRunOf({ row, statuses })]))
   return { runs, stale }
 }
