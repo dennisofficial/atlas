@@ -68,6 +68,10 @@ export class PodBrowser {
     })
   }
 
+  running(): Promise<string | undefined> {
+    return this.inTurn(() => this.runningUrl())
+  }
+
   stop(): Promise<BrowserStopped> {
     return this.inTurn(async () => ({ stopped: await this.clear() }))
   }

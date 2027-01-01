@@ -2,7 +2,13 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { browserEndpointSchema, type BrowserEndpoint } from '@dltech/atlas-protocol'
+import {
+  browserActedSchema,
+  browserEndpointSchema,
+  type BrowserActed,
+  type BrowserEndpoint,
+} from '@dltech/atlas-protocol'
+import { browserInputSchema } from '@dltech/atlas-protocol/mac-link'
 import type { DaemonSession } from '@dltech/atlas-protocol/testing'
 
 import { connectWebSocket, daemonTestEnv, daemonTestToken, spawnDaemon } from '../../../testing'
@@ -25,8 +31,8 @@ export const browsersAndDisplaysOf = async (
   }
 }
 
-export const startBrowserDaemon = async (spec: BrowserSpec) => {
-  const home = mkdtempSync(join(tmpdir(), 'atlas-browser-daemon-'))
+export const startBrowserDaemon = async (spec: BrowserSpec, keptHome?: string) => {
+  const home = keptHome ?? mkdtempSync(join(tmpdir(), 'atlas-browser-daemon-'))
   const { child, port } = await spawnDaemon({
     entry: ENTRY,
     env: { ...daemonTestEnv(home), [BROWSER_SPEC_ENV]: JSON.stringify(spec) },
@@ -41,24 +47,39 @@ export const startBrowserDaemon = async (spec: BrowserSpec) => {
     return key
   }
 
+  const resultOf = async (key: string): Promise<unknown> => {
+    const frame = await session.until(
+      (candidate) => candidate.kind === 'result' && candidate.key === key,
+      { label: 'browser result', timeoutMs: ENSURE_TIMEOUT_MS },
+    )
+    if (frame.kind !== 'result' || !('value' in frame.result)) {
+      throw new Error(`the browser op failed: ${JSON.stringify(frame)}`)
+    }
+    return frame.result.value
+  }
+
   return {
     askToEnsure,
-    ensure: async (): Promise<BrowserEndpoint> => {
-      const key = askToEnsure()
-      const frame = await session.until(
-        (candidate) => candidate.kind === 'result' && candidate.key === key,
-        { label: 'browser.ensure result', timeoutMs: ENSURE_TIMEOUT_MS },
-      )
-      if (frame.kind !== 'result' || !('value' in frame.result)) {
-        throw new Error(`browser.ensure failed: ${JSON.stringify(frame)}`)
-      }
-      return browserEndpointSchema.parse(frame.result.value)
+    ensure: async (): Promise<BrowserEndpoint> =>
+      browserEndpointSchema.parse(await resultOf(askToEnsure())),
+    act: async (args: { key: string; input: Record<string, unknown> }): Promise<BrowserActed> => {
+      session.send({
+        kind: 'run',
+        key: args.key,
+        epoch: EPOCH,
+        op: {
+          op: 'browser.act',
+          sessionId: 's',
+          input: browserInputSchema.parse(args.input),
+        },
+      })
+      return browserActedSchema.parse(await resultOf(args.key))
     },
     kill: async (): Promise<void> => {
       session.close()
       child.kill('SIGKILL')
       await child.exited
-      rmSync(home, { recursive: true, force: true })
+      if (keptHome === undefined) rmSync(home, { recursive: true, force: true })
     },
   }
 }

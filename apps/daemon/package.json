@@ -12,6 +12,7 @@
     "build": "bun build --target=bun --outfile=bin/daemon.js --define ATLAS_DAEMON_VERSION='\"0.1.0\"' src/index.ts"
   },
   "dependencies": {
+    "@dltech/atlas-browser-engine": "workspace:*",
     "@dltech/atlas-core": "workspace:*",
     "@dltech/atlas-protocol": "workspace:*",
     "@dltech/atlas-sandbox": "workspace:*",

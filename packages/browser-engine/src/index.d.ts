@@ -67,7 +67,10 @@ export interface BrowserPage {
   onNavigationStart(handler: (navigation: BrowserPageNavigation) => void): Unsubscribe
   onLoadStop(handler: () => void): Unsubscribe
   downloads(): readonly BrowserPageDownload[]
+  uploadDir?(): Promise<string>
 }
+
+export declare function attachPage(args: { page: BrowserPage }): Promise<void>
 
 export declare const EBrowserAction: Readonly<{
   Tabs: 'tabs'

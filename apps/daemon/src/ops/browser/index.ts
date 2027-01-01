@@ -3,6 +3,7 @@ import { type DaemonGroupFactory, defineOp } from '@dltech/atlas-protocol/engine
 import type { DaemonOpsDeps } from '../deps'
 import { BROWSER_ACCOUNT, BROWSER_DIR } from './account'
 import { chromiumPathOf } from './chromium'
+import { SandboxBrowser } from './control/sandbox-browser'
 import { confined } from './jail'
 import { PodBrowser } from './pod-browser'
 
@@ -14,8 +15,9 @@ export const browserGroup =
   (deps: DaemonOpsDeps): DaemonGroupFactory =>
   () => {
     const { chromiumPath } = deps
+    const dir = deps.browserDir ?? BROWSER_DIR
     const browser = new PodBrowser({
-      dir: deps.browserDir ?? BROWSER_DIR,
+      dir,
       env: deps.env,
       chromium:
         chromiumPath === undefined ? () => chromiumPathOf() : () => Promise.resolve(chromiumPath),
@@ -27,11 +29,21 @@ export const browserGroup =
       stopGraceMs: STOP_GRACE_MS,
     })
 
+    const sandbox = new SandboxBrowser({ pod: browser, dir, connectTimeoutMs: PROBE_TIMEOUT_MS })
+
     return {
       name: 'browser',
       ops: [
         defineOp({ op: 'browser.ensure', run: () => browser.ensure() }),
         defineOp({ op: 'browser.stop', run: () => browser.stop() }),
+        defineOp({
+          op: 'browser.act',
+          run: ({ op, ctx }) => {
+            const { sessionId, input, files } = op
+            return sandbox.act({ sessionId, input, files, signal: ctx.signal })
+          },
+        }),
       ],
+      stop: () => sandbox.close(),
     }
   }

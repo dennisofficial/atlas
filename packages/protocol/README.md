@@ -82,6 +82,21 @@ no automation flags) on its own Xvfb display.
   connect to it. Web pages in that browser cannot: Chrome refuses a WebSocket that carries an
   `Origin`, and a `Host` that is not an IP address or `localhost`.
 
+#### Run one browser action
+
+A daemon that advertises `EDaemonCapability.BrowserAct` runs browser actions on the pod browser.
+`browser.act` takes `sessionId`, `input` (the `browser` tool input) and `files` for an upload, and
+answers `BrowserActed`: `ok`, `message`, `tabId`, `host` and `jpeg`, as the Mac app does. The same
+call key never runs an action twice, and the journal keeps typed text, scripts and file bytes out of
+the disk.
+- Tabs belong to the session. Their ids start with `SANDBOX_TAB_PREFIX` (`sbx-`). They stay over a
+  daemon restart, and end with the browser process.
+- `open` starts the browser on first use. No other action starts it.
+- `tabs` answers an empty `message` when the session has no sandbox tab.
+- `copySignIns` and `applySignIns` are refused: they work on the Mac only.
+- `Meta` chords run as `Control` chords, because the pod runs Linux.
+- A download is saved in the files folder, and its line names the path.
+
 #### What the browser can reach
 
 Chrome and Xvfb run as uid and gid 48123 with the Chromium sandbox on. Both run in a private mount

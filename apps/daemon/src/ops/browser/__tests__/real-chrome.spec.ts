@@ -4,20 +4,12 @@ import { mkdtemp, readdir, readFile, readlink, rm, writeFile } from 'node:fs/pro
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { BROWSER_ACCOUNT, layoutOf } from '../account'
-import { chromiumPathOf } from '../chromium'
-import { confined } from '../jail'
-import { PodBrowser } from '../pod-browser'
+import { layoutOf } from '../account'
+import type { PodBrowser } from '../pod-browser'
 import { appeared } from './browser-rig'
 import { connectCdp, openPage } from './cdp-page'
 import { browsersAndDisplaysOf, startBrowserDaemon } from './daemon-harness'
-
-const chromium = await chromiumPathOf().catch(() => undefined)
-const installed =
-  chromium !== undefined &&
-  existsSync(chromium) &&
-  Bun.which('Xvfb') !== null &&
-  process.getuid?.() === 0
+import { chromeInstalled, chromium, realPodBrowser } from './real-chrome-rig'
 
 const reachFromPage = (cdpUrl: string): string => {
   const version = `http://${new URL(cdpUrl).host}/json/version`
@@ -52,22 +44,11 @@ const processesNaming = async (text: string) => {
   return found.filter((entry) => entry !== undefined)
 }
 
-describe.skipIf(!installed)('PodBrowser with the Chromium of the image', () => {
+describe.skipIf(!chromeInstalled)('PodBrowser with the Chromium of the image', () => {
   let dir = ''
   let site: ReturnType<typeof Bun.serve> | undefined
 
-  const browser = (): PodBrowser =>
-    new PodBrowser({
-      dir,
-      env: process.env,
-      chromium: () => Promise.resolve(chromium!),
-      xvfb: 'Xvfb',
-      account: BROWSER_ACCOUNT,
-      confine: confined,
-      startTimeoutMs: 20_000,
-      probeTimeoutMs: 5_000,
-      stopGraceMs: 5_000,
-    })
+  const browser = (): PodBrowser => realPodBrowser(dir)
 
   const page = async (cdpUrl: string) => openPage({ cdpUrl, url: String(site!.url) })
 
