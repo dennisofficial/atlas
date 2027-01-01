@@ -142,10 +142,22 @@ Both tables cascade from `Project`. A deleted routine leaves its items in the pr
 owner. `position` is a float between its neighbours. When a gap is used
 up, the write spreads the open items out again under the same lock.
 
-**Lock order.** Session row, then pull request row, then backlog lock. Each path takes them in that
-order: a claim locks its session first, so it cannot pass an archive that is in flight. A link takes
-`FOR SHARE` on the `GithubPrState` row first, so a merge that arrives at the same time is either
-read by the link or finds the link.
+**Lock order.** Session row, then the pull request lock of the repository (`gh-pr:<repo>`, the one
+the webhook path holds), then the lock of the head branch (`gh-pr-head:<repo>:<branch>`), then the
+backlog lock. Each path takes them in that order: a claim locks its session first, so it cannot pass
+an archive that is in flight. A link takes the pull request lock first, so a merge that arrives at
+the same time is either read by the link or finds the link.
+
+**Automatic links.** `writePrStateRow` links a pull request when it appears or reopens and the
+sessions on its head branch hold one waiting item. When the webhook comes before the branch is
+known, the append that records the branch links it, if the session first saw the branch after its
+claim. Both take the lock of the head branch before they look, so one of them always sees the
+other. A session that checks out an older pull request while it works on an item can link that one.
+The agent or the operator corrects it with a link to the right one.
+
+**Tracking.** The sweep keeps the pull request of every open item tracked for its project owner
+(`renewBacklogPullTargets`), so a merge ships the item also when its session and every subscription
+are gone.
 
 ## 6. Agent tool
 

@@ -1,4 +1,9 @@
-import { type BacklogEntry, type BacklogItem, EBacklogState } from '@dltech/atlas-core'
+import {
+  type BacklogEntry,
+  type BacklogItem,
+  EBacklogState,
+  normalizedPrRepo,
+} from '@dltech/atlas-core'
 
 import {
   type BacklogFilter,
@@ -67,6 +72,12 @@ export const backlogTxOf = ({ state }: MemoryTxScope): BacklogTx => {
     async backlogItemsHeldBy(sessionIds) {
       return itemsOf(state).filter(
         (item) => item.sessionId !== null && sessionIds.includes(item.sessionId),
+      )
+    },
+    async backlogItemsOfPullRequest({ repo, number }) {
+      return itemsOf(state).filter(
+        ({ pullRequest }) =>
+          pullRequest?.repo === normalizedPrRepo(repo) && pullRequest.number === number,
       )
     },
     async insertBacklogItem(item) {

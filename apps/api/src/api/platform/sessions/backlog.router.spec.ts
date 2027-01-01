@@ -139,6 +139,18 @@ describe('BacklogRouter', () => {
     expect(reopened).toMatchObject({ ok: true, item: { state: EBacklogState.Found } })
   })
 
+  it('links a pull request, and refuses a name that is no repository', async () => {
+    await add('first')
+    const wrong = { number: 1, pullRequest: { repo: 'acme', number: 7 } }
+    expect((await mutate('update', wrong)).status).toBe(400)
+    expect(
+      await outcomeOf('update', { number: 1, pullRequest: { repo: 'Acme/App', number: 7 } }),
+    ).toMatchObject({
+      ok: true,
+      item: { state: EBacklogState.InReview, pullRequest: { repo: 'acme/app', number: 7 } },
+    })
+  })
+
   it('refuses an update that changes nothing', async () => {
     await add('first')
     expect((await mutate('update', { number: 1 })).status).toBe(400)

@@ -3,6 +3,7 @@ import {
   type BacklogItem,
   type BacklogSeat,
   EBacklogState,
+  normalizedPrRepo,
 } from '@dltech/atlas-core'
 import { lockAdvisoryXact, or, type Tx } from '@dltech/atlas-db'
 import { PG_BACKLOG_CHANGED_CHANNEL } from '@dltech/atlas-protocol'
@@ -183,6 +184,13 @@ export const backlogTxOf = (tx: Tx): BacklogTx => ({
   },
   async backlogItemsHeldBy(sessionIds) {
     return heldByIn({ tx, sessionIds })
+  },
+  async backlogItemsOfPullRequest({ repo, number }) {
+    const rows = await tx.orm.public.BacklogItem.where({
+      prRepo: normalizedPrRepo(repo),
+      prNumber: number,
+    }).all()
+    return rows.map(toBacklogItem)
   },
   async insertBacklogItem(item) {
     await tx.orm.public.BacklogItem.create(fromBacklogItem(item))

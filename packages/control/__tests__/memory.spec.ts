@@ -4,6 +4,7 @@ import { InMemoryControlStore } from '../src/testing/memory'
 import {
   describeControlPlaneBacklog,
   describeControlPlaneBacklogAnswers,
+  describeControlPlaneBacklogPullRequests,
   describeControlPlaneBacklogClaimEnds,
   describeControlPlaneBacklogClaims,
   describeControlPlaneBacklogReceipts,
@@ -65,6 +66,7 @@ describeControlPlaneConformance(conformanceParams)
 describeControlPlaneBacklog(conformanceParams)
 describeControlPlaneBacklogClaims(conformanceParams)
 describeControlPlaneBacklogAnswers(conformanceParams)
+describeControlPlaneBacklogPullRequests(conformanceParams)
 describeControlPlaneBacklogClaimEnds(conformanceParams)
 describeControlPlaneBacklogReceipts(conformanceParams)
 describeControlPlaneBacklogStart(conformanceParams)

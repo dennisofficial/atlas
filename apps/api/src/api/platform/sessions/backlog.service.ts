@@ -90,7 +90,7 @@ export class BacklogService {
   }
 
   update({ userId, input }: By<BacklogUpdateInput>): Promise<BacklogOutcome> {
-    const { projectId, number, place, ...update } = input
+    const { projectId, number, place, pullRequest, ...update } = input
     return this.plane.backlog
       .change({
         userId,
@@ -99,6 +99,7 @@ export class BacklogService {
         by: OPERATOR,
         changes: backlogChangesOf(update),
         place,
+        pullRequest,
       })
       .catch(refused)
   }
