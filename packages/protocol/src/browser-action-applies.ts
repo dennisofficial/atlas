@@ -29,6 +29,8 @@ export type BrowserActionInput = {
   accept?: boolean | undefined
   paths?: readonly string[] | undefined
   steps?: readonly unknown[] | undefined
+  sites?: readonly string[] | undefined
+  path?: string | undefined
 }
 
 const REF_ACTIONS: ReadonlySet<EBrowserAction> = new Set([
@@ -103,4 +105,10 @@ export const FIELD_APPLIES: ReadonlyArray<{
   { key: 'accept', label: 'accept', actions: new Set([EBrowserAction.Dialog]) },
   { key: 'paths', label: 'paths', actions: new Set([EBrowserAction.Upload]) },
   { key: 'steps', label: 'steps', actions: new Set([EBrowserAction.Batch]) },
+  { key: 'sites', label: 'sites', actions: new Set([EBrowserAction.CopySignIns]) },
+  {
+    key: 'path',
+    label: 'path',
+    actions: new Set([EBrowserAction.CopySignIns, EBrowserAction.ApplySignIns]),
+  },
 ]

@@ -27,6 +27,8 @@ export enum EBrowserAction {
   Upload = 'upload',
   Drag = 'drag',
   Batch = 'batch',
+  CopySignIns = 'copySignIns',
+  ApplySignIns = 'applySignIns',
 }
 
 export enum EMouseButton {

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 export * from './browser-action'
+export * from './browser-sign-ins'
 
 export const MAC_LINK_PATH = '/mac-link'
 
