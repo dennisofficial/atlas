@@ -157,6 +157,14 @@ describe('what a project page says about its jobs', () => {
     expect(status?.description).toBe('First run: Tomorrow at 07:00.')
   })
 
+  it('never calls a factory quiet before the decisions are known', () => {
+    expect(statusOf({ decisionCount: null })).toBeNull()
+    expect(
+      statusOf({ jobs: [jobOf({ name: 'Dependencies', lastRun: failedRun })], decisionCount: null })
+        ?.kind,
+    ).toBe(EFactoryStatus.Failed)
+  })
+
   it('is quiet only when nothing waits and nothing shipped', () => {
     expect(statusOf({})?.kind).toBe(EFactoryStatus.Quiet)
     expect(statusOf({ decisionCount: 1 })).toBeNull()

@@ -219,7 +219,7 @@ The headless client library that web, the TUI and the mobile app share.
 
 Import from `@dltech/atlas-client/factory`.
 - `orderedFactoryProjectsOf(projects)`, `factoryProjectStateOf(summary)`, `factoryProjectLineOf({ summary, hasRun })`, `factoryProjectBadgesOf(summary)`, `hasFactoryRunOf({ routines, projectId })`: the list of all projects, with the factories that are on first.
-- `factoryStatusOf({ jobs, decisionCount, shippedCount, now, timeZone })`: what a project page says first: a failed job, a running job, a factory with no runs, or nothing to do. `null` when decisions or shipped work say enough. `nextFactoryRunOf(jobs)` is the earliest scheduled run.
+- `factoryStatusOf({ jobs, decisionCount, shippedCount, now, timeZone })`: what a project page says first: a failed job, a running job, a factory with no runs, or nothing to do. `null` when decisions or shipped work say enough. Pass `decisionCount: null` while the decisions are not known, so the page never says that nothing waits. `nextFactoryRunOf(jobs)` is the earliest scheduled run.
 - `listedFactoryJobsOf(jobs)`, `headlineKpiOf(job)`, `factoryJobNoteOf({ job, now, timeZone })`: the job rows and the line under each name.
 - `factoryRunStateOf(run)`, `FACTORY_RUN_WORD`, `mergedFactoryRunsOf({ jobs, limit })`, `withLiveRunStates({ jobs, states })`, `isFailedFactoryJob`, `isRunningFactoryJob`: runs, and the live session states that replace the ones in the snapshot.
 - `factoryRunDetailOf({ run, lastRun, sessions })`: the state and reason of one row of `routines.runs`, from the latest run of the factory view or else the live session.

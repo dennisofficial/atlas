@@ -21,9 +21,11 @@ import { BacklogRankedList } from '@/features/backlog/backlog-ranked'
 import { useRoutineRuns } from '@/features/routines/data/routines-api'
 import { QueryGate } from '@/features/settings/data/shared/query-gate'
 import { useSessions } from '@/features/shell/use-sessions'
+import type { CloudQuery } from '@/lib/use-cloud-query'
 
 import { useOpenedItem, useRunJobNow } from './factory-actions'
 import { DecisionsHeading, FactoryDecisionList } from './factory-decision-list'
+import { FactoryDecisionsPending } from './factory-decisions-pending'
 import { FactoryJobEditSheet } from './factory-job-edit-sheet'
 import { FactoryJobKpis } from './factory-job-kpis'
 import { FactoryRunList } from './factory-run-list'
@@ -60,7 +62,7 @@ function RecentRuns({
 export function FactoryJobDetail({
   view,
   routineId,
-  decisions,
+  list,
   sinceVisit,
   onRemoved,
   now,
@@ -68,7 +70,7 @@ export function FactoryJobDetail({
 }: {
   view: FactoryView
   routineId: string
-  decisions: FactoryListOutput['decisions']
+  list: CloudQuery<FactoryListOutput>
   sinceVisit: boolean
   onRemoved: () => void
   now: number
@@ -90,6 +92,9 @@ export function FactoryJobDetail({
   if (job === undefined) return null
 
   const { routine } = job
+  const decisions = (list.data?.decisions ?? []).filter(
+    (entry) => entry.projectId === projectId && entry.routineId === routineId,
+  )
   const shipped = view.shipped.filter((entry) => entry.routineId === routineId)
   const status = factoryStatusOf({
     jobs: [job],
@@ -131,6 +136,7 @@ export function FactoryJobDetail({
           </Button>
         </div>
       </section>
+      <FactoryDecisionsPending list={list} />
       {decisions.length === 0 ? null : (
         <section aria-label="Decisions" className="flex flex-col gap-3">
           <DecisionsHeading

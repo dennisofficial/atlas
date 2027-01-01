@@ -20,9 +20,11 @@ import { cn } from '@dltech/atlas-ui/lib/utils'
 import { BacklogAddSheet, BacklogItemSheet } from '@/features/backlog/backlog-item-sheet'
 import { BacklogRankedList } from '@/features/backlog/backlog-ranked'
 import { useSessions } from '@/features/shell/use-sessions'
+import { type CloudQuery, EQueryState } from '@/lib/use-cloud-query'
 
 import { useOpenedItem, useRunJobNow } from './factory-actions'
 import { DecisionsHeading, FactoryDecisionList } from './factory-decision-list'
+import { FactoryDecisionsPending } from './factory-decisions-pending'
 import { factorySettingsHref } from './factory-href'
 import { FactoryJobs } from './factory-jobs'
 import { FactoryRunsSheet } from './factory-runs-sheet'
@@ -68,7 +70,7 @@ export function FactoryProjectActions({
 
 export function FactoryProject({
   view,
-  decisions,
+  list,
   sinceVisit,
   runsOpen,
   onRunsOpenChange,
@@ -76,7 +78,7 @@ export function FactoryProject({
   timeZone,
 }: {
   view: FactoryView
-  decisions: FactoryListOutput['decisions']
+  list: CloudQuery<FactoryListOutput>
   sinceVisit: boolean
   runsOpen: boolean
   onRunsOpenChange: (open: boolean) => void
@@ -95,11 +97,12 @@ export function FactoryProject({
   )
   const jobs = withLiveRunStates({ jobs: view.jobs, states })
   const off = view.factory?.enabled === false
+  const decisions = (list.data?.decisions ?? []).filter((entry) => entry.projectId === projectId)
   const status = off
     ? null
     : factoryStatusOf({
         jobs,
-        decisionCount: decisions.length,
+        decisionCount: list.state === EQueryState.Ready ? decisions.length : null,
         shippedCount: view.shipped.length,
         now,
         timeZone,
@@ -110,6 +113,7 @@ export function FactoryProject({
 
   return (
     <>
+      <FactoryDecisionsPending list={list} />
       {decisions.length === 0 ? null : (
         <section aria-label="Decisions" className="flex flex-col gap-3">
           <DecisionsHeading
