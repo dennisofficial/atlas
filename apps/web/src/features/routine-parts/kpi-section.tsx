@@ -30,7 +30,7 @@ function KpiMenu({ label, onRemove }: { label: string; onRemove: () => void }) {
               size="icon-xs"
               variant="ghost"
               aria-label={`Actions for ${label}`}
-              className="text-muted-foreground max-md:size-11 pointer-coarse:size-11"
+              className="relative text-muted-foreground max-md:after:absolute max-md:after:-inset-2.5 pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5"
             />
           }
         >
