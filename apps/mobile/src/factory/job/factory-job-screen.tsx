@@ -22,6 +22,7 @@ import { TabScroll } from '../../layout/tab-scroll'
 import { useContentWidth } from '../../layout/use-content-width'
 import { pushedHeaderOptionsOf } from '../../navigation/header-options'
 import { RoutineKpiSection } from '../../routines/routine-kpi-section'
+import { EResourceState } from '../../settings/api-resource-state'
 import { ActionRow, EActionTone, NavRow } from '../../settings/settings-parts'
 import { FactoryDecisions } from '../factory-decisions'
 import { DEVICE_TIME_ZONE } from '../factory-device-zone'
@@ -155,7 +156,11 @@ export const FactoryJobScreen = ({
             </Text>
           </View>
         )}
-        <RoutineBacklog projectId={projectId} routineId={routineId} hidesDecisions />
+        <RoutineBacklog
+          projectId={projectId}
+          routineId={routineId}
+          hidesDecisions={decisions.items !== null}
+        />
         <View style={styles.runs}>
           <Text size={ETextRole.Base} weight={EFontWeight.Semibold} accessibilityRole="header">
             Recent runs
@@ -191,7 +196,10 @@ export const FactoryJobScreen = ({
   return (
     <TabScroll refreshing={factory.refreshing} onRefresh={handleRefresh} avoidsKeyboard>
       <Stack.Screen options={pushedHeaderOptionsOf({ title: 'Job', barWidth })} />
-      <StaleNotice stale={factory.stale} onRetry={handleReload} />
+      <StaleNotice
+        stale={factory.stale || decisions.state === EResourceState.Failed}
+        onRetry={handleReload}
+      />
       {renderBody()}
     </TabScroll>
   )

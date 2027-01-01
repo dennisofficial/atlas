@@ -3,13 +3,17 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act } from 'react'
 
+import { expoRouterMock } from '../../__tests__/react-native-mock'
 import { commandOutputFake } from './command-output-fake'
 import { screenFocusFake } from './screen-focus-fake'
 
 const fake = commandOutputFake()
 const screen = screenFocusFake()
 
-mock.module('expo-router', () => ({ useFocusEffect: screen.useFocusEffect }))
+mock.module('expo-router', () => ({
+  ...expoRouterMock(),
+  useFocusEffect: screen.useFocusEffect,
+}))
 
 const { useCommandOutput } = await import('../use-command-output')
 

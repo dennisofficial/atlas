@@ -46,7 +46,7 @@ const buttonMock = ({
   )
 
 mock.module('react-native', reactNativeMock)
-mock.module('lucide-react-native', () => ({ ...lucideNativeMock(), PencilLine: () => null }))
+mock.module('lucide-react-native', lucideNativeMock)
 mock.module('@dltech/atlas-ui-native', () => ({
   ...uiNativeMock(),
   Button: buttonMock,
@@ -55,8 +55,6 @@ mock.module('@dltech/atlas-ui-native', () => ({
     typeAnswer = onChangeText
     return createElement('textarea', { value, readOnly: true })
   },
-  EButtonSize: { Lg: 'lg', Default: 'default' },
-  EButtonVariant: { Default: 'default', Outline: 'outline', Ghost: 'ghost' },
 }))
 
 const { DecisionCard, OTHER_ANSWER_LABEL, SEND_ANSWER_LABEL, ASKING_SESSION_LABEL } = await import(

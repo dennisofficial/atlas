@@ -4,6 +4,7 @@ import type { SessionSummary } from '@dltech/atlas-protocol'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, useEffect } from 'react'
 
+import { expoRouterMock } from '../../thread/__tests__/react-native-mock'
 import { projects, summaryOf } from './session-summary-fixtures'
 
 let rows: readonly SessionSummary[] | undefined
@@ -39,6 +40,7 @@ const pushProjectsChanged = (next: typeof projects): void => {
 }
 
 mock.module('expo-router', () => ({
+  ...expoRouterMock(),
   router: { push: () => undefined },
   useFocusEffect: (callback: () => void): void => {
     useEffect(callback, [callback])

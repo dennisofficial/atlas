@@ -42,6 +42,12 @@ export const expoFileSystemMock = () => {
   return { Directory, File, Paths: { cache: new Directory('file:///cache') } }
 }
 
+export const expoRouterMock = () => ({
+  router: { push: () => undefined },
+  Stack: { Screen: () => null },
+  useFocusEffect: (_effect: () => void) => undefined,
+})
+
 export const reactNativeMock = () => ({
   Alert: {
     alert: (title: string, message?: string) => void alerts.push({ title, message }),
@@ -96,6 +102,12 @@ export const uiNativeMock = () => ({
   EFontWeight,
   ETextRole,
   ETextTone: { Muted: 'muted', Destructive: 'destructive' },
+  EButtonSize: { Default: 'default', Lg: 'lg' },
+  EButtonVariant: { Default: 'default', Outline: 'outline', Ghost: 'ghost' },
+  Button: () => null,
+  Card: () => null,
+  CardList: () => null,
+  Input: () => null,
   CodeBlock: () => null,
   Markdown: () => null,
   Icon: () => null,
@@ -120,14 +132,18 @@ export const uiNativeMock = () => ({
 export const lucideNativeMock = () => ({
   ArrowUpRight: () => null,
   Bot: () => null,
+  CalendarClock: () => null,
   ChevronDown: () => null,
   ChevronRight: () => null,
+  CircleAlert: () => null,
+  CircleArrowUp: () => null,
   ClockArrowDown: () => null,
   ExternalLink: () => null,
   FilePen: () => null,
   FileText: () => null,
   Globe: () => null,
   ListChecks: () => null,
+  PencilLine: () => null,
   Search: () => null,
   Sparkles: () => null,
   Terminal: () => null,
