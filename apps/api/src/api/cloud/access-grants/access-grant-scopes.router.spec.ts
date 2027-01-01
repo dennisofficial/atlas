@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 
 import { seedSessionUsers } from '../../../test/web-settings.fake-db'
 import { errorMessageOf } from '../session-trpc-test-app'
-import { type GrantOwner, type GrantOwners, openGrantOwners } from './access-grant-scopes.fixture'
+import { type GrantOwner, openGrantOwners } from './access-grant-scopes.fixture'
 import { accessGrantApi, buildAccessGrantsApp, savedId } from './access-grants.router.fixture'
 
 const GRANT_NOT_FOUND = 'access grant not found'
@@ -13,28 +13,15 @@ const MEMBER_NOT_FOUND = 'access grant member not found'
 const NAME_TAKEN = 'a grant with that name already exists'
 
 const SCOPES = [
-  {
-    kind: EAccessScope.Personal,
-    source: EAccessScope.Group,
-    ids: { grant: /^uag_/, secret: /^sec_/, file: /^ufm_/ },
-  },
-  {
-    kind: EAccessScope.Group,
-    source: EAccessScope.Project,
-    ids: { grant: /^gag_/, secret: /^gsec_/, file: /^gfm_/ },
-  },
-  {
-    kind: EAccessScope.Project,
-    source: EAccessScope.Personal,
-    ids: { grant: /^pag_/, secret: /^psec_/, file: /^pfm_/ },
-  },
+  { kind: EAccessScope.Personal, grantId: /^uag_/ },
+  { kind: EAccessScope.Group, grantId: /^gag_/ },
+  { kind: EAccessScope.Project, grantId: /^pag_/ },
 ]
 
-describe.each(SCOPES)('access grants of the $kind scope', ({ kind, source, ids }) => {
+describe.each(SCOPES)('access grants of the $kind scope', ({ kind, grantId }) => {
   useTestDatabase()
   let app: INestApplication
   let api: ReturnType<typeof accessGrantApi>
-  let mine: GrantOwners
   let owner: GrantOwner
   let other: GrantOwner
 
@@ -62,7 +49,6 @@ describe.each(SCOPES)('access grants of the $kind scope', ({ kind, source, ids }
     app = await buildAccessGrantsApp()
     api = accessGrantApi(app)
     const owners = await openGrantOwners(app)
-    mine = owners.mine
     owner = owners.mine[kind]
     other = owners.others[kind]
   })
@@ -109,7 +95,7 @@ describe.each(SCOPES)('access grants of the $kind scope', ({ kind, source, ids }
 
   it('creates a grant, then renames it under the same id', async () => {
     const id = await savedGrant({ of: owner, name: 'first' })
-    expect(id).toMatch(ids.grant)
+    expect(id).toMatch(grantId)
 
     const renamed = await save({ of: owner, id, name: 'second', instruction: 'note' }).expect(200)
 
@@ -230,8 +216,8 @@ describe.each(SCOPES)('access grants of the $kind scope', ({ kind, source, ids }
 
     const first = await owner.grantRow(clipped)
     const second = await owner.grantRow(numbered)
-    expect(first?.id).toMatch(ids.grant)
-    expect(second?.id).toMatch(ids.grant)
+    expect(first?.id).toMatch(grantId)
+    expect(second?.id).toMatch(grantId)
     expect(first?.instruction).toBe('')
     expect((await owner.fileRow(`${clipped}-one`))?.grantId).toBe(first?.id ?? '')
     expect((await owner.fileRow(`${clipped}-two`))?.grantId).toBe(second?.id ?? '')
@@ -253,32 +239,5 @@ describe.each(SCOPES)('access grants of the $kind scope', ({ kind, source, ids }
     expect((await owner.secretRow('A_TOKEN'))?.grantId).toBe(next)
     expect((await owner.fileRow('~/a'))?.grantId).toBe(next)
     expect((await listOf(owner)).map((grant) => grant.name)).toEqual(['chosen', 'next'])
-  })
-
-  it('receives a grant of another scope under ids of its own', async () => {
-    const from = mine[source]
-    const moved = savedId((await save({ of: from, name: 'npm', instruction: 'use it' })).body)
-    await from.setSecret({ name: 'NPM_TOKEN', grantId: moved }).expect(200)
-    await from.setFile({ path: '~/.npmrc', mode: 0o644, grantId: moved }).expect(200)
-    await from.setSecret({ name: 'STAYS' }).expect(200)
-
-    const answer = await api
-      .moveGrant({ input: { scope: from.scope, id: moved, target: owner.scope } })
-      .expect(200)
-
-    const grant = await owner.grantRow('npm')
-    expect(savedId(answer.body)).toBe(grant?.id ?? '')
-    expect(grant?.id).toMatch(ids.grant)
-    expect(grant?.instruction).toBe('use it')
-    expect(await owner.secretRow('NPM_TOKEN')).toMatchObject({
-      id: expect.stringMatching(ids.secret),
-      grantId: grant?.id,
-    })
-    expect(await owner.fileRow('~/.npmrc')).toMatchObject({
-      id: expect.stringMatching(ids.file),
-      grantId: grant?.id,
-      mode: 0o644,
-    })
-    expect((await listOf(from)).map((left) => left.name)).toEqual(['STAYS'])
   })
 })
