@@ -122,6 +122,12 @@ const mounted = async () => {
       await act(async () => found.click())
       await settle()
     },
+    pressBeforeRendering: async (...words: string[]) => {
+      await act(async () => {
+        for (const word of words) buttonOf(word)?.click()
+      })
+      await settle()
+    },
     unmount: async () => act(async () => root.unmount()),
   }
 }
@@ -166,6 +172,14 @@ describe('the routine screen', () => {
     expect(screen.text()).toContain('Dependency audit failed at 08:00')
     expect(screen.text()).toContain('The registry timed out.')
     await screen.press('Retry run')
+    expect(sentTo('routines.runNow')).toEqual([{ routineId: 'rt-1' }])
+    await screen.unmount()
+  })
+
+  it('starts one run for two quick taps, of Run now or Retry run', async () => {
+    world.runs = [runOf({ outcome: 'failed', reason: 'The registry timed out.', state: null })]
+    const screen = await mounted()
+    await screen.pressBeforeRendering('Run now', 'Run now', 'Retry run')
     expect(sentTo('routines.runNow')).toEqual([{ routineId: 'rt-1' }])
     await screen.unmount()
   })

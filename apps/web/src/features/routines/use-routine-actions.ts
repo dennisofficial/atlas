@@ -1,6 +1,8 @@
 'use client'
 
+import { oneRunAtATime } from '@dltech/atlas-client/routines'
 import { useRouter } from 'next/navigation'
+import { useState } from 'react'
 import { toast } from 'sonner'
 
 import type { Routine } from '@dltech/atlas-protocol'
@@ -17,14 +19,19 @@ export function useRoutineActions({ routineId }: Pick<Routine, 'routineId'>) {
   const run = useRunRoutineNow()
   const update = useUpdateRoutine()
   const removeKpi = useRemoveRoutineKpi()
+  const [guard] = useState(oneRunAtATime)
 
   return {
     starting: run.isPending,
     runNow: () => {
-      run
-        .mutateAsync(routineId)
-        .then(({ sessionId }) => router.push(sessionHref(sessionId)))
-        .catch(handleFailure)
+      void guard({
+        key: routineId,
+        request: () =>
+          run
+            .mutateAsync(routineId)
+            .then(({ sessionId }) => router.push(sessionHref(sessionId)))
+            .catch((failure: unknown) => void handleFailure(failure)),
+      })
     },
     resume: () => {
       update.mutateAsync({ routineId, enabled: true }).catch(handleFailure)

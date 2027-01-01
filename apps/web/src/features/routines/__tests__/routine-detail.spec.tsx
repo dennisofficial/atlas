@@ -11,6 +11,7 @@ import {
   callsTo,
   mountFactory,
   press,
+  pressBeforeRendering,
   serveFactory,
   unmountFactory,
 } from '@/features/factory/__tests__/factory-dom'
@@ -157,6 +158,17 @@ describe('RoutineDetail', () => {
     await press(buttonIn(host, 'Retry run'))
 
     expect(pushed).toEqual(['/sessions/s-new'])
+  })
+
+  it('starts one run for two quick presses, of Run now or Retry run', async () => {
+    const runs = [runOf({ state: ESessionStatus.Failed, reason: 'The registry timed out.' })]
+    const { host, calls } = await mountDetail({ runs })
+    const runNow = buttonIn(host, 'Run now')
+    const retry = buttonIn(host, 'Retry run')
+
+    await pressBeforeRendering(runNow, runNow, retry)
+
+    expect(callsTo({ calls, procedure: 'routines.runNow' })).toHaveLength(1)
   })
 
   it('says a run waits for the operator, also after a later run was skipped as busy', async () => {

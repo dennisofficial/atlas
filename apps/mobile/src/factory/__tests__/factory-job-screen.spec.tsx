@@ -120,6 +120,7 @@ mock.module('../../routines/routine-kpi-section', () => ({ RoutineKpiSection: no
 const restoreSettingsParts = await mockSettingsParts({ ActionRow: nothing, NavRow: nothing })
 const realStatusCard = { ...(await import('../../routine-parts/status-card')) }
 mock.module('../../routine-parts/status-card', () => ({ StatusCard: nothing }))
+const realRunNow = { ...(await import('../use-factory-run-now')) }
 mock.module('../use-factory-run-now', () => ({
   useFactoryRunNow: () => ({ starting: false, runNow: nothing }),
 }))
@@ -171,6 +172,7 @@ beforeAll(() => {
 afterAll(async () => {
   mock.module('../../routine-parts/status-card', () => realStatusCard)
   mock.module('../../routine-parts/page-actions', () => realPageActions)
+  mock.module('../use-factory-run-now', () => realRunNow)
   restoreSettingsParts()
   await GlobalRegistrator.unregister()
 })

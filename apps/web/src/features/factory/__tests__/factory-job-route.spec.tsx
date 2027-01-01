@@ -10,7 +10,15 @@ import {
   factoryShippedFixture,
   factoryViewFixture,
 } from '../factory-fixtures'
-import { buttonIn, callsTo, mountFactory, press, serveFactory, unmountFactory } from './factory-dom'
+import {
+  buttonIn,
+  callsTo,
+  mountFactory,
+  press,
+  pressBeforeRendering,
+  serveFactory,
+  unmountFactory,
+} from './factory-dom'
 
 const pushed: string[] = []
 
@@ -91,6 +99,22 @@ describe('FactoryJobRoute', () => {
     expect(host.textContent).toContain('The sandbox stopped.')
     expect(buttonIn(host, 'Retry job')).toBeDefined()
     expect(host.textContent).toContain('No readings yet. The job can track up to three KPIs.')
+  })
+
+  it('starts one run for two quick presses, of Run now or Retry job', async () => {
+    const failed = factoryJobFixture({
+      lastRun: factoryRunFixture({ state: ESessionStatus.Failed, reason: 'The sandbox stopped.' }),
+    })
+    const calls = serveJob({
+      'factory.read': () => factoryViewFixture({ jobs: [failed] }),
+      'routines.runNow': () => ({ sessionId: 's-new' }),
+    })
+    const host = await mountRoute()
+    const runNow = buttonIn(host, 'Run now')
+
+    await pressBeforeRendering(runNow, runNow, buttonIn(host, 'Retry job'))
+
+    expect(callsTo({ calls, procedure: 'routines.runNow' })).toHaveLength(1)
   })
 
   it('offers no runs button that would go nowhere on the job page', async () => {

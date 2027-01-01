@@ -88,6 +88,13 @@ export const press = async (element: HTMLElement): Promise<void> => {
   await settle()
 }
 
+export const pressBeforeRendering = async (...elements: HTMLElement[]): Promise<void> => {
+  await act(async () => {
+    for (const element of elements) element.click()
+  })
+  await settle()
+}
+
 export const enterValue = async ({
   element,
   value,

@@ -1,3 +1,4 @@
+import { oneRunAtATime } from '@dltech/atlas-client/routines'
 import type { Routine } from '@dltech/atlas-protocol'
 import { router } from 'expo-router'
 import { useState } from 'react'
@@ -22,18 +23,24 @@ export const useRoutineActions = ({
   const [starting, setStarting] = useState(false)
   const [switching, setSwitching] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [guard] = useState(oneRunAtATime)
 
   const runNow = async () => {
     if (client === null || routine === null) return
-    setStarting(true)
-    try {
-      const { sessionId } = await client.runNow({ routineId: routine.routineId })
-      handleOpenSession(sessionId)
-    } catch (error) {
-      alertFailure({ title: `Could not run ${routine.name}`, error })
-    } finally {
-      setStarting(false)
-    }
+    await guard({
+      key: routine.routineId,
+      request: async () => {
+        setStarting(true)
+        try {
+          const { sessionId } = await client.runNow({ routineId: routine.routineId })
+          handleOpenSession(sessionId)
+        } catch (error) {
+          alertFailure({ title: `Could not run ${routine.name}`, error })
+        } finally {
+          setStarting(false)
+        }
+      },
+    })
   }
 
   const toggle = async () => {

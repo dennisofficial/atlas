@@ -81,6 +81,7 @@ mock.module('../../routine-parts/status-card', () => ({
 }))
 mock.module('../project/factory-backlog', () => ({ FactoryBacklog: nothing }))
 mock.module('../project/factory-header-actions', () => ({ FactoryHeaderActions: nothing }))
+const realRunNow = { ...(await import('../use-factory-run-now')) }
 mock.module('../use-factory-run-now', () => ({
   useFactoryRunNow: () => ({ starting: false, runNow: nothing }),
 }))
@@ -119,6 +120,7 @@ beforeAll(() => {
 })
 afterAll(async () => {
   mock.module('../factory-jobs-section', () => realJobsSection)
+  mock.module('../use-factory-run-now', () => realRunNow)
   mock.module('../../routine-parts/status-card', () => realStatusCard)
   restoreSettingsParts()
   await GlobalRegistrator.unregister()

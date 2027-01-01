@@ -25,7 +25,6 @@ mock.module('@dltech/atlas-ui-native', uiNativeMock)
 mock.module('expo-router', () => ({
   ...expoRouterMock(),
   router: { push: () => undefined, back: () => (closed += 1) },
-  usePathname: () => '/',
 }))
 mock.module('../../auth/auth-provider', () => ({ useAuth: () => ({ api }) }))
 const SETTINGS = { ready: true, read: () => '' }
@@ -37,7 +36,6 @@ const realFieldRow = { ...(await import('../../settings/field-row')) }
 const realSwitchRow = { ...(await import('../../settings/switch-row')) }
 const realChoiceRow = { ...(await import('../../settings/choice-row')) }
 const realHeaderAction = { ...(await import('../../settings/header-action')) }
-const realSettingsScroll = { ...(await import('../../settings/settings-scroll')) }
 
 mock.module('../../settings/field-row', () => ({
   FieldRow: (props: { label: string; value: string; onChangeText: (text: string) => void }) => {
@@ -118,7 +116,6 @@ afterAll(async () => {
   mock.module('../../settings/switch-row', () => realSwitchRow)
   mock.module('../../settings/choice-row', () => realChoiceRow)
   mock.module('../../settings/header-action', () => realHeaderAction)
-  mock.module('../../settings/settings-scroll', () => realSettingsScroll)
   restoreSettingsParts()
   await GlobalRegistrator.unregister()
 })

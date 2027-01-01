@@ -2,10 +2,25 @@ import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from 'bun:test'
 import * as realNavigation from 'next/navigation'
 
+import { ESessionStatus } from '@dltech/atlas-core'
+
 import { trpcFailure } from '@/features/threads/data/__tests__/trpc-fake'
 
-import { factoryItemFixture, factoryNewViewFixture, factoryViewFixture } from '../factory-fixtures'
-import { buttonIn, mountFactory, serveFactory, unmountFactory } from './factory-dom'
+import {
+  factoryItemFixture,
+  factoryJobFixture,
+  factoryNewViewFixture,
+  factoryRunFixture,
+  factoryViewFixture,
+} from '../factory-fixtures'
+import {
+  buttonIn,
+  callsTo,
+  mountFactory,
+  pressBeforeRendering,
+  serveFactory,
+  unmountFactory,
+} from './factory-dom'
 
 mock.module('next/navigation', () => ({
   ...realNavigation,
@@ -40,6 +55,22 @@ describe('FactoryProjectRoute', () => {
     expect(host.querySelector('a[href="/factory/harbor/settings"]')).not.toBeNull()
     expect(host.textContent).toContain('Cache the install step')
     expect(host.querySelector('a[href="/factory/harbor/jobs/rt-test-health"]')).not.toBeNull()
+  })
+
+  it('starts one run for two quick presses of Retry job', async () => {
+    const failed = factoryJobFixture({
+      lastRun: factoryRunFixture({ state: ESessionStatus.Failed, reason: 'The sandbox stopped.' }),
+    })
+    const calls = serveFactory({
+      'factory.read': () => factoryViewFixture({ jobs: [failed] }),
+      'routines.runNow': () => ({ sessionId: 's-new' }),
+    })
+    const host = await mountRoute()
+    const retry = buttonIn(host, 'Retry job')
+
+    await pressBeforeRendering(retry, retry)
+
+    expect(callsTo({ calls, procedure: 'routines.runNow' })).toHaveLength(1)
   })
 
   it('gives the backlog controls a 44px touch target on a phone', async () => {
