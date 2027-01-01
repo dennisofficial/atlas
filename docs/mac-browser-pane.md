@@ -47,6 +47,20 @@ Three signals have different lifetimes:
 - `browser.started` reports the tab and hostname after admission. The tool forwards it as live output. A pending request, a thinking pause and a finished call are not active browser work.
 - The shared transcript projection groups adjacent browser calls on the same tab. The history comes from tool calls and outcomes, not a model-issued stop or an inactivity timer. The card omits typed values, page contents and screenshots.
 
+## Several Macs
+
+A user can have several Macs connected at once. The link is held per device: a second Mac never disconnects the first, and the same Mac that connects again replaces its own old socket with close code 4409. Redis holds one presence record per device, so this is the same on one API instance and across instances.
+
+A session's browser calls go to one Mac. The first browser call that reaches a Mac records it as the session's Mac, and later calls follow it across API instances, restarts and reconnects. The record lasts 14 days after its last use. A session with no record takes the Mac where the operator most recently used Atlas, and the most recently connected Mac when no app reports that.
+
+The Mac app reports use with an `activity` frame: real mouse or key input in an Atlas window, a window that takes focus while somebody is at the machine, and a Browser pane command right after input. Agent input never counts. It reports when the operator comes back after 10 seconds or more, and when the operator acts in another session's Browser pane. A report that names a session also moves that session to this Mac.
+
+While the session's Mac is away and another Mac is connected, nothing runs on the other one. The call fails and says so. `open` with a URL may start fresh there: it moves the session, and the result says that the Mac is different and sign-ins may differ.
+
+MCP servers that run on the Mac use the session's Mac when it is connected, and the default Mac otherwise. They never move a session.
+
+During a rolling deploy, old and new API instances share Redis. A new instance still writes the old one-Mac presence key, naming the Mac that connected last, and reaches a Mac held by an old instance in the old frame format. An old instance still closes a second Mac with 4409, and a Mac closed that way stays disconnected until the app restarts.
+
 ## Native interface
 
 `apps/mac/preload.cjs` exposes `atlasDesktop.sendPaneCommand`, `onPaneEvent` and `offPaneEvent`. The page never calls an `off` method: `contextBridge` hands the preload a new proxy of a function on every call, so `off` removes nothing. `apps/web/src/features/desktop/desktop-bridge.ts` registers once per event and fans out to listeners it can remove. Subscribe to every bridge event through it. Commands use trusted local IPC; the main process accepts them only from an Atlas host renderer. The host's HTTP compatibility route remains guarded, and the internal loopback listener requires its desktop secret.
@@ -154,6 +168,8 @@ Mac supplies the full native browser. Web and mobile web use the shared workspac
 - `apps/mac/pane-history.js`, `pane-state.js`, `pane-command.js`: native navigation snapshots and interface validation.
 - `apps/mac/pane-favicon.js`: reads the favicon of a page; `favicon-cache.ts` in the web client remembers it.
 - `apps/mac/window-layers.js`, `pane-view.js`: native ordering versus measured page placement.
+- `apps/mac/operator-activity.js`, `apps/mac/src/host/mac-link/`: reports of where the operator uses Atlas, and the link itself.
+- `apps/api/src/agent/mac-link/`: the link per device, the session's Mac and the relay between instances.
 - `apps/mac/desktop-controls.js`, `app-menu.js`, `shortcuts.js`, `quit-gate.js`: native shortcut routing and confirmed application quit.
 - `apps/web/src/features/desktop/desktop-controls.tsx`, `quit-confirmation.tsx`: trusted renderer dispatch and the React quit confirmation.
 - `apps/web/src/features/threads/panel/preview/desktop/`: native client commands, state, UI and reports.
