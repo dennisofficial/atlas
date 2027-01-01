@@ -184,7 +184,7 @@ parent keeps the list free of duplicates.
 - **iOS:** the same list, the item, the answer, add, edit, reorder and drop.
 - **Start a session on it:** the API creates the session, gives it the claim and posts the first
   message in one transaction.
-- **TUI:** decided in the last PR, by cost.
+- **TUI:** `/backlog` lists the items and shows one. It does not edit or answer.
 
 The factory page comes later and reuses the web list component.
 
@@ -203,7 +203,8 @@ due dates, estimates, and a backlog for a session without a project.
 | 4   | Pull requests: the link, the automatic link and the moves, through the webhook path               |
 | 5   | The web and Mac page                                                                              |
 | 6   | The agent tool, after the page that can answer its questions                                      |
-| 7   | The iOS screens, and the TUI decision                                                             |
+| 7   | The iOS screens                                                                                   |
+| 8   | `/backlog` in the TUI: a list that you can read, without edits or answers                         |
 
 ## 10. Live check
 
