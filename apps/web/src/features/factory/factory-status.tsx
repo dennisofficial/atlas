@@ -75,7 +75,7 @@ export function FactoryStatusCard({
   nextRunWords: string | null
   retrying: boolean
   onRetry: (routineId: string) => void
-  onRuns: () => void
+  onRuns?: (() => void) | undefined
 }) {
   const { Icon, tone } = ICONS[status.kind]
   const failed = status.kind === EFactoryStatus.Failed
@@ -102,12 +102,13 @@ export function FactoryStatusCard({
             Retry job
           </Button>
         ) : null}
-        {session ?? (
-          <Button variant="outline" className={ACTION} onClick={onRuns}>
-            <History data-icon="inline-start" />
-            View runs
-          </Button>
-        )}
+        {session ??
+          (onRuns === undefined ? null : (
+            <Button variant="outline" className={ACTION} onClick={onRuns}>
+              <History data-icon="inline-start" />
+              View runs
+            </Button>
+          ))}
         {status.kind === EFactoryStatus.Quiet && nextRunWords !== null ? (
           <span className="text-[13px] text-foreground/70">Next run · {nextRunWords}</span>
         ) : null}

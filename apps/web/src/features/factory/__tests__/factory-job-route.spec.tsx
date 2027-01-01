@@ -93,6 +93,17 @@ describe('FactoryJobRoute', () => {
     expect(host.textContent).toContain('No readings yet. The job can track up to three KPIs.')
   })
 
+  it('offers no runs button that would go nowhere on the job page', async () => {
+    const failed = factoryJobFixture({
+      lastRun: factoryRunFixture({ outcome: 'failed', sessionId: null, state: null }),
+    })
+    serveJob({ 'factory.read': () => factoryViewFixture({ jobs: [failed] }) })
+    const host = await mountRoute()
+
+    expect(buttonIn(host, 'Retry job')).toBeDefined()
+    expect(() => buttonIn(host, 'View runs')).toThrow()
+  })
+
   it('pauses the job from the edit sheet without touching its schedule', async () => {
     const calls = serveJob({ 'routines.update': () => factoryJobFixture().routine })
     await mountRoute()

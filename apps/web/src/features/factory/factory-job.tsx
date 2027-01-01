@@ -154,7 +154,6 @@ export function FactoryJobDetail({
           nextRunWords={null}
           retrying={starting}
           onRetry={runNow}
-          onRuns={() => {}}
         />
       ) : null}
       <FactoryShipped
