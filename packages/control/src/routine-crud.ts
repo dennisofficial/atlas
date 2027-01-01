@@ -65,5 +65,6 @@ export const deleteRoutineIn = async (params: {
   if (routine === undefined || routine.userId !== params.userId) return false
   if (params.projectId !== undefined && routine.projectId !== params.projectId) return false
   await params.tx.deleteRoutine(params.routineId)
+  await params.tx.announceBacklog(routine.projectId)
   return true
 }
