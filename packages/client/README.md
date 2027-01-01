@@ -225,6 +225,7 @@ Import from `@dltech/atlas-client/factory`.
 - `jobScheduleOf(cron)`, `jobCronOf({ cron, frequency, time })`, `jobScheduleShortOf(cron)`, `JOB_FREQUENCY_OPTIONS`: the three schedule choices of a job. Any other expression stays as it is.
 - `factorySetupDraftOf(view)`, `withJobChanged`, `withRepositoryPolicy`, `customJobRefusalOf`, `withCustomJobAdded`, `enabledJobCountOf`, `factorySetupBlockerOf({ draft, turningOn })`, `factoryTurnOnInputOf({ draft, projectId, timezone })`: the setup and settings form and the one call it sends. A paused job is sent with `enabled: false`, and an unchanged schedule is not sent, so a job keeps its timezone.
 - `isUnsupportedFactoryError(error)`: the API is older than the app and has no factory procedure.
+- `rebasedFactoryDraftOf({ fresh, edited })`: an edited setup form over a newer view. It keeps the edits and takes the repositories of the view, with the merge policies already chosen.
 - `factoryTimezoneOf({ view, preferred, device })`: the zone of the jobs a factory has, else the preferred routine zone, else the device.
 - `factoryVisitOf({ stored, now })`, `factoryVisitFrom(raw)`: the `since` of "shipped since your last visit". A visit lasts until 30 minutes pass without one.
 - `MERGE_POLICY_OPTIONS`, `factoryTimeWordsOf`, `factoryDayTimeOf`, `factoryDayWordOf`, `timezoneLabelOf`, `timezoneCityOf`, `decisionsWaitingWordsOf`, `FACTORY_TURN_OFF_CONFIRM`, `factoryJobRemoveConfirmOf(name)`: the words.

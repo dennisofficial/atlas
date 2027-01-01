@@ -1,4 +1,5 @@
 export * from './factory-confirm'
+export * from './factory-draft'
 export * from './factory-jobs'
 export * from './factory-overview'
 export * from './factory-schedule'
