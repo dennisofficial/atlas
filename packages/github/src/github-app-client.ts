@@ -18,6 +18,19 @@ export type GithubAppInstallationSummary = {
   suspendedAt: Date | null
 }
 
+export type GithubAppPermissions = Readonly<Record<string, string>>
+
+export type GithubAppRepoInstallation = {
+  installationId: bigint
+  permissions: GithubAppPermissions
+}
+
+export type GithubAppToken = {
+  token: string
+  expiresAt: number
+  permissions: GithubAppPermissions
+}
+
 type InstallationListItem = {
   id: number
   account: { login: string; type: string } | null
@@ -71,14 +84,52 @@ export class GithubAppClient {
 
   async mintInstallationToken(args: {
     installationId: bigint
-  }): Promise<{ token: string; expiresAt: number }> {
+    repositories?: readonly string[] | undefined
+  }): Promise<GithubAppToken> {
     const response = await this.request({
       method: 'POST',
       path: `/app/installations/${args.installationId}/access_tokens`,
       token: this.signJwt(),
+      ...(args.repositories === undefined ? {} : { body: { repositories: args.repositories } }),
     })
-    const body = (await response.json()) as { token: string; expires_at: string }
-    return { token: body.token, expiresAt: new Date(body.expires_at).getTime() }
+    const body = (await response.json()) as {
+      token: string
+      expires_at: string
+      permissions?: GithubAppPermissions
+    }
+    return {
+      token: body.token,
+      expiresAt: new Date(body.expires_at).getTime(),
+      permissions: body.permissions ?? {},
+    }
+  }
+
+  async repoInstallation(args: { repo: string }): Promise<GithubAppRepoInstallation | null> {
+    const response = await this.request({
+      method: 'GET',
+      path: `/repos/${args.repo}/installation`,
+      token: this.signJwt(),
+      expected: [404],
+    })
+    if (response.status === 404) return null
+    const body = (await response.json()) as { id: number; permissions?: GithubAppPermissions }
+    return { installationId: BigInt(body.id), permissions: body.permissions ?? {} }
+  }
+
+  async slug(): Promise<string> {
+    const response = await this.request({ method: 'GET', path: '/app', token: this.signJwt() })
+    const body = (await response.json()) as { slug: string }
+    return body.slug
+  }
+
+  async userId(args: { login: string; token: string }): Promise<number> {
+    const response = await this.request({
+      method: 'GET',
+      path: `/users/${encodeURIComponent(args.login)}`,
+      token: args.token,
+    })
+    const body = (await response.json()) as { id: number }
+    return body.id
   }
 
   async installationRepos(args: { installationId: bigint }): Promise<string[]> {
@@ -116,6 +167,8 @@ export class GithubAppClient {
     method: 'GET' | 'POST'
     path: string
     token: string
+    body?: unknown
+    expected?: readonly number[]
   }): Promise<Response> {
     const response = await githubFetch({
       source: EGithubCallSource.AppSync,
@@ -127,10 +180,11 @@ export class GithubAppClient {
           accept: 'application/vnd.github+json',
           'x-github-api-version': '2022-11-28',
         },
+        ...(args.body === undefined ? {} : { body: JSON.stringify(args.body) }),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       },
     })
-    if (!response.ok) {
+    if (!response.ok && args.expected?.includes(response.status) !== true) {
       throw new Error(
         `github answered ${response.status} for ${args.method} ${args.path.split('?')[0]}`,
       )

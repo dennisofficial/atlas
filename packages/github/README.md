@@ -38,6 +38,15 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 ### The App and its tokens
 
 - `GithubAppClient`, built from a `GithubConfig`, signs an App JWT and mints installation tokens.
+  `mintInstallationToken({ installationId, repositories })` limits a token to those repository
+  names. `repoInstallation({ repo })` gives the installation and its permissions, or `null`.
+- `GithubBot`, built from a `GithubAppClient`, gives a session the token of the Atlas bot.
+  `access({ userId, userToken, repos })` answers `{ ok: true, token, expiresAt, permissions }`, or
+  `{ ok: false, reason }` that names the repository and the missing permission. The first repository
+  must pass: the user's own token has push access to it, and the installation has `contents: write`
+  and `pull_requests: write`. Other repositories join the token when they share the installation and
+  the user can push to them. A token with less than 30 minutes left is minted again.
+  `identity({ token })` is the name and noreply email of the bot user.
 - `GithubAppInstallationsService` keeps the installation rows current from the GitHub App API.
 - `GithubAppSyncService.syncIfDue()` uses `GithubAppSyncGate` to limit periodic sync to once per 15 minutes. Redis shares the gate across instances. Without Redis, each gate keeps its own interval. A failed sync releases the claim for a retry.
 - `GithubInstallationTokens` caches a token per installation until shortly before it expires.
