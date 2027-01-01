@@ -7,9 +7,11 @@ const splitOf = (path: string): { stem: string; extension: string } => {
   return { stem: path.slice(0, dotAt), extension: path.slice(dotAt) }
 }
 
-export const otherRunPathOf = (args: { path: string; etag: string; length: number }): string => {
+export const otherRunPathsOf = (args: { path: string; tag: string }): readonly string[] => {
   const { stem, extension } = splitOf(args.path)
-  return `${stem}.other-run-${args.etag.slice(0, args.length)}${extension}`
+  return [8, 16, 24, 32].map(
+    (length) => `${stem}.other-run-${args.tag.slice(0, length)}${extension}`,
+  )
 }
 
 export const conflictOf = (path: string): { path: string; other: string } | null => {

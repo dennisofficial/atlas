@@ -1,17 +1,20 @@
 import { randomBytes } from 'node:crypto'
-import { link, mkdir, readdir, rename, rm } from 'node:fs/promises'
+import { link, lstat, mkdir, readdir, rename, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import { messageOf } from '@dltech/atlas-core'
 import type { FolderProblem } from '@dltech/atlas-protocol'
 
 import type { Baseline } from './baseline'
-import { otherRunPathOf } from './conflict-name'
-import { ASIDE_DIRECTORY, hasCode, hashFile, unlessMissing } from './disk'
+import { otherRunPathsOf } from './conflict-name'
+import { ASIDE_DIRECTORY, hasCode, hashFile, unlessMissing, type HashedFile } from './disk'
 
 export type Accepts = (md5: string | null) => boolean
 
 type Displaced = { root: string; path: string; aside: string }
+
+export const blockedByShape = (): Error =>
+  new Error('a directory or a link in this sandbox has the same name')
 
 export const newAside = (): string => `.atlas-aside-${randomBytes(8).toString('hex')}`
 
@@ -38,12 +41,14 @@ export const discardAside = async (args: { root: string; aside: string }): Promi
   await rm(join(args.root, args.aside), { recursive: true, force: true })
 }
 
-const keepUnderOtherName = async (args: Displaced & { md5: string }): Promise<void> => {
-  const { root, path, aside, md5 } = args
-  for (let length = 8; length <= md5.length; length += 8) {
-    const other = otherRunPathOf({ path, etag: md5, length })
-    const kept = await linkIfFree({ from: join(root, aside, path), to: join(root, other) })
-    if (kept || (await hashFile({ root, path: other }))?.md5 === md5) return
+const holdsSame = (args: { file: HashedFile | null; moved: HashedFile }): boolean =>
+  args.moved.stable && args.file?.stable === true && args.file.md5 === args.moved.md5
+
+const keepUnderOtherName = async (args: Displaced & { moved: HashedFile }): Promise<void> => {
+  const { root, path, aside, moved } = args
+  for (const other of otherRunPathsOf({ path, tag: moved.md5 })) {
+    if (await linkIfFree({ from: join(root, aside, path), to: join(root, other) })) return
+    if (holdsSame({ file: await hashFile({ root, path: other }), moved })) return
   }
   throw new Error('no free name is left for a version that was moved aside')
 }
@@ -54,10 +59,18 @@ const putBack = async (args: Displaced & { agreed: string | undefined }): Promis
   await makeParent(target)
   if (await linkIfFree({ from: join(root, aside, path), to: target })) return
   const moved = await hashFile({ root, path: `${aside}/${path}` })
-  if (moved === null || (moved.stable && moved.md5 === agreed)) return
-  const current = await hashFile({ root, path })
-  if (current?.md5 === moved.md5) return
-  await keepUnderOtherName({ root, path, aside, md5: moved.md5 })
+  if (moved === null) throw blockedByShape()
+  if (moved.stable && moved.md5 === agreed) return
+  if (holdsSame({ file: await hashFile({ root, path }), moved })) return
+  await keepUnderOtherName({ root, path, aside, moved })
+}
+
+const putShapeBack = async (args: Displaced): Promise<void> => {
+  const { root, path, aside } = args
+  const [held, target] = [join(root, aside, path), join(root, path)]
+  if ((await lstat(held)).isDirectory()) await rename(held, target)
+  else if (!(await linkIfFree({ from: held, to: target }))) return
+  await discardAside({ root, aside })
 }
 
 export const moveAside = async (args: Displaced & { accepts: Accepts }): Promise<boolean> => {
@@ -67,9 +80,17 @@ export const moveAside = async (args: Displaced & { accepts: Accepts }): Promise
   if (seen === null) return true
   const held = join(root, aside, path)
   await mkdir(dirname(held), { recursive: true })
-  await unlessMissing(() => rename(join(root, path), held))
+  const isMoved = await unlessMissing(async () => {
+    await rename(join(root, path), held)
+    return true
+  })
+  if (isMoved === null) return true
   const moved = await hashFile({ root, path: `${aside}/${path}` })
-  if (moved === null || (moved.stable && accepts(moved.md5))) return true
+  if (moved === null) {
+    await putShapeBack({ root, path, aside })
+    throw blockedByShape()
+  }
+  if (moved.stable && accepts(moved.md5)) return true
   await putBack({ root, path, aside, agreed: undefined })
   await discardAside({ root, aside })
   return false
@@ -78,7 +99,7 @@ export const moveAside = async (args: Displaced & { accepts: Accepts }): Promise
 const filesUnder = async (directory: string): Promise<readonly string[]> => {
   const entries = await readdir(directory, { withFileTypes: true, recursive: true })
   return entries
-    .filter((entry) => entry.isFile())
+    .filter((entry) => !entry.isDirectory())
     .map((entry) => join(entry.parentPath, entry.name).slice(directory.length + 1))
 }
 

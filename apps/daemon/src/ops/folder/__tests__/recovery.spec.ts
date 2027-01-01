@@ -1,12 +1,13 @@
-import { openSync, closeSync, writeFileSync, writeSync } from 'node:fs'
-import { appendFile, mkdir, readdir, rename } from 'node:fs/promises'
+import { closeSync, mkdirSync, openSync, rmSync, writeFileSync, writeSync } from 'node:fs'
+import { appendFile, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 
 import { FakeS3 } from '../../../testing/fake-s3'
-import { newAside } from '../aside'
-import { otherRunPathOf } from '../conflict-name'
+import { newAside, recoverAsides } from '../aside'
+import { Baseline } from '../baseline'
+import { ensureRoot } from '../disk'
 import { placeFile, removeFile } from '../place'
 import { folderRun, LIVE, type FolderRun } from './folder-rig'
 
@@ -30,6 +31,21 @@ const crashWithNotesAside = async (run: FolderRun): Promise<string> => {
   await rename(run.path('NOTES.md'), join(aside, 'NOTES.md'))
   await run.restart()
   return join(aside, 'NOTES.md')
+}
+
+const writingAllTheTime = async (args: {
+  file: string
+  text: string
+  during: () => Promise<unknown>
+}): Promise<void> => {
+  const writer = openSync(args.file, 'r+')
+  const timer = setInterval(() => writeSync(writer, args.text, 0), 1)
+  try {
+    await args.during()
+  } finally {
+    clearInterval(timer)
+    closeSync(writer)
+  }
 }
 
 beforeEach(() => {
@@ -65,6 +81,45 @@ describe('a daemon that dies while a file is moved aside', () => {
     expect(await run.read('NOTES.md')).toBe('start')
   })
 
+  it('keeps the saved file while something blocks the way back', async () => {
+    s3.put({ key: `${LIVE}nested/plan.md`, text: 'original' })
+    const run = await open('run-1')
+    await run.stop()
+    const aside = newAside()
+    await mkdir(run.path(aside))
+    await rename(run.path('nested'), run.path(`${aside}/nested`))
+    await writeFile(run.path(`${aside}/nested/plan.md`), 'an edit')
+    await run.write('nested', 'a file in the way')
+    await run.restart()
+    expect((await run.flush()).unsaved.map(({ path }) => path)).toContain('nested/plan.md')
+    expect(s3.text(`${LIVE}nested/plan.md`)).toBe('original')
+
+    await rm(run.path('nested'))
+    await run.flush()
+    expect(s3.text(`${LIVE}nested/plan.md`)).toBe('an edit')
+  })
+
+  it('keeps the moved file when the one in its place changes during the check', async () => {
+    const run = await open('run-1')
+    await run.stop()
+    const bytes = 'a'.repeat(64 * 1024 * 1024)
+    const aside = newAside()
+    await run.write(`${aside}/big.bin`, bytes)
+    await run.write('big.bin', bytes)
+    const baseline = Baseline.open({
+      home: run.home,
+      root: run.root,
+      rootId: await ensureRoot(run.root),
+    })
+    await writingAllTheTime({
+      file: run.path('big.bin'),
+      text: 'aaaa',
+      during: () => recoverAsides({ root: run.root, baseline }),
+    })
+    const names = (await readdir(run.root)).filter((name) => name.startsWith('big'))
+    expect(names).toHaveLength(2)
+  })
+
   it('makes no conflict of the old version when the new one was already in place', async () => {
     const run = await open('run-1')
     await crashWithNotesAside(run)
@@ -80,17 +135,40 @@ describe('a write while the sync looks at the file', () => {
     const run = await open('run-1')
     await run.write('big.bin', 'a'.repeat(64 * 1024 * 1024))
     await run.stop()
-    const writer = openSync(run.path('big.bin'), 'r+')
-    await removeFile({
-      root: run.root,
-      path: 'big.bin',
-      accepts: () => {
-        setTimeout(() => writeSync(writer, 'EDIT', 0), 15)
-        return true
-      },
+    const writer = { file: run.path('big.bin'), text: 'EDIT' }
+    await writingAllTheTime({
+      ...writer,
+      during: () => removeFile({ root: run.root, path: 'big.bin', accepts: () => true }),
     })
-    closeSync(writer)
-    expect(await Bun.file(run.path('big.bin')).slice(0, 4).text()).toBe('EDIT')
+    expect(await Bun.file(writer.file).slice(0, 4).text()).toBe('EDIT')
+  })
+
+  it('puts back a directory that took the name of the file', async () => {
+    const run = await open('run-1')
+    await run.stop()
+    const swapOnce = () => {
+      let isSwapped = false
+      return (): boolean => {
+        if (!isSwapped) {
+          rmSync(run.path('NOTES.md'))
+          mkdirSync(run.path('NOTES.md'))
+          writeFileSync(run.path('NOTES.md/new-work.txt'), 'new work')
+        }
+        isSwapped = true
+        return true
+      }
+    }
+    const target = { root: run.root, path: 'NOTES.md' }
+    const bytes = new TextEncoder().encode('newer')
+    await expect(removeFile({ ...target, accepts: swapOnce() })).rejects.toThrow('same name')
+    expect(await run.read('NOTES.md/new-work.txt')).toBe('new work')
+
+    await rm(run.path('NOTES.md'), { recursive: true })
+    await run.write('NOTES.md', 'start')
+    const placing = placeFile({ ...target, bytes, mode: 0o644, accepts: swapOnce() })
+    await expect(placing).rejects.toThrow('same name')
+    expect(await run.read('NOTES.md/new-work.txt')).toBe('new work')
+    expect(await readdir(run.root)).toEqual(['NOTES.md'])
   })
 
   it('keeps both files when a second write takes the name', async () => {
@@ -119,9 +197,13 @@ describe('a write while the sync looks at the file', () => {
 describe('a conflict copy whose name is taken by other bytes', () => {
   it('never lets this run replace the version before it is saved elsewhere', async () => {
     const run = await open('run-1')
-    const etag = s3.put({ key: NOTES, text: 'theirs' })
-    const taken = `${LIVE}${otherRunPathOf({ path: 'NOTES.md', etag, length: 8 })}`
-    s3.put({ key: taken, text: 'an edited copy' })
+    s3.put({ key: NOTES, text: 'theirs' })
+    let taken = 'none'
+    s3.before = ({ method, key }) => {
+      if (method !== 'PUT' || !key.includes('.other-run-') || taken !== 'none') return
+      taken = key
+      s3.put({ key, text: 'an edited copy' })
+    }
     s3.refuse = ({ method, key }) =>
       method === 'PUT' && key.includes('.other-run-') && key !== taken
     await run.write('NOTES.md', 'mine')

@@ -182,7 +182,8 @@ export class FolderSync {
     const startedAt = performance.now()
     const context = await this.context()
     const stuck = await recoverAsides(context)
-    const pushed = await pushFolder(context)
+    const awaitingRecovery = new Set(stuck.map(({ path }) => path))
+    const pushed = await pushFolder({ ...context, awaitingRecovery })
     const problems = [...stuck, ...pushed.problems]
     this.pushProblems = problems
     this.lastPassMs = performance.now() - startedAt

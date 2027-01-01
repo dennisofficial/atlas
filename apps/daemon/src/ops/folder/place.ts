@@ -2,14 +2,20 @@ import { randomBytes } from 'node:crypto'
 import { lstat, open, rm, rmdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
-import { discardAside, linkIfFree, makeParent, moveAside, newAside, type Accepts } from './aside'
+import {
+  blockedByShape,
+  discardAside,
+  linkIfFree,
+  makeParent,
+  moveAside,
+  newAside,
+  type Accepts,
+} from './aside'
 import { unlessMissing } from './disk'
 
 const assertNotBlocked = async (target: string): Promise<void> => {
   const stat = await unlessMissing(() => lstat(target))
-  if (stat !== null && !stat.isFile()) {
-    throw new Error('a directory or a link in this sandbox has the same name')
-  }
+  if (stat !== null && !stat.isFile()) throw blockedByShape()
 }
 
 const writeDurably = async (args: {

@@ -1,10 +1,11 @@
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 
 import { messageOf } from '@dltech/atlas-core'
 import type { FolderProblem } from '@dltech/atlas-protocol'
 
 import type { Baseline } from './baseline'
-import { otherRunPathOf } from './conflict-name'
+import { otherRunPathsOf } from './conflict-name'
 import { hashFile, isSafePath } from './disk'
 import { placeFile, removeFile } from './place'
 import { EWrite, type FolderStore, type RemoteFile } from './store'
@@ -48,13 +49,18 @@ const savedAs = async (args: {
   return answer === EWrite.Done || (await store.etagOf(other)) === remote.etag
 }
 
+const conflictTagOf = (args: { baseline: Baseline; path: string; etag: string }): string => {
+  const { baseline, path, etag } = args
+  const parts = [baseline.rootId, path, baseline.get(path)?.etag ?? null, etag]
+  return createHash('md5').update(JSON.stringify(parts)).digest('hex')
+}
+
 export const keepBoth = async (
   args: PassContext & { path: string; remote: RemoteFile },
 ): Promise<void> => {
   const { root, store, baseline, path, remote } = args
   const { etag, mode } = remote
-  for (let length = 8; length <= etag.length; length += 8) {
-    const other = otherRunPathOf({ path, etag, length })
+  for (const other of otherRunPathsOf({ path, tag: conflictTagOf({ baseline, path, etag }) })) {
     const existing = await hashFile({ root, path: other })
     if (existing !== null && existing.md5 !== etag) continue
     if (!(await savedAs({ store, other, remote }))) continue
@@ -69,7 +75,6 @@ export const keepBoth = async (
       if (!placed) continue
     }
     baseline.set({ path: other, etag, mode, stamp: null, fromElsewhere: false })
-    baseline.set({ path, etag, mode, stamp: null, fromElsewhere: false })
     await baseline.save()
     return
   }

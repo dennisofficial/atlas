@@ -3,7 +3,7 @@ import { mkdir, readdir, rm } from 'node:fs/promises'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 
 import { FakeS3 } from '../../../testing/fake-s3'
-import { conflictOf, otherRunPathOf } from '../conflict-name'
+import { conflictOf, otherRunPathsOf } from '../conflict-name'
 import { folderRun, LIVE, type FolderRun } from './folder-rig'
 
 let s3: FakeS3
@@ -172,10 +172,10 @@ describe('a daemon that dies', () => {
 
 describe('conflict names', () => {
   it('reads back the path that a copy belongs to', () => {
-    const etag = 'abcdef0123456789abcdef0123456789'
+    const tag = 'abcdef0123456789abcdef0123456789'
     for (const path of ['NOTES.md', 'bin/tool', '.env', 'a.b/c', 'x/archive.tar.gz']) {
-      const other = otherRunPathOf({ path, etag, length: 8 })
-      expect(conflictOf(other)).toEqual({ path, other })
+      const others = otherRunPathsOf({ path, tag })
+      expect(others.map(conflictOf)).toEqual(others.map((other) => ({ path, other })))
     }
     expect(conflictOf('NOTES.md')).toBeNull()
   })

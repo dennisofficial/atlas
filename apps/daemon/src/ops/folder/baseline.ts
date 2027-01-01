@@ -58,6 +58,10 @@ export class Baseline {
     return new Baseline({ ...args, state })
   }
 
+  get rootId(): string {
+    return this.args.rootId
+  }
+
   get(path: string): BaselineEntry | undefined {
     return this.entries.get(path)
   }

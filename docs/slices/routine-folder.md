@@ -81,7 +81,8 @@ These rules protect files from our own faults:
   a file is there.
 - A file that was moved aside keeps its path in `.atlas-aside-<hex>/`. Each pass first brings back what
   a crash left there, so a missing file is never taken for a deletion. If the name is in use by then,
-  the file is kept as a conflict copy.
+  the file is kept as a conflict copy. If it cannot go back yet, its object in R2 stays.
+- A directory that took the name of a file during the check goes back whole, and the agent is told.
 - The stored stat is taken before the file is read and checked after. A write in between leaves the
   path dirty.
 - A root directory with another inode is a new directory. The baseline is dropped, the two sides are
@@ -96,12 +97,15 @@ The agent is told which name is blocked, and renames one of them.
 
 ## Conflicts
 
-The other version is saved as `NOTES.other-run-<first 8 of its ETag>.md` beside `NOTES.md`. The order
-is: upload the copy, write it on disk, record `R` as the baseline, upload `L` with `If-Match` on `R`.
-`R` becomes the baseline only after R2 confirms an object that holds its bytes, so `L` cannot replace
-the last copy of `R`. Each conflict checks this again, because the other run can have merged and deleted
-an earlier copy. The name comes from the ETag, so each step can run again after a crash. A copy never
-replaces an existing file with other bytes; the name takes more of the ETag instead.
+The other version is saved as `NOTES.other-run-<8 hex digits>.md` beside `NOTES.md`. The order is:
+upload the copy, write it on disk, upload `L` with `If-Match` on `R`. Only a finished upload of `L`
+moves the baseline. If that upload fails, the next pass confirms the copy in R2 again first, because
+the other run can have merged and deleted it by then.
+
+The digits are a hash of the folder's inode, the path, `B` and `R`. A repeat after a crash therefore
+finds the same name, and two sandboxes never share one. With a shared name, a run that merges an older
+conflict could delete the copy that another run just confirmed. A copy never replaces an existing file
+with other bytes; the name takes more digits instead.
 
 That name is the whole conflict state: a conflict is open while the file exists. The agent merges and
 deletes it. Each sync returns the open conflicts, and the host lists them in the folder's context

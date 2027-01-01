@@ -63,6 +63,52 @@ describe('a conflict copy that the other run already merged away', () => {
     expect(savedTexts()).toEqual(['left again', 'right'])
   })
 
+  it('survives a run that deletes the earlier copy just before the replacement', async () => {
+    const { left, right, other } = await conflictBetween()
+    await right.write('NOTES.md', 'right')
+    await right.flush()
+    await quiet(700)
+    await left.write('NOTES.md', 'left again')
+    let isMerged = false
+    s3.before = async ({ method, key }) => {
+      const isCopied = s3.calls.some((call) => call.method === 'PUT' && call.status === 412)
+      if (isMerged || !isCopied || method !== 'PUT' || key !== `${LIVE}NOTES.md`) return
+      isMerged = true
+      await Bun.file(right.path(other)).delete()
+      await right.flush()
+    }
+    s3.calls.length = 0
+    await left.flush()
+    await left.pull()
+    await right.pull()
+    await Promise.all([left.flush(), right.flush()])
+    expect(isMerged).toBe(true)
+    expect(s3.text(`${LIVE}${other}`)).toBeUndefined()
+    expect(savedTexts()).toEqual(['left again', 'right'])
+  })
+
+  it('is checked again when the upload after it failed and the other run merged', async () => {
+    const [left, right] = [await open('run-1'), await open('run-2')]
+    await Promise.all([left.flush(), right.flush()])
+    await right.write('NOTES.md', 'right')
+    await right.flush()
+    await quiet(700)
+    let isSaved = false
+    s3.before = ({ method, key }) => {
+      if (method === 'PUT' && key.includes('.other-run-')) isSaved = true
+    }
+    s3.refuse = ({ method, key }) => isSaved && method === 'PUT' && key === `${LIVE}NOTES.md`
+    await left.write('NOTES.md', 'left')
+    await left.flush()
+    const other = (await right.pull()).conflicts[0]?.other ?? 'none'
+    await Bun.file(right.path(other)).delete()
+    await right.flush()
+    expect(savedTexts()).toEqual(['right'])
+    s3.refuse = undefined
+    await left.flush()
+    expect(savedTexts()).toEqual(['left', 'right'])
+  })
+
   it('is kept when the pull finds the conflict', async () => {
     const { left, right, other } = await conflictBetween()
     await left.flush()
