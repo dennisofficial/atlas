@@ -49,8 +49,7 @@ const scenario = async () => {
     const send = page.debugger.sendCommand.bind(page.debugger)
     page.debugger.sendCommand = (method, params) => {
       const sent = send(method, params)
-      afterCookieCommand(method)
-      return sent
+      return afterCookieCommand({ method, sent }) ?? sent
     }
     return page
   }
@@ -131,7 +130,7 @@ const scenario = async () => {
   report.afterDropped = await copied()
 
   const midChange = new AbortController()
-  afterCookieCommand = (method) => {
+  afterCookieCommand = ({ method }) => {
     if (method === 'Network.setCookies') midChange.abort()
   }
   const renamed = signIns.cookies.map((cookie) => ({ ...cookie, name: `${cookie.name}-new` }))
@@ -142,6 +141,30 @@ const scenario = async () => {
   )
   afterCookieCommand = () => undefined
   report.afterCancelled = await copied()
+
+  const midSignIn = new AbortController()
+  const signInAgain = async (sent) => {
+    await sent
+    await shop.executeJavaScript("fetch('/relogin').then((response) => response.status)")
+    midSignIn.abort()
+  }
+  let signedInMidway
+  afterCookieCommand = ({ method, sent }) => {
+    if (method !== 'Network.setCookies' || signedInMidway !== undefined) return undefined
+    signedInMidway = signInAgain(sent)
+    return signedInMidway.then(() => sent)
+  }
+  const fromFile = signIns.cookies.map((cookie) =>
+    cookie.name === 'sid' ? { ...cookie, value: 'from-file' } : cookie,
+  )
+  report.signedInMidway = await execute(
+    APPLY,
+    { ...signIns, cookies: fromFile },
+    { signal: midSignIn.signal },
+  )
+  afterCookieCommand = () => undefined
+  report.afterSignedInMidway = await copied()
+  report.resetAfterSignIn = await execute(APPLY, signIns)
 
   await visit('/live')
   report.live = await execute(APPLY, signIns)

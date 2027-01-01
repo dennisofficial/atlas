@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import { createBrowserControl } from '../browser-control.js'
 import { SIGN_IN_BUDGET_MS, createSignInCall } from '../sign-in-actions.js'
 import { CONSENT_TIMEOUT_MS } from '../sign-in-consent.js'
-import { ROLLBACK_MS } from '../sign-in-replace.js'
+import { ROLLBACK_MS } from '../sign-in-rollback.js'
 import { cookie, fakeCookieStore, fakeDialog, fakePanes, fakeWindow } from './sign-in-fixture.js'
 import { apply, copy, fileOf, other, setup } from './sign-in-setup.js'
 
@@ -55,7 +55,7 @@ describe('a sign-in apply the caller gave up on', () => {
   })
 
   test('stops after the last cookie check and puts the cookies back', async () => {
-    const { signal, hook } = abortingOn('Network.getAllCookies', { nth: 3 })
+    const { signal, hook } = abortingOn('Network.getAllCookies', { nth: 2 })
     const { run, store, panes } = setup({ cookies: before, faults: { after: hook }, tabs })
 
     const result = await run(apply, { signIns, signal })
@@ -116,9 +116,9 @@ describe('a sign-in apply the caller gave up on', () => {
   test('says when the rollback hangs', async () => {
     const controller = new AbortController()
     const hook = ({ method }) => {
-      if (method !== 'Network.setCookies') return undefined
-      controller.abort()
-      return never()
+      if (method === 'Network.setCookies') controller.abort()
+      if (method === 'Network.getAllCookies' && controller.signal.aborted) return never()
+      return undefined
     }
     const { run } = setup({ cookies: before, faults: { before: hook }, rollbackMs: 20 })
 
@@ -131,12 +131,12 @@ describe('a sign-in apply the caller gave up on', () => {
 })
 
 describe('the time a sign-in apply may take', () => {
-  test('ends a cookie change that hangs and puts the cookies back', async () => {
-    let hung = false
+  test('ends a wait for a slow cookie change and puts the cookies back', async () => {
+    let slowed = false
     const hook = ({ method }) => {
-      if (method !== 'Network.setCookies' || hung) return undefined
-      hung = true
-      return never()
+      if (method !== 'Network.setCookies' || slowed) return undefined
+      slowed = true
+      return new Promise((resolve) => setTimeout(resolve, 60))
     }
     const { run, store } = setup({ cookies: before, faults: { before: hook }, budgetMs: 20 })
 

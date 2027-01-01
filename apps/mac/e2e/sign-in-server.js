@@ -65,6 +65,13 @@ const routesOf = ({ token, port }) => ({
       'remember=; Domain=shop.test; Path=/; Max-Age=0; Secure',
     ],
   }),
+  'shop.test/relogin': () => ({
+    title: 'Signed in again',
+    set: [
+      `sid=fresh-${token}; Path=/; HttpOnly; Secure; SameSite=Lax`,
+      `fresh=${token}; Path=/; HttpOnly; Secure`,
+    ],
+  }),
   'shop.test/stale': () => ({ title: 'Stale', set: ['stale=1; Path=/; Secure'] }),
   'shop.test/embed': () => ({
     title: 'Embed',

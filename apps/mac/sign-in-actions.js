@@ -5,7 +5,9 @@ import { tabIdOf } from './pane-state.js'
 import { unlessAborted } from './sign-in-abort.js'
 import { CONSENT, askSignInConsent } from './sign-in-consent.js'
 import { openCookieJar } from './sign-in-jar.js'
-import { COOKIES_LEFT, cookiesInSites, replaceSignIns } from './sign-in-replace.js'
+import { cookiesInSites } from './sign-in-match.js'
+import { replaceSignIns } from './sign-in-replace.js'
+import { COOKIES_LEFT } from './sign-in-rollback.js'
 import { hostInSites, siteListOf } from './sign-in-sites.js'
 
 export const SIGN_IN_BUDGET_MS = 50_000
@@ -26,8 +28,12 @@ const UNSTABLE =
 const LEFT_ENDINGS = {
   [COOKIES_LEFT.Untouched]: '. Nothing was changed.',
   [COOKIES_LEFT.Restored]: '. The cookies from before were restored.',
+  [COOKIES_LEFT.RestoredAroundChanges]:
+    '. The cookies from before were restored, except ones the site changed in the meantime.',
   [COOKIES_LEFT.Mixed]:
     ', and the cookies from before could not all be restored. Tell the operator to check these sites.',
+  [COOKIES_LEFT.Unknown]:
+    ', and a cookie change did not finish, so the state of these cookies is not known. Tell the operator to check these sites.',
 }
 
 const BAD_SITES = 'Use host names such as stripe.com, not a public suffix or an IP address.'
@@ -183,7 +189,7 @@ export function createSignInCall({
     const replaced = await withJar({
       profile,
       signal,
-      use: (jar) => replaceSignIns({ jar, sites, cookies, now: now(), signal, rollbackMs }),
+      use: (jar) => replaceSignIns({ jar, sites, cookies, now, signal, rollbackMs }),
     })
     if (!replaced.ok) {
       const why = signal.aborted ? stoppedBy() : replaced.unstable ? UNSTABLE : NOT_APPLIED

@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 
 import { openCookieJar } from '../sign-in-jar.js'
-import { COOKIES_LEFT, replaceSignIns } from '../sign-in-replace.js'
+import { replaceSignIns } from '../sign-in-replace.js'
+import { COOKIES_LEFT } from '../sign-in-rollback.js'
 import { cookie, fakeCookieStore } from './sign-in-fixture.js'
 import { NOW, apply, fileOf, setup } from './sign-in-setup.js'
 
@@ -29,7 +30,7 @@ const replace = async ({ store, cookies }) => {
     jar,
     sites,
     cookies,
-    now: NOW,
+    now: () => NOW,
     signal: new AbortController().signal,
   })
   jar.close()

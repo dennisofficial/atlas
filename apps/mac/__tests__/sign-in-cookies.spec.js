@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 
 import { openCookieJar } from '../sign-in-jar.js'
-import { COOKIES_LEFT, replaceSignIns } from '../sign-in-replace.js'
+import { replaceSignIns } from '../sign-in-replace.js'
+import { COOKIES_LEFT } from '../sign-in-rollback.js'
 import { hostInSites, siteListOf } from '../sign-in-sites.js'
 import { cookie, fakeCookieStore } from './sign-in-fixture.js'
 
@@ -17,7 +18,7 @@ const partitioned = cookie({
 const replace = async ({ store, cookies, now = Date.now() }) => {
   const jar = await openCookieJar({ createCookiePage: store.createCookiePage, partition: 'p' })
   const signal = new AbortController().signal
-  const replaced = await replaceSignIns({ jar, sites, cookies, now, signal })
+  const replaced = await replaceSignIns({ jar, sites, cookies, now: () => now, signal })
   jar.close()
   return replaced
 }
@@ -129,7 +130,8 @@ describe('replacing sign-ins', () => {
   })
 
   test('says when what was there could not be restored', async () => {
-    const store = fakeCookieStore([cookie({ value: 'before' })], { reject: () => true })
+    const removed = cookie({ name: 'stale', value: 'before' })
+    const store = fakeCookieStore([removed], { reject: () => true })
 
     const replaced = await replace({ store, cookies: [cookie()] })
 

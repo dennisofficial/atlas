@@ -61,6 +61,22 @@ describe.skipIf(!ENABLED)('native sign-in copy', () => {
     })
     expect(comparable(result.afterCancelled)).toEqual(comparable(signIns))
 
+    expect(result.signedInMidway).toEqual({
+      ok: false,
+      message:
+        'The browser action was cancelled. The cookies from before were restored, except ones the site changed in the meantime.',
+    })
+    const midway = new Map(
+      result.afterSignedInMidway.cookies.map((cookie) => [cookie.name, cookie.value]),
+    )
+    expect(midway.get('sid')).toBe(`fresh-${result.token}`)
+    expect(midway.get('fresh')).toBe(result.token)
+    const untouched = (cookies) => cookies.filter(({ name }) => !['sid', 'fresh'].includes(name))
+    expect(comparable({ cookies: untouched(result.afterSignedInMidway.cookies) })).toEqual(
+      comparable({ cookies: untouched(signIns.cookies) }),
+    )
+    expect(result.resetAfterSignIn.ok).toBe(true)
+
     expect(result.live).toEqual({ ok: false, message: UNSTABLE })
     const afterLive = result.afterLive.cookies.filter((cookie) => cookie.name !== 'live')
     expect(comparable({ cookies: afterLive })).toEqual(comparable(signIns))

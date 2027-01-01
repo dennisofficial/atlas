@@ -22,6 +22,7 @@ export const fakeCookieStore = (initial = [], { reject, drop, before, after } = 
   const pages = []
   const sent = []
   const write = (entry) => held.set(storedKeyOf(entry), entry)
+  const erase = (entry) => held.delete(storedKeyOf(entry))
 
   const commands = {
     'Network.getAllCookies': () => ({
@@ -41,7 +42,7 @@ export const fakeCookieStore = (initial = [], { reject, drop, before, after } = 
       return {}
     },
     'Network.deleteCookies': (target) => {
-      held.delete(storedKeyOf(target))
+      erase(target)
       return {}
     },
   }
@@ -65,9 +66,9 @@ export const fakeCookieStore = (initial = [], { reject, drop, before, after } = 
       isAttached: () => page.attached,
       sendCommand: async (method, params) => {
         sent.push(method)
-        await before?.({ method, write })
+        await before?.({ method, write, erase })
         const answer = commands[method](params)
-        await after?.({ method, write })
+        await after?.({ method, write, erase })
         return answer
       },
     }
