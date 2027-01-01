@@ -9,6 +9,9 @@ import {
 import { scheduleSummaryOf } from '@dltech/atlas-client/routines'
 import { Input } from '@dltech/atlas-ui/components/input'
 import { NativeSelect, NativeSelectOption } from '@dltech/atlas-ui/components/native-select'
+import { cn } from '@dltech/atlas-ui/lib/utils'
+
+import { TOUCH_CONTROL_CLASS, TOUCH_SELECT_CLASS } from './factory-touch'
 
 export function FactoryScheduleFields({
   name,
@@ -28,6 +31,7 @@ export function FactoryScheduleFields({
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-2">
       <NativeSelect
+        className={TOUCH_SELECT_CLASS}
         aria-label={`${name} frequency`}
         value={frequency}
         onChange={(event) => {
@@ -43,7 +47,7 @@ export function FactoryScheduleFields({
       </NativeSelect>
       <Input
         aria-label={`${name} start time`}
-        className="w-fit"
+        className={cn('w-fit', TOUCH_CONTROL_CLASS)}
         type="time"
         required
         value={time}

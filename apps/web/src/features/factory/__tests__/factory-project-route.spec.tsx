@@ -4,8 +4,8 @@ import * as realNavigation from 'next/navigation'
 
 import { trpcFailure } from '@/features/threads/data/__tests__/trpc-fake'
 
-import { factoryNewViewFixture, factoryViewFixture } from '../factory-fixtures'
-import { mountFactory, serveFactory, unmountFactory } from './factory-dom'
+import { factoryItemFixture, factoryNewViewFixture, factoryViewFixture } from '../factory-fixtures'
+import { buttonIn, mountFactory, serveFactory, unmountFactory } from './factory-dom'
 
 mock.module('next/navigation', () => ({
   ...realNavigation,
@@ -42,8 +42,19 @@ describe('FactoryProjectRoute', () => {
     expect(host.querySelector('a[href="/factory/harbor/jobs/rt-test-health"]')).not.toBeNull()
   })
 
+  it('gives the backlog controls a 44px touch target on a phone', async () => {
+    serveFactory({
+      'factory.read': () => factoryViewFixture(),
+      'backlog.list': () => ({ items: [factoryItemFixture()], total: 1 }),
+    })
+    const host = await mountRoute()
+
+    const filter = host.querySelector('[aria-label="Filter backlog by job"]')?.parentElement
+    expect(filter?.classList.contains('max-md:[&>select]:h-11!')).toBe(true)
+    expect(buttonIn(host, 'Add item').classList.contains('max-md:min-h-11')).toBe(true)
+  })
+
   it('shows the decisions of this project only', async () => {
-    const { factoryItemFixture } = await import('../factory-fixtures')
     const decision = {
       question: 'Delete the old snapshots?',
       options: ['Delete', 'Keep'],

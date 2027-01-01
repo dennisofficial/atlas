@@ -89,7 +89,7 @@ export function BacklogRankedList({
   const list = query.data
   const count = list === undefined ? 0 : list.total - waitingCountOf(list)
   const add = (
-    <Button size="sm" variant="outline" onClick={onAdd}>
+    <Button size="sm" variant="outline" className="max-md:min-h-11" onClick={onAdd}>
       <Plus data-icon="inline-start" />
       Add item
     </Button>

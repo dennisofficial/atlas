@@ -15,6 +15,7 @@ import {
 import type { FactoryListOutput, FactoryView } from '@dltech/atlas-protocol'
 import { Button } from '@dltech/atlas-ui/components/button'
 import { NativeSelect, NativeSelectOption } from '@dltech/atlas-ui/components/native-select'
+import { cn } from '@dltech/atlas-ui/lib/utils'
 
 import { BacklogAddSheet, BacklogItemSheet } from '@/features/backlog/backlog-item-sheet'
 import { BacklogRankedList } from '@/features/backlog/backlog-ranked'
@@ -27,6 +28,7 @@ import { FactoryJobs } from './factory-jobs'
 import { FactoryRunsSheet } from './factory-runs-sheet'
 import { FactoryShipped } from './factory-shipped'
 import { FactoryOffStatus, FactoryStatusCard } from './factory-status'
+import { TOUCH_SELECT_CLASS } from './factory-touch'
 
 const ALL_JOBS = 'all'
 
@@ -154,7 +156,7 @@ export function FactoryProject({
           filterable.length === 0 ? null : (
             <NativeSelect
               size="sm"
-              className="max-w-44"
+              className={cn('max-w-44', TOUCH_SELECT_CLASS)}
               aria-label="Filter backlog by job"
               value={chosen === undefined ? ALL_JOBS : job}
               onChange={(event) => setJob(event.target.value)}

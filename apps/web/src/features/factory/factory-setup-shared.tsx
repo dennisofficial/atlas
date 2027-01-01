@@ -10,8 +10,10 @@ import type { FactoryRepository } from '@dltech/atlas-protocol'
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@dltech/atlas-ui/components/field'
 import { Input } from '@dltech/atlas-ui/components/input'
 import { NativeSelect, NativeSelectOption } from '@dltech/atlas-ui/components/native-select'
+import { cn } from '@dltech/atlas-ui/lib/utils'
 
 import { projectRepositoriesHref } from './factory-href'
+import { TOUCH_CONTROL_CLASS, TOUCH_SELECT_CLASS } from './factory-touch'
 
 function MergePolicyField({
   repository,
@@ -31,6 +33,7 @@ function MergePolicyField({
       </FieldLabel>
       <NativeSelect
         id={id}
+        className={TOUCH_SELECT_CLASS}
         value={repository.policy}
         onChange={(event) => {
           const chosen = MERGE_POLICY_OPTIONS.find((entry) => entry.value === event.target.value)
@@ -90,7 +93,7 @@ export function FactorySetupShared({
         <Input
           id={limitId}
           type="number"
-          className="w-20"
+          className={cn('w-20', TOUCH_CONTROL_CLASS)}
           min={1}
           max={MAX_OPEN_WORK_LIMIT}
           placeholder="None"

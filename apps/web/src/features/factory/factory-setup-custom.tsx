@@ -9,6 +9,8 @@ import { Field, FieldGroup, FieldLabel } from '@dltech/atlas-ui/components/field
 import { Input } from '@dltech/atlas-ui/components/input'
 import { Textarea } from '@dltech/atlas-ui/components/textarea'
 
+import { TOUCH_CONTROL_CLASS } from './factory-touch'
+
 type CustomJobText = { name: string; instructions: string }
 
 function CustomJobFields({
@@ -38,6 +40,7 @@ function CustomJobFields({
         <FieldLabel htmlFor={nameId}>Job name</FieldLabel>
         <Input
           id={nameId}
+          className={TOUCH_CONTROL_CLASS}
           value={name}
           maxLength={120}
           autoFocus

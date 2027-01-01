@@ -76,6 +76,16 @@ describe('FactorySetup', () => {
     expect(handleDone).toHaveBeenCalledTimes(1)
   })
 
+  it('gives its phone controls a 44px touch target', async () => {
+    serveFactory({})
+    const host = await mountSetup({ view: factoryNewViewFixture() })
+
+    const policy = host.querySelector('select')?.parentElement
+    expect(policy?.classList.contains('max-md:[&>select]:h-11!')).toBe(true)
+    const limit = host.querySelector('input[type="number"]')
+    expect(limit?.classList.contains('max-md:min-h-11')).toBe(true)
+  })
+
   it('names the missing data source and keeps that job off', async () => {
     serveFactory({})
     const host = await mountSetup({
