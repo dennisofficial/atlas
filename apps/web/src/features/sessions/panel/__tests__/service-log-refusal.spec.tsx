@@ -30,6 +30,17 @@ afterEach(async () => {
 const refuseLog = (args: { status: number; message: string; detailsCode: string }) =>
   answerTrpc(() => trpcFailure({ ...args, rpcCode: -32603, name: 'REFUSED', path: 'services.log' }))
 
+const READING = 'Reading the log…'
+
+const shownOnceRead = async (): Promise<string> => {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    const shown = document.body.textContent ?? ''
+    if (!shown.includes(READING)) return shown
+    await act(async () => Bun.sleep(5))
+  }
+  throw new Error('the log never finished reading')
+}
+
 const openLog = async (): Promise<string> => {
   const { createRoot } = await import('react-dom/client')
   const container = document.createElement('div')
@@ -52,18 +63,12 @@ const openLog = async (): Promise<string> => {
       </TestQueryProvider>,
     ),
   )
-  const settled = new Promise<void>((resolve) => {
-    client.getQueryCache().subscribe(({ query }) => {
-      if (query.state.status === 'error') resolve()
-    })
-  })
   await act(async () => {
     container
       .querySelector('[aria-label="Open the web log"]')
       ?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
   })
-  await act(async () => settled)
-  return document.body.textContent ?? ''
+  return shownOnceRead()
 }
 
 describe('a service log the API refuses', () => {

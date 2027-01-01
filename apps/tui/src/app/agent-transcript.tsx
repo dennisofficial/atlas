@@ -3,6 +3,7 @@ import { shellCardsOf, spawnDockOf, spawnItemsOf } from '@dltech/atlas-client/tr
 import { transcriptEventsOf } from '@dltech/atlas-client/stream'
 import React from 'react'
 
+import { CommandOutputProvider } from '../ui/components/blocks/command-output'
 import { NoticeStack } from '../ui/components/notice-stack'
 import { Spans } from '../ui/components/spans'
 import { Transcript } from '../ui/components/transcript'
@@ -72,21 +73,26 @@ export function AgentTranscriptScreen(props: {
           <text fg={theme.hover}>{`message: ${props.message}`}</text>
         </box>
       )}
-      <Transcript
-        model={transcript.model}
-        width={props.width}
-        now={props.now()}
-        cwd={props.cwd}
-        turn={transcript.turn}
-        onNearTop={() => void transcript.loadOlder()}
-        cloudConnected={transcript.connection === ESessionConnection.Live}
-        spawns={spawns}
-        events={transcript.rawEvents}
-        docked={dock.docked}
-        landedIds={dock.landedIds}
-        shells={shells}
-        {...(props.onOpenAgent === undefined ? {} : { onOpenAgent: props.onOpenAgent })}
-      />
+      <CommandOutputProvider
+        sessionId={props.sessionId}
+        subscribe={props.client.subscribeCommandOutput}
+      >
+        <Transcript
+          model={transcript.model}
+          width={props.width}
+          now={props.now()}
+          cwd={props.cwd}
+          turn={transcript.turn}
+          onNearTop={() => void transcript.loadOlder()}
+          cloudConnected={transcript.connection === ESessionConnection.Live}
+          spawns={spawns}
+          events={transcript.rawEvents}
+          docked={dock.docked}
+          landedIds={dock.landedIds}
+          shells={shells}
+          {...(props.onOpenAgent === undefined ? {} : { onOpenAgent: props.onOpenAgent })}
+        />
+      </CommandOutputProvider>
       <NoticeStack width={props.width} />
       <AgentFooter view={transcript.view} model={props.model} width={props.width} />
     </box>

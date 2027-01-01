@@ -1,5 +1,6 @@
 export { BROWSER_TOOL, callKindOf, ECallKind } from './call-kind'
 export { classify, classifyUncached } from './classify'
+export { commandViewOf, ECommandPhase, terminalTextOf, type CommandView } from './command-view'
 export { editBodyOf, EEditBody, type EditBody } from './edit-body'
 export { isMemoryTool } from './memory'
 export { humanBytes, imageOf, imageSummary, type ReadImage } from './images'

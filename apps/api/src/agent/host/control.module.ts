@@ -8,6 +8,11 @@ import type { LogPort, ProductAnalytics } from '@dltech/atlas-observability'
 import { analyticsAppendHook } from '../analytics/append-hook'
 import { PRODUCT_ANALYTICS } from '../analytics/tokens'
 
+import {
+  commandOutputRelayOf,
+  createCommandOutputBus,
+  type CommandOutputBus,
+} from '../bus/command-output-bus'
 import { createHostBus } from '../bus/host-bus'
 import { startPgWakeListener, type PgWakeListener } from '../bus/pg-wake-listener'
 import { createRedisLiveFrames, type RedisLiveFrames } from '../bus/redis-live-frames'
@@ -21,6 +26,7 @@ import { podResizeOnIdleOf } from './pod-resize-on-idle.port'
 import { viewCatchUpFailureLogOf } from './view-catch-up-failure'
 import {
   AGENT_HOST_ENV,
+  COMMAND_OUTPUT_BUS,
   CONTROL_PLANE,
   DB,
   FOLLOW_STACK,
@@ -75,11 +81,21 @@ const wakeListenerProvider: Provider = {
   inject: [AGENT_HOST_ENV, LOG],
 }
 
+const commandOutputBusProvider: Provider = {
+  provide: COMMAND_OUTPUT_BUS,
+  useFactory: (env: AgentHostEnv, log: LogPort): CommandOutputBus =>
+    createCommandOutputBus({ url: env.redisUrl, log }),
+  inject: [AGENT_HOST_ENV, LOG],
+}
+
 const hostBusProvider: Provider = {
   provide: HOST_BUS,
-  useFactory: (wakes: PgWakeListener, liveFrames: RedisLiveFrames): HostBus =>
-    createHostBus({ wakes, liveFrames }),
-  inject: [WAKE_LISTENER, LIVE_FRAMES],
+  useFactory: (
+    wakes: PgWakeListener,
+    liveFrames: RedisLiveFrames,
+    output: CommandOutputBus,
+  ): HostBus => createHostBus({ wakes, liveFrames, commandOutput: commandOutputRelayOf(output) }),
+  inject: [WAKE_LISTENER, LIVE_FRAMES, COMMAND_OUTPUT_BUS],
 }
 
 const followStackProvider: Provider = {
@@ -100,9 +116,18 @@ const followStackProvider: Provider = {
     liveFramesProvider,
     podCallBusProvider,
     wakeListenerProvider,
+    commandOutputBusProvider,
     hostBusProvider,
     followStackProvider,
   ],
-  exports: [CONTROL_PLANE, LIVE_FRAMES, WAKE_LISTENER, HOST_BUS, FOLLOW_STACK, POD_CALL_BUS],
+  exports: [
+    CONTROL_PLANE,
+    LIVE_FRAMES,
+    WAKE_LISTENER,
+    COMMAND_OUTPUT_BUS,
+    HOST_BUS,
+    FOLLOW_STACK,
+    POD_CALL_BUS,
+  ],
 })
 export class ControlModule {}

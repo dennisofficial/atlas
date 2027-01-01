@@ -70,6 +70,13 @@ export {
   placeContextFiles,
   type ContextFileWrites,
 } from './holder/place-context-files'
+export {
+  COMMAND_OUTPUT_FLUSH_MS,
+  CommandOutputRelay,
+  type CommandOutputBusPort,
+  type CommandOutputPort,
+  type CommandOutputTail,
+} from './holder/command-output-relay'
 export { SessionHolder } from './holder/session-holder'
 export { TerminalDemand } from './holder/terminal-demand'
 export { PANEL_HOLD_TTL_MS, PanelDemand } from './holder/panel-demand'

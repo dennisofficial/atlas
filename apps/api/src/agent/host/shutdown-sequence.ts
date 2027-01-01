@@ -2,6 +2,7 @@ import type { BeforeApplicationShutdown, OnApplicationShutdown } from '@nestjs/c
 import { DRAIN_HANDOFF_BUDGET_MS, type HostPresence, type PodCallBus } from '@dltech/atlas-host'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
+import type { CommandOutputBus } from '../bus/command-output-bus'
 import type { PodMetricsBus } from '../bus/pod-metrics-bus'
 import type { PgWakeListener } from '../bus/pg-wake-listener'
 import type { RedisLiveFrames } from '../bus/redis-live-frames'
@@ -15,6 +16,7 @@ export type HostShutdownSequenceArgs = {
   wakes: Pick<PgWakeListener, 'close'>
   liveFrames: Pick<RedisLiveFrames, 'close'>
   podMetrics: Pick<PodMetricsBus, 'close'>
+  commandOutput: Pick<CommandOutputBus, 'close'>
   podCalls: Pick<PodCallBus, 'close'>
   stream: Pick<SessionStream, 'drain' | 'stop'>
   holder: { drain(): Promise<void> }
@@ -50,6 +52,7 @@ export class HostShutdownSequence implements BeforeApplicationShutdown, OnApplic
     await this.args.wakes.close()
     await this.args.liveFrames.close()
     await this.args.podMetrics.close()
+    await this.args.commandOutput.close()
     await this.args.stream.stop()
     await this.args.follow.close()
     await this.args.podCalls.close()

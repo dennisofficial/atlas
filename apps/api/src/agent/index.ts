@@ -36,6 +36,7 @@ export { serverAnalytics } from './analytics/singleton'
 export { PRODUCT_ANALYTICS, TRACE_FOR, ERROR_REPORTER } from './analytics/tokens'
 export {
   ARTIFACTS_PORT,
+  COMMAND_OUTPUT_BUS,
   MCP_ICONS,
   MCP_OAUTH_BEGIN,
   OPERATOR_ANSWERS,
@@ -130,6 +131,7 @@ export {
 export { createHostBus } from './bus/host-bus'
 export { startPgWakeListener, type PgWakeListener } from './bus/pg-wake-listener'
 export { createPodMetricsBus, type PodMetricsBus } from './bus/pod-metrics-bus'
+export { commandOutputRelayOf, type CommandOutputBus } from './bus/command-output-bus'
 export { createRedisPodCallBus } from './bus/redis-pod-call-bus'
 export { PodMetricsRelay } from './bus/pod-metrics-relay'
 export { createRedisLiveFrames, type RedisLiveFrames } from './bus/redis-live-frames'

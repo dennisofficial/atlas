@@ -1,4 +1,5 @@
 export * from './mcp-task-actions'
+export * from './command-output-watch'
 export * from './agent-commands'
 export * from './mcp-task-link'
 export * from './mcp-task-rows'

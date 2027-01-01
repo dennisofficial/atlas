@@ -90,6 +90,7 @@ consume it. The package ships TypeScript source with no build step.
 - `ai/message`, `ai/message-response`, `ai/tool`, `ai/reasoning`, `ai/chain-of-thought`.
 - `ai/message` `UserMessage` `onRetry`: the row shows a Retry action for a message that was not sent.
 - `ai/message` `AgentMessage` `readAloud`: `{ state, onToggle }` puts the speaker right after Copy in the footer, and leaves it out while `streaming`. `state` is an `EReadAloudState`; `ai/read-aloud-action` draws each state, with a spinner while loading and three bars that stand still when paused.
+- `ai/command-screen`: `CommandScreen({ command, output, running, note, exitCode })` draws one shell command as a terminal. While `running` it follows the newest output until the reader scrolls up, and follows again from the bottom. The caller strips escape sequences.
 - `ai/speech-player`: the host controls playback through `SpeechPlayerProps`. Pass sentence starts as fractions in `ticks`.
   `SpeechPlayer` divides media times by `rate`. The scrubber calls `onSeekFraction` on press, drag or arrow keys.
   The player centres a pill in a narrow `@container` and fills a wide one with a dock bar.

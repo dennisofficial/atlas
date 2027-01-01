@@ -30,15 +30,18 @@ export const distanceFromBottom = ({
   layoutMeasurement,
 }: TScrollMetrics): number => contentSize.height - (contentOffset.y + layoutMeasurement.height)
 
-export const followsTailAfterUserScroll = (metrics: TScrollMetrics): boolean =>
-  distanceFromBottom(metrics) < NEAR_BOTTOM_PX
+export const followsTailAfterUserScroll = (
+  metrics: TScrollMetrics,
+  nearBottomPx: number = NEAR_BOTTOM_PX,
+): boolean => distanceFromBottom(metrics) < nearBottomPx
 
 export const tailFollowAfter = (args: {
   state: TTailFollow
   signal: EScrollSignal
   metrics: TScrollMetrics
+  nearBottomPx?: number | undefined
 }): TTailFollow => {
-  const { state, signal, metrics } = args
+  const { state, signal, metrics, nearBottomPx } = args
   if (signal === EScrollSignal.JumpToTail) return FOLLOWING_TAIL
   if (signal === EScrollSignal.BeginDrag)
     return { following: false, gesture: EScrollGesture.Dragging }
@@ -46,10 +49,16 @@ export const tailFollowAfter = (args: {
     return { following: false, gesture: EScrollGesture.Gliding }
   }
   if (signal === EScrollSignal.EndDrag) {
-    return { following: followsTailAfterUserScroll(metrics), gesture: EScrollGesture.None }
+    return {
+      following: followsTailAfterUserScroll(metrics, nearBottomPx),
+      gesture: EScrollGesture.None,
+    }
   }
   if (state.gesture !== EScrollGesture.Gliding) return state
-  return { following: followsTailAfterUserScroll(metrics), gesture: EScrollGesture.None }
+  return {
+    following: followsTailAfterUserScroll(metrics, nearBottomPx),
+    gesture: EScrollGesture.None,
+  }
 }
 
 export const PIN_SLOP_PX = 1

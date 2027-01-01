@@ -12,11 +12,11 @@ import { ToolRow } from '../transcript-tool-row'
 
 const worktree = resolve(import.meta.dir, '../../../../../../..')
 
-const shellCall = (): ToolCall => ({
+const readCall = (): ToolCall => ({
   callId: toCallId('b'),
-  name: 'bash',
-  input: { command: 'printf hello' },
-  output: { exitCode: 0, stdout: 'hello\nworld' },
+  name: 'read',
+  input: { path: 'hello.txt' },
+  output: {},
   modelText: 'hello\nworld',
   state: ECallState.Ok,
   note: null,
@@ -27,7 +27,7 @@ const shellCall = (): ToolCall => ({
 
 const rowOf = (): string =>
   renderToStaticMarkup(
-    <ToolRow call={toolCallItemOf(shellCall())} onOpenChanges={null} onDecision={undefined} />,
+    <ToolRow call={toolCallItemOf(readCall())} onOpenChanges={null} onDecision={undefined} />,
   )
 
 const contentChildClasses = (html: string): readonly string[] => {

@@ -11,6 +11,7 @@ import {
 
 import { PodMetricsRelay, type PodMetricsBus } from '../../../agent'
 import type { PodOps } from '../../../agent'
+import { DrainStateService } from '../health/drain-state.service'
 import { PodMetricsService } from './pod-metrics.service'
 import type { SessionsService } from './sessions.service'
 
@@ -133,9 +134,15 @@ const watch = (service: PodMetricsService, signal?: AbortSignal) =>
 const serviceOf = (args: {
   sessions: ReturnType<typeof sessionsOf>
   bus: PodMetricsBus | null
+  drain?: DrainStateService
   renewEveryMs?: number
 }) =>
-  new PodMetricsService(args.sessions as unknown as SessionsService, args.bus, args.renewEveryMs)
+  new PodMetricsService(
+    args.sessions as unknown as SessionsService,
+    args.drain ?? new DrainStateService(),
+    args.bus,
+    args.renewEveryMs,
+  )
 
 describe('PodMetricsService', () => {
   it('refuses a session the operator does not own', async () => {
@@ -182,6 +189,16 @@ describe('PodMetricsService', () => {
     const asked = bus.requests.length
     await new Promise<void>((resolve) => setTimeout(resolve, 20))
     expect(bus.requests.length).toBe(asked)
+    expect(bus.watchersFor('s1')).toBe(0)
+  })
+
+  it('ends the stream when the api drains, so the shutdown is not held open', async () => {
+    const bus = fakeBusOf()
+    const drain = new DrainStateService()
+    const run = collect(watch(serviceOf({ sessions: sessionsOf(), bus, drain })))
+    await until(() => bus.requests.length === 1)
+    drain.beginDrain()
+    await run.done
     expect(bus.watchersFor('s1')).toBe(0)
   })
 

@@ -1,16 +1,11 @@
-import { randomUUID } from 'node:crypto'
-
 import { Inject, Injectable, Logger, Optional, ServiceUnavailableException } from '@nestjs/common'
-import type { PodMetricsFrame } from '@dltech/atlas-protocol'
+import { METRICS_RING_SIZE, type PodMetricsFrame } from '@dltech/atlas-protocol'
 import { POD_METRICS_BUS, type PodMetricsBus } from '../../../agent'
-import { PodMetricsQueue } from './pod-metrics-queue'
+import { DrainStateService } from '../health/drain-state.service'
+import { leasedFrames, WATCH_LEASE_RENEW_EVERY_MS } from './leased-frames'
 import { SessionsService } from './sessions.service'
 
 const BUS_ABSENT = 'pod metrics are not running in this process'
-
-export const POD_METRICS_WATCH_TTL_MS = 15_000
-
-export const POD_METRICS_RENEW_EVERY_MS = POD_METRICS_WATCH_TTL_MS / 3
 
 export type PodMetricsWatchArgs = {
   userId: string
@@ -19,7 +14,6 @@ export type PodMetricsWatchArgs = {
 }
 
 type WatchState = {
-  ended: boolean
   announced: boolean
   newest: number
 }
@@ -49,60 +43,28 @@ export class PodMetricsService {
 
   constructor(
     private readonly sessions: SessionsService,
+    private readonly drain: DrainStateService,
     @Optional() @Inject(POD_METRICS_BUS) private readonly bus: PodMetricsBus | null = null,
-    @Optional() private readonly renewEveryMs: number = POD_METRICS_RENEW_EVERY_MS,
+    @Optional() private readonly renewEveryMs: number = WATCH_LEASE_RENEW_EVERY_MS,
   ) {}
 
   async *watch(args: PodMetricsWatchArgs): AsyncGenerator<PodMetricsFrame> {
     await this.sessions.requireOwnedSession(args)
-    const bus = this.bus
+    const { bus } = this
+    const { sessionId } = args
     if (bus === null) throw new ServiceUnavailableException(BUS_ABSENT)
-    const queue = new PodMetricsQueue()
-    const state: WatchState = { ended: false, announced: false, newest: 0 }
-    let timer: ReturnType<typeof setInterval> | undefined
-    let unsubscribe: () => Promise<void> = async () => undefined
-    const stop = (): void => {
-      if (state.ended) return
-      state.ended = true
-      args.signal?.removeEventListener('abort', stop)
-      if (timer !== undefined) clearInterval(timer)
-      timer = undefined
-      queue.end()
-    }
-    args.signal?.addEventListener('abort', stop, { once: true })
-    const watcherId = randomUUID()
-    const renew = (): void => {
-      if (state.ended) return
-      void bus.requestWatch({
-        sessionId: args.sessionId,
-        watcherId,
-        ttlMs: POD_METRICS_WATCH_TTL_MS,
-      })
-    }
-    try {
-      unsubscribe = await bus.subscribe({
-        sessionId: args.sessionId,
-        listener: (frame) => {
-          queue.push(frame)
-          if (frame.type === 'unavailable') queue.end()
-        },
-      })
-      if (state.ended) return
-      renew()
-      timer = setInterval(renew, this.renewEveryMs)
-      timer.unref()
-      for (;;) {
-        const frame = await queue.next()
-        if (frame === undefined) return
-        for (const next of freshFrames({ frame, state })) yield next
-        if (frame.type === 'unavailable') {
-          this.logger.warn({ sessionId: args.sessionId, reason: frame.reason })
-          return
-        }
-      }
-    } finally {
-      stop()
-      await unsubscribe()
+    const state: WatchState = { announced: false, newest: 0 }
+    const frames = leasedFrames<PodMetricsFrame>({
+      subscribe: (listener) => bus.subscribe({ sessionId, listener }),
+      requestWatch: (lease) => bus.requestWatch({ sessionId, ...lease }),
+      capacity: METRICS_RING_SIZE,
+      renewEveryMs: this.renewEveryMs,
+      isLast: (frame) => frame.type === 'unavailable',
+      signals: [args.signal, this.drain.signal],
+    })
+    for await (const frame of frames) {
+      yield* freshFrames({ frame, state })
+      if (frame.type === 'unavailable') this.logger.warn({ sessionId, reason: frame.reason })
     }
   }
 }

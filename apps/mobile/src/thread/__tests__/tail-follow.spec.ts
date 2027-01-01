@@ -65,6 +65,19 @@ describe('followsTailAfterUserScroll', () => {
 })
 
 describe('tailFollowAfter', () => {
+  it('takes how close to the bottom still counts from a small scroll box', () => {
+    const letGo = (offset: number) =>
+      tailFollowAfter({
+        state: { following: false, gesture: EScrollGesture.Dragging },
+        signal: EScrollSignal.EndDrag,
+        metrics: metrics({ offset, content: 2000, viewport: 800 }),
+        nearBottomPx: 16,
+      }).following
+
+    expect(letGo(1160)).toBe(false)
+    expect(letGo(1190)).toBe(true)
+  })
+
   it('keeps following when a scroll the app made ends short of the end', () => {
     const next = tailFollowAfter({
       state: FOLLOWING_TAIL,
