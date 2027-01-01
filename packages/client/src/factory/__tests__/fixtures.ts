@@ -72,6 +72,7 @@ export const viewOf = (over: Partial<FactoryView> = {}): FactoryView => ({
   openWorkLimit: 3,
   jobs: [],
   shipped: [],
+  shippedTotal: 0,
   missingSources: [],
   ...over,
 })
@@ -85,5 +86,6 @@ export const summaryOf = (over: Partial<FactoryProjectSummary> = {}): FactoryPro
   decisions: 0,
   nextRunAt: '2027-01-02T07:00:00.000Z',
   failedJobs: [],
+  lastRuns: [],
   ...over,
 })

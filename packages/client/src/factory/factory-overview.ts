@@ -1,4 +1,7 @@
-import type { FactoryProjectSummary, Routine } from '@dltech/atlas-protocol'
+import { isFailedFactoryRun } from '@dltech/atlas-core'
+import type { FactoryProjectSummary, Routine, SessionSummary } from '@dltech/atlas-protocol'
+
+import { liveSessionStatesOf } from './factory-jobs'
 
 export enum EFactoryProjectState {
   On = 'on',
@@ -35,6 +38,29 @@ export const orderedFactoryProjectsOf = (
       STATE_ORDER.indexOf(factoryProjectStateOf(left)) -
       STATE_ORDER.indexOf(factoryProjectStateOf(right)),
   )
+
+export const withLiveProjectRuns = (args: {
+  projects: readonly FactoryProjectSummary[]
+  sessions: readonly SessionSummary[]
+}): readonly FactoryProjectSummary[] => {
+  const states = liveSessionStatesOf(args.sessions)
+  return args.projects.map((summary) => {
+    const lastRuns = summary.lastRuns.map((run) => ({
+      ...run,
+      state: (run.sessionId === null ? undefined : states.get(run.sessionId)) ?? run.state,
+    }))
+    const failedJobs = lastRuns
+      .filter(isFailedFactoryRun)
+      .map(({ routineId, name, at, reason, sessionId }) => ({
+        routineId,
+        name,
+        at,
+        reason,
+        sessionId,
+      }))
+    return { ...summary, lastRuns, failedJobs }
+  })
+}
 
 export const hasFactoryRunOf = (args: {
   routines: readonly Routine[]

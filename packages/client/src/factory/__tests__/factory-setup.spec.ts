@@ -131,7 +131,7 @@ describe('factoryTurnOnInputOf', () => {
       instructions: ' Write it. ',
     })
 
-    expect(inputOf(draft).jobs.at(-1)).toEqual({
+    expect(inputOf(draft).jobs?.at(-1)).toEqual({
       kind: EJobKind.Custom,
       name: 'Changelog',
       instructions: 'Write it.',

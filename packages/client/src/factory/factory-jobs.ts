@@ -1,5 +1,5 @@
 import { type ESessionStatus, isFailedFactoryRun } from '@dltech/atlas-core'
-import type { FactoryJob, RoutineKpi, RoutineRunRow } from '@dltech/atlas-protocol'
+import type { FactoryJob, RoutineKpi, RoutineRunRow, SessionSummary } from '@dltech/atlas-protocol'
 
 import { isRoutineSessionLive } from '../routines/routine-state'
 import { scheduleSummaryOf } from '../routines/routine-schedule'
@@ -41,6 +41,15 @@ export const mergedFactoryRunsOf = (args: {
     .flatMap(({ routineId, name, runs }) => runs.map((run) => ({ routineId, jobName: name, run })))
     .sort((left, right) => Date.parse(right.run.at) - Date.parse(left.run.at))
     .slice(0, args.limit)
+
+export const liveSessionStatesOf = (
+  sessions: readonly SessionSummary[],
+): ReadonlyMap<string, ESessionStatus> =>
+  new Map(
+    sessions.flatMap(({ sessionId, status }) =>
+      status === undefined ? [] : [[sessionId, status.state] as const],
+    ),
+  )
 
 export const withLiveRunStates = (args: {
   jobs: readonly FactoryJob[]
