@@ -3,7 +3,12 @@ import { expect } from 'bun:test'
 import { EEffort, type RecordEvent } from '@dltech/atlas-core'
 
 import type { HostKnobs, HostProcess } from '../../testing/fault-rig'
-import { describeHandoff, waitUntil, type HandoffContext } from '../../testing/handoff-suite'
+import {
+  describeHandoff,
+  UNSETTLED_DRAIN_ABORT_CAP_MS,
+  waitUntil,
+  type HandoffContext,
+} from '../../testing/handoff-suite'
 import { EHostFault } from '../../testing/host-faults'
 import { waitForLog } from './lease-fault-support'
 
@@ -68,7 +73,11 @@ describeHandoff({
       label: 'host-a',
       daemonUrl: ctx.daemon.url,
       workspace: ctx.workspace,
-      knobs: { ...KNOBS, fault: EHostFault.CommandOutcomeHangs },
+      knobs: {
+        ...KNOBS,
+        fault: EHostFault.CommandOutcomeHangs,
+        drainAbortCapMs: UNSETTLED_DRAIN_ABORT_CAP_MS,
+      },
       scripts: {
         [`${ctx.sessionId}#${PROMPT}@host-a`]: [
           {

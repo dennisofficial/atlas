@@ -6,7 +6,12 @@ import type { RecordEvent } from '@dltech/atlas-core'
 import { expect } from 'bun:test'
 
 import type { HostKnobs, HostProcess } from '../../testing/fault-rig'
-import { describeHandoff, waitUntil, type HandoffContext } from '../../testing/handoff-suite'
+import {
+  describeHandoff,
+  UNSETTLED_DRAIN_ABORT_CAP_MS,
+  waitUntil,
+  type HandoffContext,
+} from '../../testing/handoff-suite'
 import {
   FORCED_AT_TOKENS,
   FRESH_USAGE,
@@ -39,6 +44,7 @@ const KNOBS: HostKnobs = {
   modelRequestsFile: REQUESTS,
   scriptedContextWindow: WINDOW,
   rotation: teammateRotationOf(FORCED_AT_TOKENS),
+  drainAbortCapMs: UNSETTLED_DRAIN_ABORT_CAP_MS,
 }
 
 const childReports = () => [

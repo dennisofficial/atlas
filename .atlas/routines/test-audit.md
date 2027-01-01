@@ -22,10 +22,12 @@ A spec earns its place by failing when the behaviour it names breaks. A good uni
 
 ## Backlog
 
-Ordered by value. Rechecked 2026-12-31.
-1. **Check that the shard caches stop growing** (fixed 12-31). Restoring them took 62–143s of every
-   shard before the cache key changed on 12-30 and 9–28s after it (52–57 MB and 4–9 MB per archive).
-   Expect at most about twice the size of a fresh archive.
+Ordered by value. Rechecked 2027-01-01.
+1. **A new entry in a package's `exports` reruns every project that links the package.** 53132777379 added
+   `./backlog` to `packages/client` and reran 3,122 specs. 7 main commits since 12-01 changed only `exports`.
+   In scope, no production change. Next: leave `exports` out of the key of `manifest-digest.ts`, and give each
+   record a dependency on the entries its trace (and its child scripts) resolve: the value of the exact
+   subpath, or every `*` pattern when there is none. Preloads keep theirs in the global key.
 2. **Two product delays of 10s; both need Dennis.**
    - A drain during a rotation waits out `DRAIN_STREAM_ABORT_CAP_MS`: `reliefOutcomeOf` in
      `agent/src/loop/step-open.ts` gives the rotation only the turn's signal, so `pause.abortModelStep()` never reaches its model call.
@@ -77,8 +79,8 @@ Ordered by value. Rechecked 2026-12-31.
     Earlier: 48976449822 shard 4 (same case, same `FencedError … closed
    its daemon link` at `context-restore.ts:45`, timeout at `handoff-suite.ts:270`) and 49113072380
     shard 2 (F36 "answers the late message within a tick", 33.5s, `lease-fault-support.ts:23`).
-    F36 again on main 52752137790 shard 2 (31.5s): the host never logs "posted during revoke", and
-    its holder is asked for a session of `handoff-preview-restart`, which the other worker runs on the same Redis.
+    F36 is fixed (2027-01-01). Panel holds of every rig travel on one Redis channel, so check the host log
+    for `unknown session` first when another fault spec flakes.
     Earlier: the SIGKILL case failed 4 main runs (48010273789, 48405768900,
     48606217724, 48686476195), each ~64s. Likely a product race, not a slow shard. Also F24 stalled pool
     (`lease-fault-support.ts:23`), `handoff-resume`, the MCP case of `handoff-mcp-call` and
@@ -88,11 +90,12 @@ Ordered by value. Rechecked 2026-12-31.
     (0.2s alone) ran past it (12-30). Give the rig teardown one shared 60s limit.
 11. **Handoff fault specs are the slowest files.** Mean per file on main: `handoff-prepared-reuse`
     54s, `-pod-replaced` 53s, `-prompt-during-wake` 53s, `-wake` 52s, `-forced-rotate` 43s,
-    `-prepared-instance-changed` 35s, `-pane-command` 29s. API files sum to ~1,825s.
+    `-prepared-instance-changed` 35s. `-bash-deadline` (43s) waits out a real 8s deadline in four cases.
+    F50 (20s) waits out `HOST_DEADLINE_GRACE_MS` (15s), a product constant, so a knob needs Dennis.
+    `mcp-tasks/link-flow.spec.ts` takes 24s; not measured yet.
     Next: look for more fault rows that a `describeHandoff` case repeats, as F21 did (compare F11 and
-    F12 with `handoff-bash`). Beside backlog 2: the drain cases of `handoff-pane-command`, `-resume` and `-rotate` wait ~11s because
-    `EHostFault.CommandOutcomeHangs` never settles; only `handoff-drain-wedge` needs that wait.
-    Also SDK `runtime-faults` and
+    F12 with `handoff-bash`). A new drain case whose work never settles sets `drainAbortCapMs`
+    (since 2027-01-01); only `handoff-drain-wedge` needs the real 10s. Also SDK `runtime-faults` and
     `lifecycle-workers`: 66.1s combined locally under load, including four 3.25s lease waits.
     Expire the killed worker's SQLite lease in the fixture; don't shorten the live status window.
 12. **5s timeouts on a first test.** `mcp-icon-brand.spec.ts:9` "refuses a cross-origin icon" took
@@ -107,7 +110,8 @@ Ordered by value. Rechecked 2026-12-31.
     `live-model-port.spec.ts:186-188`, `quality/deadline.spec.ts:139-146`,
     `plugin-resources-turn-start.spec.ts:105,136`, daemon `service-ready-exit.spec.ts:36`,
     `ops/services/__tests__/port-probe.spec.ts:67`, `fold-key.spec.ts:90-97` (<100 ms budget, min of 5),
-    SDK `controls-stop.spec.ts:93` (25 ms sleep), `refresh-lost-reply.spec.ts:46` (<3s). Same shape: a fixed tick budget against an
+    SDK `controls-stop.spec.ts:93` (25 ms sleep), `refresh-lost-reply.spec.ts:46` (<3s). New 2027-01-01, all <1s:
+    `mac-link/registry-return.spec.ts:112,124`, `mac-link/session-route.spec.ts:159`, `host/shutdown-sequence.spec.ts:172`. Same shape: a fixed tick budget against an
     async decode or load (fixed in `tool-image.spec.tsx` on 2026-12-04); grep `pass < 8` siblings.
 15. **Daemon `conformance.spec.ts` still takes ~45s on CI:** 103 cases each start a daemon process
     (~250 ms). Fixed waits left: `calls.ts:150`, `services.ts:81,127,142,204`, `git.ts` quiet windows (1.5s ×2).
@@ -215,6 +219,18 @@ Ordered by value. Rechecked 2026-12-31.
 - **51391074521 shard 5 at 635s was a slow network, not tests**: 388s of cache restores at 2–6 MB/s.
 - **Main 51751317864 reran all 4,171 specs** because #3920 swapped the root `typescript`, which every
   project resolves. One root dependency change since 12-01, so narrowing the root closure is not worth it.
+
+## 2027-01-01
+
+- **F36 `f36-late-post` was flaky** (main 53132777379 shard 1, 52752137790, probably 49113072380). Another rig's panel
+  hold reached its host over the shared Redis, and that unknown session used up the one-time revoke fault.
+  The revoke faults now count per session. With a foreign hold every 300 ms: old red after 31.7s, new green in 2.0s.
+- **Ten drain cases no longer wait 10s for work that never settles.** The `drainAbortCapMs` rig knob scales that
+  cap; the timers start it only once the drain began. F04 and F50 cut the half-open socket when the outage ends.
+  Local, 11 files on two workers: 128 → 94s, the ten cases 138 → 57s. 9 breaks red (#4051).
+- Main slowest shards: 53133861273 296s, 53132777379 315s (red: F36), 53130174376 319s, 53127945815 331s, 53126934714
+  312s, 53125982287 368s, 53112538733 316s, 53108733599 310s, 53108391335 333s, 53107675072 146s, 53106757530 326s.
+  0 env, 18 never cached. Shard archives hold at 7 MB, so the 12-31 cache fix works. Screened 232 changed specs.
 
 ## 2026-12-31
 

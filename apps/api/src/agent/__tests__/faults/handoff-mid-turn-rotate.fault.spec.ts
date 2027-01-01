@@ -6,7 +6,12 @@ import type { RecordEvent } from '@dltech/atlas-core'
 import { expect } from 'bun:test'
 
 import type { HostKnobs, HostProcess } from '../../testing/fault-rig'
-import { describeHandoff, waitUntil, type HandoffContext } from '../../testing/handoff-suite'
+import {
+  describeHandoff,
+  UNSETTLED_DRAIN_ABORT_CAP_MS,
+  waitUntil,
+  type HandoffContext,
+} from '../../testing/handoff-suite'
 import { recordedRequestsOf, type RecordedModelRequest } from '../../testing/model-requests'
 
 const RUN = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
@@ -23,7 +28,11 @@ const WINDOW = 1_000
 const STEP_ONE_USAGE = { inputTokens: 950, outputTokens: 10 }
 const STEP_TWO_USAGE = { inputTokens: 100, outputTokens: 20 }
 
-const KNOBS: HostKnobs = { modelRequestsFile: REQUESTS, scriptedContextWindow: WINDOW }
+const KNOBS: HostKnobs = {
+  modelRequestsFile: REQUESTS,
+  scriptedContextWindow: WINDOW,
+  drainAbortCapMs: UNSETTLED_DRAIN_ABORT_CAP_MS,
+}
 
 const rowsOf = async (ctx: HandoffContext): Promise<RecordEvent[]> =>
   (await ctx.record()).map((row) => row.event as RecordEvent)

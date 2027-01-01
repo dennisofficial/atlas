@@ -20,6 +20,9 @@ const REDIS_URL = process.env.ATLAS_TEST_REDIS_URL
 /** longer than the pod's own budget for an effect it runs (60 s), so a slow pod start is not read as a hang */
 export const POD_EFFECT_WAIT_MS = 90_000
 
+/** for `drainAbortCapMs` when host A's work never settles, so a clean drain always waits out the whole cap */
+export const UNSETTLED_DRAIN_ABORT_CAP_MS = 500
+
 const SCENARIO_TIMEOUT_MS = 2 * POD_EFFECT_WAIT_MS
 
 /** a clean drain may spend the whole in-flight cap before it hands back, so its case outlives that cap */
