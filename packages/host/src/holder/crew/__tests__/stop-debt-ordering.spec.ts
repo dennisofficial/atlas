@@ -38,6 +38,11 @@ const AT = '2026-11-26T12:00:00.000Z'
 const CALL_A = 'call-a'
 const HANG_A = 'stop_debt_hang_a'
 const REDIRECT = 'skip the log and run the stage spec'
+const HOLD_ONE_CALL = {
+  agentType: 'general-purpose',
+  intent: 'hold one call',
+  prompt: 'run the call',
+}
 
 const timers: HostTimers = {
   now: () => Date.now(),
@@ -221,11 +226,7 @@ const rigOf = async () => {
 describe('the stop of a sub-agent', () => {
   it('resolves only once its stopped calls are owed in the parent record', async () => {
     const { plane, parent, room, gate } = await rigOf()
-    const spawned = await room.spawn({
-      agentType: 'general-purpose',
-      intent: 'hold one call',
-      prompt: 'run the call',
-    })
+    const spawned = await room.spawn(HOLD_ONE_CALL)
     await waitUntil(() => gate.reached())
 
     let resolved = false
@@ -262,11 +263,7 @@ describe('the stop of a sub-agent', () => {
 
   it('ends a child whose tool never answers, and says the operator stopped it', async () => {
     const { plane, room, gate } = await rigOf()
-    const spawned = await room.spawn({
-      agentType: 'general-purpose',
-      intent: 'hold one call',
-      prompt: 'run the call',
-    })
+    const spawned = await room.spawn(HOLD_ONE_CALL)
     await waitUntil(() => gate.reached())
     gate.release()
 
@@ -289,11 +286,7 @@ describe('the stop of a sub-agent', () => {
 
   it('starts again on a message sent while the stop still settles', async () => {
     const { room, gate, model } = await rigOf()
-    const spawned = await room.spawn({
-      agentType: 'general-purpose',
-      intent: 'hold one call',
-      prompt: 'run the call',
-    })
+    const spawned = await room.spawn(HOLD_ONE_CALL)
     await waitUntil(() => gate.reached())
     gate.release()
 
