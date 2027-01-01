@@ -36,7 +36,7 @@ export const Quiet: Story = {
 
 export const Markdown: Story = {
   args: {
-    title: 'Older context summarized automatically',
+    title: 'Context above summarized automatically',
     tone: ENoticeTone.Quiet,
     body: '## Current work\n\n- Fix **missing rows** in `orders.csv`.\n- Verify the import.',
     markdown: MessageResponse,

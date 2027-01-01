@@ -39,8 +39,8 @@ export function entryNoticeOf(entry: TranscriptEntry): EntryNotice | null {
     case EEntryKind.HistoryCompacted:
       return {
         title: entry.automatic
-          ? 'Older context summarized automatically'
-          : 'Older context summarized',
+          ? 'Context above summarized automatically'
+          : 'Context above summarized',
         body: entry.text,
         markdown: true,
         tone: ENoticeTone.Quiet,

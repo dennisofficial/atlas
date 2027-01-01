@@ -11,7 +11,7 @@ const summary = { ...sampleEntryOf[EEntryKind.HistoryCompacted], text }
 describe('summary notices', () => {
   test('places a manual summary in the expandable Markdown body', () => {
     expect(noticeRowOf({ entry: summary, at: undefined })).toMatchObject({
-      title: 'Older context summarized',
+      title: 'Context above summarized',
       tone: ENoticeTone.Quiet,
       body: text,
       markdown: true,
@@ -20,7 +20,7 @@ describe('summary notices', () => {
 
   test('keeps the automatic label and renders the same body', () => {
     expect(noticeRowOf({ entry: { ...summary, automatic: true }, at: undefined })).toMatchObject({
-      title: 'Older context summarized automatically',
+      title: 'Context above summarized automatically',
       body: text,
       markdown: true,
     })

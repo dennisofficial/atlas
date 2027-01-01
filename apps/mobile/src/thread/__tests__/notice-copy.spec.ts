@@ -59,7 +59,7 @@ const CASES: readonly Case[] = [
     'an automatic summary',
     { ...summary, automatic: true },
     {
-      title: 'Older context summarized automatically',
+      title: 'Context above summarized automatically',
       body: '## Plan',
       markdown: true,
       tone: ENoticeTone.Quiet,

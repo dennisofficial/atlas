@@ -103,7 +103,7 @@ const CASES: readonly Case[] = [
     'an automatic summary',
     { ...summary, automatic: true },
     {
-      title: 'Older context summarized automatically',
+      title: 'Context above summarized automatically',
       body: 'the title',
       markdown: true,
       tone: Quiet,
@@ -112,7 +112,7 @@ const CASES: readonly Case[] = [
   [
     'a manual summary',
     summary,
-    { title: 'Older context summarized', body: 'the title', markdown: true, tone: Quiet },
+    { title: 'Context above summarized', body: 'the title', markdown: true, tone: Quiet },
   ],
   [
     'a system notice',

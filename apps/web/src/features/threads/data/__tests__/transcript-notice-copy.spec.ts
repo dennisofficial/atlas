@@ -103,7 +103,7 @@ const CASES: readonly Case[] = [
       automatic: true,
     },
     {
-      title: 'Older context summarized automatically',
+      title: 'Context above summarized automatically',
       body: '## Plan',
       markdown: true,
       tone: ENoticeTone.Quiet,
@@ -113,7 +113,7 @@ const CASES: readonly Case[] = [
     'a manual summary',
     { ...shared, kind: EEntryKind.HistoryCompacted, text: '## Plan', compactedEntries: 3 },
     {
-      title: 'Older context summarized',
+      title: 'Context above summarized',
       body: '## Plan',
       markdown: true,
       tone: ENoticeTone.Quiet,
