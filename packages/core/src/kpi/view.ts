@@ -15,6 +15,8 @@ export interface IKpiView {
 
 const TREND_POINTS = 24
 const FIRST_READING = 'first reading'
+const NO_READING = 'no reading yet'
+const NO_VALUE = '—'
 
 const DIRECTION_WORDS: Record<EKpiDirection, { arrow: string; spoken: string }> = {
   [EKpiDirection.Rising]: { arrow: '↑', spoken: 'up' },
@@ -61,21 +63,41 @@ const trendOf = (values: readonly number[]): number[] => {
   return recent.map((value) => (span === 0 ? 0.5 : (value - low) / span))
 }
 
+const readingOf = ({ points, better, unit }: Kpi) => {
+  const values = points.map((point) => point.value)
+  const last = values.at(-1)
+  if (last === undefined)
+    return { value: NO_VALUE, suffix: '', change: NO_READING, spoken: NO_READING, isGood: null }
+  return {
+    value: formatKpiNumber(last),
+    suffix: suffixOf(unit),
+    ...changeWordsOf(kpiChangeOf({ values, better })),
+  }
+}
+
+const spokenValueOf = ({
+  label,
+  reading,
+}: {
+  label: string
+  reading: ReturnType<typeof readingOf>
+}) =>
+  reading.value === NO_VALUE
+    ? [`${label}: ${reading.spoken}`]
+    : [`${label}: ${reading.value}${reading.suffix}`, reading.spoken]
+
 export const kpiViewOf = (kpi: Kpi): IKpiView => {
-  const values = kpi.points.map((point) => point.value)
-  const value = formatKpiNumber(values.at(-1) ?? 0)
-  const suffix = suffixOf(kpi.unit)
-  const words = changeWordsOf(kpiChangeOf({ values, better: kpi.better }))
+  const reading = readingOf(kpi)
   const target = targetWordsOf(kpi)
-  const spoken = [`${kpi.label}: ${value}${suffix}`, words.spoken, target?.spoken]
+  const spoken = [...spokenValueOf({ label: kpi.label, reading }), target?.spoken]
   return {
     label: kpi.label,
-    value,
-    suffix,
-    change: words.change,
-    isGood: words.isGood,
+    value: reading.value,
+    suffix: reading.suffix,
+    change: reading.change,
+    isGood: reading.isGood,
     target: target?.short ?? null,
-    trend: trendOf(values),
+    trend: trendOf(kpi.points.map((point) => point.value)),
     summary: spoken.filter((part) => part !== undefined).join(', '),
   }
 }
