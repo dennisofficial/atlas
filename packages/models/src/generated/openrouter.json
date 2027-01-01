@@ -1177,9 +1177,9 @@
     ],
     "maxOutputTokens": 384000,
     "cost": {
-      "inputPerMillion": 0.05,
-      "outputPerMillion": 0.24,
-      "cacheReadPerMillion": 0.024
+      "inputPerMillion": 0.13,
+      "outputPerMillion": 0.59,
+      "cacheReadPerMillion": 0.002
     },
     "effort": {
       "off": "none",
@@ -1814,9 +1814,9 @@
     ],
     "maxOutputTokens": 32768,
     "cost": {
-      "inputPerMillion": 0.0455,
-      "outputPerMillion": 0.221,
-      "cacheReadPerMillion": 0.02275
+      "inputPerMillion": 0.032878,
+      "outputPerMillion": 0.120553,
+      "cacheReadPerMillion": 0.009225
     }
   },
   {
@@ -1876,9 +1876,9 @@
     ],
     "maxOutputTokens": 16384,
     "cost": {
-      "inputPerMillion": 0.059,
-      "outputPerMillion": 0.098,
-      "cacheReadPerMillion": 0.029
+      "inputPerMillion": 0.079,
+      "outputPerMillion": 0.132,
+      "cacheReadPerMillion": 0.039
     }
   },
   {
@@ -2090,10 +2090,11 @@
     "inputModalities": [
       "text"
     ],
-    "maxOutputTokens": 16384,
+    "maxOutputTokens": 4096,
     "cost": {
-      "inputPerMillion": 0.02,
-      "outputPerMillion": 0.04
+      "inputPerMillion": 0.05,
+      "outputPerMillion": 0.08,
+      "cacheReadPerMillion": 0.025
     }
   },
   {
@@ -3396,33 +3397,6 @@
   {
     "ref": {
       "providerId": "openrouter",
-      "modelId": "openai/gpt-5.1"
-    },
-    "label": "GPT-5.1",
-    "api": "openai-completions",
-    "contextWindow": 400000,
-    "imageTier": "standard",
-    "inputModalities": [
-      "image",
-      "text",
-      "pdf"
-    ],
-    "maxOutputTokens": 128000,
-    "cost": {
-      "inputPerMillion": 1.25,
-      "outputPerMillion": 10,
-      "cacheReadPerMillion": 0.125
-    },
-    "effort": {
-      "off": "none",
-      "low": "low",
-      "medium": "medium",
-      "high": "high"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
       "modelId": "openai/gpt-5.1-codex"
     },
     "label": "GPT-5.1 Codex",
@@ -3578,34 +3552,6 @@
   {
     "ref": {
       "providerId": "openrouter",
-      "modelId": "openai/gpt-5.3-codex"
-    },
-    "label": "GPT-5.3 Codex",
-    "api": "openai-completions",
-    "contextWindow": 400000,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image",
-      "pdf"
-    ],
-    "maxOutputTokens": 128000,
-    "cost": {
-      "inputPerMillion": 1.75,
-      "outputPerMillion": 14,
-      "cacheReadPerMillion": 0.175
-    },
-    "effort": {
-      "off": "none",
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
       "modelId": "openai/gpt-5.4"
     },
     "label": "GPT-5.4",
@@ -3650,34 +3596,6 @@
       "inputPerMillion": 0.75,
       "outputPerMillion": 4.5,
       "cacheReadPerMillion": 0.075
-    },
-    "effort": {
-      "off": "none",
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
-      "modelId": "openai/gpt-5.4-nano"
-    },
-    "label": "GPT-5.4 nano",
-    "api": "openai-completions",
-    "contextWindow": 400000,
-    "imageTier": "standard",
-    "inputModalities": [
-      "pdf",
-      "image",
-      "text"
-    ],
-    "maxOutputTokens": 128000,
-    "cost": {
-      "inputPerMillion": 0.2,
-      "outputPerMillion": 1.25,
-      "cacheReadPerMillion": 0.02
     },
     "effort": {
       "off": "none",
@@ -4490,11 +4408,10 @@
     "inputModalities": [
       "text"
     ],
-    "maxOutputTokens": 65536,
+    "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0.17,
-      "outputPerMillion": 0.36,
-      "cacheReadPerMillion": 0.09
+      "inputPerMillion": 0.07,
+      "outputPerMillion": 0.2
     },
     "effort": {
       "low": "low",
@@ -5104,10 +5021,10 @@
       "image",
       "video"
     ],
-    "maxOutputTokens": 81920,
+    "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.26,
-      "outputPerMillion": 2.6
+      "inputPerMillion": 0.195,
+      "outputPerMillion": 1.56
     }
   },
   {
@@ -5270,11 +5187,10 @@
       "image",
       "video"
     ],
-    "maxOutputTokens": 32768,
+    "maxOutputTokens": 81920,
     "cost": {
-      "inputPerMillion": 0.45,
-      "outputPerMillion": 3.2,
-      "cacheReadPerMillion": 0.1
+      "inputPerMillion": 0.32,
+      "outputPerMillion": 3.2
     }
   },
   {
