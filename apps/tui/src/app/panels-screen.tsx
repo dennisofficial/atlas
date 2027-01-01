@@ -2,9 +2,11 @@ import React from 'react'
 
 import { ListPanel } from '../ui/components/list-panel'
 import { ArtifactsPanelView } from './artifacts-panel'
+import { BacklogPanelView } from './backlog-panel'
 import type { McpPanel } from './mcp-panel'
 import type { SkillsPanel } from './skills-panel'
 import type { ArtifactsPanel } from './use-artifacts-panel'
+import type { BacklogPanel } from './use-backlog-panel'
 
 const SKILL_HINTS = [
   { key: '↑↓', label: 'pick' },
@@ -23,6 +25,7 @@ export function PanelsScreen(props: {
   skills: SkillsPanel
   mcp: McpPanel
   artifacts: ArtifactsPanel
+  backlog: BacklogPanel
 }): React.ReactNode {
   if (props.skills.panel.open) {
     return (
@@ -40,6 +43,10 @@ export function PanelsScreen(props: {
 
   if (props.artifacts.panel.open) {
     return <ArtifactsPanelView width={props.width} panel={props.artifacts} />
+  }
+
+  if (props.backlog.open) {
+    return <BacklogPanelView width={props.width} panel={props.backlog} />
   }
 
   if (!props.mcp.panel.open) return null

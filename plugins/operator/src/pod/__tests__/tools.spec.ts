@@ -15,6 +15,7 @@ import {
   EMPTY_CLASSIFIER,
   EMPTY_MCP_CONTROL,
   EMPTY_ROUTINES,
+  EMPTY_BACKLOG,
   EMPTY_SESSIONS,
   EMPTY_WORKTREES,
   type PluginPodContext,
@@ -40,6 +41,7 @@ const control: PodControl = {
   mcp: EMPTY_MCP_CONTROL,
   gateway: { apiKey: async () => undefined, imageModel: async () => undefined },
   routines: EMPTY_ROUTINES,
+  backlog: EMPTY_BACKLOG,
   subscriptions: EMPTY_SUBSCRIPTIONS,
   artifacts: EMPTY_ARTIFACTS,
   memory: {

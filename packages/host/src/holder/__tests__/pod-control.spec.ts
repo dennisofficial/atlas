@@ -86,6 +86,30 @@ const routinesStub: PodControlClient['routines'] = {
   },
 }
 
+const backlogStub: PodControlClient['backlog'] = {
+  list: async () => {
+    throw new Error('this test lists no backlog')
+  },
+  read: async () => {
+    throw new Error('this test reads no backlog item')
+  },
+  add: async () => {
+    throw new Error('this test adds no backlog item')
+  },
+  update: async () => {
+    throw new Error('this test updates no backlog item')
+  },
+  claim: async () => {
+    throw new Error('this test claims no backlog item')
+  },
+  release: async () => {
+    throw new Error('this test releases no backlog item')
+  },
+  ask: async () => {
+    throw new Error('this test asks about no backlog item')
+  },
+}
+
 const memoryStub: PodControlClient['memory'] = {
   list: async () => ({ project: null, group: null, memories: [] }),
   read: async () => null,
@@ -159,6 +183,7 @@ const recordingClient = (): PodControlClient & { calls: { threadId: string; port
     },
     memory: memoryStub,
     routines: routinesStub,
+    backlog: backlogStub,
     subscriptions: subscriptionsStub,
     settingsVersions: versionsStub,
     gateway: { apiKey: async () => undefined, imageModel: async () => undefined },
@@ -190,6 +215,7 @@ describe('podControlOf', () => {
         artifacts: artifactsStub,
         memory: memoryStub,
         routines: routinesStub,
+        backlog: backlogStub,
         subscriptions: subscriptionsStub,
         settingsVersions: versionsStub,
         gateway: { apiKey: async () => undefined, imageModel: async () => undefined },
@@ -237,6 +263,7 @@ describe('a plugin tool reaching ctx.control', () => {
         artifacts: artifactsStub,
         memory: memoryStub,
         routines: routinesStub,
+        backlog: backlogStub,
         subscriptions: subscriptionsStub,
         settingsVersions: versionsStub,
         gateway: { apiKey: async () => undefined, imageModel: async () => undefined },
@@ -273,6 +300,7 @@ describe('podControlOf subscriptions', () => {
       artifacts: artifactsStub,
       memory: memoryStub,
       routines: routinesStub,
+      backlog: backlogStub,
       settingsVersions: versionsStub,
       gateway: { apiKey: async () => undefined, imageModel: async () => undefined },
       exposePort: async () => ({ url: 'u', tunnelToken: 't' }),
@@ -329,6 +357,7 @@ describe('podControlOf wiring', () => {
       artifacts: artifactsStub,
       memory: memoryStub,
       routines: routinesStub,
+      backlog: backlogStub,
       subscriptions: subscriptionsStub,
       settingsVersions: versionsStub,
       gateway: { apiKey: async () => undefined, imageModel: async () => undefined },

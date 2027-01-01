@@ -9,7 +9,7 @@ author reads this package first. Every plugin in `plugins/*` builds its slots wi
 - The pod tier: the pod context, the pod slot, its capabilities and pod resources; the control and
   client tier slot types.
 - The capability types: crew, messages, classifier, analytics, sessions, worktrees, routines,
-  subscriptions, artifacts and MCP control, each with an `EMPTY_*` default.
+  the backlog, subscriptions, artifacts and MCP control, each with an `EMPTY_*` default.
 - The provider-neutral `SubscriptionTool` that a plugin builds with its own providers and hooks.
 
 ## Does not own
@@ -111,7 +111,7 @@ read `ctx.events()` after it resolved. `ctx.events()` throws `LogNotHydratedErro
 agent id or `PARENT_ADDRESS`. `files` names sandbox paths the host uploads before delivery, so the
 receiver keeps them after the sender is gone.
 `ctx.control` is a `PodControl`: `exposePort({port})`, `settingsVersions()`, `memory`,
-`gateway` (`apiKey()`, `imageModel()`), `mcp`, `routines`, `artifacts`, `subscriptions`.
+`gateway` (`apiKey()`, `imageModel()`), `mcp`, `routines`, `backlog`, `artifacts`, `subscriptions`.
 `ctx.classifier.classify` takes an optional `purpose` (`EModelPurpose`) that tags the host's
 `model.call` span.
 
@@ -130,7 +130,7 @@ runtime release calls `dispose()`, which removes subscriptions and invalidates r
 read cursors and durable facts outside this scope. Without a host scope, build one with `new PodRuntimeScope(ctx)`. It serves that one context only.
 
 A handoff may run a tool body again, so a port that changes something names it first.
-`crew.spawn`, `sessions.spawn`, `messages.send`, `routines.*`, `memory.edit` and every artifact
+`crew.spawn`, `sessions.spawn`, `messages.send`, `routines.*`, `backlog.*`, `memory.edit` and every artifact
 change (`create`, `beginPublish`, `commitPublish`, `delete`, `data.set`, `data.delete`) key it by the step
 key; `sessions.archive`, memory writes and deletes, `exposePort`, `subscriptions`, worktrees by
 path, `notify` by its key and a `fact-recorded` draft are keyed by address or name. `notify`
@@ -172,6 +172,10 @@ A `PodResource<T>` needs a `name`, a `schema` and a `load({ctx, directory, signa
   `begin({name, url})` starts a sign-in and answers `McpSignInBegin`: a link with an optional
   `expiresAt`, or a refusal with a `reason`. `icon({name, layer, url, serverInfo})` answers the URLs
   of the server's light and dark icons, which the API resolves and caches, or `undefined`.
+- `PodBacklog` and `EMPTY_BACKLOG`: the `backlog` tool's port, for the project of the session.
+  `list`, `read`, `add`, `update`, `claim`, `release` and `ask`. A refused change answers a
+  `BacklogOutcome` with `ok: false`; it does not throw. `EBacklogRoutineWord` names the `routine`
+  values `all` and `none`.
 - `PodArtifacts` and `EMPTY_ARTIFACTS`: the artifact tools' port. `create({name})`,
   `beginPublish({name, files})`, `commitPublish(commit)`, `source({name})`, `delete({name})` and
   `list()`, plus

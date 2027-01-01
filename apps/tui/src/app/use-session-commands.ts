@@ -29,6 +29,7 @@ export function useSessionCommands(args: {
   onSkills: () => void
   onMcp: () => void
   onArtifacts: () => void
+  onBacklog: () => void
   onSettings: () => void
   onAuth: () => void
   onProblem: (reason: string) => void
@@ -63,6 +64,7 @@ export function useSessionCommands(args: {
     onSkills: args.onSkills,
     onMcp: args.onMcp,
     onArtifacts: args.onArtifacts,
+    onBacklog: args.onBacklog,
     onSettings: args.onSettings,
     onAuth: args.onAuth,
     onProblem: args.onProblem,

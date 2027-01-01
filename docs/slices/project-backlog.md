@@ -166,13 +166,14 @@ are gone.
 
 One tool, `backlog`, for the project of the session. In a run of a routine, `list` shows the items
 of that routine and `add` gives it the new item. `routine` names another routine, `all` or `none`.
-A sub-agent cannot call the tool, as with `routine`: the claim belongs to the session, and the
-parent keeps the list free of duplicates.
+A sub-agent has the tool, and every action works in it: it reads the dropped items and adds its own
+findings. The actor and the claim are the session of the calling thread. The answer to its `ask` goes
+to the main thread of the session.
 
 | Action    | Needs                                               | What it does                                                                                              |
 | --------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `list`    | nothing                                             | The open items in rank order. `query` and `states` search every item, dropped ones included.              |
-| `read`    | `item`                                              | One item with its evidence, its decision and its history.                                                 |
+| `read`    | `item`                                              | One item with its evidence, its report, its decision and its history.                                     |
 | `add`     | `title`, `problem`                                  | Add an item, at the end or at `place`.                                                                    |
 | `update`  | `item` and one other field                          | Change the text, the routine or the rank. Link a `pullRequest`. Set `state` to dropped, shipped or found. |
 | `claim`   | `item`, `area`                                      | Take the item for this session, or learn who has it or who works in the same files.                       |
