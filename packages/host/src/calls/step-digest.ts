@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 
 const EXCLUDED = new Set(['env', 'tunnelToken'])
-const MINTED_BY_DAEMON: readonly (readonly [string, ReadonlySet<string>])[] = [
+const MINTED_PER_ATTEMPT: readonly (readonly [string, ReadonlySet<string>])[] = [
+  ['folder.copy', new Set(['access'])],
   ['services.start', new Set(['serviceId'])],
 ]
 
@@ -17,7 +18,7 @@ const canonical = (value: unknown): string => {
 
 const mintedOf = (op: object): ReadonlySet<string> | undefined => {
   const name = (op as { op?: unknown }).op
-  return MINTED_BY_DAEMON.find(([candidate]) => candidate === name)?.[1]
+  return MINTED_PER_ATTEMPT.find(([candidate]) => candidate === name)?.[1]
 }
 
 export const stepDigestOf = (op: object): string => {

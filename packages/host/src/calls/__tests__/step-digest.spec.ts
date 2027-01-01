@@ -20,6 +20,13 @@ describe('stepDigestOf', () => {
     expect(stepDigestOf({ ...bare, serviceId: 'svc-two00000' })).toBe(stepDigestOf(bare))
   })
 
+  it('ignores the credential a folder copy is signed with again on every attempt', () => {
+    const bare = { op: 'folder.copy', root: '/atlas/home/routine-copies/rt_1' }
+    expect(stepDigestOf({ ...bare, access: { sessionToken: 'one' } })).toBe(
+      stepDigestOf({ ...bare, access: { sessionToken: 'two' } }),
+    )
+  })
+
   it('keeps the service id of every other pod operation', () => {
     expect(stepDigestOf({ op: 'services.stop', serviceId: 'svc-one00000' })).not.toBe(
       stepDigestOf({ op: 'services.stop', serviceId: 'svc-two00000' }),
