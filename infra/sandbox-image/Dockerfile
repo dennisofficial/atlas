@@ -20,7 +20,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       git git-lfs ripgrep gnupg ca-certificates curl unzip xz-utils openssh-client build-essential sudo procps \
-      jq postgresql-client bind9-dnsutils python3 ffmpeg kmod iproute2 \
+      jq postgresql-client bind9-dnsutils python3 ffmpeg kmod iproute2 xvfb \
   && install -m 0755 -d /etc/apt/keyrings \
   && curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc \
   && chmod a+r /etc/apt/keyrings/docker.asc \
