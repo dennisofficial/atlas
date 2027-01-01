@@ -24,6 +24,7 @@ const pullRequestText = (item: BacklogItemSummary): string | null =>
 const lineOf = (item: BacklogItemSummary): string => {
   const holder = holderOf(item)
   const pullRequest = pullRequestText(item)
+  const basis = basisText(item)
   const dropped = item.state === EBacklogState.Dropped
   const asking = item.state === EBacklogState.NeedsDecision
   return [
@@ -34,9 +35,16 @@ const lineOf = (item: BacklogItemSummary): string => {
     pullRequest === null ? null : `PR ${pullRequest}`,
     asking && item.decision !== null ? `asks: ${item.decision.question}` : null,
     dropped && item.reason !== null ? `dropped: ${item.reason}` : null,
+    basis === null ? null : `depends on: ${basis}`,
   ]
     .filter((part) => part !== null)
     .join(' | ')
+}
+
+const basisText = ({ basis }: BacklogItemSummary): string | null => {
+  if (basis === null) return null
+  const at = basis.commit === null ? '' : ` at ${basis.commit}`
+  return `${basis.files.join(', ')}${at}`
 }
 
 const scopeText = (scope: PodBacklogScope | null): string => {
@@ -110,6 +118,7 @@ const historyText = (entries: readonly BacklogEntryView[]): string | null => {
 export const readText = ({ item, entries }: BacklogReadOutput): string => {
   const holder = holderOf(item)
   const pullRequest = pullRequestText(item)
+  const basis = basisText(item)
   const facts = [
     `#${item.number} ${item.title}`,
     `State: ${item.state}. Routine: ${
@@ -119,6 +128,7 @@ export const readText = ({ item, entries }: BacklogReadOutput): string => {
     item.area.length === 0 ? null : `Area: ${item.area.join(', ')}`,
     pullRequest === null ? null : `Pull request: ${pullRequest}`,
     item.reason === null ? null : `Dropped because: ${item.reason}`,
+    basis === null ? null : `The drop depends on: ${basis}`,
   ].filter((line) => line !== null)
   return [
     facts.join('\n'),
@@ -127,6 +137,7 @@ export const readText = ({ item, entries }: BacklogReadOutput): string => {
     decisionText(item),
     sessionsText(item),
     historyText(entries),
+    item.report === '' ? null : `Report:\n${item.report}`,
   ]
     .filter((block) => block !== null)
     .join('\n\n')

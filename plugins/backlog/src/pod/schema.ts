@@ -7,11 +7,16 @@ import {
   BACKLOG_OPTIONS_MIN,
   BACKLOG_PATH_MAX,
   BACKLOG_PROBLEM_MAX,
+  BACKLOG_REPORT_MAX,
   BACKLOG_TITLE_MAX,
   EBacklogState,
 } from '@dltech/atlas-core'
 import { EBacklogRoutineWord } from '@dltech/atlas-plugin-sdk'
-import { backlogPlaceSchema, backlogPullRequestRefSchema } from '@dltech/atlas-protocol'
+import {
+  backlogBasisInputSchema,
+  backlogPlaceSchema,
+  backlogPullRequestRefSchema,
+} from '@dltech/atlas-protocol'
 import { z } from 'zod'
 
 export enum EBacklogAction {
@@ -37,10 +42,12 @@ const backlogInputBase = z.strictObject({
   title: z.string().trim().min(1).max(BACKLOG_TITLE_MAX).optional(),
   problem: z.string().trim().min(1).max(BACKLOG_PROBLEM_MAX).optional(),
   evidence: z.string().trim().max(BACKLOG_EVIDENCE_MAX).optional(),
+  report: z.string().trim().max(BACKLOG_REPORT_MAX).optional(),
   place: backlogPlaceSchema.optional(),
   pullRequest: backlogPullRequestRefSchema.optional(),
   state: z.enum([EBacklogState.Dropped, EBacklogState.Shipped, EBacklogState.Found]).optional(),
   reason: noteSchema.optional(),
+  basis: backlogBasisInputSchema.optional(),
   note: noteSchema.optional(),
   area: z.array(pathSchema).min(1).max(BACKLOG_AREA_MAX).optional(),
   question: noteSchema.optional(),
@@ -65,6 +72,7 @@ const CHANGED: readonly (keyof BacklogInput)[] = [
   'title',
   'problem',
   'evidence',
+  'report',
   'routine',
   'place',
   'pullRequest',
@@ -86,6 +94,9 @@ const updateIssuesOf = (input: BacklogInput): Issue[] => {
   }
   if (!dropped && input.reason !== undefined) {
     issues.push({ path: 'reason', message: 'reason goes with state "dropped" only' })
+  }
+  if (!dropped && input.basis !== undefined) {
+    issues.push({ path: 'basis', message: 'basis goes with state "dropped" only' })
   }
   if (input.note !== undefined && (input.state === undefined || dropped)) {
     issues.push({ path: 'note', message: 'update takes note with state "shipped" or "found" only' })

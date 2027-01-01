@@ -23,9 +23,13 @@ Search before you add, so nothing is there twice: `list` with `query` and `routi
 
 `add` takes a `title` and a `problem`. Give `evidence` as `path:line`, so the next session can check it. The item goes to the end of the list; `place` puts it at `"top"`, `"bottom"`, `{ "before": 3 }` or `{ "after": 3 }`.
 
+`report` keeps a long text on the item, up to 100,000 characters. Put the full report of a sub-agent there, because it is lost with the session otherwise. A sub-agent can add its own findings and reports: say so in its brief.
+
 ## Rule a finding out
 
 `update` with `state: "dropped"` and a `reason`. The item stays in the list with the reason, so a later run does not report it again. Do not delete or rewrite it.
+
+Add `basis` when the reason depends on the code: `{ "commit": "c4fe593f9", "files": ["apps/web/src/theme.ts"] }`. Before you report a finding that was dropped, run `git diff --stat <commit> -- <files>`. When those files have changed, check the finding again. Reopen the item if it holds now, or drop it again with the new commit.
 
 `state: "shipped"` closes an item that needs no pull request. `state: "found"` reopens a closed item.
 

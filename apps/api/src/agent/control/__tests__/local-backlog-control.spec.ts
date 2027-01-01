@@ -182,6 +182,25 @@ describe('localBacklogOf', () => {
     ])
   })
 
+  it('keeps the report of an item and what its drop depends on', async () => {
+    const threadId = await openSession({ sessionId: 'one' })
+    const basis = { commit: 'c4fe593f9', files: ['apps/web/src/theme.ts'] }
+    const item = await control.add({
+      threadId,
+      title: 'Old tokens',
+      problem: 'Nothing should read them.',
+      report: '## Readers',
+    })
+    await control.update({
+      threadId,
+      number: item.number,
+      to: { state: EBacklogState.Dropped, reason: 'the widgets read them', basis },
+    })
+
+    const { item: read } = await control.read({ threadId, number: item.number })
+    expect(read).toMatchObject({ report: '## Readers', basis })
+  })
+
   it('shows the answer of the operator after an ask', async () => {
     const threadId = await openSession({ sessionId: 'asker' })
     const { number } = await add({ threadId, title: 'Old table' })

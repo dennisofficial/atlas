@@ -44,8 +44,8 @@ of this session's project. The API composes it as the `backlog` plugin.
 | Action    | Needs                                               | What it does                                                                                    |
 | --------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `list`    | nothing                                             | Name the open items in rank order. `query`, `states` and `routine` narrow the list.             |
-| `read`    | `item`                                              | Show one item: evidence, decision, sessions and history.                                        |
-| `add`     | `title`, `problem`                                  | Add an item. `evidence`, `routine` and `place` are optional.                                    |
+| `read`    | `item`                                              | Show one item: evidence, report, decision, sessions and history.                                |
+| `add`     | `title`, `problem`                                  | Add an item. `evidence`, `report`, `routine` and `place` are optional.                          |
 | `update`  | `item`, and at least one field to change            | Change the text, `routine` or `place`, link `pullRequest`, or set `state`.                      |
 | `claim`   | `item`, `area`                                      | Take the item for this session. `area` names the files or folders that the session will change. |
 | `release` | `item`                                              | Give the item back. `note` is optional.                                                         |
@@ -79,7 +79,9 @@ definePlugin({
 - A search with `query` and no `states` looks in every state, which includes `dropped`.
 - In a routine run, `list` shows the items of that routine and `add` gives the routine the new item.
   `routine` takes a routine id, `all` (`list` only) or `none`.
-- `state` takes `dropped`, `shipped` or `found`. `dropped` needs `reason`.
+- `state` takes `dropped`, `shipped` or `found`. `dropped` needs `reason`, and takes
+  `basis`: the `commit` and the `files` that the drop depends on.
+- `report` holds up to 100,000 characters. `read` shows it last, and `list` leaves it out.
 - A claim, an update, a release or a question that the backlog refuses is a normal result. It starts
   with `Not claimed`, `Not changed`, `Not released` or `Not asked`.
 - `ask` takes two to eight different `options`, and `recommended` is one of them. The operator's

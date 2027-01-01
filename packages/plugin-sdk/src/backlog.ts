@@ -26,6 +26,7 @@ export type PodBacklogAddInput = {
   title: string
   problem: string
   evidence?: string | undefined
+  report?: string | undefined
   routine?: string | undefined
   place?: BacklogPlace | undefined
 }
@@ -35,6 +36,7 @@ export type PodBacklogUpdateInput = {
   title?: string | undefined
   problem?: string | undefined
   evidence?: string | undefined
+  report?: string | undefined
   routine?: string | undefined
   place?: BacklogPlace | undefined
   pullRequest?: { repo: string; number: number } | undefined

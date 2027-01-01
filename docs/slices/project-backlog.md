@@ -173,7 +173,7 @@ to the main thread of the session.
 | Action    | Needs                                               | What it does                                                                                              |
 | --------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `list`    | nothing                                             | The open items in rank order. `query` and `states` search every item, dropped ones included.              |
-| `read`    | `item`                                              | One item with its evidence, its decision and its history.                                                 |
+| `read`    | `item`                                              | One item with its evidence, its report, its decision and its history.                                     |
 | `add`     | `title`, `problem`                                  | Add an item, at the end or at `place`.                                                                    |
 | `update`  | `item` and one other field                          | Change the text, the routine or the rank. Link a `pullRequest`. Set `state` to dropped, shipped or found. |
 | `claim`   | `item`, `area`                                      | Take the item for this session, or learn who has it or who works in the same files.                       |

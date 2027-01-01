@@ -115,7 +115,7 @@ export const localBacklogOf = (args: {
       if (found === undefined) return refused(new BacklogItemNotFoundError(number))
       return found
     },
-    add: async ({ threadId, stepKey, title, problem, evidence = '', routine, place }) => {
+    add: async ({ threadId, stepKey, title, problem, evidence = '', report, routine, place }) => {
       const { scope, by, runRoutine } = await callerOf(threadId)
       const named = routineIdOf(routine)
       const routineId = named === undefined ? (runRoutine?.routineId ?? null) : named
@@ -124,7 +124,7 @@ export const localBacklogOf = (args: {
           ...scope,
           by,
           receipt: receiptOf({ threadId, stepKey }),
-          draft: { title, problem, evidence, routineId },
+          draft: { title, problem, evidence, report, routineId },
           place,
         })
         .catch(refused)

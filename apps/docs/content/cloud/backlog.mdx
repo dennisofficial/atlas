@@ -28,10 +28,11 @@ Then claim the first open item and fix it.
 The agent can:
 
 - List the items in order and search them, dropped items included.
-- Read one item with its evidence, its decision and its history.
+- Read one item with its evidence, its report, its decision and its history.
 - Add an item, change it and move it in the list.
 - Claim an item before it changes code, and release it with a note.
-- Drop an item with a reason, so that it is not reported again.
+- Drop an item with a reason, so that it is not reported again. The agent can name the commit and the files that the reason depends on.
+- Keep a long report on an item, such as the full result of a sub-agent.
 - Ask you a question about an item.
 
 A claim names the files or folders that the session will change. Atlas refuses the claim when another session holds the item or works in those files.

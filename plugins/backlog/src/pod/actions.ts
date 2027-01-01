@@ -13,7 +13,7 @@ const targetStateOf = (input: BacklogInput): BacklogTargetState | undefined => {
     case undefined:
       return undefined
     case EBacklogState.Dropped:
-      return { state: input.state, reason: input.reason ?? '' }
+      return { state: input.state, reason: input.reason ?? '', basis: input.basis }
     case EBacklogState.Shipped:
     case EBacklogState.Found:
       return { state: input.state, note: input.note }
@@ -47,11 +47,12 @@ export const readBacklog = async ({ ctx, input }: Run): Promise<ToolOutcome> => 
 }
 
 export const addBacklog = async ({ ctx, input }: Run): Promise<ToolOutcome> => {
-  const { evidence, routine, place } = input
+  const { evidence, report, routine, place } = input
   const item = await ctx.control.backlog.add({
     title: input.title ?? '',
     problem: input.problem ?? '',
     evidence,
+    report,
     routine,
     place,
   })
@@ -64,13 +65,14 @@ export const addBacklog = async ({ ctx, input }: Run): Promise<ToolOutcome> => {
 }
 
 export const updateBacklog = async ({ ctx, input }: Run): Promise<ToolOutcome> => {
-  const { title, problem, evidence, routine, place, pullRequest } = input
+  const { title, problem, evidence, report, routine, place, pullRequest } = input
   const number = input.item ?? 0
   const outcome = await ctx.control.backlog.update({
     number,
     title,
     problem,
     evidence,
+    report,
     routine,
     place,
     pullRequest,
