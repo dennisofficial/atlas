@@ -1,0 +1,16 @@
+// use prisma-8
+model RoutineKpi {
+  id        String               @id
+  routineId String
+  key       String
+  label     String
+  unit      String               @default("")
+  better    String
+  target    Float?
+  createdAt TimestamptzJsDate(3)
+  updatedAt TimestamptzJsDate(3)
+  routine   Routine              @relation(fields: [routineId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "RoutineKpi_routineId_key_key")
+  points    RoutineKpiPoint[]
+
+  @@unique([routineId, key], map: "RoutineKpi_routineId_key_key")
+}

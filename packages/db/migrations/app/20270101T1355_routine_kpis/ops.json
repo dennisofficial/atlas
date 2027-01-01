@@ -1,0 +1,312 @@
+[
+  {
+    "id": "table.RoutineKpi",
+    "label": "Create table \"RoutineKpi\"",
+    "summary": "Creates table \"RoutineKpi\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "RoutineKpi"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"RoutineKpi\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"RoutineKpi\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"RoutineKpi\"",
+        "sql": "CREATE TABLE \"public\".\"RoutineKpi\" (\n  \"better\" text NOT NULL,\n  \"createdAt\" timestamptz(3) NOT NULL,\n  \"id\" text NOT NULL,\n  \"key\" text NOT NULL,\n  \"label\" text NOT NULL,\n  \"routineId\" text NOT NULL,\n  \"target\" float8,\n  \"unit\" text DEFAULT '' NOT NULL,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"RoutineKpi\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"RoutineKpi\"",
+          "r",
+          "p"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.RoutineKpiPoint",
+    "label": "Create table \"RoutineKpiPoint\"",
+    "summary": "Creates table \"RoutineKpiPoint\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "RoutineKpiPoint"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"RoutineKpiPoint\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"RoutineKpiPoint\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"RoutineKpiPoint\"",
+        "sql": "CREATE TABLE \"public\".\"RoutineKpiPoint\" (\n  \"at\" timestamptz(3) NOT NULL,\n  \"id\" text NOT NULL,\n  \"kpiId\" text NOT NULL,\n  \"sessionId\" text,\n  \"value\" float8 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"RoutineKpiPoint\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"RoutineKpiPoint\"",
+          "r",
+          "p"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.RoutineKpi.RoutineKpi_routineId_key_key",
+    "label": "Add unique constraint on \"RoutineKpi\" (routineId, key)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "RoutineKpi_routineId_key_key",
+        "table": "RoutineKpi"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"RoutineKpi_routineId_key_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "RoutineKpi_routineId_key_key",
+          "public",
+          "\"public\".\"RoutineKpi\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"RoutineKpi_routineId_key_key\"",
+        "sql": "ALTER TABLE \"public\".\"RoutineKpi\" ADD CONSTRAINT \"RoutineKpi_routineId_key_key\" UNIQUE (\"routineId\", \"key\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"RoutineKpi_routineId_key_key\" exists on (routineId, key)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "RoutineKpi_routineId_key_key",
+          "public",
+          "\"public\".\"RoutineKpi\"",
+          "u",
+          "[\"routineId\",\"key\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.RoutineKpiPoint.RoutineKpiPoint_kpiId_sessionId_key",
+    "label": "Add unique constraint on \"RoutineKpiPoint\" (kpiId, sessionId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "RoutineKpiPoint_kpiId_sessionId_key",
+        "table": "RoutineKpiPoint"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"RoutineKpiPoint_kpiId_sessionId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "RoutineKpiPoint_kpiId_sessionId_key",
+          "public",
+          "\"public\".\"RoutineKpiPoint\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"RoutineKpiPoint_kpiId_sessionId_key\"",
+        "sql": "ALTER TABLE \"public\".\"RoutineKpiPoint\" ADD CONSTRAINT \"RoutineKpiPoint_kpiId_sessionId_key\" UNIQUE (\"kpiId\", \"sessionId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"RoutineKpiPoint_kpiId_sessionId_key\" exists on (kpiId, sessionId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "RoutineKpiPoint_kpiId_sessionId_key",
+          "public",
+          "\"public\".\"RoutineKpiPoint\"",
+          "u",
+          "[\"kpiId\",\"sessionId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.RoutineKpiPoint.RoutineKpiPoint_kpiId_at_idx_b1c7cf5e",
+    "label": "Create index \"RoutineKpiPoint_kpiId_at_idx_b1c7cf5e\" on \"RoutineKpiPoint\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "RoutineKpiPoint_kpiId_at_idx_b1c7cf5e",
+        "table": "RoutineKpiPoint"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"RoutineKpiPoint_kpiId_at_idx_b1c7cf5e\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"RoutineKpiPoint_kpiId_at_idx_b1c7cf5e\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"RoutineKpiPoint_kpiId_at_idx_b1c7cf5e\"",
+        "sql": "CREATE INDEX \"RoutineKpiPoint_kpiId_at_idx_b1c7cf5e\" ON \"public\".\"RoutineKpiPoint\" (\"kpiId\", \"at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"RoutineKpiPoint_kpiId_at_idx_b1c7cf5e\" exists on \"RoutineKpiPoint\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"RoutineKpiPoint_kpiId_at_idx_b1c7cf5e\"",
+          "i",
+          "I",
+          "\"public\".\"RoutineKpiPoint\"",
+          "btree",
+          "[\"kpiId\",\"at\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.RoutineKpi.RoutineKpi_routineId_fkey",
+    "label": "Add foreign key \"RoutineKpi_routineId_fkey\" on \"RoutineKpi\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "RoutineKpi_routineId_fkey",
+        "table": "RoutineKpi"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"RoutineKpi_routineId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "RoutineKpi_routineId_fkey",
+          "public",
+          "\"public\".\"RoutineKpi\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"RoutineKpi_routineId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"RoutineKpi\"\nADD CONSTRAINT \"RoutineKpi_routineId_fkey\"\nFOREIGN KEY (\"routineId\")\nREFERENCES \"public\".\"Routine\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"RoutineKpi_routineId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "RoutineKpi_routineId_fkey",
+          "public",
+          "\"public\".\"RoutineKpi\"",
+          "f",
+          "[\"routineId\"]",
+          "\"public\".\"Routine\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.RoutineKpiPoint.RoutineKpiPoint_kpiId_fkey",
+    "label": "Add foreign key \"RoutineKpiPoint_kpiId_fkey\" on \"RoutineKpiPoint\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "RoutineKpiPoint_kpiId_fkey",
+        "table": "RoutineKpiPoint"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"RoutineKpiPoint_kpiId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "RoutineKpiPoint_kpiId_fkey",
+          "public",
+          "\"public\".\"RoutineKpiPoint\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"RoutineKpiPoint_kpiId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"RoutineKpiPoint\"\nADD CONSTRAINT \"RoutineKpiPoint_kpiId_fkey\"\nFOREIGN KEY (\"kpiId\")\nREFERENCES \"public\".\"RoutineKpi\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"RoutineKpiPoint_kpiId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "RoutineKpiPoint_kpiId_fkey",
+          "public",
+          "\"public\".\"RoutineKpiPoint\"",
+          "f",
+          "[\"kpiId\"]",
+          "\"public\".\"RoutineKpi\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  }
+]

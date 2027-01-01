@@ -18,6 +18,7 @@ model Routine {
   createdAt     TimestamptzJsDate(3)
   updatedAt     TimestamptzJsDate(3)
   backlog       BacklogItem[]
+  kpis          RoutineKpi[]
 
   @@index([enabled, nextRunAt], map: "V2Routine_enabled_nextRunAt_idx_a011dd38")
   @@index([userId], map: "V2Routine_userId_idx_a489d58a")
