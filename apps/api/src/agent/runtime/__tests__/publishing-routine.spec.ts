@@ -76,6 +76,7 @@ afterEach(async () => {
 const runtimeOf = async (launchDirectory: string) =>
   await createSessionRuntimeFactory({
     config: botRoutineConfig(),
+    sandboxHome: join(launchDirectory, '..', 'atlas-home'),
     tokens: unusedTokens(),
     github: { read: async () => (connected ? github.userToken : null) },
     bot: github.bot,
@@ -125,7 +126,7 @@ describe('a bot session of a routine', () => {
     const first = await shell('run-1:call-1')
 
     expect(first).toContain('ran-from-bin')
-    expect(first).toMatch(/folder=\S+/)
+    expect(first).toContain(`folder=${join(launchDirectory, '..', 'atlas-home', 'routine')}`)
     expect(first).toContain('token=inst-1')
     expect(first).toContain('name=atlas-by-dl[bot]')
     expect(runtime.hooks?.beforeTurn?.map((hook) => hook.name)).toContain('routine-folder')
@@ -135,7 +136,7 @@ describe('a bot session of a routine', () => {
     const second = await shell('run-1:call-2')
 
     expect(second).toContain('ran-from-bin')
-    expect(second).toMatch(/folder=\S+/)
+    expect(second).toContain(`folder=${join(launchDirectory, '..', 'atlas-home', 'routine')}`)
     expect(second).toContain('token=unset')
     expect(github.revoked).toEqual(['inst-1'])
     await runtime.stop()
