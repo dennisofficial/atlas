@@ -109,13 +109,15 @@ ending is lost. This is accepted behavior. Do not report or fix it.
 | `agent-model-set` | `{ agentId, model, effort, fast? }` | Run one sub-agent on another model, effort or fast mode. A client sends it; it has no typed form. |
 
 `/agent say <id> <text>` queues the text on the child and reopens a child that had ended. The `/agent`
-handler in `crewPod` calls `ctx.crew.say`, and `/agent stop` calls `ctx.crew.stop`, the call that the
-`agent_stop` tool makes. `text` is at most 20,000 characters (`AGENT_TEXT_LIMIT`). Refusals: `No sub-agent with that id is in this session`, and
+handler in `crewPod` calls `ctx.crew.say`, and `/agent stop` calls `ctx.crew.stop` with
+`by: EKilledBy.User`, so the ending names the operator. The `agent_stop` tool leaves `by` out, which
+means the model. Both actions run between two steps of a running main turn. `text` is at most 20,000 characters (`AGENT_TEXT_LIMIT`). Refusals: `No sub-agent with that id is in this session`, and
 `/agent say needs the text to send`. Stopping a child that had already ended is `done`, not a
 refusal. `/agent` has no `resume` action: resume is its own feature. Once it has acted, the handler
 appends one `command-applied` row naming its inbox id, so a new holder knows it finished; a replay of
-`/agent say` posts the same text with `agent-say:<inboxId>` as its `clientId`, so the child gets it
-once.
+`/agent say` posts the same text under the same `clientId`, so the child gets it once. A client can
+send its own `clientId` to find its message in the child's log; without one it is
+`agent-say:<inboxId>`.
 
 `agent-model-set` runs between two steps of a running main turn. The handler calls `ctx.crew.setModel`,
 and the host records `agent-model-set` on the main thread. The sub-agent uses the choice from its next

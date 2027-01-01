@@ -120,7 +120,9 @@ describe('PromptInput file attachment', () => {
   })
 
   it('forwards accept to the file input', async () => {
-    const { container, unmount } = await mount(<PromptInput accept="image/*" />)
+    const { container, unmount } = await mount(
+      <PromptInput accept="image/*" onAttachFiles={() => undefined} />,
+    )
 
     const input = container.querySelector('input[type="file"]')
     expect(input?.getAttribute('accept')).toBe('image/*')

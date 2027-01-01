@@ -1,5 +1,5 @@
 import { PauseSignal } from '@dltech/atlas-agent'
-import type { EKilledBy, ThreadId } from '@dltech/atlas-core'
+import { EKilledBy, type ThreadId } from '@dltech/atlas-core'
 
 import type { HeldSessionDeps } from '../held-session-deps'
 import type { SessionRecord } from '../record/record-adapter'
@@ -19,6 +19,7 @@ export class ChildLifecycle {
   private stopRequested = false
   private handOffRequested = false
   private killing: EKilledBy | undefined
+  private messagedSinceStop = false
   private pausing: Promise<void> | undefined
   private abort: AbortController | undefined
 
@@ -36,6 +37,14 @@ export class ChildLifecycle {
     return this.killing
   }
 
+  get redirected(): boolean {
+    return this.messagedSinceStop && !this.handOffRequested && this.killing !== EKilledBy.SessionEnd
+  }
+
+  messaged(): void {
+    if (this.stopRequested) this.messagedSinceStop = true
+  }
+
   attach(abort: AbortController): void {
     this.abort = abort
   }
@@ -50,6 +59,7 @@ export class ChildLifecycle {
 
   stop(by: EKilledBy): Promise<void> {
     this.stopRequested = true
+    this.messagedSinceStop = false
     this.killing = by
     const owed = this.oweStoppedCalls()
     this.abortWith('agent_stop')
@@ -77,6 +87,7 @@ export class ChildLifecycle {
 
   reset(): void {
     this.stopRequested = false
+    this.messagedSinceStop = false
     this.killing = undefined
   }
 

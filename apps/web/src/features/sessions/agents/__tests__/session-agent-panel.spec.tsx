@@ -5,13 +5,14 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { RESUMING_LABEL, RESUME_LABEL } from '@dltech/atlas-client/session'
 
-import { AgentFailureNotice, AgentPanelHeader } from '../session-agent-panel'
+import { AgentFailureNotice, AgentPanelHeader } from '../agent-panel-header'
 
 const IDENTITY = {
   agentType: 'explore',
   intent: 'find the vault',
   status: 'stopped',
   working: false,
+  alive: false,
   failure: undefined,
 }
 const BACK = { text: 'Session', aria: 'Back to session' }

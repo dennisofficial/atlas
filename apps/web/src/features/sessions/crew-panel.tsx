@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 
 import type { CrewRow } from '@dltech/atlas-plugin-crew/client'
 
+import { requestAgentSay, requestAgentStop } from '@dltech/atlas-client/session'
 import { Button } from '@dltech/atlas-ui/components/button'
 import { Input } from '@dltech/atlas-ui/components/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@dltech/atlas-ui/components/popover'
@@ -13,7 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@dltech/atlas-ui/compon
 import { useOptionalThreadPanel } from '@/features/threads/panel/thread-panel-context'
 import { messageOf } from '@/features/threads/data/message-of'
 
-import { agentAlive, sayToAgent, stopAgent } from './data/crew-actions'
+import { agentAlive } from './data/agent-alive'
 import { crewStatusLabelOf } from './data/crew-status-label'
 import { sessionsApi } from './data/sessions-api'
 
@@ -59,7 +60,7 @@ function CrewMessage({ agentId, sessionId }: { agentId: string; sessionId: strin
   const [text, setText] = useState('')
 
   const handleSend = () => {
-    sayToAgent({ api: sessionsApi, sessionId, agentId, text }).catch((failure: unknown) => {
+    requestAgentSay({ api: sessionsApi, sessionId, agentId, text }).catch((failure: unknown) => {
       toast.error(messageOf(failure))
     })
     setText('')
@@ -102,9 +103,11 @@ function CrewMessage({ agentId, sessionId }: { agentId: string; sessionId: strin
 
 function CrewRowActions({ row, sessionId }: { row: CrewRow; sessionId: string }) {
   const handleStop = () => {
-    stopAgent({ api: sessionsApi, sessionId, agentId: row.agentId }).catch((failure: unknown) => {
-      toast.error(messageOf(failure))
-    })
+    requestAgentStop({ api: sessionsApi, sessionId, agentId: row.agentId }).catch(
+      (failure: unknown) => {
+        toast.error(messageOf(failure))
+      },
+    )
   }
 
   return (

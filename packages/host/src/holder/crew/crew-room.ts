@@ -147,8 +147,8 @@ export class CrewRoom {
     return run !== undefined
   }
 
-  async stop(args: { agentId: string }): Promise<SubagentSnapshot> {
-    return await this.find(args.agentId).stop(EKilledBy.Model)
+  async stop(args: { agentId: string; by?: EKilledBy | undefined }): Promise<SubagentSnapshot> {
+    return await this.find(args.agentId).stop(args.by ?? EKilledBy.Model)
   }
 
   list(): readonly SubagentSnapshot[] {

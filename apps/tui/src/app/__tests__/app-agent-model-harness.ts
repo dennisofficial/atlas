@@ -15,7 +15,7 @@ export const AGENT_ID = toThreadId('agent-1')
 
 export const SECOND_AGENT_ID = toThreadId('agent-2')
 
-export const ON_CHILD = 'back to main agent'
+export const ON_CHILD = 'm message'
 
 export const MAIN_MODEL = 'claude-sonnet-4-5'
 

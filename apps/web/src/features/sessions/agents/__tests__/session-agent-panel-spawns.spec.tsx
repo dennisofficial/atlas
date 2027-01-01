@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import { EMPTY_PENDING, ETurnCause } from '@dltech/atlas-core'
@@ -75,7 +76,11 @@ describe('the sub-agent pane transcript', () => {
   it('passes the sub-agent spawn feed to the transcript so nested agents render', async () => {
     const { SessionAgentPanel } = await import('../session-agent-panel')
 
-    renderToStaticMarkup(<SessionAgentPanel agentId="thr_parent" onClose={() => undefined} />)
+    renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <SessionAgentPanel agentId="thr_parent" onClose={() => undefined} />
+      </QueryClientProvider>,
+    )
 
     expect(capturedSpawns?.spawns.map((spawn) => spawn.agentId)).toEqual(['thr_child'])
     expect(capturedSpawns?.docked.map((spawn) => spawn.agentId)).toEqual(['thr_child'])

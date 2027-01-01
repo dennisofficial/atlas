@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import type { CommandContext } from '@dltech/atlas-commands'
-import { EAgentStatus, EResumeOutcome } from '@dltech/atlas-core'
+import { EAgentStatus, EKilledBy, EResumeOutcome } from '@dltech/atlas-core'
 import type { PodCrew, SubagentSnapshot } from '@dltech/atlas-plugin-sdk'
 
 import { EAgentAction, REFUSAL_AGENT_TEXT, REFUSAL_NO_SUCH_AGENT } from '../../core/commands'
@@ -47,6 +47,17 @@ describe('the agent pod command', () => {
     ])
   })
 
+  it('says it under the id the client minted, so the client finds its own message again', async () => {
+    const { port, calls } = fakeCrew()
+    await callOf({
+      crew: port,
+      input: { action: EAgentAction.Say, agentId: 'a1', text: 'hi', clientId: 'client-1' },
+    })
+    expect(calls).toEqual([
+      { method: 'say', args: { agentId: 'a1', text: 'hi', clientId: 'client-1' } },
+    ])
+  })
+
   it('refuses say when the crew knows no such child', async () => {
     const result = await callOf({
       crew: sayingCrew(undefined),
@@ -55,11 +66,11 @@ describe('the agent pod command', () => {
     expect(result).toEqual({ kind: 'refused', reason: REFUSAL_NO_SUCH_AGENT })
   })
 
-  it('stops the named sub-agent', async () => {
+  it('stops the named sub-agent as the operator, not as the model', async () => {
     const { port, calls } = fakeCrew()
     const result = await callOf({ crew: port, input: { action: EAgentAction.Stop, agentId: 'a1' } })
     expect(result).toEqual({ kind: 'done' })
-    expect(calls).toEqual([{ method: 'stop', args: { agentId: 'a1' } }])
+    expect(calls).toEqual([{ method: 'stop', args: { agentId: 'a1', by: EKilledBy.User } }])
   })
 
   it('treats a child that had already ended as done', async () => {

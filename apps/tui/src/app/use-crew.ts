@@ -30,12 +30,23 @@ export const crewEscapeOf = (args: {
   return args.armed === args.viewing ? ECrewEscape.Stop : ECrewEscape.Arm
 }
 
+export const crewHintOf = (args: {
+  viewing: string | null
+  stoppable: boolean
+  last: boolean
+}): string | null => {
+  if (args.viewing === null) return null
+  if (!args.stoppable) return 'esc back to main agent'
+  const onward = args.last ? 'back to main agent' : 'next sub-agent'
+  return `esc twice to stop   ctrl+g ${onward}`
+}
+
 export type CrewControl = {
   rows: readonly SidebarSubagent[]
   teammates: readonly SidebarSubagent[]
   standings: ReadonlyMap<string, ECrewStanding>
   viewing: string | null
-  backLabel: string | null
+  hint: string | null
   running: number
   count: number
   handleSelect: (agentId: string) => void
@@ -169,8 +180,10 @@ export function useCrew(args: {
     return true
   }, [rowset.subagents, setViewing, viewing])
 
+  const stoppable = crew.some((row) => row.agentId === viewing && isSubagentWorking(row))
+  const last = rowset.subagents.at(-1)?.agentId === viewing
+
   const handleEscape = useCallback((): boolean => {
-    const stoppable = crew.some((row) => row.agentId === viewing && isSubagentWorking(row))
     switch (crewEscapeOf({ viewing, armed, stoppable })) {
       case ECrewEscape.Ignore:
         return false
@@ -186,7 +199,7 @@ export function useCrew(args: {
         if (viewing !== null) args.onStop(viewing)
         return true
     }
-  }, [armed, args, crew, setViewing, viewing])
+  }, [armed, args, setViewing, stoppable, viewing])
 
   const running = rows.filter(isSubagentWorking).length
 
@@ -196,7 +209,7 @@ export function useCrew(args: {
       teammates,
       standings,
       viewing,
-      backLabel: viewing === null ? null : 'back to main agent',
+      hint: crewHintOf({ viewing, stoppable, last }),
       running,
       count: rows.length,
       handleSelect,
@@ -208,10 +221,12 @@ export function useCrew(args: {
       handleCycle,
       handleEscape,
       handleSelect,
+      last,
       rows,
       running,
       selectable,
       standings,
+      stoppable,
       teammates,
       viewing,
     ],
