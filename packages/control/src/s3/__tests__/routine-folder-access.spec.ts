@@ -34,6 +34,23 @@ describe('routineFolderAccessOf', () => {
     expect(access.prefix).toBe('routine-folders/r1/')
   })
 
+  it('signs a credential that only reads the folder, for one hour', () => {
+    const readOnly = routineFolderAccessOf({
+      settings,
+      routineId: 'r2',
+      nowMs: 1_800_000_000_500,
+      readOnly: true,
+    })
+    const body = Buffer.from(readOnly.sessionToken, 'base64').toString().split('.')[1] ?? ''
+    const claims: unknown = JSON.parse(Buffer.from(body, 'base64url').toString())
+    expect(claims).toMatchObject({
+      scope: 'object-read-only',
+      paths: { prefixPaths: ['routine-folders/r2/'], objectPaths: [] },
+      iat: 1_800_000_000,
+      exp: 1_800_003_600,
+    })
+  })
+
   it('signs with the parent secret and never carries it', () => {
     const [head, body, signature] = jwt.split('.')
     const expected = createHmac('sha256', 'parent-secret')

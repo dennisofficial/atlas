@@ -11,7 +11,8 @@ export const routineFoldersOf = (
 ): RoutineFolderAccess | null => {
   if (!env['CHANGES_S3_BUCKET'] && !env['ARTIFACT_S3_BUCKET']) return null
   const { settings } = changesSettingsOf(env)
-  return ({ routineId }) => routineFolderAccessOf({ settings, routineId, nowMs: Date.now() })
+  return ({ routineId, readOnly }) =>
+    routineFolderAccessOf({ settings, routineId, readOnly, nowMs: Date.now() })
 }
 
 export const routineFoldersProvider: Provider = {
