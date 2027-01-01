@@ -87,7 +87,12 @@ describe('ContextMirror publishing', () => {
     expect(paths).toHaveLength(CONTEXT_SCAN_LIMIT + 1)
     expect(trace.named(ESpan.ContextMirror).at(-1)?.fields).toEqual({
       files: CONTEXT_SCAN_LIMIT,
-      extra: { 'mirror.changed': 1, 'mirror.removed': 0, 'mirror.capped': true },
+      extra: {
+        'mirror.changed': 1,
+        'mirror.removed': 0,
+        'mirror.capped': true,
+        'mirror.remembered': true,
+      },
     })
   })
 
@@ -114,11 +119,21 @@ describe('ContextMirror publishing', () => {
     expect(trace.named(ESpan.ContextMirror).map((span) => span.fields)).toEqual([
       {
         files: 3,
-        extra: { 'mirror.changed': 3, 'mirror.removed': 0, 'mirror.capped': false },
+        extra: {
+          'mirror.changed': 3,
+          'mirror.removed': 0,
+          'mirror.capped': false,
+          'mirror.remembered': false,
+        },
       },
       {
         files: 2,
-        extra: { 'mirror.changed': 0, 'mirror.removed': 1, 'mirror.capped': false },
+        extra: {
+          'mirror.changed': 0,
+          'mirror.removed': 1,
+          'mirror.capped': false,
+          'mirror.remembered': true,
+        },
       },
     ])
   })
