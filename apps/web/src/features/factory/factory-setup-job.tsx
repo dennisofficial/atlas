@@ -34,6 +34,10 @@ export function FactorySetupJobRow({
   const [expanded, setExpanded] = useState(false)
   const missing = job.missing === null ? null : DATA_SOURCE_NAMES[job.missing]
   const otherZone = factoryOtherZoneOf({ zone: job.timezone, heading })
+  const noteClass = cn(
+    'text-[13px] text-foreground/70',
+    job.enabled && 'max-sm:-mt-2 max-sm:w-full max-sm:ps-11 max-sm:pb-2',
+  )
   return (
     <li className="flex flex-wrap items-center gap-x-2 gap-y-1.5 py-1.5 max-sm:py-0">
       <Field orientation="horizontal" className="min-h-11 min-w-[9rem] flex-1 sm:min-w-[15rem]">
@@ -80,13 +84,13 @@ export function FactorySetupJobRow({
           </div>
         </>
       ) : null}
-      {otherZone === null ? null : (
-        <span className="text-[13px] text-foreground/70">Runs on {otherZone}</span>
-      )}
-      {missing === null ? null : (
-        <span className="text-[13px] text-foreground/70">Needs {missing}</span>
-      )}
-      {conflict ? <FactoryConflictNote /> : null}
+      {otherZone === null ? null : <span className={noteClass}>Runs on {otherZone}</span>}
+      {missing === null ? null : <span className={noteClass}>Needs {missing}</span>}
+      {conflict ? (
+        <div className="w-full max-sm:-mt-2 max-sm:ps-11 max-sm:pb-2">
+          <FactoryConflictNote />
+        </div>
+      ) : null}
     </li>
   )
 }
