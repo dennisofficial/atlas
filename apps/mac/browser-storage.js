@@ -4,6 +4,7 @@ import { session, shell, systemPreferences } from 'electron'
 
 import { createBrowserProfiles } from './browser-profiles.js'
 import { trustedWindowOf } from './pane-sender.js'
+import { presentElectronToGoogleSignIn } from './pane-user-agent.js'
 import { requestBrowserPermission } from './request-browser-permission.js'
 import { setupWebAuthn } from './webauthn.js'
 
@@ -28,16 +29,27 @@ export function profileStorage(directory) {
   }
 }
 
-export function setupBrowserProfiles({ app, dialog, ipcMain, windowNow, windowOf }) {
+export function setupBrowserProfiles({
+  app,
+  dialog,
+  ipcMain,
+  windowNow,
+  windowOf,
+  electronUserAgent,
+}) {
+  const attachWebAuthn = setupWebAuthn({
+    app,
+    systemPreferences,
+    dialog,
+    windowNow,
+    log: (message) => console.error('[browser]', message),
+  })
   const profiles = createBrowserProfiles({
     ...profileStorage(join(app.getPath('userData'), 'browser')),
-    setupSession: setupWebAuthn({
-      app,
-      systemPreferences,
-      dialog,
-      windowNow,
-      log: (message) => console.error('[browser]', message),
-    }),
+    setupSession: (profileSession) => {
+      attachWebAuthn(profileSession)
+      presentElectronToGoogleSignIn({ session: profileSession, electronUserAgent })
+    },
     requestPermission: ({ origin, permission }) =>
       requestBrowserPermission({ dialog, win: windowNow(), origin, permission }),
     sessionOf: (partition) => session.fromPartition(partition),
