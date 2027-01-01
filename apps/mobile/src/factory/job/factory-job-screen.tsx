@@ -181,7 +181,7 @@ export const FactoryJobScreen = ({
         <RoutineBacklog
           projectId={projectId}
           routineId={routineId}
-          hidesDecisions={decisions !== null && decisions.partial === null}
+          listedAbove={decisions?.entries.map(({ number }) => number)}
         />
         <View style={styles.runs}>
           <Text size={ETextRole.Base} weight={EFontWeight.Semibold} accessibilityRole="header">

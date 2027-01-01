@@ -11,11 +11,11 @@ import { useBacklogList } from './use-backlog-list'
 export const RoutineBacklog = ({
   projectId,
   routineId,
-  hidesDecisions = false,
+  listedAbove,
 }: {
   projectId: string
   routineId: string
-  hidesDecisions?: boolean
+  listedAbove?: readonly number[] | undefined
 }) => {
   const backlog = useBacklogList({ projectId, routineId })
   const handleAdd = () => router.push(newBacklogItemRouteOf({ projectId, routineId }))
@@ -43,7 +43,7 @@ export const RoutineBacklog = ({
         scope={EBacklogScope.Routine}
         onAdd={handleAdd}
         onReorder={handleReorder}
-        hidesDecisions={hidesDecisions}
+        {...(listedAbove === undefined ? {} : { listedAbove })}
       />
     </View>
   )

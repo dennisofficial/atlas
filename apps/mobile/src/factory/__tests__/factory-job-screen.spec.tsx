@@ -88,7 +88,7 @@ let history: readonly RoutineRunRow[] = []
 const list = mock(() => answer())
 const client = { list, routines: { runs: async () => [...history] } }
 const factoryReload = mock(() => undefined)
-const backlogShows: boolean[] = []
+const backlogHides: (readonly number[])[] = []
 const resumeLocks: boolean[] = []
 
 const nothing = () => null
@@ -104,8 +104,8 @@ mock.module('@dltech/atlas-ui-native', () => ({
 mock.module('expo-router', expoRouterMock)
 mock.module('../../backlog/use-backlog-client', () => ({ useBacklogClient: () => null }))
 mock.module('../../backlog/routine-backlog', () => ({
-  RoutineBacklog: ({ hidesDecisions = false }: { hidesDecisions?: boolean }) => {
-    backlogShows.push(!hidesDecisions)
+  RoutineBacklog: ({ listedAbove = [] }: { listedAbove?: readonly number[] }) => {
+    backlogHides.push(listedAbove)
     return null
   },
 }))
@@ -179,7 +179,7 @@ beforeEach(() => {
   view.shippedTotal = 0
   list.mockClear()
   factoryReload.mockClear()
-  backlogShows.length = 0
+  backlogHides.length = 0
 })
 
 describe('what a factory job counts', () => {
@@ -193,11 +193,21 @@ describe('what a factory job counts', () => {
     await screen.unmount()
   })
 
-  it('says some decisions of the project did not load and keeps them in the backlog', async () => {
+  it('says some decisions of the project did not load', async () => {
     answer = async () => listOf(2)
     const screen = await mounted()
     expect(screen.text()).toContain('2 more decisions of this project are not loaded.')
-    expect(backlogShows.at(-1)).toBe(true)
+    await screen.unmount()
+  })
+
+  it('keeps the decisions it lists out of the backlog of the job, and only those', async () => {
+    const waiting = itemOf({ number: 4, projectId: 'p1', routineId: 'rt-deps' })
+    answer = async () => {
+      const list = listOf(2)
+      return { ...list, decisions: [{ ...waiting, projectName: 'Harbor' }] }
+    }
+    const screen = await mounted()
+    expect(backlogHides.at(-1)).toEqual([4])
     await screen.unmount()
   })
 })
@@ -273,13 +283,8 @@ describe('the decisions of a factory job', () => {
 
   it('leaves them in the backlog of the job while the list above is missing', async () => {
     answer = offline
-    const missing = await mounted()
-    expect(backlogShows.at(-1)).toBe(true)
-    await missing.unmount()
-
-    answer = async () => listOf(0)
-    const there = await mounted()
-    expect(backlogShows.at(-1)).toBe(false)
-    await there.unmount()
+    const screen = await mounted()
+    expect(backlogHides.at(-1)).toEqual([])
+    await screen.unmount()
   })
 })
