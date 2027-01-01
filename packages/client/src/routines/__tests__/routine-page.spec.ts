@@ -182,7 +182,13 @@ describe('routineHeadlineOf', () => {
   it('names the day of a one-time routine', () => {
     const routine = routineOf({ once: true, nextRunAt: '2027-01-02T09:00:00.000Z' })
 
-    expect(routineHeadlineOf({ routine, now: NOW })).toBe('Once, Tomorrow at 09:00 · UTC')
+    expect(routineHeadlineOf({ routine, now: NOW })).toBe('Once, tomorrow at 09:00 · UTC')
+  })
+
+  it('keeps the capital of a weekday in the middle of the line', () => {
+    const routine = routineOf({ once: true, nextRunAt: '2027-01-04T09:00:00.000Z' })
+
+    expect(routineHeadlineOf({ routine, now: NOW })).toBe('Once, Monday at 09:00 · UTC')
   })
 
   it('leads with the pause', () => {
@@ -243,6 +249,12 @@ describe('routineFactsOf', () => {
       ['Publishes as', 'Atlas bot'],
       ['Model', 'Opus · high effort'],
     ])
+  })
+
+  it('names the day of a one-time schedule in the middle of the line', () => {
+    const schedule = factsOf({ once: true, nextRunAt: '2027-01-02T09:00:00.000Z' })[0]
+
+    expect(schedule).toEqual(['Schedule', 'Once, tomorrow · 09:00 · UTC'])
   })
 
   it('has no next run once it is finished or paused', () => {

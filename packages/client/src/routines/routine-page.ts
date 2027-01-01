@@ -86,10 +86,15 @@ export const routinePageStatusOf = ({
   return status ?? restingStatusOf(routine)
 }
 
+const RELATIVE_DAY = /^(Today|Tomorrow|Yesterday) /
+
+const midSentence = (words: string): string =>
+  words.replace(RELATIVE_DAY, (day) => day.toLowerCase())
+
 export const routineHeadlineOf = ({ routine, now }: { routine: Routine; now: number }): string => {
   const { cron, once, nextRunAt, timezone: timeZone } = routine
   const schedule = once
-    ? `Once, ${timeWordsOf({ iso: nextRunAt, now, timeZone })}`
+    ? `Once, ${midSentence(timeWordsOf({ iso: nextRunAt, now, timeZone }))}`
     : scheduleSummaryOf(cron)
   const line = `${schedule} · ${timezoneCityOf(timeZone)}`
   return routine.enabled || isRoutineFinished(routine) ? line : `Paused · ${line}`
@@ -145,7 +150,7 @@ export const routineFactsOf = ({
   const model = routineModelLineOf({ routine, models })
   const { cron, once, nextRunAt, timezone } = routine
   const schedule = once
-    ? `Once, ${dayTimeOf({ iso: nextRunAt, now, timeZone: timezone })}`
+    ? `Once, ${midSentence(dayTimeOf({ iso: nextRunAt, now, timeZone: timezone }))}`
     : scheduleSummaryOf(cron)
   return [
     { label: 'Schedule', value: `${schedule} · ${timezone}` },
