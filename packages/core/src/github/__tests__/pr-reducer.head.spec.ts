@@ -4,20 +4,24 @@ import type { PrFoldState } from '../pr-fold-state'
 import {
   EPrSource,
   EPrState,
-  pullSampleOfPayload,
-  withHeadAttestation,
+  type MergeabilitySample,
   type PrObservation,
   type PullSample,
 } from '../pr-observation'
-import { foldPrObservations } from '../pr-reducer'
+import {
+  applyPrObservation,
+  EPullReadTiming,
+  provenanceAdvancedBetween,
+  pullReadsDueOf,
+} from '../pr-reducer'
+import { throughStoredRow } from './stored-row.fixture'
 
 const OLD = '6958789ee0000000000000000000000000000000'
 const NEW = '27114018c0000000000000000000000000000000'
 const SECOND = '2027-01-01T11:13:15Z'
 const NEXT_SECOND = '2027-01-01T11:13:16Z'
-const JUST_AFTER = '2027-01-01T11:13:16.680Z'
-const A_LITTLE_LATER = '2027-01-01T11:13:18.000Z'
-const HOURS_LATER = '2027-01-01T13:08:00.000Z'
+
+const at = (ms: number): string => new Date(Date.parse(SECOND) + ms).toISOString()
 
 const pull = (overrides: Partial<PullSample> = {}): PullSample => ({
   repoFullName: 'dennisofficial/atlas',
@@ -35,28 +39,45 @@ const pull = (overrides: Partial<PullSample> = {}): PullSample => ({
   ...overrides,
 })
 
-const webhook = (sample: PullSample): PrObservation => ({
+const webhook = (overrides: Partial<PullSample> = {}): PrObservation => ({
   kind: 'pull',
   source: EPrSource.WebhookPull,
-  observedAt: JUST_AFTER,
-  sample,
+  observedAt: at(700),
+  sample: pull(overrides),
 })
 
-const pushed = (overrides: Partial<PullSample> = {}): PrObservation => {
-  const sample = pull({ headSha: NEW, ...overrides })
+const read = (args: { startedAfterMs: number } & Partial<PullSample>): PrObservation => {
+  const { startedAfterMs, ...overrides } = args
 
-  return webhook({ ...sample, headAttestedAt: sample.pullUpdatedAt })
+  return {
+    kind: 'pull',
+    source: EPrSource.Poll,
+    observedAt: at(startedAfterMs + 200),
+    sample: pull({ ...overrides, readAt: at(startedAfterMs) }),
+  }
 }
 
-const restRead = (args: { observedAt: string; sample?: Partial<PullSample> }): PrObservation => ({
-  kind: 'pull',
-  source: EPrSource.Poll,
-  observedAt: args.observedAt,
-  sample: pull({ ...args.sample, headAttestedAt: args.observedAt }),
-})
+const mergeability = (over: Partial<MergeabilitySample>): PrObservation => {
+  const sample = {
+    headSha: NEW,
+    baseBranch: 'main',
+    mergeable: true,
+    mergeClean: true,
+    observedAt: at(2_000),
+    ...over,
+  }
 
-const fold = (observations: readonly PrObservation[], state: PrFoldState | null = null) =>
-  foldPrObservations({ observations: observations.flatMap(withHeadAttestation), state }).state
+  return { kind: 'mergeability', source: EPrSource.Poll, observedAt: sample.observedAt, sample }
+}
+
+const fold = (
+  observations: readonly PrObservation[],
+  state: PrFoldState | null = null,
+): PrFoldState | null =>
+  observations.reduce<PrFoldState | null>(
+    (held, observation) => throughStoredRow(applyPrObservation({ observation, state: held }).state),
+    state,
+  )
 
 function permutationsOf<T>(items: readonly T[]): T[][] {
   if (items.length <= 1) return [[...items]]
@@ -69,139 +90,159 @@ function permutationsOf<T>(items: readonly T[]): T[][] {
   )
 }
 
-const headsInEveryOrder = (observations: readonly PrObservation[]) => [
-  ...new Set(permutationsOf(observations).map((order) => fold(order)?.pull?.headSha)),
-]
+type Shape = { headSha?: string; baseBranch?: string; state?: EPrState; title?: string }
+
+const shapesInEveryOrder = (observations: readonly PrObservation[]): Shape[] => {
+  const shapes = permutationsOf(observations).map((order) => {
+    const held = fold(order)?.pull
+
+    return JSON.stringify({
+      headSha: held?.headSha,
+      baseBranch: held?.baseBranch,
+      state: held?.state,
+      title: held?.title,
+    })
+  })
+
+  return [...new Set(shapes)].map((shape) => JSON.parse(shape) as Shape)
+}
+
+const shape = (over: Shape = {}): Shape => ({
+  headSha: NEW,
+  baseBranch: 'main',
+  state: EPrState.Open,
+  title: 'give each routine a folder',
+  ...over,
+})
 
 describe('a push and another change in the same second', () => {
-  const readyForReview = webhook(pull())
-
-  it('takes the pushed head when the replaced sha is greater as text, in both orders', () => {
+  it('takes a read of that second over a webhook of it, whatever the sha text says', () => {
     expect(OLD > NEW).toBe(true)
-    expect(fold([readyForReview, pushed()])?.pull?.headSha).toBe(NEW)
-    expect(fold([pushed(), readyForReview])?.pull?.headSha).toBe(NEW)
+    expect(shapesInEveryOrder([webhook(), read({ startedAfterMs: 900, headSha: NEW })])).toEqual([
+      shape(),
+    ])
   })
 
-  it('reads the replacement off a synchronize payload', () => {
-    const payloadOf = (extra: Record<string, unknown>) => ({
-      ...extra,
-      pull_request: {
-        number: 4040,
-        title: 'give each routine a folder',
-        html_url: 'https://github.com/dennisofficial/atlas/pull/4040',
-        state: 'open',
-        draft: false,
-        merged_at: null,
-        closed_at: null,
-        updated_at: SECOND,
-        base: { ref: 'main', repo: { full_name: 'dennisofficial/atlas' } },
-        head: { ref: 'dennis/routine-folder', sha: NEW, repo: null },
-      },
-    })
-    const attestedBy = (extra: Record<string, unknown>) =>
-      pullSampleOfPayload(payloadOf(extra))?.headAttestedAt ?? null
-
-    expect(attestedBy({ action: 'synchronize', before: OLD, after: NEW })).toBe(SECOND)
-    expect(attestedBy({ action: 'synchronize', before: NEW, after: OLD })).toBeNull()
-    expect(attestedBy({ action: 'ready_for_review' })).toBeNull()
-  })
-
-  it('refuses a read of the replaced head made before GitHub moved it', () => {
-    const early = restRead({ observedAt: JUST_AFTER })
-
-    expect(headsInEveryOrder([early, pushed(), readyForReview])).toEqual([NEW])
-  })
-
-  it('keeps the draft flag of the second whichever head wins', () => {
-    const converted = webhook(pull({ state: EPrState.Draft }))
-
-    for (const order of permutationsOf([converted, pushed()])) {
-      const state = fold(order)
-      expect(state?.pull?.headSha).toBe(NEW)
-      expect(state?.pull?.state).toBe(EPrState.Draft)
-    }
-  })
-
-  it('lets a merge of the second beat a push of the second', () => {
-    const merged = webhook(pull({ state: EPrState.Merged, closedAt: SECOND, mergedAt: SECOND }))
-
-    for (const order of permutationsOf([merged, pushed()])) {
-      expect(fold(order)?.pull?.state).toBe(EPrState.Merged)
-      expect(fold(order)?.pull?.headSha).toBe(OLD)
-    }
-  })
-
-  it('folds one state from every order of the samples of one second', () => {
+  it('takes the answer of the read that started last', () => {
     const observations = [
-      readyForReview,
-      pushed(),
-      restRead({ observedAt: JUST_AFTER }),
-      restRead({ observedAt: A_LITTLE_LATER, sample: { headSha: NEW } }),
-      webhook(pull({ headSha: NEW, title: 'renamed' })),
+      read({ startedAfterMs: 900, headSha: NEW }),
+      read({ startedAfterMs: 400 }),
+      webhook(),
     ]
-    const states = permutationsOf(observations).map((order) => JSON.stringify(fold(order)))
 
-    expect(new Set(states).size).toBe(1)
-    expect(headsInEveryOrder(observations)).toEqual([NEW])
+    expect(shapesInEveryOrder(observations)).toEqual([shape()])
   })
 
-  it('lets a force-push back to the earlier commit land', () => {
-    const back = pushed({ headSha: OLD, pullUpdatedAt: NEXT_SECOND })
+  it('keeps the read head through a mergeability write and an earlier read that ends late', () => {
+    const state = fold([
+      webhook({ headSha: NEW }),
+      read({ startedAfterMs: 1_500, headSha: NEW }),
+      mergeability({}),
+      read({ startedAfterMs: 1_000 }),
+    ])
 
-    expect(headsInEveryOrder([readyForReview, pushed(), back])).toEqual([OLD])
+    expect(state?.pull?.headSha).toBe(NEW)
+    expect(state?.mergeability?.mergeable).toBe(true)
+  })
+
+  it('takes the new base that a read reports for the second of a push', () => {
+    const observations = [
+      webhook({ headSha: NEW }),
+      read({ startedAfterMs: 900, headSha: NEW, baseBranch: 'release' }),
+    ]
+
+    expect(shapesInEveryOrder(observations)).toEqual([shape({ baseBranch: 'release' })])
+  })
+
+  it('leaves draft when a read says the pull request is ready', () => {
+    const observations = [
+      webhook({ headSha: NEW, state: EPrState.Draft }),
+      webhook(),
+      read({ startedAfterMs: 900, headSha: NEW }),
+    ]
+
+    expect(shapesInEveryOrder(observations)).toEqual([shape()])
+  })
+
+  it('takes every field of the winning sample', () => {
+    const observations = [
+      webhook({ state: EPrState.Draft, title: 'z' }),
+      read({ startedAfterMs: 900, headSha: NEW, baseBranch: 'release', title: 'a' }),
+    ]
+
+    expect(shapesInEveryOrder(observations)).toEqual([shape({ baseBranch: 'release', title: 'a' })])
+  })
+
+  it('reopens when a read follows a close and a reopen of one second', () => {
+    const observations = [
+      webhook({ state: EPrState.Closed, closedAt: SECOND }),
+      read({ startedAfterMs: 900 }),
+    ]
+
+    expect(shapesInEveryOrder(observations)).toEqual([shape({ headSha: OLD })])
+  })
+
+  it('lets a merge of the second beat any read of the second', () => {
+    const observations = [
+      webhook({ state: EPrState.Merged, closedAt: SECOND, mergedAt: SECOND }),
+      read({ startedAfterMs: 900, headSha: NEW }),
+    ]
+
+    expect(shapesInEveryOrder(observations)).toEqual([
+      shape({ headSha: OLD, state: EPrState.Merged }),
+    ])
+  })
+
+  it('lets a force-push back to the earlier commit land over a read of the second', () => {
+    const observations = [
+      read({ startedAfterMs: 900, headSha: NEW }),
+      webhook({ pullUpdatedAt: NEXT_SECOND }),
+    ]
+
+    expect(shapesInEveryOrder(observations)).toEqual([shape({ headSha: OLD })])
+  })
+
+  it('stores a later read that reports the same fields', () => {
+    const from = fold([read({ startedAfterMs: 400 })])
+    const to = fold([read({ startedAfterMs: 900 })], from)
+
+    expect(provenanceAdvancedBetween({ from, to })).toBe(true)
+    expect(to?.pull?.readAt).toBe(at(900))
+  })
+
+  it('drops the time of the read when a newer webhook wins', () => {
+    const state = fold([read({ startedAfterMs: 400 }), webhook({ pullUpdatedAt: NEXT_SECOND })])
+
+    expect(state?.pull?.readAt).toBeNull()
   })
 })
 
-describe('a pull request stuck on the replaced head', () => {
-  const stuck = () => fold([webhook(pull())])
+describe('the reads due for two samples of one second', () => {
+  const held = pull()
+  const due = (incoming: Partial<PullSample>, over: Partial<PullSample> = {}) =>
+    pullReadsDueOf({ held: pull(over), incoming: pull(incoming) })
 
-  it('moves to the head that a later read reports for the same second', () => {
-    const read = restRead({ observedAt: HOURS_LATER, sample: { headSha: NEW } })
+  it('reads now and later when a webhook differs in head, base or draft', () => {
+    const both = [EPullReadTiming.Now, EPullReadTiming.Later]
 
-    expect(fold([read], stuck())?.pull?.headSha).toBe(NEW)
+    expect(due({ headSha: NEW })).toEqual(both)
+    expect(due({ baseBranch: 'release' })).toEqual(both)
+    expect(due({ state: EPrState.Draft })).toEqual(both)
+    expect(due({ headSha: NEW }, { readAt: at(900) })).toEqual(both)
   })
 
-  it('moves to it from an early read as well', () => {
-    const read = restRead({ observedAt: A_LITTLE_LATER, sample: { headSha: NEW } })
-
-    expect(fold([read], stuck())?.pull?.headSha).toBe(NEW)
+  it('reads only later when a read differs', () => {
+    expect(due({ headSha: NEW, readAt: at(900) })).toEqual([EPullReadTiming.Later])
   })
 
-  it('stays moved when the delayed sample of the replaced head arrives', () => {
-    const read = restRead({ observedAt: HOURS_LATER, sample: { headSha: NEW } })
-    const repaired = fold([read], stuck())
-
-    expect(fold([webhook(pull())], repaired)?.pull?.headSha).toBe(NEW)
-    expect(fold([restRead({ observedAt: JUST_AFTER })], repaired)?.pull?.headSha).toBe(NEW)
+  it('reads nothing when the samples agree, or their seconds differ', () => {
+    expect(due({ title: 'renamed' })).toEqual([])
+    expect(due({ headSha: NEW, pullUpdatedAt: NEXT_SECOND })).toEqual([])
   })
 
-  it('lets a read made well after the second settle two pushes inside it', () => {
-    const between = pushed({ headSha: OLD })
-    const read = restRead({ observedAt: HOURS_LATER, sample: { headSha: NEW } })
-
-    expect(headsInEveryOrder([between, pushed(), read])).toEqual([NEW])
-  })
-})
-
-describe('the time a head was attested', () => {
-  const head = (observedAt: string): PrObservation => ({
-    kind: 'mergeability',
-    source: EPrSource.Poll,
-    observedAt,
-    sample: {
-      headSha: NEW,
-      baseBranch: 'main',
-      mergeable: null,
-      mergeClean: null,
-      observedAt,
-    },
-  })
-
-  it('keeps the latest of the unknown mergeability samples in any order', () => {
-    const held = fold([webhook(pull({ headSha: NEW }))])
-
-    for (const order of permutationsOf([head(JUST_AFTER), head(A_LITTLE_LATER)])) {
-      expect(fold(order, held)?.mergeability?.observedAt).toBe(A_LITTLE_LATER)
-    }
+  it('reads nothing once either sample is merged, or before a sample is held', () => {
+    expect(due({ state: EPrState.Merged })).toEqual([])
+    expect(due({}, { state: EPrState.Merged })).toEqual([])
+    expect(pullReadsDueOf({ held: null, incoming: held })).toEqual([])
   })
 })

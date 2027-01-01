@@ -1,152 +1,112 @@
-import { db } from '@dltech/atlas-db'
 import { useTestDatabase } from '@dltech/atlas-db/testing'
-import { beforeEach, describe, expect, it, vi } from 'bun:test'
+import { describe, expect, it } from 'bun:test'
 
-import {
-  checkRunPayload,
-  prepareDelivery,
-  PULL_REQUEST_PAYLOAD,
-  REST_FIELDS,
-  seedHook,
-  serviceWith,
-} from './github-delivery.fixture'
-import { observationReadOf } from './github-pr-read.fixture'
-import { prStateRows, seedPrState, seedSubscription } from './testing/github-seed'
+import { githubHolding, NEW, OLD, storedHead, storedPull } from './github-same-second.fixture'
 
-const OLD = '6958789ee0000000000000000000000000000000'
-const NEW = '27114018c0000000000000000000000000000000'
-const SECOND = '2026-11-18T00:00:00Z'
+const MIDDLE = 'f00d000000000000000000000000000000000000'
 
-const pullRequest = (args: { action: string; sha: string; before?: string; after?: string }) => ({
-  ...PULL_REQUEST_PAYLOAD,
-  action: args.action,
-  ...(args.before === undefined ? {} : { before: args.before, after: args.after }),
-  pull_request: {
-    ...PULL_REQUEST_PAYLOAD.pull_request,
-    updated_at: SECOND,
-    head: { ...PULL_REQUEST_PAYLOAD.pull_request.head, sha: args.sha },
-  },
-})
-
-const readyForReview = pullRequest({ action: 'ready_for_review', sha: OLD })
-const synchronize = pullRequest({ action: 'synchronize', sha: NEW, before: OLD, after: NEW })
-
-const readOf = (sha: string) =>
-  vi.fn(async (input: { number: number }) => {
-    const read = observationReadOf({
-      fields: { ...REST_FIELDS, headSha: sha },
-      number: input.number,
-    })
-
-    return { ...read, pull: { ...read.pull, updated_at: SECOND } }
-  })
-
-const storedHead = async () => (await prStateRows())[0]?.headSha
-
-const seedStuck = () =>
-  seedPrState({ headSha: OLD, baseBranch: 'main', pullUpdatedAt: new Date(SECOND) })
-
-const checkOf = (over: Parameters<typeof checkRunPayload>[0] = {}) => {
-  const payload = checkRunPayload({ head_sha: NEW, ...over })
-
-  return { ...payload, check_run: { ...payload.check_run, pull_requests: [{ number: 42 }] } }
-}
-
-describe('a push in the same second as another change', () => {
+describe('two changes of a pull request in one second', () => {
   useTestDatabase()
 
-  beforeEach(async () => {
-    await prepareDelivery()
-    await seedSubscription({ userId: 'usr-a', prNumber: 42 })
-  })
+  const readyOld = { action: 'ready_for_review', sha: OLD }
+  const editedNew = { action: 'edited', sha: NEW }
 
-  it('stores the pushed head after the older head of that second', async () => {
-    const { service } = serviceWith({})
+  for (const [label, order] of [
+    ['the older first', [readyOld, editedNew]],
+    ['the newer first', [editedNew, readyOld]],
+  ] as const) {
+    it(`asks GitHub when two webhooks disagree, ${label}`, async () => {
+      const held = await githubHolding({ sha: NEW })
 
-    await service.handle({ event: 'pull_request', payload: readyForReview })
-    await service.handle({ event: 'pull_request', payload: synchronize })
+      for (const webhook of order) await held.notify(webhook)
+
+      expect(await storedHead()).toBe(NEW)
+      expect(held.read).toHaveBeenCalledTimes(1)
+
+      await held.runDelayedReads()
+
+      expect(held.read).toHaveBeenCalledTimes(2)
+      expect(await storedHead()).toBe(NEW)
+    })
+  }
+
+  it('keeps the pushed head when the older webhook of that second arrives late', async () => {
+    const held = await githubHolding({ sha: NEW })
+
+    await held.notify({ action: 'synchronize', sha: NEW })
+    await held.notify({ action: 'ready_for_review', sha: OLD })
 
     expect(await storedHead()).toBe(NEW)
   })
 
-  it('keeps the pushed head when the older head of that second arrives late', async () => {
-    const { service } = serviceWith({})
+  it('takes the base of a retarget in the second of a push', async () => {
+    const held = await githubHolding({ sha: NEW })
+    await held.notify({ action: 'synchronize', sha: NEW })
+    held.github.holds = { sha: NEW, base: 'release' }
 
-    await service.handle({ event: 'pull_request', payload: synchronize })
-    await service.handle({ event: 'pull_request', payload: readyForReview })
+    await held.notify({ action: 'edited', sha: NEW, base: 'release' })
+
+    expect(await storedPull()).toMatchObject({ headSha: NEW, baseBranch: 'release' })
+  })
+
+  it('leaves draft when a push and ready_for_review share a second', async () => {
+    const held = await githubHolding({ sha: NEW, draft: true })
+    await held.notify({ action: 'synchronize', sha: NEW, draft: true })
+    held.github.holds = { sha: NEW }
+
+    await held.notify({ action: 'ready_for_review', sha: NEW })
+
+    expect(await storedPull()).toMatchObject({ headSha: NEW, state: 'open' })
+  })
+
+  for (const [label, order] of [
+    ['in order', [MIDDLE, NEW]],
+    ['out of order', [NEW, MIDDLE]],
+  ] as const) {
+    it(`stores the last of two pushes of one second, delivered ${label}`, async () => {
+      const held = await githubHolding({ sha: NEW })
+
+      for (const sha of order) await held.notify({ action: 'synchronize', sha })
+
+      expect(await storedHead()).toBe(NEW)
+      await held.runDelayedReads()
+      expect(await storedHead()).toBe(NEW)
+    })
+  }
+
+  it('corrects a stale answer of GitHub with the later read', async () => {
+    const held = await githubHolding({ sha: NEW })
+    held.github.staleAnswers.push({ sha: OLD })
+
+    await held.notify({ action: 'synchronize', sha: NEW })
+    expect(await storedHead()).toBe(OLD)
+    await held.runDelayedReads()
 
     expect(await storedHead()).toBe(NEW)
   })
 
-  it('reads a stuck pull request once when a check names a head it does not store', async () => {
-    const read = readOf(NEW)
-    const { service } = serviceWith({
-      tokens: { 'usr-creator': 'ghu_creator' },
-      readPullRequestObservation: read,
-    })
-    await seedHook({ createdBy: 'usr-creator' })
-    await seedStuck()
+  it('reads again when the webhook of the truth arrives after a stale answer', async () => {
+    const held = await githubHolding({ sha: NEW })
+    await held.notify({ action: 'edited', sha: NEW })
+    await held.notify({ action: 'ready_for_review', sha: OLD })
+    await held.runDelayedReads()
+    held.github.holds = { sha: OLD }
+    await held.notify({ action: 'synchronize', sha: OLD })
+    expect(await storedHead()).toBe(OLD)
+    held.github.holds = { sha: NEW }
 
-    await service.handle({ event: 'check_run', payload: checkOf() })
-
-    expect(read).toHaveBeenCalledTimes(1)
-    expect((await prStateRows())[0]).toMatchObject({ headSha: NEW, checksPassed: 1 })
-
-    await service.handle({ event: 'pull_request', payload: readyForReview })
+    await held.notify({ action: 'edited', sha: NEW })
 
     expect(await storedHead()).toBe(NEW)
   })
 
-  it('finds the stuck pull request by its head branch when the check names no number', async () => {
-    const read = readOf(NEW)
-    const { service } = serviceWith({
-      tokens: { 'usr-creator': 'ghu_creator' },
-      readPullRequestObservation: read,
-    })
-    await seedHook({ createdBy: 'usr-creator' })
-    await seedSubscription({ userId: 'usr-b', prNumber: null, branch: 'dennis/add-the-thing' })
-    await seedStuck()
+  it('lets a force-push back in the next second land', async () => {
+    const held = await githubHolding({ sha: NEW })
+    await held.notify({ action: 'synchronize', sha: NEW })
+    held.github.holds = { sha: OLD, after: 1 }
 
-    await service.handle({ event: 'check_run', payload: checkRunPayload({ head_sha: NEW }) })
+    await held.notify({ action: 'synchronize', sha: OLD, after: 1 })
 
-    expect(await storedHead()).toBe(NEW)
-  })
-
-  it('does not ask again while the read keeps naming the stored head', async () => {
-    const read = readOf(OLD)
-    const { service } = serviceWith({
-      tokens: { 'usr-creator': 'ghu_creator' },
-      readPullRequestObservation: read,
-    })
-    await seedHook({ createdBy: 'usr-creator' })
-    await seedStuck()
-
-    await service.handle({ event: 'check_run', payload: checkOf() })
-    await service.handle({ event: 'check_run', payload: checkOf({ id: 2, name: 'lint' }) })
-
-    expect(read).toHaveBeenCalledTimes(1)
-  })
-
-  it('does not ask for a late check of a head the pull request already had', async () => {
-    const read = readOf(NEW)
-    const { service } = serviceWith({
-      tokens: { 'usr-creator': 'ghu_creator' },
-      readPullRequestObservation: read,
-    })
-    await seedHook({ createdBy: 'usr-creator' })
-    await seedPrState({ headSha: NEW, baseBranch: 'main', pullUpdatedAt: new Date(SECOND) })
-    await db.orm.public.GithubPrHeadCheck.create({
-      repoFullName: 'compai/app',
-      prNumber: 42,
-      headSha: OLD,
-      firstSeenRunningAt: null,
-      settledAt: null,
-      verdict: null,
-      verdictEventId: null,
-    })
-
-    await service.handle({ event: 'check_run', payload: checkOf({ head_sha: OLD }) })
-
-    expect(read).not.toHaveBeenCalled()
+    expect(await storedHead()).toBe(OLD)
   })
 })

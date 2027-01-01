@@ -231,6 +231,7 @@ export class GithubDeliveryService {
       pull: rest.pull,
       updatedAt: rest.pull.updated_at,
       observedAt: restObservedAt,
+      readAt: rest.readAt,
       source: EPrSource.DeliveryFill,
     })
     if (restObservation === null) {

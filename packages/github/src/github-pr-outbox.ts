@@ -26,9 +26,15 @@ type FanoutPayload =
   | { userIds: readonly string[]; state: GithubPrStateDto }
   | { userIds: readonly string[]; event: GithubPrEventDto; ackId: string }
 
+export type PrPullReadPayload = {
+  repoFullName: string
+  prNumber: number
+  answersDisagreement?: boolean
+}
+
 export type PrOutboxWithin = { tx: Tx; effects: PrEffectCollector }
 
-export type PrOutboxEffect =
+export type PrOutboxEffect = { notBefore?: Date } & (
   | { kind: 'fanout'; payload: FanoutPayload; dedupeKey: string }
   | { kind: 'v2-notice'; payload: { eventId: string }; dedupeKey: string }
   | {
@@ -38,10 +44,11 @@ export type PrOutboxEffect =
     }
   | {
       kind: 'mergeability-refresh'
-      payload: { repoFullName: string; prNumber: number }
+      payload: PrPullReadPayload
       dedupeKey: string
     }
   | { kind: 'confirm-green'; payload: HeldGreen; dedupeKey: string }
+)
 
 export type HeldGreen = {
   repoFullName: string
@@ -61,7 +68,7 @@ const V1_SCOPE: PrOutboxKindScope = { excludeKinds: V1_OUTBOX_KINDS }
 
 export type PrReconcileRun = (args: { repoFullName: string; headSha: string }) => Promise<void>
 
-export type PrMergeabilityRun = (args: { repoFullName: string; prNumber: number }) => Promise<void>
+export type PrMergeabilityRun = (args: PrPullReadPayload) => Promise<void>
 
 export type PrHeldGreenRun = (args: { held: HeldGreen; attempts: number }) => Promise<void>
 
@@ -94,6 +101,7 @@ export class GithubPrOutboxWriter {
         prNumber: args.prNumber,
         payload: effect.payload as OutboxPayload,
         dedupeKey: effect.dedupeKey,
+        nextAttemptAt: effect.notBefore ?? null,
         dispatchedAt: null,
         attempts: 0,
         lastError: null,
@@ -229,7 +237,7 @@ export class GithubPrOutboxDispatcher {
       return
     }
     if (row.kind === 'mergeability-refresh') {
-      await this.deps.mergeability(row.payload as { repoFullName: string; prNumber: number })
+      await this.deps.mergeability(row.payload as PrPullReadPayload)
       return
     }
     if (row.kind === 'confirm-green') {

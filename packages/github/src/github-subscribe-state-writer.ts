@@ -54,6 +54,7 @@ export class GithubSubscribeStateWriter {
       pull: read.pull,
       updatedAt: read.pull.updated_at,
       observedAt,
+      readAt: read.readAt,
       source: EPrSource.SubscribePull,
     })
     if (observation === null) return held === null ? null : dtoOf(held)

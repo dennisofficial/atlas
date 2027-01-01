@@ -204,6 +204,7 @@ describe('GithubPollSweeperService over a real read', () => {
       pull: newerPull,
       updatedAt: newerPull.updated_at,
       observedAt: newer.observedAt,
+      readAt: newer.observedAt,
       source: EPrSource.SubscribePull,
     })
     if (newerObservation === null) throw new Error('the newer pull sample is incomplete')

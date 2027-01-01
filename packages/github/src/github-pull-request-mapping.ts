@@ -16,6 +16,7 @@ export interface RestPullRequest {
   state: string
   draft: boolean
   merged_at: string | null
+  closed_at?: string | null
   updated_at: string
   mergeable: boolean | null
   mergeable_state: string

@@ -22,6 +22,7 @@ export type RestFill =
 export type RestPull =
   | {
       kind: 'filled'
+      readAt: string
       pull: RestPullRequest
       mergeability: MergeabilitySample
       headSha: string
@@ -60,6 +61,7 @@ export async function tryRestPull(args: {
 
     return {
       kind: 'filled',
+      readAt: read.readAt,
       pull: read.pull,
       mergeability: read.mergeability,
       headSha: read.headSha,
