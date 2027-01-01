@@ -43,9 +43,20 @@ const scenario = async () => {
     },
   }
   const hooks = browserProfileHooks(() => profiles)
+  let afterCookieCommand = () => undefined
+  const createCookiePage = (args) => {
+    const page = hooks.signInHost.createCookiePage(args)
+    const send = page.debugger.sendCommand.bind(page.debugger)
+    page.debugger.sendCommand = (method, params) => {
+      const sent = send(method, params)
+      afterCookieCommand(method)
+      return sent
+    }
+    return page
+  }
   const runtime = createBrowserRuntime({
     ...hooks,
-    signInHost: { ...hooks.signInHost, dialog: consent, consentTimeoutMs: 2000 },
+    signInHost: { ...hooks.signInHost, createCookiePage, dialog: consent, consentTimeoutMs: 2000 },
     windowNow: () => win,
     windowOf,
     reveal: () => win.show(),
@@ -55,13 +66,16 @@ const scenario = async () => {
   runtime.attachWindow(win)
   runtime.panes.attach({ win, layers })
 
-  const execute = (input, signIns) =>
-    runtime.execute({
-      callId: crypto.randomUUID(),
-      sessionId,
-      input,
-      ...(signIns === undefined ? {} : { signIns }),
-    })
+  const execute = (input, signIns, options) =>
+    runtime.execute(
+      {
+        callId: crypto.randomUUID(),
+        sessionId,
+        input,
+        ...(signIns === undefined ? {} : { signIns }),
+      },
+      options,
+    )
 
   const open = async (url) => {
     const { tabId, warm } = runtime.panes.openBackground({ sessionId, url })
@@ -116,6 +130,24 @@ const scenario = async () => {
   report.dropped = await execute(APPLY, { ...signIns, cookies: [dropped] })
   report.afterDropped = await copied()
 
+  const midChange = new AbortController()
+  afterCookieCommand = (method) => {
+    if (method === 'Network.setCookies') midChange.abort()
+  }
+  const renamed = signIns.cookies.map((cookie) => ({ ...cookie, name: `${cookie.name}-new` }))
+  report.cancelled = await execute(
+    APPLY,
+    { ...signIns, cookies: renamed },
+    { signal: midChange.signal },
+  )
+  afterCookieCommand = () => undefined
+  report.afterCancelled = await copied()
+
+  await visit('/live')
+  report.live = await execute(APPLY, signIns)
+  await visit('/embed-check')
+  report.afterLive = await copied()
+
   runtime.panes.apply({ kind: 'closeSession', sessionId })
   report.emptied = await execute(APPLY, { ...signIns, cookies: [] })
   report.afterEmptied = await copied()
@@ -139,6 +171,9 @@ const scenario = async () => {
 
   report.asked = asked.slice(0, 2)
   reply = 'native'
+  const whileAsked = new AbortController()
+  setTimeout(() => whileAsked.abort(), 300)
+  report.cancelledQuestion = await execute(COPY, undefined, { signal: whileAsked.signal })
   report.unanswered = await execute(COPY)
   fixture.close()
   return report

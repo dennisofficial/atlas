@@ -40,6 +40,15 @@ const pageOf = ({ title, body = '' }) =>
 
 const SESSION_COOKIES = ['sid', '__Host-csrf']
 
+const REWRITE_WHEN_GONE = `
+  const loop = new MessageChannel()
+  loop.port1.onmessage = () => {
+    if (!document.cookie.includes('live=1')) document.cookie = 'live=1; Path=/; Secure'
+    loop.port2.postMessage(0)
+  }
+  loop.port2.postMessage(0)
+`
+
 const routesOf = ({ token, port }) => ({
   'shop.test/login': () => ({
     title: 'Signing in',
@@ -66,6 +75,7 @@ const routesOf = ({ token, port }) => ({
     set: ['chip=; Path=/; Max-Age=0; Secure; SameSite=None; Partitioned'],
   }),
   'shop.test/embed-check': () => ({ title: 'Embed check' }),
+  'shop.test/live': () => ({ title: 'Live', body: `<script>${REWRITE_WHEN_GONE}</script>` }),
   'shop.test/': (cookies) => ({ title: cookies.sid === token ? 'Signed in' : 'Signed out' }),
   'other.test/login': () => ({
     title: 'Other',

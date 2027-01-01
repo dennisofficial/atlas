@@ -1,9 +1,10 @@
 import { createAnsweredCalls, outboundOf, resultOf } from './browser-control-calls.js'
-import { SIGN_IN_ACTIONS, inputProblemOf, pageUrlOf } from './browser-control-input.js'
+import { SIGN_IN_ACTIONS, inputProblemOf } from './browser-control-input.js'
 import { createOpenCall } from './browser-control-open.js'
 import { createRuns } from './browser-control-run.js'
 import { createPerform } from './browser-control-perform.js'
 import { tabsMessageOf, withPopupNote } from './browser-control-report.js'
+import { createTargetOf } from './browser-control-target.js'
 import { sessionIdOfPane } from './pane-command.js'
 import { pageScaleOf } from './pane-emulation.js'
 import { tabIdOf } from './pane-state.js'
@@ -12,7 +13,7 @@ const OPEN_APPEAR_MS = 5000
 
 const TAKEN_OVER = 'Browser control is taken over on this Mac'
 
-const NO_PAGE_URL = new Set(['close', 'console', 'network', 'dialog'])
+const WAS_TAKEN_OVER = 'Browser control was taken over'
 
 const failureOf = (message) => ({ ok: false, message })
 
@@ -59,6 +60,11 @@ export function createBrowserControl({
     if (call !== undefined) stopCall(call, reason)
   }
 
+  const cancelSignIn = (sessionId) => {
+    const call = activeOf.get(sessionId)
+    if (call?.signIn === true) stopCall(call, WAS_TAKEN_OVER)
+  }
+
   const releaseHuman = (id) => {
     if (humanId !== id) return
     humanId = undefined
@@ -72,28 +78,7 @@ export function createBrowserControl({
       activeId: activeOf.get(sessionId)?.id,
     })
 
-  const missingTabOf = ({ sessionId, message }) => ({
-    message: `${message}. ${tabsOf(sessionId).message}`,
-  })
-
-  const targetOf = (request, input) => {
-    const target = panes.targetOf({ sessionId: request.sessionId, tabId: input.tabId })
-    if (target === undefined)
-      return missingTabOf({ sessionId: request.sessionId, message: 'That browser tab is not open' })
-    if (!target.current)
-      return missingTabOf({
-        sessionId: request.sessionId,
-        message: 'That browser tab is no longer open',
-      })
-    if (NO_PAGE_URL.has(input.action)) {
-      return { entry: target.entry, presented: target.presented === true }
-    }
-    const page = pageUrlOf(target.entry.pane.view.webContents)
-    if (page === undefined || (page.protocol !== 'https:' && page.protocol !== 'http:')) {
-      return { message: 'Atlas only controls http and https pages' }
-    }
-    return { entry: target.entry, presented: target.presented === true }
-  }
+  const targetOf = createTargetOf({ panes, tabsOf })
 
   const available = ({ sessionId, tabId }) => {
     const target = panes.targetOf({ sessionId, tabId })
@@ -199,6 +184,7 @@ export function createBrowserControl({
       files: request.files,
       controller: new AbortController(),
       reason: undefined,
+      signIn: SIGN_IN_ACTIONS.has(input.action),
     }
     const combined =
       signal === undefined
@@ -213,8 +199,8 @@ export function createBrowserControl({
           ? await openCall({ sessionId, input, call, onStarted })
           : input.action === 'batch'
             ? await batchCall({ request, input, call, onStarted })
-            : SIGN_IN_ACTIONS.has(input.action)
-              ? await signInCall({ request, signal: call.signal })
+            : call.signIn
+              ? await signInCall({ request, signal: call.signal, reasonNow: () => call.reason })
               : await actCall({ request, input, call, onStarted })
     } finally {
       if (activeOf.get(sessionId) === call) activeOf.delete(sessionId)
@@ -238,7 +224,8 @@ export function createBrowserControl({
       return { human: false }
     }
     if (humanId !== id) {
-      cancelPane(id, 'Browser control was taken over')
+      cancelPane(id, WAS_TAKEN_OVER)
+      cancelSignIn(sessionIdOfPane(id))
       humanId = id
       emit({ id, kind: 'control', human: true })
     }
@@ -249,7 +236,7 @@ export function createBrowserControl({
     if (input?.type !== 'keyDown' || input.key !== 'Escape') return false
     if (paneId === undefined || callOnPane(paneId) === undefined) return false
     if (humanId === paneId) return false
-    cancelPane(paneId, 'Browser control was taken over')
+    cancelPane(paneId, WAS_TAKEN_OVER)
     humanId = paneId
     emit({ id: paneId, kind: 'control', human: true })
     return true

@@ -17,9 +17,11 @@ export const cookie = (overrides = {}) => ({
 const storedKeyOf = ({ name, domain, path, partitionKey }) =>
   JSON.stringify([name, domain, path, partitionKey ?? null])
 
-export const fakeCookieStore = (initial = [], { reject, drop } = {}) => {
+export const fakeCookieStore = (initial = [], { reject, drop, before, after } = {}) => {
   const held = new Map(initial.map((entry) => [storedKeyOf(entry), entry]))
   const pages = []
+  const sent = []
+  const write = (entry) => held.set(storedKeyOf(entry), entry)
 
   const commands = {
     'Network.getAllCookies': () => ({
@@ -34,7 +36,7 @@ export const fakeCookieStore = (initial = [], { reject, drop } = {}) => {
       if (reject?.(cookies) === true) throw new Error(`Invalid cookie fields ${cookies[0].value}`)
       for (const entry of cookies) {
         if (drop?.(entry) === true) continue
-        held.set(storedKeyOf(entry), entry)
+        write(entry)
       }
       return {}
     },
@@ -61,7 +63,13 @@ export const fakeCookieStore = (initial = [], { reject, drop } = {}) => {
         page.attached = false
       },
       isAttached: () => page.attached,
-      sendCommand: async (method, params) => commands[method](params),
+      sendCommand: async (method, params) => {
+        sent.push(method)
+        await before?.({ method, write })
+        const answer = commands[method](params)
+        await after?.({ method, write })
+        return answer
+      },
     }
     pages.push(page)
     return page
@@ -69,7 +77,7 @@ export const fakeCookieStore = (initial = [], { reject, drop } = {}) => {
 
   const values = () => [...held.values()]
 
-  return { createCookiePage, pages, values }
+  return { createCookiePage, pages, values, sent, write }
 }
 
 export const fakeWindow = ({ visible = true, minimized = false } = {}) => ({
@@ -103,6 +111,7 @@ export const fakePanes = (tabs = []) => {
   return {
     applied,
     ids: () => [...entries.keys()],
+    has: (id) => entries.has(id),
     targetOf: ({ sessionId, tabId }) => {
       const entry = entries.get(`pane:${sessionId}:${tabId}`)
       return entry === undefined ? undefined : { entry }

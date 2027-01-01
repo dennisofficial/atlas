@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import { openCookieJar } from '../sign-in-jar.js'
-import { replaceSignIns } from '../sign-in-replace.js'
+import { COOKIES_LEFT, replaceSignIns } from '../sign-in-replace.js'
 import { hostInSites, siteListOf } from '../sign-in-sites.js'
 import { cookie, fakeCookieStore } from './sign-in-fixture.js'
 
@@ -16,7 +16,8 @@ const partitioned = cookie({
 
 const replace = async ({ store, cookies, now = Date.now() }) => {
   const jar = await openCookieJar({ createCookiePage: store.createCookiePage, partition: 'p' })
-  const replaced = await replaceSignIns({ jar, sites, cookies, now })
+  const signal = new AbortController().signal
+  const replaced = await replaceSignIns({ jar, sites, cookies, now, signal })
   jar.close()
   return replaced
 }
@@ -123,7 +124,7 @@ describe('replacing sign-ins', () => {
       cookies: [cookie({ value: 'after' }), cookie({ name: 'bad' })],
     })
 
-    expect(replaced).toEqual({ ok: false, restored: true })
+    expect(replaced).toMatchObject({ ok: false, left: COOKIES_LEFT.Restored })
     expect(sorted(store.values())).toEqual(sorted(before))
   })
 
@@ -132,6 +133,6 @@ describe('replacing sign-ins', () => {
 
     const replaced = await replace({ store, cookies: [cookie()] })
 
-    expect(replaced).toEqual({ ok: false, restored: false })
+    expect(replaced).toMatchObject({ ok: false, left: COOKIES_LEFT.Mixed })
   })
 })

@@ -9,6 +9,9 @@ const ENABLED = process.env.ATLAS_BROWSER_E2E === '1'
 
 const RESTORED = 'Could not apply the sign-ins on this Mac. The cookies from before were restored.'
 
+const UNSTABLE =
+  'The cookies of these sites did not stay as the file has them, so an open page may be changing them. The cookies from before were restored.'
+
 const comparable = (signIns) =>
   signIns.cookies.map((cookie) => JSON.stringify(cookie)).sort((a, b) => a.localeCompare(b))
 
@@ -47,11 +50,20 @@ describe.skipIf(!ENABLED)('native sign-in copy', () => {
     expect(result.otherKept).toBe(true)
     expect(comparable(result.restored)).toEqual(comparable(signIns))
 
-    for (const failed of [result.rejected, result.dropped]) {
-      expect(failed).toEqual({ ok: false, message: RESTORED })
-    }
+    expect(result.rejected).toEqual({ ok: false, message: RESTORED })
+    expect(result.dropped).toEqual({ ok: false, message: UNSTABLE })
     expect(comparable(result.afterRejected)).toEqual(comparable(signIns))
     expect(comparable(result.afterDropped)).toEqual(comparable(signIns))
+
+    expect(result.cancelled).toEqual({
+      ok: false,
+      message: 'The browser action was cancelled. The cookies from before were restored.',
+    })
+    expect(comparable(result.afterCancelled)).toEqual(comparable(signIns))
+
+    expect(result.live).toEqual({ ok: false, message: UNSTABLE })
+    const afterLive = result.afterLive.cookies.filter((cookie) => cookie.name !== 'live')
+    expect(comparable({ cookies: afterLive })).toEqual(comparable(signIns))
 
     expect(result.emptied.ok).toBe(true)
     expect(result.afterEmptied.cookies).toEqual([])
@@ -65,6 +77,10 @@ describe.skipIf(!ENABLED)('native sign-in copy', () => {
     expect(comparable(result.afterRefused)).toEqual(comparable(signIns))
     expect(result.hidden.message).toContain('not on screen')
     expect(result.askedWhileHidden).toBe(0)
+    expect(result.cancelledQuestion).toEqual({
+      ok: false,
+      message: 'The browser action was cancelled',
+    })
     expect(result.unanswered.message).toContain('Nobody answered')
     expect(result.asked.map((question) => question.message)).toEqual([
       'Copy your sign-ins for shop.test to a cloud sandbox?',

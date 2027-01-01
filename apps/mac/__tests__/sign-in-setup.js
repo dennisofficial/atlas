@@ -26,6 +26,8 @@ export const setup = ({
   known = true,
   taken,
   consentTimeoutMs,
+  budgetMs,
+  rollbackMs,
 } = {}) => {
   const store = fakeCookieStore(cookies, faults)
   const panes = fakePanes(tabs)
@@ -43,6 +45,8 @@ export const setup = ({
     windowNow: () => win,
     takenOver: () => taken,
     consentTimeoutMs,
+    budgetMs,
+    rollbackMs,
     now: () => NOW,
   })
   const run = (input, { signIns, signal = new AbortController().signal } = {}) =>

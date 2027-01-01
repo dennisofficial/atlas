@@ -49,9 +49,13 @@ Three signals have different lifetimes:
 
 ## Copying sign-ins
 
-`copySignIns` takes 1 to 10 `sites` and a `path`. It writes every cookie of those sites and their subdomains, from the browser profile the session uses, to that file in the session's sandbox. `applySignIns` takes the `path` of such a file and replaces those sites' cookies in the profile: it deletes the cookies the file does not hold, sets the rest and reloads the open tabs on those sites. Cookies of other sites are not touched. A failure part way restores the cookies from before. Neither action takes a `tabId` or needs an open tab, and neither can be a `batch` step.
+`copySignIns` takes 1 to 10 `sites` and a `path`. It writes every cookie of those sites and their subdomains, from the browser profile the session uses, to that file in the session's sandbox. `applySignIns` takes the `path` of such a file and replaces those sites' cookies in the profile: it deletes the cookies the file does not hold, sets the rest and reloads the open tabs on those sites. Cookies of other sites are not touched. Neither action takes a `tabId` or needs an open tab, and neither can be a `batch` step.
 
-The Mac main process asks the operator on every call. The dialog names the sites, the direction, the session id and the profile. Don't Allow is the default and the answer to Escape, and Atlas remembers nothing. A hidden or minimized window fails without a dialog. A question nobody answers in 45 seconds is dismissed and fails, and a later click does nothing. One sign-in request runs at a time, and take over on the session refuses them.
+After the changes the Mac reads the sites again and compares every cookie of them with the file: the value, the flags, `SameSite`, priority, source scheme and port, and the expiry (Chromium cuts one beyond 400 days). A cookie the file does not hold counts as a difference, so a page that writes a deleted cookie again is caught. The replacement runs up to 3 times, 100 ms apart, and then restores the cookies from before and fails. Open tabs keep running during the replacement: navigating them away would drop their state and rewrite the saved tabs, and stopping their loads would not stop their scripts. A restore counts as complete when every earlier cookie is back and nothing from the file is left, even if a page added a new cookie of its own. A cookie that expires within a minute is treated as expired.
+
+Cancelling the call, Take over on the session, closing the Atlas window and the time budget all stop an apply before its next change, and the Mac restores the cookies from before. The Mac gives a sign-in action 50 seconds, the question included, and a restore 5 more, so it finishes inside the 60 second transport. The outcome can still differ from what the session is told in two cases, and both are reported as unknown, never as unchanged: the Mac finished and its answer did not arrive in time, or the link dropped without the Mac noticing, so the Mac went on after the cloud gave up.
+
+The Mac main process asks the operator on every call. The dialog names the sites, the direction, the session id and the profile. Don't Allow is the default and the answer to Escape, and Atlas remembers nothing. A hidden or minimized window fails without a dialog. A question nobody answers in 45 seconds is dismissed and fails, and a later click does nothing. One sign-in request runs at a time. Take over on the session refuses new ones and cancels the one that runs, which dismisses its question.
 
 The profile is the one the session's Browser pane last showed for its group, project or session on this Mac, then the profile of a live tab of the session, then the only profile there is. Otherwise the call fails and asks the operator to open the session's Browser pane once.
 
@@ -169,7 +173,7 @@ Mac supplies the full native browser. Web and mobile web use the shared workspac
 - `apps/mac/pane-favicon.js`: reads the favicon of a page; `favicon-cache.ts` in the web client remembers it.
 - `apps/mac/window-layers.js`, `pane-view.js`: native ordering versus measured page placement.
 - `apps/mac/desktop-controls.js`, `app-menu.js`, `shortcuts.js`, `quit-gate.js`: native shortcut routing and confirmed application quit.
-- `apps/mac/sign-in-actions.js`, `sign-in-consent.js`, `sign-in-jar.js`, `sign-in-replace.js`, `sign-in-sites.js`: the consented cookie copy and replace.
+- `apps/mac/sign-in-actions.js`, `sign-in-consent.js`, `sign-in-jar.js`, `sign-in-replace.js`, `sign-in-sites.js`, `sign-in-abort.js`: the consented cookie copy and replace.
 - `apps/api/src/agent/browser/sign-in-action.ts`: writes and reads the sign-in file in the sandbox.
 - `apps/web/src/features/desktop/desktop-controls.tsx`, `quit-confirmation.tsx`: trusted renderer dispatch and the React quit confirmation.
 - `apps/web/src/features/threads/panel/preview/desktop/`: native client commands, state, UI and reports.

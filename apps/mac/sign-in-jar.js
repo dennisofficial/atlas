@@ -1,3 +1,5 @@
+import { unlessAborted } from './sign-in-abort.js'
+
 const DEVTOOLS_PROTOCOL = '1.3'
 
 const partitionOf = ({ topLevelSite, hasCrossSiteAncestor }) => ({
@@ -20,7 +22,11 @@ const paramOf = (cookie) => ({
   ...(cookie.partitionKey === undefined ? {} : { partitionKey: partitionOf(cookie.partitionKey) }),
 })
 
-export async function openCookieJar({ createCookiePage, partition }) {
+export async function openCookieJar({
+  createCookiePage,
+  partition,
+  signal = new AbortController().signal,
+}) {
   const page = createCookiePage({ partition })
   const close = () => {
     try {
@@ -32,7 +38,7 @@ export async function openCookieJar({ createCookiePage, partition }) {
     }
   }
   try {
-    await page.loadURL('about:blank')
+    await unlessAborted({ signal, work: () => page.loadURL('about:blank') })
     page.debugger.attach(DEVTOOLS_PROTOCOL)
   } catch (error) {
     close()
