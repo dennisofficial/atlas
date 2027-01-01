@@ -19,6 +19,7 @@ import {
 import { isRoutineFinished, type Routine } from '@dltech/atlas-protocol'
 import { Button } from '@dltech/atlas-ui/components/button'
 
+import { RoutineBacklog } from '@/features/backlog/routine-backlog'
 import { useClock } from '@/features/shell/use-clock'
 import { useSessions } from '@/features/shell/use-sessions'
 import { useModelPicker } from '@/features/threads/data/use-model-picker'
@@ -164,6 +165,8 @@ export function RoutineDetail({ routine }: { routine: Routine }) {
               {routine.prompt}
             </p>
           </section>
+
+          <RoutineBacklog projectId={routine.projectId} routineId={routine.routineId} />
 
           <section className="flex flex-col gap-1">
             <h2 className="text-xs text-muted-foreground">Recent runs</h2>

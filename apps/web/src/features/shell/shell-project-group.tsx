@@ -1,4 +1,4 @@
-import { Archive, ChevronRight, GripVertical, Settings, SquarePen } from 'lucide-react'
+import { Archive, ChevronRight, GripVertical, ListTodo, Settings, SquarePen } from 'lucide-react'
 import type { ReactNode, Ref } from 'react'
 
 import { NO_PROJECT_PRESELECTION } from '@dltech/atlas-client/session'
@@ -6,6 +6,7 @@ import { pollingNoticeOf } from '@dltech/atlas-core'
 import { SidebarMenu } from '@dltech/atlas-ui/components/sidebar'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
+import { backlogHrefOf } from '@/features/backlog/backlog-href'
 import {
   EProjectSettingsSection,
   hrefOfProjectSection,
@@ -146,6 +147,11 @@ export function ProjectGroup({
                 <Settings />
               </RowAction>
             </span>
+          )}
+          {project !== null && (
+            <RowAction label="Backlog" href={backlogHrefOf({ projectId: project.id })}>
+              <ListTodo />
+            </RowAction>
           )}
           {project !== null && (
             <RowAction label="Archived sessions" href={archivedSessionsHrefOf(project.id)}>
