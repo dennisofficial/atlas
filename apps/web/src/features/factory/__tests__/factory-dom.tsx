@@ -76,3 +76,22 @@ export const press = async (element: HTMLElement): Promise<void> => {
   await act(async () => element.click())
   await settle()
 }
+
+export const enterValue = async ({
+  element,
+  value,
+}: {
+  element: HTMLInputElement | HTMLSelectElement
+  value: string
+}): Promise<void> => {
+  const isSelect = element instanceof window.HTMLSelectElement
+  const prototype = isSelect
+    ? window.HTMLSelectElement.prototype
+    : window.HTMLInputElement.prototype
+  const setter = Object.getOwnPropertyDescriptor(prototype, 'value')?.set
+  await act(async () => {
+    setter?.call(element, value)
+    element.dispatchEvent(new window.Event(isSelect ? 'change' : 'input', { bubbles: true }))
+  })
+  await settle()
+}

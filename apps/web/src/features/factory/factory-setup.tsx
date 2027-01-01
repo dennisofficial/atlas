@@ -8,8 +8,8 @@ import { z } from 'zod'
 import {
   enabledJobCountOf,
   factorySetupBlockerOf,
-  factorySetupDraftOf,
   factoryTurnOnInputOf,
+  NO_FACTORY_CONFLICTS,
   timezoneLabelOf,
   withCustomJobAdded,
   withJobChanged,
@@ -32,6 +32,7 @@ import { FactorySetupCustomJob } from './factory-setup-custom'
 import { FactorySetupJobRow } from './factory-setup-job'
 import { FactorySetupShared } from './factory-setup-shared'
 import { FactoryTurnOff } from './factory-turn-off'
+import { useFactorySetupDraft } from './use-factory-setup-draft'
 
 export function FactorySetup({
   view,
@@ -47,7 +48,7 @@ export function FactorySetup({
   const settings = useCloudSettings()
   const turnOn = useTurnOnFactory()
   const turnOff = useTurnOffFactory()
-  const [draft, setDraft] = useState(() => factorySetupDraftOf(view))
+  const { draft, conflicts, edit, reset } = useFactorySetupDraft(view)
   const [addingJob, setAddingJob] = useState(false)
 
   const existingZone = view.jobs[0]?.routine.timezone
@@ -61,12 +62,14 @@ export function FactorySetup({
   const busy = turnOn.isPending || turnOff.isPending
   const blocked = busy || zoneLoading || addingJob || blocker !== null
   const failure = turnOn.error ?? turnOff.error
+  const shownConflicts = turnOn.isPending ? NO_FACTORY_CONFLICTS : conflicts
 
   const handleSubmit = () => {
     if (blocked) return
     turnOn
       .mutateAsync(factoryTurnOnInputOf({ draft, projectId, timezone }))
       .then(() => {
+        reset()
         toast.success(turningOn ? 'Factory is on.' : 'Factory settings saved.')
         onDone()
       })
@@ -115,8 +118,9 @@ export function FactorySetup({
               <FactorySetupJobRow
                 key={job.key}
                 job={job}
+                conflict={shownConflicts.jobs.has(job.key)}
                 onChange={(patch) =>
-                  setDraft((held) => withJobChanged({ draft: held, key: job.key, patch }))
+                  edit((shown) => withJobChanged({ draft: shown, key: job.key, patch }))
                 }
               />
             ))}
@@ -126,7 +130,7 @@ export function FactorySetup({
             open={addingJob}
             onOpenChange={setAddingJob}
             onAdd={(job) => {
-              setDraft((held) => withCustomJobAdded({ draft: held, ...job }))
+              edit((shown) => withCustomJobAdded({ draft: shown, ...job }))
               setAddingJob(false)
             }}
           />
@@ -134,12 +138,14 @@ export function FactorySetup({
       </FieldSet>
       <FactorySetupShared
         projectId={projectId}
+        turningOn={turningOn}
+        conflicts={shownConflicts}
         repositories={draft.repositories}
         openWorkLimit={draft.openWorkLimit}
         onPolicyChange={(change) =>
-          setDraft((held) => withRepositoryPolicy({ draft: held, ...change }))
+          edit((shown) => withRepositoryPolicy({ draft: shown, ...change }))
         }
-        onLimitChange={(openWorkLimit) => setDraft((held) => ({ ...held, openWorkLimit }))}
+        onLimitChange={(openWorkLimit) => edit((shown) => ({ ...shown, openWorkLimit }))}
       />
       {notice === null ? null : (
         <p role="status" className="text-xs text-warning">
