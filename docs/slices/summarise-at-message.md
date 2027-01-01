@@ -113,7 +113,10 @@ automatic, sits between them and the recent part: above it is summarized, below 
 word. For one day (#4015) an automatic marker sat where the summary was written, because at its cut
 it looked as if the session had been summarized minutes before it was. The operator then read the
 line as the boundary and asked for the cut back (2027-01-01), so the title names the boundary
-("Context above summarized automatically") and not a moment. A row a rewind removed
+("Context above summarized automatically") and not a moment. A plain line, "Summary written here",
+marks the moment (asked for the same day). The `history-summarised` event stays where it was written
+and draws that line, because a turn's end row hangs on the last event of its run; the boundary at the
+cut is a copy with an id and a sequence of its own (`withSummaryBoundaries`). A row a rewind removed
 stays hidden, even when a summary covers it too. `transcriptWithin` and `transcriptSegments`
 (`visibility.ts`) are the one rule: they read the log with the rewind spans only, while `isVisible`
 and `visibleSegments` remain the agent's view. The context meter, the rewind and summarize points,

@@ -25,6 +25,7 @@ import type {
   RotationPendingEntry,
   SandboxNoticeEntry,
   SandboxWakeEntry,
+  SummaryWrittenEntry,
   SystemContextEntry,
   SystemNoticeEntry,
   TurnEndedEntry,
@@ -45,6 +46,7 @@ export type TranscriptEntry =
   | ModelThoughtEntry
   | ToolsRanEntry
   | HistoryCompactedEntry
+  | SummaryWrittenEntry
   | BackgroundShellEndedEntry
   | BackgroundShellAwaitingInputEntry
   | BackgroundShellMatchedEntry

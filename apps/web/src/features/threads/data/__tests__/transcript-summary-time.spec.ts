@@ -49,10 +49,21 @@ describe('a summary drawn at its target', () => {
     expect(rows.map((row) => row.id)).toEqual([
       'evt_1',
       'evt_2#0',
-      'evt_5',
+      'evt_5:cut',
       'evt_3',
       expect.stringContaining('evt_4'),
+      'evt_5',
     ])
-    expect(rows[2]?.kind).toBe(ETranscriptKind.Notice)
+    expect(rows[2]).toMatchObject({
+      kind: ETranscriptKind.Notice,
+      body: 'the first exchange',
+      at: '2026-10-22T10:00:02.000Z',
+    })
+    expect(rows[5]).toMatchObject({
+      kind: ETranscriptKind.Notice,
+      title: 'Summary written here',
+      body: '',
+      at: '2026-10-22T10:00:05.000Z',
+    })
   })
 })

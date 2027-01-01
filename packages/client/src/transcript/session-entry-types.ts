@@ -11,6 +11,13 @@ export type HistoryCompactedEntry = {
   automatic?: boolean | undefined
 }
 
+export type SummaryWrittenEntry = {
+  kind: EEntryKind.SummaryWritten
+  author: EAuthor.Model
+  key: string
+  text: string
+}
+
 export type ModelFellBackEntry = {
   kind: EEntryKind.ModelFellBack
   author: EAuthor.Model

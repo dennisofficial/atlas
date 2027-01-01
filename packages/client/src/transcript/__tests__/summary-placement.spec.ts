@@ -1,7 +1,7 @@
 import { ECompactionAnchor } from '@dltech/atlas-core'
 import { describe, expect, it } from 'bun:test'
 
-import { summariesAtTarget } from '../summary-placement'
+import { withSummaryBoundaries } from '../summary-placement'
 import { log } from './fixture'
 
 const compacted = (args: {
@@ -19,11 +19,11 @@ const compacted = (args: {
   ...(args.auto === undefined ? {} : { auto: args.auto }),
 })
 
-const shape = (events: readonly { type: string; seq: number }[]): [string, number][] =>
-  events.map((event) => [event.type, event.seq])
+const shape = (events: Parameters<typeof withSummaryBoundaries>[0]): string[] =>
+  withSummaryBoundaries(events).events.map((event) => event.id)
 
-describe('placing a summary where its range ends', () => {
-  it('moves a summary at the tail before the first event past its range', () => {
+describe('marking where the range of a summary ends', () => {
+  it('adds a boundary before the first event past the range and keeps the summary where it was written', () => {
     const events = log([
       { type: 'user-said', text: 'first' },
       { type: 'assistant-said', parts: [{ type: 'text', text: 'one' }] },
@@ -31,15 +31,11 @@ describe('placing a summary where its range ends', () => {
       compacted({ fromSeq: 1, throughSeq: 2, summary: 'two rows' }),
     ])
 
-    expect(shape(summariesAtTarget(events))).toEqual([
-      ['user-said', 1],
-      ['assistant-said', 2],
-      ['history-compacted', 4],
-      ['user-said', 3],
-    ])
+    expect(shape(events)).toEqual(['event-1', 'event-2', 'event-4:cut', 'event-3', 'event-4'])
+    expect([...withSummaryBoundaries(events).moved].map(String)).toEqual(['event-4'])
   })
 
-  it('leaves a summary already at its target where it is', () => {
+  it('adds nothing for a summary already at the end of its range', () => {
     const events = log([
       { type: 'user-said', text: 'first' },
       { type: 'assistant-said', parts: [{ type: 'text', text: 'one' }] },
@@ -47,15 +43,11 @@ describe('placing a summary where its range ends', () => {
       { type: 'user-said', text: 'fourth' },
     ])
 
-    expect(shape(summariesAtTarget(events))).toEqual([
-      ['user-said', 1],
-      ['assistant-said', 2],
-      ['history-compacted', 3],
-      ['user-said', 4],
-    ])
+    expect(withSummaryBoundaries(events).events).toEqual(events)
+    expect(withSummaryBoundaries(events).moved.size).toBe(0)
   })
 
-  it('places two summaries each at their own target, in their original order', () => {
+  it('marks two summaries each at their own cut, in their original order', () => {
     const events = log([
       { type: 'user-said', text: 'first' },
       { type: 'assistant-said', parts: [{ type: 'text', text: 'one' }] },
@@ -64,16 +56,18 @@ describe('placing a summary where its range ends', () => {
       compacted({ fromSeq: 2, throughSeq: 2, summary: 'the second row' }),
     ])
 
-    expect(shape(summariesAtTarget(events))).toEqual([
-      ['user-said', 1],
-      ['history-compacted', 4],
-      ['assistant-said', 2],
-      ['history-compacted', 5],
-      ['user-said', 3],
+    expect(shape(events)).toEqual([
+      'event-1',
+      'event-4:cut',
+      'event-2',
+      'event-5:cut',
+      'event-3',
+      'event-4',
+      'event-5',
     ])
   })
 
-  it('keeps an event inside the range above the summary', () => {
+  it('keeps an event inside the range above the boundary', () => {
     const events = log([
       { type: 'user-said', text: 'first' },
       { type: 'context-loaded', slot: 'skills', key: 'skills', content: 'a skill' },
@@ -82,12 +76,13 @@ describe('placing a summary where its range ends', () => {
       compacted({ fromSeq: 1, throughSeq: 2, summary: 'two rows' }),
     ])
 
-    expect(shape(summariesAtTarget(events))).toEqual([
-      ['user-said', 1],
-      ['context-loaded', 2],
-      ['history-compacted', 5],
-      ['assistant-said', 3],
-      ['user-said', 4],
+    expect(shape(events)).toEqual([
+      'event-1',
+      'event-2',
+      'event-5:cut',
+      'event-3',
+      'event-4',
+      'event-5',
     ])
   })
 
@@ -97,15 +92,12 @@ describe('placing a summary where its range ends', () => {
       { type: 'assistant-said', parts: [{ type: 'text', text: 'one' }] },
     ])
 
-    expect(shape(summariesAtTarget(events))).toEqual([
-      ['user-said', 1],
-      ['assistant-said', 2],
-    ])
+    expect(withSummaryBoundaries(events).events).toEqual(events)
   })
 })
 
-describe('placing an automatic summary where its range ends', () => {
-  it('moves above work the agent still reads word for word', () => {
+describe('marking where the range of an automatic summary ends', () => {
+  it('sits above work the agent still reads word for word', () => {
     const events = log([
       { type: 'user-said', text: 'first' },
       { type: 'assistant-said', parts: [{ type: 'text', text: 'one' }] },
@@ -114,12 +106,13 @@ describe('placing an automatic summary where its range ends', () => {
       { type: 'assistant-said', parts: [{ type: 'text', text: 'three' }] },
     ])
 
-    expect(shape(summariesAtTarget(events))).toEqual([
-      ['user-said', 1],
-      ['assistant-said', 2],
-      ['history-compacted', 4],
-      ['assistant-said', 3],
-      ['assistant-said', 5],
+    expect(shape(events)).toEqual([
+      'event-1',
+      'event-2',
+      'event-4:cut',
+      'event-3',
+      'event-4',
+      'event-5',
     ])
   })
 
@@ -132,37 +125,43 @@ describe('placing an automatic summary where its range ends', () => {
       compacted({ fromSeq: 1, throughSeq: 3, summary: 'manual' }),
     ])
 
-    expect(shape(summariesAtTarget(events))).toEqual([
-      ['user-said', 1],
-      ['history-compacted', 3],
-      ['user-said', 2],
-      ['history-compacted', 5],
-      ['user-said', 4],
+    expect(shape(events)).toEqual([
+      'event-1',
+      'event-3:cut',
+      'event-2',
+      'event-3',
+      'event-5:cut',
+      'event-4',
+      'event-5',
     ])
   })
 })
 
-describe('the time a moved summary carries', () => {
-  it('takes the time of the last row it now follows', () => {
+describe('the time and order a boundary carries', () => {
+  it('takes the time of the row it follows, while the summary keeps its own', () => {
     const events = log([
       { type: 'user-said', text: 'first' },
       { type: 'user-said', text: 'second' },
       compacted({ fromSeq: 1, throughSeq: 1, summary: 'one row' }),
     ]).map((event, index) => ({ ...event, at: `2026-01-01T00:00:0${index}.000Z` }))
 
-    const moved = summariesAtTarget(events).find((event) => event.type === 'history-compacted')
+    const placed = withSummaryBoundaries(events).events
 
-    expect(moved?.at).toBe('2026-01-01T00:00:00.000Z')
+    expect(placed.map((event) => [event.id as string, event.at.slice(17, 19)])).toEqual([
+      ['event-1', '00'],
+      ['event-3:cut', '00'],
+      ['event-2', '01'],
+      ['event-3', '02'],
+    ])
   })
 
-  it('keeps its own time when it stays in place', () => {
+  it('has a sequence of its own, between the rows around it', () => {
     const events = log([
       { type: 'user-said', text: 'first' },
+      { type: 'user-said', text: 'second' },
       compacted({ fromSeq: 1, throughSeq: 1, summary: 'one row' }),
-    ]).map((event, index) => ({ ...event, at: `2026-01-01T00:00:0${index}.000Z` }))
+    ])
 
-    const kept = summariesAtTarget(events).find((event) => event.type === 'history-compacted')
-
-    expect(kept?.at).toBe('2026-01-01T00:00:01.000Z')
+    expect(withSummaryBoundaries(events).events.map((event) => event.seq)).toEqual([1, 1.5, 2, 3])
   })
 })

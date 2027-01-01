@@ -1,6 +1,6 @@
 import {
   durableEntries,
-  summariesAtTarget,
+  withSummaryBoundaries,
   type SessionInbox,
   type TranscriptEntry,
   type TranscriptEntryFold,
@@ -43,7 +43,9 @@ export const durableTranscriptOf = (args: {
     args.fold?.({ events: args.events, pluginEntries: args.pluginEntries }) ??
     durableEntries({ events: args.events, pluginEntries: args.pluginEntries }),
   directory: projectDirectoryOf({ events: args.events, launchDirectory: '' }),
-  stamps: new Map(summariesAtTarget(args.events).map((event) => [event.id as string, event.at])),
+  stamps: new Map(
+    withSummaryBoundaries(args.events).events.map((event) => [event.id as string, event.at]),
+  ),
   spawns: spawnItemsOf({ events: args.events, lifecycle: args.lifecycle, inbox: args.inbox }),
   reports: [...reportItemsOf(args.events).values()],
   fast: fastEventsOf(args.events),

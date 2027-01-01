@@ -107,6 +107,35 @@ describe('a finished turn in the transcript', () => {
     ])
   })
 
+  it('stays at the end of its turn when a summary written there covers only older rows', () => {
+    const events: readonly Event[] = [
+      event({ type: 'user-said', text: 'old', seq: 1, runId: toRunId('run-old') }),
+      event({ type: 'user-said', text: 'go', seq: 2, runId: ASKED }),
+      event({ type: 'assistant-said', parts: [{ type: 'text', text: 'done' }], seq: 3 }),
+      event({
+        type: 'history-compacted',
+        anchor: ECompactionAnchor.Prefix,
+        fromSeq: 1,
+        throughSeq: 1,
+        summary: 'the opening',
+        replaced: 1,
+        auto: true,
+        seq: 4,
+      }),
+    ]
+
+    const entries = durableEntries({ events, turns: [spend()] })
+
+    expect(entries.map((entry) => entry.kind)).toEqual([
+      EEntryKind.OperatorSaid,
+      EEntryKind.HistoryCompacted,
+      EEntryKind.OperatorSaid,
+      EEntryKind.ModelSaid,
+      EEntryKind.SummaryWritten,
+      EEntryKind.TurnEnded,
+    ])
+  })
+
   it('lands after the reply rather than before it', () => {
     const entries = durableEntries({ events: exchange, turns: [spend()] })
 

@@ -132,6 +132,7 @@ const CASES: readonly Case[] = [
   ],
   ['an operator input', { ...shared, kind: EEntryKind.OperatorInput }, { tone: Quiet }],
   ['a pending rotation', { ...shared, kind: EEntryKind.RotationPending }, { tone: Quiet }],
+  ['a written summary', { ...shared, kind: EEntryKind.SummaryWritten }, { tone: Quiet }],
   ['a system context', { ...shared, kind: EEntryKind.SystemContext, items: [] }, { tone: Quiet }],
   ['a one-paragraph sandbox notice', { ...setup, failed: false }, { tone: Quiet }],
   [

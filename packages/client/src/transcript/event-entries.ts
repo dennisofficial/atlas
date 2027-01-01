@@ -25,6 +25,8 @@ import {
   type TranscriptEntry,
 } from './transcript-model'
 
+const SUMMARY_WRITTEN_TEXT = 'Summary written here'
+
 const agentSenderOf = (event: Event & { type: 'user-said' }): string =>
   laneNameOf({ origin: saidBy(event), sender: event.sender?.session }).phrase
 
@@ -46,6 +48,7 @@ export function entriesOfEvent(args: {
   event: Event
   repeated: ReadonlySet<string>
   dropped: ReadonlySet<string>
+  movedSummaries: ReadonlySet<EventId>
   opened: ReadonlyMap<string, ToolRun>
   contextByAnchor: ReadonlyMap<EventId, SystemContextEntry>
   steers: ReadonlySet<EventId>
@@ -153,6 +156,17 @@ export function entriesOfEvent(args: {
 
   const notice = noticeEntriesOf(event)
   if (notice !== null) return notice
+
+  if (event.type === 'history-compacted' && args.movedSummaries.has(event.id)) {
+    return [
+      {
+        kind: EEntryKind.SummaryWritten,
+        author: EAuthor.Model,
+        key: event.id,
+        text: SUMMARY_WRITTEN_TEXT,
+      },
+    ]
+  }
 
   if (event.type === 'history-compacted') {
     return [
