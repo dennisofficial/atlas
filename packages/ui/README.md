@@ -132,7 +132,8 @@ consume it. The package ships TypeScript source with no build step.
   change colour, `trend` is scaled 0 to 1). `variant="rows"` draws the same items as frameless rows
   with a divider between them: label and target, value, signed change (`delta`, else `change`) and a
   line in the verdict colour with its last point marked. `actionOf(index)` adds a control at the end
-  of a row. `KpiCardPlaceholder({ count })` holds the same height.
+  of a row. `KpiCardPlaceholder({ count })` holds the same height. `KpiTrend` and `changeClassOf`
+  are the same trend line and change colour for a surface that lays its numbers out itself.
   `KpiFenceProvider read={…}` makes every `ai/message-response` below it draw a ` ```kpi ` fence:
   `read({ source, closed })` returns `{ kpis }`, `{ pending }` or `null` for a code block. Without a
   provider the fence stays code.
