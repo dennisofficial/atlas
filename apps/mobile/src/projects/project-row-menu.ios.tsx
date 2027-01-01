@@ -9,6 +9,7 @@ export const ProjectRowMenu = ({
   onNewSession,
   onSettings,
   onOpenArchive,
+  onOpenBacklog,
   children,
 }: TProjectRowMenuProps) => {
   const theme = useTheme()
@@ -23,6 +24,7 @@ export const ProjectRowMenu = ({
         </ContextMenu.Trigger>
         <ContextMenu.Items>
           <Button label="New session" systemImage="square.and.pencil" onPress={onNewSession} />
+          <Button label="Backlog" systemImage="checklist" onPress={onOpenBacklog} />
           <Button label="Archived" systemImage="archivebox" onPress={onOpenArchive} />
           <Button label="Settings" systemImage="gearshape" onPress={onSettings} />
         </ContextMenu.Items>

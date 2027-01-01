@@ -4,6 +4,8 @@ import { Button, ContextMenu, Host, RNHostView } from '@expo/ui/swift-ui'
 import { StyleSheet, View } from 'react-native'
 
 import {
+  BACKLOG_LABEL,
+  BACKLOG_SYMBOL,
   CHANGE_PHOTO_LABEL,
   CHANGE_PHOTO_SYMBOL,
   PROJECT_ARCHIVE_LABEL,
@@ -18,6 +20,7 @@ export const ProjectHeaderMenu = ({
   onReorder,
   onChangePhoto,
   onOpenArchive,
+  onOpenBacklog,
   children,
 }: TProjectHeaderMenuProps) => {
   const dark = useIsDark()
@@ -30,6 +33,7 @@ export const ProjectHeaderMenu = ({
           </RNHostView>
         </ContextMenu.Trigger>
         <ContextMenu.Items>
+          <Button label={BACKLOG_LABEL} systemImage={BACKLOG_SYMBOL} onPress={onOpenBacklog} />
           <Button
             label={PROJECT_ARCHIVE_LABEL}
             systemImage={PROJECT_ARCHIVE_SYMBOL}

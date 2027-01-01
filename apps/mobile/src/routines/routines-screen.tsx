@@ -12,6 +12,7 @@ import { useState } from 'react'
 import { Alert } from 'react-native'
 
 import { useAuth } from '../auth/auth-provider'
+import { DecisionsRow } from '../backlog/decisions/decisions-row'
 import { TabScroll } from '../layout/tab-scroll'
 import { handleNewRoutine } from '../navigation/new-routine-button'
 import { EResourceState, shownResourceStateOf } from '../settings/api-resource-state'
@@ -32,12 +33,11 @@ const alertFailure = ({ title, error }: { title: string; error: unknown }) =>
 
 export const RoutinesScreen = () => {
   const { api } = useAuth()
-  const { routines, projects, sessions, client, state, loaded, reload } = useRoutinesResource({
-    api,
-  })
+  const { routines, projects, sessions, client, state, settled, loaded, reload } =
+    useRoutinesResource({ api })
   const liveSessions = useRoutineRunWatch({ api, routines: loaded }) ?? sessions
   const shownState = shownResourceStateOf({ state, loaded: loaded !== null })
-  const { refreshing, handleRefresh } = usePullRefresh({ state, reload })
+  const { refreshing, handleRefresh } = usePullRefresh({ settled, reload })
   const [query, setQuery] = useState('')
   const groups = searchRoutineGroupsOf({ groups: routineGroupsOf({ routines, projects }), query })
   const { collapsed, toggle: handleToggleGroup } = useCollapsedRoutineGroups()
@@ -122,6 +122,7 @@ export const RoutinesScreen = () => {
           },
         }}
       />
+      {query === '' ? <DecisionsRow /> : null}
       <StatusRows state={shownState} onRetry={reload} failure="Routines could not be loaded." />
       {shownState === EResourceState.Ready && routines.length === 0 ? (
         <Section title="Routines">

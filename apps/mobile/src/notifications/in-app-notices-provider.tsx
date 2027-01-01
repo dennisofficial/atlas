@@ -19,6 +19,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { z } from 'zod'
 
 import { useAuth } from '../auth/auth-provider'
+import { notifyBacklogChanged } from '../backlog/backlog-changes'
 import { applyNavigation } from '../navigation/apply-navigation'
 import { sessionOpenOf } from '../navigation/root-navigation'
 import { useSettings } from '../settings/settings-provider'
@@ -49,6 +50,7 @@ export const InAppNoticesProvider = ({ children }: { children: ReactNode }) => {
     return createSessionsFeed({
       follow: () => sessionStream(api).followSessions(),
       write: setLive,
+      onBacklogChanged: notifyBacklogChanged,
     }).retain()
   }, [api])
 

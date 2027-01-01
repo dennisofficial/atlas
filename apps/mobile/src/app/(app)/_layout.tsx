@@ -57,6 +57,40 @@ const AppStack = () => {
       />
       <Stack.Screen name="new-project" options={{ presentation: 'modal', headerShown: false }} />
       <Stack.Screen name="routine-form" options={{ presentation: 'modal', headerShown: false }} />
+      <Stack.Screen name="backlog-form" options={{ presentation: 'modal', headerShown: false }} />
+      <Stack.Screen
+        name="backlog-reorder"
+        options={{
+          title: 'Reorder backlog',
+          presentation: 'modal',
+          ...barHeaderOptionsOf({
+            glass: usesGlassHeader(),
+            background: theme.background,
+            foreground: theme.foreground,
+          }),
+        }}
+      />
+      <Stack.Screen
+        name="backlog/[projectId]/index"
+        options={{
+          ...pushedHeaderOptions,
+          ...pushedHeaderOptionsOf({ title: 'Backlog', barWidth, buttons: 3 }),
+        }}
+      />
+      <Stack.Screen
+        name="backlog/[projectId]/[number]"
+        options={{
+          ...pushedHeaderOptions,
+          ...pushedHeaderOptionsOf({ title: 'Backlog item', barWidth, buttons: 2 }),
+        }}
+      />
+      <Stack.Screen
+        name="decisions"
+        options={{
+          ...pushedHeaderOptions,
+          ...pushedHeaderOptionsOf({ title: 'Decisions', barWidth }),
+        }}
+      />
       <Stack.Screen
         name="reorder-projects"
         options={{
