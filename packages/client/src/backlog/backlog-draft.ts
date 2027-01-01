@@ -43,6 +43,20 @@ export const backlogSaveOf = (draft: BacklogItemDraft): BacklogSave => {
   return { ok: true, body: { title, problem, evidence, routineId: draft.routineId } }
 }
 
+export const backlogEditOf = (args: {
+  before: BacklogItemDraft
+  after: BacklogItemDraft
+}): Partial<BacklogItemDraft> | undefined => {
+  const { before, after } = args
+  const changes: Partial<BacklogItemDraft> = {
+    ...(after.title === before.title.trim() ? {} : { title: after.title }),
+    ...(after.problem === before.problem.trim() ? {} : { problem: after.problem }),
+    ...(after.evidence === before.evidence.trim() ? {} : { evidence: after.evidence }),
+    ...(after.routineId === before.routineId ? {} : { routineId: after.routineId }),
+  }
+  return Object.keys(changes).length === 0 ? undefined : changes
+}
+
 export type BacklogAnswerChoice = { option: string | null; text: string }
 
 export const NO_ANSWER: BacklogAnswerChoice = { option: null, text: '' }
