@@ -9,11 +9,11 @@ import { EQueryState } from '@/lib/use-cloud-query'
 
 import { useFactory, useFactoryList } from './data/factory-api'
 import { useFactorySince } from './data/factory-since'
-import { PageFrame } from '@/features/routine-parts/page-frame'
+import { PageFrame } from '@/features/routines/parts/page-frame'
 import { factoryHref } from './factory-href'
 import { FactoryProject, FactoryProjectActions } from './factory-project'
 import { FactorySetup } from './factory-setup'
-import { StaleNotice, hasRefreshFailed } from '@/features/routine-parts/stale-notice'
+import { StaleNotice, hasRefreshFailed } from '@/features/routines/parts/stale-notice'
 import { FactoryFailure, FactorySkeleton } from './factory-states'
 
 export function FactoryProjectRoute() {

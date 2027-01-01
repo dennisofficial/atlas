@@ -6,7 +6,7 @@ import { useRouteParam } from '@/lib/route-param'
 import { EQueryState } from '@/lib/use-cloud-query'
 
 import { useFactory } from './data/factory-api'
-import { PageFrame } from '@/features/routine-parts/page-frame'
+import { PageFrame } from '@/features/routines/parts/page-frame'
 import { factoryHref, factoryProjectHref } from './factory-href'
 import { FactorySetup } from './factory-setup'
 import { FactoryFailure, FactorySkeleton } from './factory-states'

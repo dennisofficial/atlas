@@ -28,8 +28,8 @@ import { EQueryState } from '@/lib/use-cloud-query'
 import { useFactoryList } from './data/factory-api'
 import { useFactorySince } from './data/factory-since'
 import { factoryHref, factoryProjectHref } from './factory-href'
-import { StaleNotice } from '@/features/routine-parts/stale-notice'
-import { isOlderApi } from '@/features/routine-parts/page-states'
+import { StaleNotice } from '@/features/routines/parts/stale-notice'
+import { isOlderApi } from '@/features/routines/parts/page-states'
 
 const ROW_CLASS =
   'flex min-h-8 w-full items-center gap-3 rounded-md px-2 text-start outline-hidden hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring max-md:min-h-11'

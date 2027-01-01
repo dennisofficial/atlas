@@ -12,7 +12,7 @@ import type { FactoryJob } from '@dltech/atlas-protocol'
 import { QueryGate } from '@/features/settings/data/shared/query-gate'
 
 import { useFactoryRuns } from './data/factory-api'
-import { RunList } from '@/features/routine-parts/run-list'
+import { RunList } from '@/features/routines/parts/run-list'
 import { FactorySkeleton } from './factory-states'
 
 function History({

@@ -13,7 +13,7 @@ import { ERoutineRunState, ROUTINE_RUN_WORD } from '@dltech/atlas-client/routine
 import type { FactoryJob } from '@dltech/atlas-protocol'
 
 import { factoryJobHref } from './factory-href'
-import { KpiReading } from '@/features/routine-parts/kpi-reading'
+import { KpiReading } from '@/features/routines/parts/kpi-reading'
 
 const stateWordOf = (job: FactoryJob): string | null => {
   if (isRunningFactoryJob(job)) return 'Running'

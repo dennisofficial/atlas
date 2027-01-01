@@ -21,10 +21,10 @@ import { EQueryState } from '@/lib/use-cloud-query'
 
 import { useFactory, useFactoryList } from './data/factory-api'
 import { useFactorySince } from './data/factory-since'
-import { PageFrame } from '@/features/routine-parts/page-frame'
+import { PageFrame } from '@/features/routines/parts/page-frame'
 import { factoryHref, factoryProjectHref } from './factory-href'
 import { FactoryJobDetail } from './factory-job'
-import { StaleNotice } from '@/features/routine-parts/stale-notice'
+import { StaleNotice } from '@/features/routines/parts/stale-notice'
 import { FactoryFailure, FactorySkeleton } from './factory-states'
 
 function JobGone({ projectHref }: { projectHref: string }) {

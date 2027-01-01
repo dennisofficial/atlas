@@ -16,6 +16,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from 'bun
 import { act, createElement, type ReactNode } from 'react'
 
 import { itemOf } from '../../backlog/__tests__/backlog-fixtures'
+import { mockSettingsParts } from '../../settings/__tests__/settings-parts-mock'
 import {
   expoRouterMock,
   lucideNativeMock,
@@ -116,11 +117,7 @@ mock.module('../../layout/tab-scroll', () => ({
 mock.module('../../layout/use-content-width', () => ({ useContentWidth: () => 390 }))
 mock.module('../../navigation/header-options', () => ({ pushedHeaderOptionsOf: () => ({}) }))
 mock.module('../../routines/routine-kpi-section', () => ({ RoutineKpiSection: nothing }))
-mock.module('../../settings/settings-parts', () => ({
-  ActionRow: nothing,
-  NavRow: nothing,
-  EActionTone: { Destructive: 'destructive' },
-}))
+const restoreSettingsParts = await mockSettingsParts({ ActionRow: nothing, NavRow: nothing })
 const realStatusCard = { ...(await import('../../routine-parts/status-card')) }
 mock.module('../../routine-parts/status-card', () => ({ StatusCard: nothing }))
 mock.module('../use-factory-run-now', () => ({
@@ -139,6 +136,7 @@ mock.module('../use-factory-view', () => ({
     handleRefresh: nothing,
   }),
 }))
+const realPageActions = { ...(await import('../../routine-parts/page-actions')) }
 mock.module('../../routine-parts/page-actions', () => ({
   PageActions: ({ locked }: { locked: boolean }) => {
     resumeLocks.push(locked)
@@ -172,6 +170,8 @@ beforeAll(() => {
 })
 afterAll(async () => {
   mock.module('../../routine-parts/status-card', () => realStatusCard)
+  mock.module('../../routine-parts/page-actions', () => realPageActions)
+  restoreSettingsParts()
   await GlobalRegistrator.unregister()
 })
 beforeEach(() => {

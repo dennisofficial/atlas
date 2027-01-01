@@ -1,6 +1,6 @@
 'use client'
 
-import { PageFailure, PageSkeleton } from '@/features/routine-parts/page-states'
+import { PageFailure, PageSkeleton } from '@/features/routines/parts/page-states'
 import type { CloudApiError } from '@/lib/cloud-api'
 
 export function FactorySkeleton() {

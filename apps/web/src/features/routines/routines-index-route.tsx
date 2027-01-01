@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from 'next/navigation'
 
-import { PageFrame } from '@/features/routine-parts/page-frame'
+import { PageFrame } from '@/features/routines/parts/page-frame'
 import { EQueryState } from '@/lib/use-cloud-query'
 
 import { useRoutines } from './data/routines-api'

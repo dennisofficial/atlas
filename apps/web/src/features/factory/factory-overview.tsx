@@ -21,9 +21,9 @@ import { cn } from '@dltech/atlas-ui/lib/utils'
 import { BacklogItemSheet } from '@/features/backlog/backlog-item-sheet'
 import { useSessions } from '@/features/shell/use-sessions'
 
-import { decisionKeyOf, DecisionList } from '@/features/routine-parts/decision-list'
+import { decisionKeyOf, DecisionList } from '@/features/routines/parts/decision-list'
 import { factoryProjectHref } from './factory-href'
-import { PartialNote } from '@/features/routine-parts/partial-note'
+import { PartialNote } from '@/features/routines/parts/partial-note'
 
 type Decision = FactoryListOutput['decisions'][number]
 

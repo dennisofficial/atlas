@@ -5,7 +5,7 @@ import Link from 'next/link'
 
 import { Button } from '@dltech/atlas-ui/components/button'
 
-import { StatusCard } from '@/features/routine-parts/status-card'
+import { StatusCard } from '@/features/routines/parts/status-card'
 
 export function FactoryOffStatus({ onTurnOn }: { onTurnOn: string }) {
   return (

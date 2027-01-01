@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from 'bun
 import { act, createElement, type ReactNode, useEffect } from 'react'
 
 import { DECISION, itemOf } from '../../backlog/__tests__/backlog-fixtures'
+import { mockSettingsParts } from '../../settings/__tests__/settings-parts-mock'
 import {
   expoRouterMock,
   lucideNativeMock,
@@ -82,13 +83,12 @@ mock.module('../../composer/use-models', () => ({
 }))
 mock.module('../use-routine-run-watch', () => ({ useRoutineRunWatch: () => null }))
 mock.module('../../routine-parts/use-visit', () => ({ useVisit: () => ({ since: null }) }))
-mock.module('../../settings/settings-parts', () => ({
+const restoreSettingsParts = await mockSettingsParts({
   ActionRow: button,
   NavRow: nothing,
   Section: box,
   StatusRows: nothing,
-  EActionTone: { Default: 'default', Destructive: 'destructive' },
-}))
+})
 mock.module('../../layout/tab-scroll', () => ({ TabScroll: box }))
 mock.module('../../layout/use-content-width', () => ({ useContentWidth: () => 390 }))
 mock.module('../../navigation/header-options', () => ({
@@ -131,6 +131,7 @@ beforeAll(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 })
 afterAll(async () => {
+  restoreSettingsParts()
   await GlobalRegistrator.unregister()
 })
 beforeEach(() => {

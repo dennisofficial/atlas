@@ -13,8 +13,8 @@ import {
   EmptyTitle,
 } from '@dltech/atlas-ui/components/empty'
 
-import { PageFrame } from '@/features/routine-parts/page-frame'
-import { PageFailure, PageSkeleton } from '@/features/routine-parts/page-states'
+import { PageFrame } from '@/features/routines/parts/page-frame'
+import { PageFailure, PageSkeleton } from '@/features/routines/parts/page-states'
 import type { CloudApiError } from '@/lib/cloud-api'
 
 const CRUMBS = [{ label: 'Routines' }] as const
