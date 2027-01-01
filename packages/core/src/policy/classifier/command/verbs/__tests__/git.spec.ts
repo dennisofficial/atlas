@@ -95,6 +95,12 @@ describe('the destructive side of git', () => {
     expect(wide.targets).toEqual([{ realm: EDeedRealm.GitWorktree, value: PROJECT }])
   })
 
+  it('aims a clean that names no path at the whole working tree', () => {
+    expect(oneDeed({ command: 'git clean -fdx' }).targets).toEqual([
+      { realm: EDeedRealm.GitWorktree, value: PROJECT },
+    ])
+  })
+
   it('treats a branch switch as a write, not as discarding anything', () => {
     expect(actionOf('git checkout main')).toBe(EDeed.WriteFile)
     expect(actionOf('git switch main')).toBe(EDeed.WriteFile)

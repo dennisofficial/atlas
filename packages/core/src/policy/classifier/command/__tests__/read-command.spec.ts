@@ -36,6 +36,13 @@ describe('reading a command that only mentions a dangerous one', () => {
     expect(reading.segments[0]?.redirectsInto).toEqual([`${project}/install.sh`])
   })
 
+  it('reads on past the delimiter that closes a heredoc', () => {
+    const reading = read("cat > install.sh <<'EOF'\nrm -rf /\nEOF\nls")
+
+    expect(reading.confidence).toBe(EReadConfidence.Read)
+    expect(programs(reading)).toEqual(['cat', 'ls'])
+  })
+
   it('strips the leading tabs a dash heredoc asks it to', () => {
     const reading = read('cat <<-EOF\n\t\tone\n\t\tEOF\n')
 
