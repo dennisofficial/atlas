@@ -39,7 +39,7 @@ in the operator's Cloud skills replaces it.
 - Turning on is one transaction under a lock on the project row. It writes the settings and creates
   or changes the listed jobs, so a repeat or a concurrent call leaves one set of jobs.
 - A listed job that is new is on. A listed job that exists stays on or paused unless the call says
-  `enabled`.
+  `enabled`. It keeps its time zone: the zone of the call is for new jobs.
 - Without a list, a project that never had a factory gets the templates that start on. A project that
   had one gets no new job, so a deleted job does not come back.
 - The `factory` tool stores a receipt for on, off and change, so a replayed call writes nothing.

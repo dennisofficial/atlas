@@ -62,6 +62,26 @@ export function describeControlPlaneFactoryRepeats(params: FactoryConformancePar
       expect((await routineOfKind(EJobKind.TestHealth)).enabled).toBe(true)
     })
 
+    it('keeps the time zone of a job when its schedule is changed', async () => {
+      await turnOn(harness, { timezone: 'Asia/Tokyo' })
+
+      await turnOn(harness, {
+        timezone: 'America/New_York',
+        jobs: [
+          { kind: EJobKind.TestHealth, cron: '0 3 * * *' },
+          { kind: EJobKind.Speed, cron: '0 3 * * *' },
+        ],
+      })
+
+      const kept = await routineOfKind(EJobKind.TestHealth)
+      expect([kept.timezone, kept.cron, kept.nextRunAt]).toEqual([
+        'Asia/Tokyo',
+        '0 3 * * *',
+        '2026-11-02T18:00:00.000Z',
+      ])
+      expect((await routineOfKind(EJobKind.Speed)).timezone).toBe('America/New_York')
+    })
+
     it('turns on a new listed job that does not say whether it is on', async () => {
       await turnOn(harness, { jobs: [{ kind: EJobKind.Docs }, { kind: EJobKind.Speed }] })
 

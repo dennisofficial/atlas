@@ -96,7 +96,7 @@ const syncJobsIn = async (
     const row = await tx.lockRoutine(job.routineId)
     if (row === undefined) continue
     const draft = listed.get(row.routineId)
-    const next = syncedJobOf({ row, draft, timezone, missing, factoryWasOff, at })
+    const next = syncedJobOf({ row, draft, missing, factoryWasOff, at })
     if (next !== undefined) await tx.updateRoutine(next)
   }
 }
