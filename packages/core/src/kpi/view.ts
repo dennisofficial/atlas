@@ -7,6 +7,7 @@ export interface IKpiView {
   value: string
   suffix: string
   change: string
+  delta: string
   isGood: boolean | null
   target: string | null
   trend: number[]
@@ -17,6 +18,7 @@ const TREND_POINTS = 24
 const FIRST_READING = 'first reading'
 const NO_READING = 'no reading yet'
 const NO_VALUE = '—'
+const MINUS = '−'
 
 const DIRECTION_WORDS: Record<EKpiDirection, { arrow: string; spoken: string }> = {
   [EKpiDirection.Rising]: { arrow: '↑', spoken: 'up' },
@@ -31,13 +33,20 @@ const VERDICTS: Record<EKpiTone, { word: string; isGood: boolean | null }> = {
 }
 
 const changeWordsOf = (change: IKpiChange | null) => {
-  if (change === null) return { change: FIRST_READING, spoken: FIRST_READING, isGood: null }
+  if (change === null)
+    return { change: FIRST_READING, delta: FIRST_READING, spoken: FIRST_READING, isGood: null }
   const { arrow, spoken } = DIRECTION_WORDS[change.direction]
   const { word, isGood } = VERDICTS[change.tone]
   if (change.direction === EKpiDirection.Flat)
-    return { change: `${arrow} ${spoken}`, spoken, isGood }
+    return { change: `${arrow} ${spoken}`, delta: '0', spoken, isGood }
   const amount = formatKpiNumber(Math.abs(change.delta))
-  return { change: `${arrow} ${amount} ${word}`, spoken: `${spoken} ${amount}, ${word}`, isGood }
+  const sign = change.direction === EKpiDirection.Falling ? MINUS : '+'
+  return {
+    change: `${arrow} ${amount} ${word}`,
+    delta: `${sign}${amount}`,
+    spoken: `${spoken} ${amount}, ${word}`,
+    isGood,
+  }
 }
 
 const suffixOf = (unit: string): string => {
@@ -66,8 +75,10 @@ const trendOf = (values: readonly number[]): number[] => {
 const readingOf = ({ points, better, unit }: Kpi) => {
   const values = points.map((point) => point.value)
   const last = values.at(-1)
-  if (last === undefined)
-    return { value: NO_VALUE, suffix: '', change: NO_READING, spoken: NO_READING, isGood: null }
+  if (last === undefined) {
+    const missing = { change: NO_READING, delta: NO_READING, spoken: NO_READING, isGood: null }
+    return { value: NO_VALUE, suffix: '', ...missing }
+  }
   return {
     value: formatKpiNumber(last),
     suffix: suffixOf(unit),
@@ -95,6 +106,7 @@ export const kpiViewOf = (kpi: Kpi): IKpiView => {
     value: reading.value,
     suffix: reading.suffix,
     change: reading.change,
+    delta: reading.delta,
     isGood: reading.isGood,
     target: target?.short ?? null,
     trend: trendOf(kpi.points.map((point) => point.value)),

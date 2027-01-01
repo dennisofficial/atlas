@@ -39,6 +39,7 @@ describe('a routine KPI with no reading', () => {
       value: '—',
       suffix: '',
       change: 'no reading yet',
+      delta: 'no reading yet',
       isGood: null,
       target: 'target ≤ 5',
       trend: [],
