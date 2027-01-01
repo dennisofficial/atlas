@@ -2,10 +2,13 @@ import { describe, expect, it } from 'bun:test'
 import manifest from '../../../package.json'
 import { VALID_ENV } from '../../_core/config/env/valid-env.fixture'
 import { validatedEnvService } from '../../_core/config/env/validated-env'
-import { apiVersion, deployEnvOf } from './api-version'
+import { apiVersion, deployEnvOf, isDeployedBuild } from './api-version'
+
+const bootDeployEnvOf = (settings: Record<string, string>) =>
+  deployEnvOf(validatedEnvService({ ...VALID_ENV, ...settings }))
 
 const bootVersionOf = (settings: Record<string, string>): string =>
-  apiVersion(deployEnvOf(validatedEnvService({ ...VALID_ENV, ...settings })))
+  apiVersion(bootDeployEnvOf(settings))
 
 describe('api version at boot', () => {
   it('reports the Render commit the platform sets', () => {
@@ -26,5 +29,19 @@ describe('api version at boot', () => {
     expect(
       bootVersionOf({ ATLAS_APP_VERSION: '', RENDER_GIT_COMMIT: '', VERCEL_GIT_COMMIT_SHA: '' }),
     ).toBe(manifest.version)
+  })
+})
+
+describe('deployed build at boot', () => {
+  it.each(['ATLAS_APP_VERSION', 'RENDER_GIT_COMMIT', 'VERCEL_GIT_COMMIT_SHA'])(
+    'is a deploy when %s is stamped',
+    (stamp) => {
+      expect(isDeployedBuild(bootDeployEnvOf({ [stamp]: 'abcdef1234567890' }))).toBe(true)
+    },
+  )
+
+  it('is not a deploy on a machine that stamps nothing', () => {
+    expect(isDeployedBuild(bootDeployEnvOf({}))).toBe(false)
+    expect(isDeployedBuild(bootDeployEnvOf({ RENDER_GIT_COMMIT: '' }))).toBe(false)
   })
 })
