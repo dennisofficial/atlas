@@ -195,7 +195,9 @@ The factory page comes later and reuses the web list component.
 ## 8. Out of scope
 
 An importer for the Cubix branch, a push notification for a question, more than one assignee,
-due dates, estimates, and a backlog for a session without a project.
+due dates, estimates, and a backlog for a session without a project. Also a `reverted` state for a
+pull request, because GitHub reports a revert as one more pull request, and a check that reopens a
+dropped item when the files of its basis change. An agent compares the basis itself.
 
 ## 9. PRs
 
@@ -212,4 +214,19 @@ due dates, estimates, and a backlog for a session without a project.
 
 ## 10. Live check
 
-Not run yet.
+Run in production on 2027-01-01, on release `2d5b215b7`, in a throwaway project with a real model.
+
+| Check                                                                   | Result                                                                            |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| A session searches the backlog, closed items included, and adds an item | Added #1 with its report                                                          |
+| Two sessions claim #1 at the same time                                  | One got it. The other was refused and told which session has it                   |
+| The holder asks a question, and the operator answers on byatlas.io      | The claim ended. The answer started a turn in the asking session 0.3 s after send |
+| The asking session acts on the answer                                   | Once: it claimed, edited and released the item                                    |
+| A second, different answer to the same question                         | Refused, and the session got no message                                           |
+| A new session reads the item                                            | It stated the decision                                                            |
+| The sandbox of the holder sleeps                                        | The claim stayed                                                                  |
+| The holder is archived                                                  | The item returned to `found`, and the open page showed it without a reload        |
+| A read-only sub-agent lists the backlog and adds an item                | Added #2, recorded under its session                                              |
+
+Not checked in production: a pull request that moves an item, and a failed session that gives its
+claim back. Specs cover both, the first through the webhook path.
