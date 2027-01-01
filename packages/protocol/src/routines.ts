@@ -1,6 +1,8 @@
 import { parseRef } from '@dltech/atlas-core'
 import { z } from 'zod'
 
+import { routineKpiSchema } from './routine-kpis'
+
 export const routineRunOutcomeSchema = z.enum(['started', 'skipped-busy', 'skipped', 'failed'])
 
 export const routineSchema = z.strictObject({
@@ -20,6 +22,7 @@ export const routineSchema = z.strictObject({
   lastSessionId: z.string().nullable(),
   createdAt: z.string().min(1),
   updatedAt: z.string().min(1),
+  kpis: z.array(routineKpiSchema).optional(),
 })
 
 export const routineListInputSchema = z.strictObject({

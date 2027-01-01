@@ -110,6 +110,8 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   `cloudChangedOfPayload` returns `undefined` for a payload that it cannot parse.
 - `PG_BACKLOG_CHANGED_CHANNEL`, `backlogChangedSchema`, `backlogChangedOfPayload(payload)`: the
   notice that the backlog of a project changed. `userId` names the owner of `projectId`.
+- `PG_ROUTINES_CHANGED_CHANNEL`, `routinesChangedSchema`, `routinesChangedOfPayload(payload)`: the
+  notice that a routine KPI of a project changed, with the same payload.
 - `PG_PROJECTS_CHANGED_CHANNEL`, `projectsChangedSchema`, `projectsChangedOfPayload(payload)`: the
   notice that a user's own projects changed, which today means their sidebar order. `userId` names
   the owner, and a reader refreshes that user's project list only.
@@ -223,6 +225,9 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   `routineRunsInputSchema`: list, create, update and read the runs of a routine.
   `routineRunOutputSchema` answers the `sessionId` that a run starts.
   `isRoutineFinished(routine)` tells whether a one-time routine already had its run.
+- `routineKpiSchema`, `RoutineKpi`: one KPI of a routine with its newest points, oldest first, and a
+  `target` that is a number or `null`. A routine carries them in the optional `kpis`.
+  `routineKpiRemoveInputSchema` and `routineKpiRemoveOutputSchema`: remove one by `key`.
 - `browserWorkspaceStateSchema`, `BrowserWorkspaceState`, `browserTabSchema` and `BrowserTabState`:
   the tab workspace of a session. A tab has at least one history entry, and its `index` names one.
   A tab also has a `viewport`: `full`, or a `fixed` width and height. `BROWSER_NEW_TAB_URL` is the
@@ -281,6 +286,7 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   project list or its order changed, and the client reads `projects.list` again. It is additive to
   `STREAM_PROTOCOL_VERSION`, so a client that predates it drops the frame as unknown. A
   `backlog-changed` frame works the same way: it names the `projectId` whose backlog to read again.
+  So does `routines-changed`, for the routines of `projectId`.
 - `EStreamBrowser`: the browser family that a session subscribe can declare in `browser`. It is the
   `@dltech/atlas-core` enum, re-exported.
 - `streamCacheStoreSchema`: the optional `cacheStore` of a session subscribe. It accepts a lowercase
