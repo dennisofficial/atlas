@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EProcessOutcome, type ProcessOutcome } from '@dltech/atlas-core'
+import { EDaemonAnswer, EProcessOutcome, type ProcessOutcome } from '@dltech/atlas-core'
 import { EDaemonCapability, EExecOutcome, type HostFrame } from '@dltech/atlas-protocol'
 
 import { DaemonProcessPort, RemoteCalls, type DaemonLinkHandlers } from '../..'
@@ -131,6 +131,28 @@ describe('a foreground command whose result never comes back', () => {
     expect(rig.calls.linked()).toBe(true)
     expect(rig.runs()).toHaveLength(runsBefore)
     expect(rig.sent.filter((frame) => frame.kind === 'cancel')).toEqual([])
+    rig.calls.close()
+  })
+
+  it('asks the daemon what became of the command, and answers every asker', async () => {
+    const rig = await rigOf()
+    const key = rig.keyOf()
+    const asked = [rig.calls.answerOf({ key }), rig.calls.answerOf({ key })]
+    await settle()
+    rig.say({ kind: 'answered', key, state: EDaemonAnswer.Running })
+
+    expect(await Promise.all(asked)).toEqual([EDaemonAnswer.Running, EDaemonAnswer.Running])
+    rig.calls.close()
+  })
+
+  it('has no answer while the link stays down', async () => {
+    const rig = await rigOf()
+    rig.cutOff()
+    await rig.drop()
+    const asked = rig.calls.answerOf({ key: rig.keyOf() })
+    await rig.passMs(61_000)
+
+    expect(await asked).toBe('unavailable')
     rig.calls.close()
   })
 

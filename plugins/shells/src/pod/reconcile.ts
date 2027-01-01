@@ -4,7 +4,7 @@ import { EShellRunStatus } from '@dltech/atlas-protocol'
 import { lostShellsIn, OPEN_SHELLS_VIEW, type OpenShellsState } from '../core'
 import { listShells } from './daemon'
 import { recordShellEnding } from './ending'
-import { claimLostExecs } from './lost-exec'
+import { settleLostExecs } from './lost-exec'
 import { ELostShell, recordQuietShellEnding } from './quiet-ending'
 import type { ShellPodState } from './state'
 
@@ -14,9 +14,10 @@ export const reconcileShells = async (args: {
   lost?: ELostShell | undefined
 }): Promise<void> => {
   const { ctx, state } = args
-  const open = lostShellsIn(ctx.view<OpenShellsState>(OPEN_SHELLS_VIEW))
+  const started = ctx.view<OpenShellsState>(OPEN_SHELLS_VIEW)
+  const open = lostShellsIn(started)
   if (open.length === 0) return
-  const claimed = await claimLostExecs({ ctx, open, execKeys: state.lostExecs })
+  const execs = await settleLostExecs({ ctx, open: started })
   const listed = await listShells({ ctx })
   if (!listed.ok) {
     ctx.log(`shells: reconcile skipped, the sandbox did not answer: ${listed.reason}`)
@@ -26,8 +27,8 @@ export const reconcileShells = async (args: {
   for (const shell of open) {
     const info = running.get(shell.shellId)
     if (info === undefined) {
-      if (claimed.unanswered.has(shell.shellId)) continue
-      const lost = claimed.lostContact.has(shell.shellId)
+      if (execs.unsettled.has(shell.shellId)) continue
+      const lost = execs.ended.has(shell.shellId)
         ? ELostShell.LinkLost
         : (args.lost ?? ELostShell.PodRestarted)
       await recordQuietShellEnding({ ctx, state, shell, lost })

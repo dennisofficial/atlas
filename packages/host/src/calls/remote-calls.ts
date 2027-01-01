@@ -4,6 +4,7 @@ import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 import type { CallOp, CallResult, DaemonFrame } from '@dltech/atlas-protocol'
 import { EPodResizeProbe, type PodResizeOpen } from '@dltech/atlas-core'
 
+import type { DaemonAnswer } from './errors'
 import { RemoteCallsState } from './remote-calls-state'
 import { ResizeGate } from './resize-gate'
 import type { DaemonConnector } from './socket'
@@ -234,6 +235,10 @@ export class RemoteCalls {
 
   awaitResize(args: { signal?: AbortSignal | undefined }): Promise<void> {
     return this.gate.wait(args)
+  }
+
+  answerOf(args: { key: string }): Promise<DaemonAnswer> {
+    return this.state.answerOf(args)
   }
 
   ack(args: { key: string }): Promise<void> {

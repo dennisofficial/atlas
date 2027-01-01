@@ -12,6 +12,7 @@ export type BackgroundShellEventBody =
       cwd?: string | undefined
       bootId?: string | undefined
       outputPath?: string | undefined
+      execKey?: string | undefined
     }
   | {
       type: 'background-shell-ended'

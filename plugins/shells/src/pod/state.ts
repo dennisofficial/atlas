@@ -13,7 +13,6 @@ export type ShellPodState = {
   unclaimed: Map<string, DaemonEventFrame>
   relist: { running: boolean; again: boolean }
   relinked: boolean
-  lostExecs: Map<string, string>
 }
 
 const states = new WeakMap<PluginPodContext, ShellPodState>()
@@ -30,7 +29,6 @@ export const stateFor = (ctx: PluginPodContext): ShellPodState => {
     unclaimed: new Map(),
     relist: { running: false, again: false },
     relinked: false,
-    lostExecs: new Map(),
   }
   states.set(ctx, state)
   return state

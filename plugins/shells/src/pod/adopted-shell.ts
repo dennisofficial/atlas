@@ -44,11 +44,11 @@ export const adoptedShellHook = (args: {
       command: adopted.command,
       ...(adopted.description === undefined ? {} : { description: adopted.description }),
       cwd: cwdOf({ input: call.input, projectDirectory }),
+      ...(adopted.execKey === undefined ? {} : { execKey: adopted.execKey }),
     }
     const ending = args.state.unclaimed.get(adopted.shellId)
     if (ending === undefined) {
       args.state.live.note(adopted.shellId)
-      if (adopted.execKey !== undefined) args.state.lostExecs.set(adopted.shellId, adopted.execKey)
       const endingMayBeMissed = args.state.relinked || adopted.execKey !== undefined
       if (!endingMayBeMissed) return { drafts: [started] }
       await args.ctx.append([started])

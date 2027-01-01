@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import {
+  EDaemonAnswer,
   EKilledBy,
   EToolEffect,
   toCallId,
@@ -112,9 +113,9 @@ describe('a bash call whose sandbox stopped answering', () => {
     ).toHaveLength(1)
   })
 
-  it('does not call the command lost when the claim goes unanswered', async () => {
+  it('leaves a command open that the sandbox runs but cannot hand over yet', async () => {
     const harness = rig()
-    harness.failing.add('exec.background')
+    harness.answers.set(EXEC_KEY, EDaemonAnswer.Running)
 
     await run({ harness, result: backgrounded({ lostContact: true, execKey: EXEC_KEY }) })
     await settle()
@@ -122,17 +123,27 @@ describe('a bash call whose sandbox stopped answering', () => {
     expect(harness.notices).toEqual([])
   })
 
-  it('lets a host that took the session over claim the command from the record', async () => {
+  it('does not call the command lost when the sandbox does not say what became of it', async () => {
+    const harness = rig()
+    harness.answers.set(EXEC_KEY, undefined)
+
+    await run({ harness, result: backgrounded({ lostContact: true, execKey: EXEC_KEY }) })
+    await settle()
+
+    expect(harness.notices).toEqual([])
+  })
+
+  it('lets a host that took the session over before the tool result claim the command', async () => {
     const harness = rig()
     harness.foreground.set(EXEC_KEY, 'bun test')
     await harness.ctx.append([
       {
-        type: 'tool-result',
-        callId: toCallId('c1'),
-        name: 'bash',
-        output: { backgrounded: true, lostContact: true, shellId: SHELL_ID, execKey: EXEC_KEY },
+        type: 'background-shell-started',
+        shellId: SHELL_ID,
+        command: 'bun test',
+        cwd: '/work',
+        execKey: EXEC_KEY,
       },
-      { type: 'background-shell-started', shellId: SHELL_ID, command: 'bun test', cwd: '/work' },
     ])
 
     await reconcileShells({ ctx: harness.ctx, state: stateFor(harness.ctx) })

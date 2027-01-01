@@ -3,8 +3,10 @@ import type { EDaemonAnswer } from '@dltech/atlas-core'
 import type { DaemonAnswer } from './errors'
 import type { DaemonLink } from './link'
 
+type Asked = { promise: Promise<DaemonAnswer>; resolve(answer: DaemonAnswer): void }
+
 export class Answers {
-  private readonly asking = new Map<string, (answer: DaemonAnswer) => void>()
+  private readonly asking = new Map<string, Asked>()
   private readonly link: DaemonLink
   private readonly epoch: () => number
 
@@ -15,17 +17,26 @@ export class Answers {
 
   ask(key: string): Promise<DaemonAnswer> {
     if (!this.link.ready) return Promise.resolve('unavailable')
-    return new Promise<DaemonAnswer>((resolve) => {
-      this.asking.set(key, resolve)
-      this.link.send({ kind: 'answer', key, epoch: this.epoch() })
-    })
+    const already = this.asking.get(key)
+    if (already !== undefined) return already.promise
+    const asked = Promise.withResolvers<DaemonAnswer>()
+    this.asking.set(key, asked)
+    this.link.send({ kind: 'answer', key, epoch: this.epoch() })
+    return asked.promise
+  }
+
+  askOnce(args: { key: string; ready: Promise<unknown> }): Promise<DaemonAnswer> {
+    return args.ready.then(
+      () => this.ask(args.key),
+      () => 'unavailable',
+    )
   }
 
   settle(args: { key: string; state: DaemonAnswer | EDaemonAnswer }): void {
-    const resolve = this.asking.get(args.key)
-    if (resolve === undefined) return
+    const asked = this.asking.get(args.key)
+    if (asked === undefined) return
     this.asking.delete(args.key)
-    resolve(args.state as DaemonAnswer)
+    asked.resolve(args.state as DaemonAnswer)
   }
 
   refuseAll(): void {

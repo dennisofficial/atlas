@@ -1,5 +1,4 @@
 import { DAEMON_READY_DEADLINE_MS } from '@dltech/atlas-core'
-import type { LogPort } from '@dltech/atlas-observability'
 import type { CallResult } from '@dltech/atlas-protocol'
 
 import { Answers } from './answers'
@@ -7,7 +6,7 @@ import { callLaneOf } from './call-lane'
 import { openCall, type CallLane, type OpenCallArgs } from './call-open'
 import { CancelObligations } from './cancel-obligations'
 import { scopeDispatchedBootId } from './call-scope'
-import { FencedError, ProtocolViolationError } from './errors'
+import { FencedError, ProtocolViolationError, type DaemonAnswer } from './errors'
 import { handleHello } from './hello-reply'
 import { DaemonLink } from './link'
 import { READY_TIMEOUT_MS, withReadyDeadline } from './ready-deadline'
@@ -22,7 +21,7 @@ import {
 } from './remote-calls-frames'
 import { settleCall, settleFailed } from './remote-calls-settle'
 import { frameSinkOf } from './remote-calls-sink'
-import type { RemoteCallsArgs, RemoteHello, ScopeCancelled } from './remote-calls'
+import type { RemoteCallsArgs, ScopeCancelled } from './remote-calls'
 import { interruptPendingForResize } from './restart-interrupt'
 import { ScopeAcks } from './scope-acks'
 import { sendCancelScope } from './scope-cancel'
@@ -42,8 +41,6 @@ export class RemoteCallsState {
   private readonly answers: Answers
   private readonly link: DaemonLink
   private readonly lane: CallLane
-  private readonly log: LogPort | undefined
-  private readonly onReady: ((hello: RemoteHello) => void) | undefined
 
   private epoch = 0
   private linkBootId: string | undefined
@@ -55,7 +52,6 @@ export class RemoteCallsState {
   private readonly gate = new ReadyGate()
 
   constructor(private readonly args: StateArgs) {
-    this.log = args.log
     this.link = new DaemonLink({
       timers: args.timers,
       sessionId: args.sessionId,
@@ -84,7 +80,6 @@ export class RemoteCallsState {
       bootId: () => this.linkBootId,
     })
     this.answers = new Answers({ link: this.link, epoch: () => this.epoch })
-    this.onReady = args.onReady
     this.acks = new ScopeAcks({
       timers: args.timers,
       sessionId: args.sessionId,
@@ -112,12 +107,12 @@ export class RemoteCallsState {
       flushAcks: () => this.acks.flush(),
       flushCancels: (bootId) => this.cancels.flush(bootId),
       logged: (fields) =>
-        this.log?.info({
+        this.args.log?.info({
           source: 'calls.link',
           message: 'daemon link back up',
           data: { sessionId: this.args.sessionId, ...fields },
         }),
-      helloReady: (hello) => this.onReady?.(hello),
+      helloReady: (hello) => this.args.onReady?.(hello),
       listed: () => [...this.pending.values()],
       sendCancel: (call) => this.cancels.cancel(call.key),
       sendRun: (call) => this.sendRun(call),
@@ -210,6 +205,10 @@ export class RemoteCallsState {
     return result
   }
 
+  answerOf(args: { key: string }): Promise<DaemonAnswer> {
+    return this.answers.askOnce({ key: args.key, ready: this.readyWithin() })
+  }
+
   ack(args: { key: string }): Promise<void> {
     return this.acks.ack({ key: args.key }).then(() => undefined)
   }
@@ -277,7 +276,7 @@ export class RemoteCallsState {
     this.gate.reject(error)
     for (const call of [...this.pending.values()]) this.settleError(call, error)
     this.acks.releaseAll()
-    this.log?.error({ source: 'remote-calls', message: error.message })
+    this.args.log?.error({ source: 'remote-calls', message: error.message })
   }
 
   private sink(): FrameSink {
