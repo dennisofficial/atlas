@@ -94,6 +94,7 @@ export const attachMacLinkSocket = (args: {
     let macSocket: MacSocket | undefined
     let lastPongAt = now()
     let keepalive: ReturnType<typeof setInterval> | undefined
+    let closed = false
 
     const helloDeadline = timers.setTimeout(() => {
       if (userId === undefined) ws.close(4401, 'unauthorized')
@@ -129,6 +130,10 @@ export const attachMacLinkSocket = (args: {
         close: (code: number, reason: string) => ws.close(code, reason),
       }
       await args.registry.attach({ userId, deviceId, socket: macSocket })
+      if (closed) {
+        await args.registry.detach({ userId, socket: macSocket })
+        return false
+      }
       startKeepalive()
       return true
     }
@@ -174,6 +179,7 @@ export const attachMacLinkSocket = (args: {
       })
     })
     ws.on('close', () => {
+      closed = true
       stopTimers()
       live.delete(ws)
       if (userId !== undefined && macSocket !== undefined) {
