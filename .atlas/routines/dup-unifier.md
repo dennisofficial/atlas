@@ -316,3 +316,11 @@
 - Mutation-checked 39 ways; none survived and every new case fails at least once. Restored by SHA-256.
 - An explore pass extended items 3 and 4 and added items 25–29.
 - Web `service-log-refusal.spec` (2 cases) fails in a full local web run, also on clean main; it passes alone and in CI. Another spec file probably leaks state into it.
+
+### 2027-01-01
+
+- Open PRs #4040, #4043, #4046–#4049 touch none of these files. #4050 is this run.
+- Backlog item 4: the personal, group and project access grant services, the relocation layers and `grant-of-one` were one job written three times → one `AccessGrantsService` over `access-grant-tables`. Truth table: same output for every input; only tables, owner column, id prefixes and the personal path rule differ, and they stay data.
+- Pinned with two specs that run the same cases in each scope through the router on Postgres; the final specs pass on the old code too.
+- Mutation-checked 74 ways on the new code. The first round left 10 survivors, 9 of them in moving a grant between scopes; new cases cover them. Now none survives and all 72 tests fail at least once. Restored by SHA-256.
+- Found the same triple in agent `cloud-config-*` (new item 4).
