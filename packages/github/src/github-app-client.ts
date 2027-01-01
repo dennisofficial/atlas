@@ -2,6 +2,7 @@ import { createSign } from 'node:crypto'
 import { EGithubCallSource } from './github-call-log'
 import { GithubConfig } from './github-config'
 import { githubFetch } from './github-fetch'
+import { rateLimitOfResponse } from './github-rate-limit'
 import { normalizedPrRepo } from '@dltech/atlas-core'
 
 const GITHUB_API = 'https://api.github.com'
@@ -38,6 +39,18 @@ type InstallationListItem = {
 }
 
 const base64Url = (value: Buffer | string): string => Buffer.from(value).toString('base64url')
+
+export class GithubAppRequestError extends Error {
+  readonly status: number
+  readonly rateLimited: boolean
+
+  constructor(args: { status: number; rateLimited: boolean; message: string }) {
+    super(args.message)
+    this.name = 'GithubAppRequestError'
+    this.status = args.status
+    this.rateLimited = args.rateLimited
+  }
+}
 
 export class GithubAppClient {
   constructor(private readonly config: GithubConfig) {}
@@ -190,9 +203,11 @@ export class GithubAppClient {
       },
     })
     if (!response.ok && args.expected?.includes(response.status) !== true) {
-      throw new Error(
-        `github answered ${response.status} for ${args.method} ${args.path.split('?')[0]}`,
-      )
+      throw new GithubAppRequestError({
+        status: response.status,
+        rateLimited: (await rateLimitOfResponse(response)) !== null,
+        message: `github answered ${response.status} for ${args.method} ${args.path.split('?')[0]}`,
+      })
     }
     return response
   }

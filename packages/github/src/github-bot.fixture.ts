@@ -27,6 +27,23 @@ export type FakeBotMint = {
   permissions?: Record<string, string> | undefined
 }
 
+export type FakeBotFailure = { status: number; headers?: Record<string, string> | undefined }
+
+export type FakeBotFailures = {
+  proof?: FakeBotFailure | undefined
+  installation?: FakeBotFailure | undefined
+  mint?: FakeBotFailure | undefined
+}
+
+const failed = (failure: FakeBotFailure): Response =>
+  Response.json(
+    {},
+    {
+      status: failure.status,
+      ...(failure.headers === undefined ? {} : { headers: failure.headers }),
+    },
+  )
+
 export function fakeBotGithub() {
   const original = globalThis.fetch
   const calls: string[] = []
@@ -39,6 +56,7 @@ export function fakeBotGithub() {
     permissions: { contents: 'write', pull_requests: 'write' } as Record<string, string>,
     userToken: USER_TOKEN,
     outage: false,
+    failures: {} as FakeBotFailures,
   }
 
   const followed = (asked: string): { fullName: string; repo: FakeBotRepo } | undefined => {
@@ -59,6 +77,7 @@ export function fakeBotGithub() {
 
     const installation = path.match(/^\/repos\/(.+)\/installation$/)
     if (installation !== null) {
+      if (state.failures.installation !== undefined) return failed(state.failures.installation)
       const id = followed(installation[1] ?? '')?.repo.installation ?? null
       return id === null
         ? Response.json({}, { status: 404 })
@@ -66,6 +85,7 @@ export function fakeBotGithub() {
     }
     const minted = path.match(/^\/app\/installations\/(\d+)\/access_tokens$/)
     if (minted !== null) {
+      if (state.failures.mint !== undefined) return failed(state.failures.mint)
       const body = JSON.parse(String(init?.body ?? '{}')) as {
         repositories?: string[]
         repository_ids?: number[]
@@ -87,6 +107,7 @@ export function fakeBotGithub() {
     }
     const repo = path.match(/^\/repos\/([^/]+\/[^/]+)$/)
     if (repo !== null && bearer === state.userToken) {
+      if (state.failures.proof !== undefined) return failed(state.failures.proof)
       const found = followed(repo[1] ?? '')
       return found === undefined
         ? Response.json({}, { status: 404 })

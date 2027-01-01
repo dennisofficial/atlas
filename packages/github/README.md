@@ -42,16 +42,21 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
   repository ids and permissions. `repoInstallation({ repo })` gives the installation and its
   permissions, or `null`.
 - `GithubBot`, built from a `GithubAppClient`, gives a session the token of the Atlas bot.
-  `access({ userId, userToken, repos })` answers `{ ok: true, token, expiresAt, permissions }`, or
-  `{ ok: false, reason }` that names the repository and the missing permission. The first repository
+  `access({ userId, userToken, repos, fresh })` answers `{ ok: true, token, expiresAt, permissions }`,
+  or `{ ok: false, reason }` that names the repository and what is missing. The first repository
   must pass: the user's own token has push access to it, and the installation has `contents: write`
   and `pull_requests: write`. Other repositories join the token when they share the installation and
   the user can push to them. The token is minted for the ids of the repositories the access check
   answered for, so a renamed or transferred repository is followed and never matched by name. It
   carries `contents`, `pull_requests` and `issues` write, `metadata`, `checks` and `statuses` read,
-  and `actions` read and `workflows` write, each only when the installation has it. A token with
-  less than 30 minutes left is minted again.
+  and `actions` read and `workflows` write, each only when the installation has it.
+  The token and the proof of push access are cached apart. `userToken` is read on every call, so a
+  disconnected user is refused at once. A proof belongs to one credential and lives five minutes.
+  `fresh: true` proves again. A token with less than 30 minutes left is minted again. A refusal
+  (no connection, no push access, or GitHub answering 401, 403, 404 or 422) is an answer. A rate
+  limit, a 5xx or a network failure throws, so a caller can keep the token it holds.
   `identity({ token })` is the name and noreply email of the bot user.
+- `GithubAppRequestError` is what `GithubAppClient` throws, with `status` and `rateLimited`.
 - `GithubAppInstallationsService` keeps the installation rows current from the GitHub App API.
 - `GithubAppSyncService.syncIfDue()` uses `GithubAppSyncGate` to limit periodic sync to once per 15 minutes. Redis shares the gate across instances. Without Redis, each gate keeps its own interval. A failed sync releases the claim for a retry.
 - `GithubInstallationTokens` caches a token per installation until shortly before it expires.
