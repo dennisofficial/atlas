@@ -85,6 +85,10 @@ Before you switch a routine, check these:
 
 When the App cannot act on the repository, the run fails and names the repository and what is missing. It never falls back to your identity. Sessions you start yourself are not affected, including the ones in the same project.
 
+The token of a run reaches only the project's repositories, and only the permissions publishing needs: write on contents, pull requests and issues, read on checks and statuses, plus the Actions and workflows permissions where the App installation has them. It cannot manage webhooks or repository settings.
+
+A run keeps the token only while you keep the access behind it. Atlas checks your GitHub connection before each command and your push access at least every five minutes, and again before each publish. When you disconnect GitHub or lose push access, the run's shell loses the token and `git` says why. While GitHub is unreachable, a run keeps the token it has until that token expires, which is at most one hour.
+
 ## How repository events reach Atlas
 
 Atlas learns that a pull request's checks, comments or merge state changed in one of three ways. It reports which one is in force for each repository; you do not choose it.

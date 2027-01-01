@@ -45,11 +45,13 @@ const configFor = (publisher: EPublisher): ConfigSource => {
 let github: FakeBotGithub
 let sandbox: LocalSandboxProvider
 let signingReads = 0
+let connected = true
 
 beforeEach(() => {
   github = fakeBotGithub()
   sandbox = new LocalSandboxProvider({ daemonSecret: SECRET })
   signingReads = 0
+  connected = true
 })
 
 afterEach(async () => {
@@ -61,7 +63,7 @@ const runtimeFor = async (publisher: EPublisher) => {
   const factory = createSessionRuntimeFactory({
     config: configFor(publisher),
     tokens: unusedTokens(),
-    github: { read: async () => github.userToken },
+    github: { read: async () => (connected ? github.userToken : null) },
     signingKey: {
       read: async () => {
         signingReads += 1
@@ -106,6 +108,18 @@ describe('a bot session', () => {
     expect(Object.values(env)).not.toContain('commit.gpgsign')
     expect(signingReads).toBe(0)
     expect(await runtime.bot?.access({ repo: 'acme/widgets' })).toMatchObject({ ok: true })
+    await runtime.stop()
+  }, 60_000)
+
+  it('takes the token back from the shell when the owner disconnects GitHub', async () => {
+    const runtime = await runtimeFor(EPublisher.AtlasBot)
+    await runtime.prepare()
+
+    connected = false
+    const env = (await runtime.env?.()) ?? {}
+
+    expect(env['GH_TOKEN']).toBeUndefined()
+    expect(env['ATLAS_GITHUB_REFUSAL']).toContain('no GitHub connection')
     await runtime.stop()
   }, 60_000)
 

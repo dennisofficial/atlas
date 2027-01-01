@@ -7,6 +7,7 @@ import type { AgentHostConfig, WorkspaceConfig } from '../config/agent-host-conf
 import type { EnvSecretsSource } from '../config/env-secrets'
 import type { GithubTokenReader } from '../tokens/github-token-reader'
 import type { SigningKeyReader } from '../tokens/signing-key-reader'
+import { GithubAccessRefusedError } from './github-access-refused'
 import type { IdentityLookup } from './shell-env'
 
 const UNAVAILABLE = 'The Atlas bot is not available on this server, so this session cannot publish.'
@@ -54,19 +55,29 @@ const botPublishingOf = (args: PublishingArgs): Publishing => {
     if (args.bot === undefined) throw new Error(UNAVAILABLE)
     return args.bot
   }
-  const accessTo = (asked: readonly string[]): Promise<GithubBotAccess> =>
+  const accessTo = (ask: { repos: readonly string[]; fresh?: boolean }): Promise<GithubBotAccess> =>
     botOrThrow().access({
       userId,
       userToken: () => args.github.read({ userId }),
-      repos: asked,
+      repos: ask.repos,
+      fresh: ask.fresh,
     })
+  let releasedUntil: number | undefined
+  const expiredDuringOutage = (failure: unknown): never => {
+    if (releasedUntil === undefined || releasedUntil > Date.now()) throw failure
+    const why = failure instanceof Error ? failure.message : String(failure)
+    throw new GithubAccessRefusedError(
+      `The Atlas bot token expired and GitHub could not renew it: ${why}`,
+    )
+  }
   return {
     github: {
       read: async () => {
         if (repos.length === 0) return null
-        const access = await accessTo(repos)
-        if (!access.ok) throw new Error(access.reason)
+        const access = await accessTo({ repos }).catch(expiredDuringOutage)
+        if (!access.ok) throw new GithubAccessRefusedError(access.reason)
         await botOrThrow().identity({ token: access.token })
+        releasedUntil = access.expiresAt
         return access.token
       },
     },
@@ -77,7 +88,7 @@ const botPublishingOf = (args: PublishingArgs): Publishing => {
     bot: {
       access: async ({ repo }) => {
         if (args.bot === undefined) return { ok: false, reason: UNAVAILABLE }
-        const access = await accessTo([repo])
+        const access = await accessTo({ repos: [repo], fresh: true })
         if (!access.ok) return access
         return { ok: true, token: access.token, permissions: access.permissions }
       },

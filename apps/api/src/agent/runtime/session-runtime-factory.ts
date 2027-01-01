@@ -64,7 +64,7 @@ import { wakeBookkeepingOf, type PodSizingStore } from './wake-bookkeeping'
 import type { ComposedPlugins, ECloudSetting } from '@dltech/atlas-plugin-sdk'
 import type { GithubBot } from '@dltech/atlas-github'
 import { agentHostPrompt } from './prompt'
-import { accessHook } from './access-hook'
+import { sessionHooksOf } from './session-hooks'
 import type { ProjectFileOutcome } from './project-files'
 import { watchWorkspaceRepos } from './git-watch'
 import { ADVISOR_TOOL_NAME, AdvisorTool, type AdvisorModel } from '../agent-tools/advisor-tool'
@@ -345,6 +345,15 @@ export const createSessionRuntimeFactory = (
         await Promise.all([refreshSecrets(), refreshSigning().then(() => refreshGithubToken())])
         return shellEnvironmentOf({ paths, base: shellEnv.current() })
       })
+    const hooks = sessionHooksOf({
+      access: args.access,
+      userId: config.userId,
+      projectId: config.projectId,
+      mounted: () => mountedFiles,
+      bot: publishing.bot !== undefined,
+      refusal: () => shellEnv.refusal(),
+      log: args.log,
+    })
     const daemonToolList = daemonToolsOf({
       processes,
       files,
@@ -526,21 +535,7 @@ export const createSessionRuntimeFactory = (
       baseBranchOf: (repoPath) =>
         repoAt(repoPath)?.base ?? prepareController.checkedOutBaseOf(repoPath),
       plugins: args.plugins,
-      ...(args.access === undefined
-        ? {}
-        : {
-            hooks: {
-              beforeTurn: [
-                accessHook({
-                  source: args.access,
-                  userId: config.userId,
-                  projectId: config.projectId,
-                  mounted: () => mountedFiles,
-                  log: args.log,
-                }),
-              ],
-            },
-          }),
+      ...(hooks === undefined ? {} : { hooks }),
       runningShells: () => countRunningShells({ calls }),
       env: sessionShellEnv,
       ...(publishing.bot === undefined ? {} : { bot: publishing.bot }),

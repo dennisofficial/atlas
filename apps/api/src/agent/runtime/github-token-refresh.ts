@@ -1,6 +1,7 @@
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
 import type { GithubTokenReader } from '../tokens/github-token-reader'
+import { GithubAccessRefusedError } from './github-access-refused'
 import type { ShellEnvCell } from './shell-env'
 
 export type GithubTokenRefresher = () => Promise<void>
@@ -22,9 +23,15 @@ export const githubTokenRefresher = (args: {
         signal: new AbortController().signal,
       })
     } catch (error) {
+      const refused = error instanceof GithubAccessRefusedError
+      if (refused) {
+        args.cell.revoke({ reason: error.message, launchDirectory: args.launchDirectory })
+      }
       args.log?.error({
         source: 'runtime.github-token',
-        message: `reading the github token for ${args.sessionId} failed; shells keep the previous one`,
+        message: refused
+          ? `the github token for ${args.sessionId} is refused; shells lose it`
+          : `reading the github token for ${args.sessionId} failed; shells keep the previous one`,
         ...logFieldsOf({ error }),
       })
     }
