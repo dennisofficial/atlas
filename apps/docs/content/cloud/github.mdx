@@ -15,7 +15,7 @@ keywords:
   - repository access
 ---
 
-Connect your GitHub account once, and sessions in your projects can clone, push branches, run `gh`, and open pull requests as you.
+Connect your GitHub account once, and sessions in your projects can clone, push branches, run `gh`, and open pull requests as you. A routine can instead [publish as the Atlas bot](#publish-as-the-atlas-bot).
 
 ## Connect your account
 
@@ -32,7 +32,7 @@ When the row shows your login, ask the agent to check the connection in a new sh
 Atlas uses two separate GitHub integrations, and they do different jobs:
 
 - **Your account connection** is the access a session acts with. It is what lets a session clone, push, open a pull request and run `gh`. This is the connection this page is about.
-- **The Atlas GitHub App** is a webhook sender. Installed on a repository, it tells Atlas when a pull request's checks, comments or merge state change. It gives Atlas no ability to act as you, and it is optional: without it, Atlas reads the same state over the REST API.
+- **The Atlas GitHub App** does two things. Installed on a repository, it tells Atlas when a pull request's checks, comments or merge state change. For a routine that somebody switched to the Atlas bot, it also does the work of each run as its own bot account. It never acts as you, and it acts for no other session. It is optional: without it, Atlas reads the same state over the REST API, and no routine can publish as the bot.
 
 Having both is the setup that works best: the connection does the work, and the App makes the events arrive as GitHub sends them. With the connection alone, sessions work and Atlas reads pull request state over the REST API instead of receiving events.
 
@@ -62,9 +62,28 @@ The session has `GH_TOKEN` in its shell, a git credential helper that reads it, 
 gh auth status
 ```
 
-The answer names your login. Commit identity is your GitHub name and noreply address, so commits show on your profile.
+The answer names your login. Commit identity is your GitHub name and noreply address, so commits show on your profile. A run of a routine that publishes as the Atlas bot is the exception.
 
 A session only reaches repositories your account can already see. Private repositories outside your account are not reachable, and a project never borrows another person's access.
+
+## Publish as the Atlas bot
+
+A [routine](/cloud/routines) has a **Publishes as** setting. It is **You** unless somebody changes it. With **Atlas bot**, each run of the routine works on GitHub as the Atlas GitHub App:
+
+- The commits are authored by the App's bot account and show **Verified**.
+- Pull requests, comments and merges come from the bot account.
+- The session's `GH_TOKEN` and git credentials belong to the App, and your signing key is not set up. A stored secret named `GH_TOKEN` or `GITHUB_TOKEN` is not exported.
+
+The agent commits with `git commit` and uses `gh` as usual. It publishes with the `publish_branch` tool in place of `git push`, because a commit that `git push` sends with the App's token is not verified. Publishing gives each commit a new SHA.
+
+Before you switch a routine, check these:
+
+- The Atlas GitHub App is installed on the repository with write access to contents and pull requests.
+- Your GitHub account is connected and can push to the repository. The bot publishes only where you can push yourself.
+- A change under `.github/workflows` needs the App's `workflows` permission. Without it, the run cannot publish that change.
+- An additional repository of the project is reachable only when it belongs to the same owner, the App is installed on it and you can push to it.
+
+When the App cannot act on the repository, the run fails and names the repository and what is missing. It never falls back to your identity. Sessions you start yourself are not affected, including the ones in the same project.
 
 ## How repository events reach Atlas
 

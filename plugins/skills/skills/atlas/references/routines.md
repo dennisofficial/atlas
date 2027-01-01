@@ -32,6 +32,12 @@ The routine runs at the next match, then turns off. Check the next run in the re
 
 Nobody answers questions during the run. Name the goal, the repository facts it needs, the commands, where the result goes and what it must not do. Replace "this", "today" and "the PR above" with names, dates and links. Uncommitted work and `$ATLAS_CONTEXT_DIR` files do not travel, so push a branch and name it.
 
+## Who publishes
+
+`publisher` on `create` and `update` is `operator` (the default) or `atlas-bot`. With `atlas-bot`, each run commits, opens pull requests and comments as the Atlas GitHub App, and its commits show Verified. Set it only when the operator asks. A routine you create from a bot run is `atlas-bot` unless you pass `publisher`.
+
+A bot run needs the App on the repository and the operator's own push access there. A change under `.github/workflows/` also needs the App's `workflows: write` permission. In that run, commit with `git`, publish with `publish_branch` instead of `git push`, and use `gh` for the pull request.
+
 ## Change or stop a routine
 
 - `update` with `enabled: false` pauses. `delete` removes the routine and keeps its past sessions.
