@@ -36,9 +36,9 @@ spans. The core tiers depend on the ports. Only the node tier imports a vendor S
   `exception` and `flush`. `TelemetryTurn` and `TelemetryAgentRun` are the two event shapes.
 - `NullTelemetry`: a `TelemetryPort` that does nothing.
 - `NullProductAnalytics`: a `ProductAnalytics` that does nothing.
-- `telemetryEnabled(env)`: says if telemetry runs. `ATLAS_TELEMETRY=0` turns it off. `ATLAS_TELEMETRY=1`
-  turns it on, even under the test runner. Otherwise the test-runner signal turns it off, and a real
-  run turns it on.
+- `telemetryEnabled({ env, deployed? })`: says if telemetry runs. `ATLAS_TELEMETRY=0` turns it off.
+  `ATLAS_TELEMETRY=1` turns it on, even under the test runner or on a local server. Otherwise the
+  test-runner signal and `deployed: false` turn it off, and a real run turns it on.
 - `featureForTool(name)`, `reasonClassOf(reason)`: give the `feature` of a counted tool, or the
   `reasonClass` of a denial. `featureForTool` returns `undefined` for every other tool.
 
@@ -84,7 +84,7 @@ spans. The core tiers depend on the ports. Only the node tier imports a vendor S
 
 ### Use a real exporter
 
-- `serverObservability({ version, env? })`, `ServerObservability`, `PosthogTracer`,
+- `serverObservability({ version, env?, deployed? })`, `ServerObservability`, `PosthogTracer`,
   `PosthogProductAnalytics`, `PosthogTelemetry`. `serverObservability` returns `analytics`, `errors`
   and `traceFor(distinctId)` over one PostHog client. It falls back to the null implementations when
   `telemetryEnabled` is false, and when the client cannot start.

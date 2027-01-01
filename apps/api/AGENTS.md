@@ -297,7 +297,8 @@ constructs before Nest DI exists, and the tier loaders `src/api/hydrate-env.ts`,
 can validate it.
 
 Local boot: `bun run db:up` (docker Postgres on 5433), `bun run db:migrate`, `bun run db:seed`,
-`bun run dev`. An existing local database migrated by Prisma 7 first needs a one-off
+`bun run dev`. An API without a deploy commit sends nothing to PostHog; set `ATLAS_TELEMETRY=1` to
+test a capture against the production project. An existing local database migrated by Prisma 7 first needs a one-off
 `bun run env:inject -- bun run --cwd ../../packages/db prisma db sign 20261022T0209_baseline --no-advance-ref` (see `packages/db/AGENTS.md`).
 Migrations run through `db:migrate`, which is dotenvx-injected. In production they run as the Render
 pre-deploy command, `db:migrate:predeploy`. The app process never runs them.
