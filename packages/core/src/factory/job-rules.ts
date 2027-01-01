@@ -22,6 +22,10 @@ export const missingSourceText = (args: { kind: EJobKind; source: EDataSource })
 
 export type PlannedJob = { name: string; cron: string; instructions: string; enabled: boolean }
 
+export const JOB_NAME_BREAK_REFUSAL = 'a job name is one line'
+
+export const isOneLine = (text: string): boolean => !/[\r\n\u2028\u2029]/.test(text)
+
 export const plannedJobOf = (args: {
   draft: JobDraft
   missing: readonly EDataSource[]
@@ -32,6 +36,7 @@ export const plannedJobOf = (args: {
   const cron = draft.cron ?? template?.cron
   const instructions = draft.instructions?.trim() ?? ''
   if (name === undefined) return { ok: false, reason: 'a custom job needs a name' }
+  if (!isOneLine(name)) return { ok: false, reason: JOB_NAME_BREAK_REFUSAL }
   if (draft.kind === EJobKind.Custom && instructions === '') {
     return { ok: false, reason: 'a custom job needs instructions' }
   }

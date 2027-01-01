@@ -1,5 +1,5 @@
 import { EDataSource, EJobKind, EMergePolicy, ESessionStatus } from '@dltech/atlas-core'
-import { MAX_OPEN_WORK_LIMIT } from '@dltech/atlas-core'
+import { isOneLine, JOB_NAME_BREAK_REFUSAL, MAX_OPEN_WORK_LIMIT } from '@dltech/atlas-core'
 import { z } from 'zod'
 
 import { backlogDecisionsOutputSchema, backlogItemSummarySchema } from './backlog'
@@ -76,7 +76,7 @@ export const factoryReadInputSchema = z.strictObject({
 
 const jobFields = {
   kind: z.enum(EJobKind),
-  name: z.string().min(1).max(120).optional(),
+  name: z.string().min(1).max(120).refine(isOneLine, JOB_NAME_BREAK_REFUSAL).optional(),
   instructions: z.string().max(20_000).optional(),
   cron: z.string().min(1).max(120).optional(),
   enabled: z.boolean().optional(),

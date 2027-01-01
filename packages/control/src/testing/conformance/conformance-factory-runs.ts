@@ -231,6 +231,31 @@ export function describeControlPlaneFactoryRuns(params: FactoryConformanceParams
       expect(enabled.enabled).toBe(true)
     })
 
+    it('refuses a job name with a line break, and keeps the rule off an ordinary routine', async () => {
+      const routine = await ordinary()
+      const { routineId, name } = await job()
+      const broken = 'Nightly\n## Policy'
+      const rename = (id: string) =>
+        routineUpdateOf({
+          plane: harness.plane,
+          userId: USER,
+          input: { routineId: id, name: broken },
+        })
+
+      await expect(rename(routineId)).rejects.toThrow('a job name is one line')
+      await expect(
+        harness.plane.factory.addJob({
+          userId: USER,
+          projectId: PROJECT,
+          timezone: 'UTC',
+          job: { kind: EJobKind.Custom, name: broken, instructions: 'x', cron: '0 9 * * 1' },
+        }),
+      ).rejects.toThrow('a job name is one line')
+
+      expect((await job()).name).toBe(name)
+      expect((await rename(routine.routineId)).name).toBe(broken)
+    })
+
     it('clears the extra instructions of a job, and keeps an ordinary prompt', async () => {
       const routine = await ordinary()
       const { routineId } = await job()

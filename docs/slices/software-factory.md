@@ -46,6 +46,7 @@ in the operator's Cloud skills replaces it.
 - A template job that is listed with `enabled: false`, or whose data source is missing, is not
   created. Adding it later creates it paused.
 - A job repeats, so a one-time schedule is refused for a factory job.
+- A job name stands in a heading of the prompt, so a name with a line break is refused.
 - Turning off keeps the jobs, their folders, backlogs and KPIs. A scheduled run of a job then advances
   its schedule and starts nothing. Run now still works.
 
@@ -56,6 +57,7 @@ in the operator's Cloud skills replaces it.
 - `factory.list` reads jobs and backlog only for projects that have a factory, in a fixed number of
   queries. It holds the 50 oldest open decisions and `decisionsTotal`, and no KPI history.
 - `factory.read` lists at most 200 shipped items and gives the true count in `shippedTotal`.
+- A failed `lastRun` says why: the reason of the dispatch, or else the failure of the session.
 - Every change announces `routines-changed`, so a screen reads again without polling.
 - The agent has the `factory` tool for the factory of its project, and `routine` for one job.
 
