@@ -1,3 +1,5 @@
+import { normalizedPrRepo } from '@dltech/atlas-core'
+
 import type { PullRequestTx, SubscriptionTx } from '../../port'
 import { subscriptionLeaseKey } from './memory-state'
 import {
@@ -15,6 +17,8 @@ import type { MemoryTxScope } from './memory-tx-scope'
 import {
   insertSessionBranchesIn,
   insertSessionPullRequestsIn,
+  openPullRequestsOfBranchesIn,
+  prStateOf,
   readTrackedPullRequestsIn,
   sessionsTrackingHeadIn,
   sessionsTrackingPullRequestIn,
@@ -41,6 +45,13 @@ export const pullRequestTxOf = ({ state }: MemoryTxScope): PullRequestTx => ({
   },
   async releasePullRequestTracking(params) {
     releasePullRequestTrackingIn({ state, ...params })
+  },
+  async lockPullRequests() {},
+  async readPullRequestState({ repo, number }) {
+    return prStateOf({ state, key: { repo: normalizedPrRepo(repo), number } })?.state
+  },
+  async openPullRequestsOfBranches(params) {
+    return openPullRequestsOfBranchesIn({ state, ...params })
   },
 })
 

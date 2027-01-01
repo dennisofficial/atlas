@@ -1,5 +1,7 @@
+import { followPullRequestIn } from '@dltech/atlas-control'
 import {
   announcePullRequestChangesIn,
+  controlTxOf,
   sessionsTrackingHeadIn,
   sessionsTrackingPullRequestIn,
 } from '@dltech/atlas-control/postgres'
@@ -120,6 +122,20 @@ export async function writePrStateRow(args: {
   if (tracked.length > 0) {
     await announcePullRequestChangesIn({ tx: args.tx, sessionIds: [...new Set(tracked)] })
   }
+  await followPullRequestIn({
+    tx: controlTxOf(args.tx),
+    pullRequest: {
+      repo: row.repoFullName,
+      number: row.prNumber,
+      state: row.state,
+      head:
+        row.headRepoFullName === null
+          ? null
+          : { headRepo: row.headRepoFullName, branch: row.headBranch },
+    },
+    previousState: args.stored?.state ?? null,
+    at: row.updatedAt.toISOString(),
+  })
 
   return row
 }

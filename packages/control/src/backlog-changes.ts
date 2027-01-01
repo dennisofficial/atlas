@@ -1,7 +1,9 @@
-import { type BacklogChange, EBacklogChange, EBacklogState } from '@dltech/atlas-core'
+import { EBacklogChange, EBacklogState } from '@dltech/atlas-core'
 import type { BacklogTargetState, BacklogUpdateInput } from '@dltech/atlas-protocol'
 
-const stateChangeOf = (to: BacklogTargetState): BacklogChange => {
+import type { BacklogEditChange } from './backlog-ops'
+
+const stateChangeOf = (to: BacklogTargetState): BacklogEditChange => {
   switch (to.state) {
     case EBacklogState.Dropped:
       return { type: EBacklogChange.Drop, reason: to.reason }
@@ -13,8 +15,8 @@ const stateChangeOf = (to: BacklogTargetState): BacklogChange => {
 }
 
 export const backlogChangesOf = (
-  update: Omit<BacklogUpdateInput, 'projectId' | 'number' | 'place'>,
-): readonly BacklogChange[] => {
+  update: Omit<BacklogUpdateInput, 'projectId' | 'number' | 'place' | 'pullRequest'>,
+): readonly BacklogEditChange[] => {
   const { to, ...fields } = update
   const edited = Object.values(fields).some((field) => field !== undefined)
   return [

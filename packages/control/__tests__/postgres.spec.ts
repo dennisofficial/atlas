@@ -7,6 +7,7 @@ import { PG_PRESENCE_LOCK_NAMESPACE } from '@dltech/atlas-protocol'
 import {
   describeControlPlaneBacklog,
   describeControlPlaneBacklogAnswers,
+  describeControlPlaneBacklogPullRequests,
   describeControlPlaneBacklogClaimEnds,
   describeControlPlaneBacklogClaims,
   describeControlPlaneBacklogReceipts,
@@ -139,6 +140,7 @@ describeControlPlaneConformance(conformanceParams)
 describeControlPlaneBacklog(conformanceParams)
 describeControlPlaneBacklogClaims(conformanceParams)
 describeControlPlaneBacklogAnswers(conformanceParams)
+describeControlPlaneBacklogPullRequests(conformanceParams)
 describeControlPlaneBacklogClaimEnds(conformanceParams)
 describeControlPlaneBacklogReceipts(conformanceParams)
 describeControlPlaneBacklogStart(conformanceParams)

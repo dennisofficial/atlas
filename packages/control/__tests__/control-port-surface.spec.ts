@@ -105,6 +105,9 @@ const GITHUB_METHODS = [
   'readTrackedPullRequests',
   'upsertTrackingTarget',
   'releasePullRequestTracking',
+  'lockPullRequests',
+  'readPullRequestState',
+  'openPullRequestsOfBranches',
   'upsertSubscriptionLease',
   'deleteSubscriptionLease',
   'lockSubscriptionKey',
@@ -148,6 +151,7 @@ const BACKLOG_METHODS = [
   'readBacklogLimit',
   'announceBacklog',
   'openBacklogDecisions',
+  'backlogItemsOfPullRequest',
 ] as const
 
 const COORDINATION_METHODS = [

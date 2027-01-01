@@ -12,6 +12,7 @@ export {
   sessionsTrackingHeadIn,
   sessionsTrackingPullRequestIn,
 } from './postgres-views'
+export { lockPullRequestsIn } from './postgres-pull-requests'
 export { postInboxEntryIn } from './postgres-post'
 export { threadOwnerOf, type ThreadOwner } from './postgres-thread-owner'
 export { livePodSessionsIn } from './postgres-live-pod-sessions'

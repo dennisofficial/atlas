@@ -1,6 +1,5 @@
 import {
   type BacklogActor,
-  type BacklogChange,
   type BacklogPlace,
   EBacklogState,
   isClosedBacklogState,
@@ -23,7 +22,12 @@ import {
   type BacklogAnswerRequest,
 } from './backlog-answer-ops'
 import { claimBacklogItemIn } from './backlog-claim-ops'
-import { addBacklogItemIn, type BacklogDraft, changeBacklogItemIn } from './backlog-ops'
+import {
+  addBacklogItemIn,
+  type BacklogDraft,
+  type BacklogEditChange,
+  changeBacklogItemIn,
+} from './backlog-ops'
 import { EBacklogOrder } from './backlog-port'
 import {
   type BacklogStart,
@@ -42,7 +46,7 @@ import {
 } from './backlog-views'
 import { onceInReceipt } from './effect-receipts'
 import { BacklogAnswerOvertakenError } from './errors'
-import type { ControlStorePort, ControlTx, EffectReceiptKey } from './port'
+import type { ControlStorePort, ControlTx, EffectReceiptKey, PrRef } from './port'
 
 export const BACKLOG_LIST_LIMIT = 200
 
@@ -143,15 +147,17 @@ export class Backlog {
     request: BacklogScope &
       Written & {
         number: number
-        changes: readonly BacklogChange[]
+        changes: readonly BacklogEditChange[]
         place?: BacklogPlace | undefined
+        pullRequest?: PrRef | undefined
       },
   ): Promise<BacklogOutcome> {
-    const { receipt, number, changes, place, by, ...scope } = request
+    const { receipt, number, changes, place, pullRequest, by, ...scope } = request
     return this.writeOutcome({
       scope,
       receipt,
-      run: ({ tx, at }) => changeBacklogItemIn({ tx, scope, number, changes, place, by, at }),
+      run: ({ tx, at }) =>
+        changeBacklogItemIn({ tx, scope, number, changes, place, pullRequest, by, at }),
     })
   }
 

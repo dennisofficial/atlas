@@ -50,6 +50,11 @@ export const backlogTargetStateSchema = z.discriminatedUnion('state', [
   z.strictObject({ state: z.literal(EBacklogState.Found), note: noteSchema.optional() }),
 ])
 
+export const backlogPullRequestRefSchema = z.strictObject({
+  repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/),
+  number: z.int().positive(),
+})
+
 export const backlogUpdateInputSchema = z
   .strictObject({
     ...itemKey,
@@ -58,6 +63,7 @@ export const backlogUpdateInputSchema = z
     problem: textFields.problem.optional(),
     evidence: textFields.evidence,
     place: backlogPlaceSchema.optional(),
+    pullRequest: backlogPullRequestRefSchema.optional(),
     to: backlogTargetStateSchema.optional(),
   })
   .refine(
