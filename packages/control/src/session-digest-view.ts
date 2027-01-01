@@ -62,7 +62,7 @@ export type DigestViewsRead = {
   stale: StaleDigestView[]
 }
 
-const currentStateOf = (args: {
+export const currentStateOf = (args: {
   view: SessionViewRow | undefined
   thread: ThreadRow | undefined
   pluginViews?: readonly PluginViewFold[] | undefined
@@ -74,12 +74,12 @@ const currentStateOf = (args: {
   return args.thread.headSeq === 0 ? initialSessionViewState : undefined
 }
 
-const storedStateOf = (args: {
-  row: SessionDigestRow
+export const storedStateOf = (args: {
+  mainThreadId: string
   view: SessionViewRow | undefined
 }): SessionViewState | undefined => {
   const { view } = args
-  if (view === undefined || view.threadId !== args.row.mainThreadId) return undefined
+  if (view === undefined || view.threadId !== args.mainThreadId) return undefined
   const state = decodeViewState(view.state)
   return state?.at === view.atSeq ? state : undefined
 }
@@ -216,7 +216,10 @@ export const withDigestViews = async (args: {
     const thread = threads.get(row.mainThreadId)
     const current = currentStateOf({ view: viewRow, thread, pluginViews: args.pluginViews })
     const state =
-      current ?? (thread === undefined ? undefined : storedStateOf({ row, view: viewRow }))
+      current ??
+      (thread === undefined
+        ? undefined
+        : storedStateOf({ mainThreadId: row.mainThreadId, view: viewRow }))
     if (state === undefined) {
       digests.push({ ...row, view: null })
       continue

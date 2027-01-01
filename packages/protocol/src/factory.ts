@@ -1,5 +1,5 @@
 import { EDataSource, EJobKind, EMergePolicy, ESessionStatus } from '@dltech/atlas-core'
-import { MAX_OPEN_WORK_LIMIT } from '@dltech/atlas-core'
+import { isOneLine, JOB_NAME_BREAK_REFUSAL, MAX_OPEN_WORK_LIMIT } from '@dltech/atlas-core'
 import { z } from 'zod'
 
 import { backlogDecisionsOutputSchema, backlogItemSummarySchema } from './backlog'
@@ -36,6 +36,7 @@ export const factoryViewSchema = z.strictObject({
   openWorkLimit: z.number().int().nullable(),
   jobs: z.array(factoryJobSchema),
   shipped: z.array(backlogItemSummarySchema),
+  shippedTotal: z.number().int().min(0),
   missingSources: z.array(z.enum(EDataSource)),
 })
 
@@ -47,6 +48,11 @@ export const factoryFailedJobSchema = z.strictObject({
   sessionId: z.string().nullable(),
 })
 
+export const factoryJobRunSchema = factoryRunSchema.extend({
+  routineId: z.string().min(1),
+  name: z.string(),
+})
+
 export const factoryProjectSummarySchema = z.strictObject({
   projectId: z.string().min(1),
   projectName: z.string(),
@@ -56,11 +62,13 @@ export const factoryProjectSummarySchema = z.strictObject({
   decisions: z.number().int().min(0),
   nextRunAt: z.string().nullable(),
   failedJobs: z.array(factoryFailedJobSchema),
+  lastRuns: z.array(factoryJobRunSchema),
 })
 
 export const factoryListOutputSchema = z.strictObject({
   projects: z.array(factoryProjectSummarySchema),
   decisions: backlogDecisionsOutputSchema.shape.items,
+  decisionsTotal: z.number().int().min(0),
 })
 
 const sinceSchema = z.iso.datetime({ offset: true }).optional()
@@ -74,7 +82,7 @@ export const factoryReadInputSchema = z.strictObject({
 
 const jobFields = {
   kind: z.enum(EJobKind),
-  name: z.string().min(1).max(120).optional(),
+  name: z.string().min(1).max(120).refine(isOneLine, JOB_NAME_BREAK_REFUSAL).optional(),
   instructions: z.string().max(20_000).optional(),
   cron: z.string().min(1).max(120).optional(),
   enabled: z.boolean().optional(),
@@ -94,7 +102,7 @@ const repositoriesSchema = z.array(factoryRepositorySchema).max(20).optional()
 export const factoryTurnOnInputSchema = z.strictObject({
   projectId: z.string().min(1),
   timezone: timezoneSchema,
-  jobs: z.array(factoryJobInputSchema).max(30),
+  jobs: z.array(factoryJobInputSchema).max(30).optional(),
   repositories: repositoriesSchema,
   openWorkLimit: openWorkLimitSchema,
 })
@@ -118,6 +126,7 @@ export const routinePromptOutputSchema = z.strictObject({ prompt: z.string() })
 export type FactoryRepository = z.infer<typeof factoryRepositorySchema>
 export type FactoryRun = z.infer<typeof factoryRunSchema>
 export type FactoryJob = z.infer<typeof factoryJobSchema>
+export type FactoryJobRun = z.infer<typeof factoryJobRunSchema>
 export type FactoryView = z.infer<typeof factoryViewSchema>
 export type FactoryFailedJob = z.infer<typeof factoryFailedJobSchema>
 export type FactoryProjectSummary = z.infer<typeof factoryProjectSummarySchema>

@@ -32,14 +32,27 @@ export const podFactoryOf = (args: {
     return args.client.routines.factory
   }
 
+  const keyed = async (op: string, input: object) => ({
+    client: factory(),
+    key: await stepKeyOf({ step, op, input }),
+  })
+
   return {
     read: async () => await factory().read({ threadId }),
-    turnOn: async (input) => await factory().turnOn({ threadId, ...input }),
-    turnOff: async () => await factory().turnOff({ threadId }),
-    change: async (input) => await factory().change({ threadId, ...input }),
+    turnOn: async (input) => {
+      const { client, key } = await keyed('factory.turnOn', input)
+      return await client.turnOn({ threadId, ...key, ...input })
+    },
+    turnOff: async () => {
+      const { client, key } = await keyed('factory.turnOff', {})
+      return await client.turnOff({ threadId, ...key })
+    },
+    change: async (input) => {
+      const { client, key } = await keyed('factory.change', input)
+      return await client.change({ threadId, ...key, ...input })
+    },
     addJob: async (input) => {
-      const client = factory()
-      const key = await stepKeyOf({ step, op: 'factory.addJob', input })
+      const { client, key } = await keyed('factory.addJob', input)
       return await client.addJob({ threadId, ...key, ...input })
     },
   }

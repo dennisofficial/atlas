@@ -168,10 +168,15 @@ const ROUTINE_KPI_METHODS = [
 
 const FACTORY_METHODS = [
   'readFactoryProject',
+  'readOwnedFactoryProjects',
   'lockFactoryProject',
   'writeFactoryProject',
   'listProjectRoutines',
-  'latestRoutineRun',
+  'listFactoryRoutines',
+  'latestRoutineRuns',
+  'readMainThreads',
+  'factoryBacklogCounts',
+  'oldestBacklogDecisions',
   'readAccessNames',
   'readUserSetting',
 ] as const

@@ -207,9 +207,11 @@ throws `BacklogNotFoundError` when that user does not own the project. The rules
 ### Run a routine
 
 - `createRoutine`, `updateRoutine`, `deleteRoutine`, `listRoutines`, `readRoutine`,
-  `listRoutineRuns`, `runRoutine`, `runRoutineNow`. A run-now records its run as a scheduled run
+  `listRoutineRuns`, `listRoutineRunsWithStates`, `runRoutine`, `runRoutineNow`. A run-now records its run as a scheduled run
   does (a `started` run row, `lastRunAt` and `lastSessionId`) and keeps `nextRunAt`. A `once`
   routine turns itself off when `runRoutine` starts its session, and keeps `nextRunAt`.
+- `listRoutineRunsWithStates` adds the `state` of each run's session, read in one batch. A run
+  whose session failed also gets that failure as its `reason`. `routineRunsOf` returns these runs.
 - A routine's `publisher` says who publishes its runs: the operator or the Atlas bot. A run copies it
   to the session it starts, so a later edit does not change that run. `spawnPeer` gives the new
   session the publisher of its spawner.
@@ -227,11 +229,15 @@ throws `BacklogNotFoundError` when that user does not own the project. The rules
 `plane.factory` is a `Factory`. A job is a routine with a `jobKind`. The design is in
 `docs/slices/software-factory.md`.
 - `read({ userId, projectId, since? })`: the settings, the jobs with their KPIs, next and last run,
-  what shipped since `since` (7 days by default) and the missing data sources.
-- `overview({ userId, since? })`: the same in numbers for every project of the user, with the open
-  decisions of the projects that have a factory.
-- `turnOn`, `turnOff`, `change` and `addJob`: the writes. `turnOn` takes the jobs to create or resume,
-  and a repeat leaves one set of jobs. `addJob` accepts a `receipt`.
+  the missing data sources, and what shipped since `since` (7 days by default): at most 200 items,
+  with the true count in `shippedTotal`.
+- `overview({ userId, since? })`: one line for every project of the user, and the 50 oldest open
+  decisions with their true count in `decisionsTotal`. `lastRuns` of a project holds the last run
+  of each of its jobs that has run. It reads jobs and backlog only for projects that have a
+  factory, in a fixed number of queries.
+- `turnOn`, `turnOff`, `change` and `addJob`: the writes. Each accepts a `receipt`, and a replayed
+  call writes nothing. `turnOn` takes the jobs to create or change. Without them, a project that
+  never had a factory gets the templates that start on. Its `timezone` is for new jobs only.
 - `runPrompt({ userId, routineId })`: what a run of the routine is told.
 - A scheduled run of a job whose factory is off answers `skipped` with `factory-off` and starts no
   session.

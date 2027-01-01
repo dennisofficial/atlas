@@ -1,6 +1,8 @@
 import {
   EJobKind,
   type EPublisher,
+  isOneLine,
+  JOB_NAME_BREAK_REFUSAL,
   missingDataSourcesOf,
   missingSourceOf,
   missingSourceText,
@@ -57,6 +59,9 @@ const checkedJobPatchIn = async (params: {
   }
   if (patch.once === true) {
     throw new RoutineInvalidError('a factory job repeats, so it cannot run once')
+  }
+  if (patch.name !== undefined && !isOneLine(patch.name)) {
+    throw new RoutineInvalidError(JOB_NAME_BREAK_REFUSAL)
   }
   if (kind === EJobKind.Custom && patch.prompt?.trim() === '') {
     throw new RoutineInvalidError('a custom job needs instructions')

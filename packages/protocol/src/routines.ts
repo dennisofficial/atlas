@@ -1,4 +1,4 @@
-import { EJobKind, EPublisher, parseRef } from '@dltech/atlas-core'
+import { EJobKind, EPublisher, ESessionStatus, parseRef } from '@dltech/atlas-core'
 import { z } from 'zod'
 
 import { routineKpiSchema } from './routine-kpis'
@@ -89,6 +89,7 @@ export const routineRunRowSchema = z.strictObject({
   reason: z.string().nullable(),
   sessionId: z.string().nullable(),
   at: z.string().min(1),
+  state: z.enum(ESessionStatus).nullable().optional(),
 })
 
 export const routineRunsInputSchema = z.strictObject({

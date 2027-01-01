@@ -1,91 +1,83 @@
-import { EBacklogState, isFailedFactoryRun } from '@dltech/atlas-core'
+import { isFailedFactoryRun } from '@dltech/atlas-core'
 import type {
   FactoryFailedJob,
-  FactoryJob,
   FactoryListOutput,
   FactoryProjectSummary,
+  FactoryRun,
 } from '@dltech/atlas-protocol'
 
 import { backlogNamesIn, backlogSummaryOf } from './backlog-views'
-import { factoryJobsIn, shippedSinceIn } from './factory-views'
-import type { ControlTx } from './port'
+import type { FactoryProjectRow } from './factory-port'
+import { lastRunsIn, type RunContext } from './factory-run-states'
+import { byTemplate, scheduledAtOf } from './factory-views'
+import type { ControlTx, RoutineRow } from './port'
+import type { StaleDigestView } from './session-digest-view'
 
-export type FactoryProjectDraft = {
-  summary: Omit<FactoryProjectSummary, 'failedJobs' | 'nextRunAt'>
-  jobs: FactoryJob[]
-}
+export const FACTORY_DECISIONS_LIMIT = 50
 
-export type FactoryOverviewDraft = {
-  projects: FactoryProjectDraft[]
-  decisions: FactoryListOutput['decisions']
-}
-
-const failedJobOf = ({ routine, lastRun }: FactoryJob): FactoryFailedJob[] => {
-  if (lastRun === null || !isFailedFactoryRun(lastRun)) return []
+const failedJobOf = (args: {
+  row: RoutineRow
+  lastRun: FactoryRun | undefined
+}): FactoryFailedJob[] => {
+  const { row, lastRun } = args
+  if (lastRun === undefined || !isFailedFactoryRun(lastRun)) return []
   const { at, reason, sessionId } = lastRun
-  return [{ routineId: routine.routineId, name: routine.name, at, reason, sessionId }]
+  return [{ routineId: row.routineId, name: row.name, at, reason, sessionId }]
 }
 
-export const factorySummaryOf = ({ summary, jobs }: FactoryProjectDraft): FactoryProjectSummary => {
-  const due = jobs.flatMap((job) => (job.nextRunAt === null ? [] : [job.nextRunAt])).toSorted()
-  return { ...summary, nextRunAt: due[0] ?? null, failedJobs: jobs.flatMap(failedJobOf) }
-}
-
-const projectDraftIn = async (args: {
-  tx: ControlTx
-  projectId: string
-  since: string
-}): Promise<FactoryProjectDraft | undefined> => {
-  const { tx, projectId, since } = args
-  const project = await tx.readFactoryProject(projectId)
-  if (project === undefined) return undefined
-  const { factory } = project
+const runsOfProject = (args: {
+  project: FactoryProjectRow
+  rows: readonly RoutineRow[]
+  runs: ReadonlyMap<string, FactoryRun>
+}): Pick<FactoryProjectSummary, 'nextRunAt' | 'failedJobs' | 'lastRuns'> => {
+  const { project, runs } = args
+  const rows = args.rows.filter((row) => row.projectId === project.projectId).toSorted(byTemplate)
+  const due = rows.flatMap((row) => scheduledAtOf({ project, row }) ?? []).toSorted()
   return {
-    summary: {
-      projectId,
-      projectName: project.name,
-      factory: factory === null ? null : { enabled: factory.enabled },
-      shipped: (await shippedSinceIn({ tx, projectId, since })).length,
-      inReview: await tx.countBacklogItems({ projectId, states: [EBacklogState.InReview] }),
-      decisions: 0,
-    },
-    jobs: factory === null ? [] : await factoryJobsIn({ tx, project }),
+    nextRunAt: due[0] ?? null,
+    failedJobs: rows.flatMap((row) => failedJobOf({ row, lastRun: runs.get(row.routineId) })),
+    lastRuns: rows.flatMap((row) => {
+      const run = runs.get(row.routineId)
+      return run === undefined ? [] : [{ routineId: row.routineId, name: row.name, ...run }]
+    }),
   }
 }
 
-export const factoryOverviewIn = async (args: {
-  tx: ControlTx
-  userId: string
-  since: string
-}): Promise<FactoryOverviewDraft> => {
+export const factoryOverviewIn = async (
+  args: RunContext & { tx: ControlTx; userId: string; since: string },
+): Promise<{ output: FactoryListOutput; stale: StaleDigestView[] }> => {
   const { tx, userId, since } = args
-  const owned = await tx.readOwnedProjects({ userId })
-  const projects: FactoryProjectDraft[] = []
-  for (const projectId of owned.keys()) {
-    const draft = await projectDraftIn({ tx, projectId, since })
-    if (draft !== undefined) projects.push(draft)
-  }
-  const factoryIds = projects.flatMap(({ summary }) =>
-    summary.factory === null ? [] : [summary.projectId],
+  const projects = await tx.readOwnedFactoryProjects(userId)
+  const projectIds = projects.flatMap((project) =>
+    project.factory === null ? [] : [project.projectId],
   )
-  const items = await tx.openBacklogDecisions(factoryIds)
+  const counts = await tx.factoryBacklogCounts({ projectIds, shippedSince: since })
+  const items = await tx.oldestBacklogDecisions({ projectIds, limit: FACTORY_DECISIONS_LIMIT })
   const names = await backlogNamesIn({ tx, items })
-  const decisions = items
-    .toSorted((left, right) =>
-      (left.decision?.askedAt ?? '').localeCompare(right.decision?.askedAt ?? ''),
-    )
-    .map((item) => ({
+  const rows = await tx.listFactoryRoutines(projectIds)
+  const routineIds = rows.map((row) => row.routineId)
+  const { runs, stale } = await lastRunsIn({ ...args, routineIds })
+  const nameOf = new Map(projects.map((project) => [project.projectId, project.name]))
+
+  const output: FactoryListOutput = {
+    projects: projects.map((project) => {
+      const { projectId, factory } = project
+      const held = counts.get(projectId)
+      return {
+        projectId,
+        projectName: project.name,
+        factory: factory === null ? null : { enabled: factory.enabled },
+        shipped: held?.shipped ?? 0,
+        inReview: held?.inReview ?? 0,
+        decisions: held?.decisions ?? 0,
+        ...runsOfProject({ project, rows, runs }),
+      }
+    }),
+    decisions: items.map((item) => ({
       ...backlogSummaryOf({ names, item }),
-      projectName: owned.get(item.projectId) ?? '',
-    }))
-  return {
-    decisions,
-    projects: projects.map(({ summary, jobs }) => ({
-      jobs,
-      summary: {
-        ...summary,
-        decisions: items.filter((item) => item.projectId === summary.projectId).length,
-      },
+      projectName: nameOf.get(item.projectId) ?? '',
     })),
+    decisionsTotal: [...counts.values()].reduce((total, held) => total + held.decisions, 0),
   }
+  return { output, stale }
 }

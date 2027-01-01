@@ -71,7 +71,6 @@ const listedChangesOf = (args: {
   row: RoutineRow
   kind: EJobKind
   draft: FactoryJobInput
-  timezone: string
   missing: readonly EDataSource[]
 }): RoutineRow => {
   const { row, kind, draft } = args
@@ -79,22 +78,21 @@ const listedChangesOf = (args: {
   if (kind === EJobKind.Custom && instructions === '') {
     throw new FactoryRefusedError('a custom job needs instructions')
   }
-  const wanted = draft.enabled ?? true
+  const resumable = missingSourceOf({ kind, missing: args.missing }) === null
   return {
     ...row,
     ...(instructions === undefined ? {} : { prompt: storedJobPromptOf({ kind, instructions }) }),
-    ...(draft.cron === undefined ? {} : { cron: draft.cron, timezone: args.timezone }),
+    ...(draft.cron === undefined ? {} : { cron: draft.cron }),
     ...(draft.model === undefined ? {} : { modelRef: draft.model }),
     ...(draft.effort === undefined ? {} : { modelEffort: draft.effort }),
     ...(draft.fast === undefined ? {} : { modelFast: draft.fast }),
-    enabled: wanted && missingSourceOf({ kind, missing: args.missing }) === null,
+    enabled: draft.enabled === undefined ? row.enabled : draft.enabled && resumable,
   }
 }
 
 export const syncedJobOf = (args: {
   row: RoutineRow
   draft: FactoryJobInput | undefined
-  timezone: string
   missing: readonly EDataSource[]
   factoryWasOff: boolean
   at: string
@@ -103,7 +101,7 @@ export const syncedJobOf = (args: {
   const kind = row.jobKind
   if (kind === null) return undefined
   const next = draft === undefined ? row : listedChangesOf({ ...args, row, kind, draft })
-  const moved = next.cron !== row.cron || next.timezone !== row.timezone
+  const moved = next.cron !== row.cron
   const resumed =
     next.enabled &&
     (!row.enabled || (args.factoryWasOff && Date.parse(row.nextRunAt) <= Date.parse(at)))

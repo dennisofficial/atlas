@@ -29,6 +29,7 @@ const view = (patch: Partial<FactoryView> = {}): FactoryView => ({
     },
   ],
   shipped: [],
+  shippedTotal: 0,
   missingSources: [EDataSource.Posthog],
   ...patch,
 })
@@ -122,6 +123,14 @@ describe('the factory tool', () => {
     ])
   })
 
+  it('leaves the jobs out when the call lists none', async () => {
+    const factory = fakeFactory()
+
+    await factoryTool(factory.port)({ action: 'on', timezone: 'Europe/London' })
+
+    expect(factory.calls).toEqual([{ op: 'turnOn', input: { timezone: 'Europe/London' } }])
+  })
+
   it('turns the factory off', async () => {
     const factory = fakeFactory()
 
@@ -161,7 +170,7 @@ describe('the factory tool', () => {
     const factory = fakeFactory()
     const run = factoryTool(factory.port)
 
-    expect(textOf(await run({ action: 'on', timezone: 'Europe/London' }))).toContain('needs jobs')
+    expect(textOf(await run({ action: 'on' }))).toContain('needs timezone')
     expect(textOf(await run({ action: 'add_job', timezone: 'Europe/London' }))).toContain(
       'needs kind',
     )

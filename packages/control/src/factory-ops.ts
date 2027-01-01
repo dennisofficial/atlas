@@ -2,6 +2,7 @@ import {
   DEFAULT_OPEN_WORK_LIMIT,
   type EDataSource,
   EJobKind,
+  JOB_TEMPLATES,
   missingDataSourcesOf,
   plannedJobOf,
 } from '@dltech/atlas-core'
@@ -42,6 +43,15 @@ const missingSourcesIn = async (args: {
 const jobsIn = async (args: { tx: ControlTx; projectId: string }): Promise<RoutineRow[]> =>
   (await args.tx.listProjectRoutines(args.projectId)).filter((row) => row.jobKind !== null)
 
+const draftsOf = (args: {
+  listed: readonly FactoryJobInput[] | undefined
+  project: FactoryProjectRow
+}): readonly FactoryJobInput[] => {
+  if (args.listed !== undefined) return args.listed
+  if (args.project.factory !== null) return []
+  return JOB_TEMPLATES.filter((template) => template.startsOn).map(({ kind }) => ({ kind }))
+}
+
 const refuseRepeats = (drafts: readonly FactoryJobInput[]): void => {
   const seen = new Set<string>()
   for (const draft of drafts) {
@@ -76,7 +86,7 @@ const syncJobsIn = async (
   const missing = await missingSourcesIn({ tx, userId, projectId })
   const jobs = await jobsIn({ tx, projectId })
   const listed = new Map<string, FactoryJobInput>()
-  for (const draft of request.jobs) {
+  for (const draft of draftsOf({ listed: request.jobs, project })) {
     const match = jobMatchOf({ jobs, draft })
     if (match !== undefined) listed.set(match.routineId, draft)
     else await createJobIn({ tx, userId, projectId, timezone, draft, missing, at })
@@ -86,7 +96,7 @@ const syncJobsIn = async (
     const row = await tx.lockRoutine(job.routineId)
     if (row === undefined) continue
     const draft = listed.get(row.routineId)
-    const next = syncedJobOf({ row, draft, timezone, missing, factoryWasOff, at })
+    const next = syncedJobOf({ row, draft, missing, factoryWasOff, at })
     if (next !== undefined) await tx.updateRoutine(next)
   }
 }
@@ -94,7 +104,7 @@ const syncJobsIn = async (
 export const turnFactoryOnIn = async (args: Written<FactoryTurnOnRequest>): Promise<void> => {
   const { tx, request } = args
   const { userId, projectId } = request
-  refuseRepeats(request.jobs)
+  refuseRepeats(request.jobs ?? [])
   const project = await lockOwnedFactoryProjectIn({ tx, scope: request })
   const held = project.factory
   const mergePolicies = changedPoliciesOf({

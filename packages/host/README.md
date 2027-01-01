@@ -89,7 +89,8 @@ only what it can rebuild or drop.
   and a read always asks the control plane. It passes `backlog` through in the same way: `add`,
   `update`, `claim`, `release` and `ask` carry a step key, and `list` and `read` do not. It does the
   same for `routines.kpis`: `define`, `change`, `record` and `remove` carry a step key. Of
-  `routines.factory`, only `addJob` carries one; the other writes give the same result when repeated.
+  `routines.factory`, `turnOn`, `turnOff`, `change` and `addJob` carry one, so a replay writes nothing
+  and answers with the factory as it is then.
 - `SessionRuntime.classifier`, `SessionRuntime.classifierStatus`: the core `ClassifierPort` of a
   held session, wired into `ctx.classifier` for a plugin. The runtime factory builds the client.
 - `SessionRuntime.analytics`: the `PodAnalytics` a plugin reaches as `ctx.analytics`. The host adds

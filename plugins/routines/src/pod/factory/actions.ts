@@ -50,7 +50,7 @@ export const turnOnFactory = (args: FactoryRun): Promise<ToolOutcome> =>
       shown(
         await factory.turnOn({
           timezone: args.input.timezone ?? '',
-          jobs: args.input.jobs ?? [],
+          ...(args.input.jobs === undefined ? {} : { jobs: args.input.jobs }),
           ...settingsOf(args.input),
         }),
       ),

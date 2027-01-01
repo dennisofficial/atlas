@@ -41,17 +41,20 @@ export const localFactoryOf = (args: {
       const scope = await scopeOf(threadId)
       return await factory.read(scope).catch(refused)
     },
-    turnOn: async ({ threadId, stepKey: _, ...input }) => {
+    turnOn: async ({ threadId, stepKey, ...input }) => {
       const scope = await scopeOf(threadId)
-      return await factory.turnOn({ ...input, ...scope }).catch(refused)
+      const receipt = receiptOf({ threadId, stepKey })
+      return await factory.turnOn({ ...input, ...scope, receipt }).catch(refused)
     },
-    turnOff: async ({ threadId }) => {
+    turnOff: async ({ threadId, stepKey }) => {
       const scope = await scopeOf(threadId)
-      return await factory.turnOff(scope).catch(refused)
+      const receipt = receiptOf({ threadId, stepKey })
+      return await factory.turnOff({ ...scope, receipt }).catch(refused)
     },
-    change: async ({ threadId, stepKey: _, ...input }) => {
+    change: async ({ threadId, stepKey, ...input }) => {
       const scope = await scopeOf(threadId)
-      return await factory.change({ ...input, ...scope }).catch(refused)
+      const receipt = receiptOf({ threadId, stepKey })
+      return await factory.change({ ...input, ...scope, receipt }).catch(refused)
     },
     addJob: async ({ threadId, stepKey, timezone, ...job }) => {
       const scope = await scopeOf(threadId)

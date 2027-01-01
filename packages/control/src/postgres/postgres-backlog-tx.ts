@@ -22,11 +22,15 @@ import { likePatternOf } from './postgres-digests'
 const LOCK_PREFIX = 'backlog:'
 
 const filteredIn = (params: BacklogFilter & { tx: Tx }) => {
-  const { projectId, states, routineId, words } = params
+  const { projectId, states, routineId, closedSince, words } = params
   const inProject = params.tx.orm.public.BacklogItem.where({ projectId })
   const inStates =
     states === undefined ? inProject : inProject.where((item) => item.state.in([...states]))
   const ofRoutine = routineId === undefined ? inStates : inStates.where({ routineId })
+  const closed =
+    closedSince === undefined
+      ? ofRoutine
+      : ofRoutine.where((item) => item.closedAt.gte(new Date(closedSince)))
   return (words ?? [])
     .map(likePatternOf)
     .reduce(
@@ -40,7 +44,7 @@ const filteredIn = (params: BacklogFilter & { tx: Tx }) => {
             item.reason.ilike(word),
           ),
         ),
-      ofRoutine,
+      closed,
     )
 }
 
