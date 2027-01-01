@@ -1,4 +1,4 @@
-import { type BacklogEntry, type BacklogItem } from '@dltech/atlas-core'
+import { type BacklogEntry, type BacklogItem, EBacklogState } from '@dltech/atlas-core'
 
 import {
   type BacklogFilter,
@@ -58,6 +58,11 @@ export const backlogTxOf = ({ state }: MemoryTxScope): BacklogTx => {
     },
     async countBacklogItems(params) {
       return filteredIn({ state, ...params }).length
+    },
+    async openBacklogDecisions(projectIds) {
+      return itemsOf(state).filter(
+        (item) => item.state === EBacklogState.NeedsDecision && projectIds.includes(item.projectId),
+      )
     },
     async backlogItemsHeldBy(sessionIds) {
       return itemsOf(state).filter(

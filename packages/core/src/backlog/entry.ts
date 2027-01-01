@@ -24,6 +24,7 @@ export enum EBacklogEntryKind {
   PullRequestReopened = 'pull-request-reopened',
   PullRequestClosed = 'pull-request-closed',
   Shipped = 'shipped',
+  Discussed = 'discussed',
   Dropped = 'dropped',
   Reopened = 'reopened',
   Asked = 'asked',

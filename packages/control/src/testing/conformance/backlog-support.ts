@@ -8,6 +8,7 @@ import {
   chainEvents,
   type RecordEventBody,
 } from '@dltech/atlas-core'
+import { INBOX_KIND_MESSAGE, inboxMessageSchema } from '@dltech/atlas-protocol'
 
 import type { ControlPlane } from '../../control-plane'
 import type { RoutineRow } from '../../port'
@@ -70,11 +71,21 @@ export const backlogHelpers = (plane: ControlPlane) => ({
     if (found === undefined) throw new Error(`no item #${number}`)
     return found
   },
-  openSession: async (sessionId: string): Promise<{ threadId: string; epoch: number }> => {
+  messages: async (sessionId: string): Promise<string[]> => {
+    const inbox = await plane.readInbox({ sessionId, afterId: 0, limit: 20, forThread: null })
+    return inbox
+      .filter((entry) => entry.kind === INBOX_KIND_MESSAGE)
+      .map((entry) => inboxMessageSchema.parse(JSON.parse(entry.payload)).text)
+  },
+  openSession: async (
+    sessionId: string,
+    extra: { routineId?: string } = {},
+  ): Promise<{ threadId: string; epoch: number }> => {
     const threadId = `${sessionId}-thread`
     await plane.createSession({
       sessionId,
       ...SCOPE,
+      ...extra,
       title: `Title ${sessionId}`,
       mainThreadId: threadId,
     })

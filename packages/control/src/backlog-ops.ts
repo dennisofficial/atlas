@@ -90,6 +90,8 @@ export const addBacklogItemIn = async (args: {
     reason: null,
     sessionId: null,
     claimedAt: null,
+    foundBySessionId: by.kind === EBacklogActor.Session ? by.sessionId : null,
+    lastSessionId: null,
     area: [],
     pullRequest: null,
     decision: null,

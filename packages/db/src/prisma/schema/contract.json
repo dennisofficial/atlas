@@ -1409,6 +1409,20 @@
                   "kind": "scalar"
                 }
               },
+              "foundBySessionId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "lastSessionId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "number": {
                 "nullable": false,
                 "type": {
@@ -1574,6 +1588,12 @@
                 },
                 "evidence": {
                   "column": "evidence"
+                },
+                "foundBySessionId": {
+                  "column": "foundBySessionId"
+                },
+                "lastSessionId": {
+                  "column": "lastSessionId"
                 },
                 "number": {
                   "column": "number"
@@ -13046,6 +13066,16 @@
                   },
                   "nullable": false
                 },
+                "foundBySessionId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "lastSessionId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "number": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
@@ -21289,7 +21319,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "87121b5e5c2ba0359769fdde31415248271af9651b03bf1ae39951e1236000b9"
+    "storageHash": "45ef006989808010d22eced878df02e85254081ad1088e42421b1fdeba8efaad"
   },
   "execution": {
     "executionHash": "1124237bcf45298eece68dafe258a92a511a43333fd13b5b31c1bbd762b8ee25",

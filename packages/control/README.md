@@ -158,9 +158,14 @@ throws `BacklogNotFoundError` when that user does not own the project. The rules
 - `add({ draft, place?, by })`: a `BacklogDraft` at the end of the list or at `place`.
 - `change({ number, changes, place?, by })`: applies every `BacklogChange` or none of them.
 - `claim({ number, sessionId, area?, by })`: one session wins, also when many ask at once.
-- `start({ number, sessionId, mainThreadId, answer?, text?, model?, by })`: answers the open question
-  when asked to, creates the session, gives it the claim and posts the item as its first message. A
-  refusal creates no session. Returns the `outcome` and the `modelRef` of the new session.
+- `start({ scope, by, request })`: creates a session, gives it the claim and posts the item as its
+  first message. A refusal creates no session. `talk` opens a session with the item as context and
+  claims nothing. Both return the `outcome` and the `modelRef` of the new session.
+- `answer({ scope, by, request })`: stores the answer, gives the item back to the session that asked
+  and posts the answer to it, in one transaction. An archived session is restored first. When the
+  session is gone, a new one of the same routine gets the item and the answer. The same answer sent
+  twice is posted once, and an answer to an older question throws `BacklogInvalidError`.
+- `decisions({ userId })`: the open questions of every project of the user, oldest first.
 - `backlogChangesOf(update)`: the `BacklogChange` list of a wire update.
 - Each write that changes something announces the project on `PG_BACKLOG_CHANGED_CHANNEL`.
 - `change` and `claim` return a `BacklogOutcome`. A refusal carries its kind, a `message` to show and

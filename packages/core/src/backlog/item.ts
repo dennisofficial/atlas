@@ -73,6 +73,8 @@ export const backlogItemSchema = z.strictObject({
   reason: z.string().nullable(),
   sessionId: z.string().min(1).nullable(),
   claimedAt: z.string().nullable(),
+  foundBySessionId: z.string().min(1).nullable(),
+  lastSessionId: z.string().min(1).nullable(),
   area: z.array(z.string().min(1)),
   pullRequest: backlogPullRequestSchema.nullable(),
   decision: backlogDecisionSchema.nullable(),

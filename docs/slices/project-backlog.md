@@ -60,7 +60,7 @@ client to read the project list again. It starts as a Postgres `NOTIFY` in the w
 | D3  | One advisory lock per project covers every write. Claims are atomic, numbers and ranks cannot collide, and the write volume is a few rows a minute.         |
 | D4  | A claim belongs to a session, not to a thread. It has no expiry: a session that sleeps for a day still holds it. The operator can release it.               |
 | D5  | A claim ends in the transaction that archives the session or records its failure. No sweep looks for dead claims.                                           |
-| D6  | A question for the operator ends the claim. The answer puts the item back in the list, and any session can act on it.                                       |
+| D6  | A question for the operator ends the claim. The answer gives the item back to the session that asked, as in D14.                                            |
 | D7  | An item keeps the link to its last pull request, with its state. A reopened pull request therefore finds its item again.                                    |
 | D8  | A pull request links itself when the session that opened it holds exactly one item in progress. With more than one, the agent names the item.               |
 | D9  | Nothing deletes an item. A dropped item keeps its reason, and the list can be searched, so a ruled-out finding stays ruled out.                             |
@@ -68,6 +68,11 @@ client to read the project list again. It starts as a Postgres `NOTIFY` in the w
 | D11 | An item is stored once, in its project, with the routine that owns it or none. A run sees and adds items of its own routine unless it asks for more.        |
 | D12 | A claim names the files or folders it will change. It is refused when that area overlaps with an item that another session works on.                        |
 | D13 | A project can limit how many items are in progress or in review (`Project.backlogLimit`). No limit is the default. The factory settings will set it.        |
+| D14 | An answer is an ordinary operator message to the session that asked, posted in the transaction that stores the answer and gives that session the claim.     |
+| D15 | When that session is archived, the answer restores it. When it cannot be restored, a new session of the same routine gets the item and the answer.          |
+| D16 | An item keeps the session that found it, the one that asked and the last one that worked on it. Each one opens its transcript.                              |
+| D17 | The operator can talk about any item: in a session it has, or in a new one that gets the item as context and does not claim it.                             |
+| D18 | `backlog.decisions` returns the open questions of every project of the user, so an answer does not need the page of one project.                            |
 
 ## 4. States
 
@@ -82,7 +87,8 @@ stateDiagram-v2
   found --> needs_decision: ask
   in_progress --> needs_decision: ask
   in_review --> needs_decision: ask
-  needs_decision --> found: answer
+  needs_decision --> in_progress: answer, the asking session has it again
+  needs_decision --> found: answer, the asking session cannot take it
   needs_decision --> in_review: answer, pull request still open
   found --> dropped: drop
   in_progress --> dropped: drop
@@ -108,6 +114,10 @@ Rules that the picture does not show:
 - The limit counts items in progress and in review. Taking over an item that is already in review
   does not add to it.
 - A link of a pull request is never refused for the area or the limit: the work exists already.
+
+**An answer acts once.** The project lock covers the answer, the claim and the message. A second
+answer is refused, because the session already holds the item. When the area or the limit refuses
+the claim, the answer still reaches the session, and the message tells it to claim the item first.
 
 **What counts as failed.** The session status `failed`, `start-failed` or `setup-failed`, with no
 turn open and no message waiting that will start the session again. The message of a failed start
@@ -176,10 +186,11 @@ due dates, estimates, and a backlog for a session without a project.
 | --- | ------------------------------------------------------------------------------------------------- |
 | 1   | This spec, the rules in `core`, the tables, the store, and claims that end on archive and failure |
 | 2   | The `backlog` router, the live frame and `start`                                                  |
-| 3   | Pull requests: the link, the automatic link and the moves, through the webhook path               |
-| 4   | The web and Mac page                                                                              |
-| 5   | The agent tool, after the page that can answer its questions                                      |
-| 6   | The iOS screens, and the TUI decision                                                             |
+| 3   | The sessions of an item, answers that wake the asking session, and the open decisions of a user   |
+| 4   | Pull requests: the link, the automatic link and the moves, through the webhook path               |
+| 5   | The web and Mac page                                                                              |
+| 6   | The agent tool, after the page that can answer its questions                                      |
+| 7   | The iOS screens, and the TUI decision                                                             |
 
 ## 10. Live check
 

@@ -55,6 +55,10 @@ export class MemoryTestControls {
     return this.stateOf().backlogChanges.filter((id) => id === projectId).length
   }
 
+  forgetSession(sessionId: string): void {
+    this.stateOf().sessions.delete(sessionId)
+  }
+
   setPrState(row: PrStateRow): void {
     this.stateOf().prStates.set(prKey(row), { ...row })
   }

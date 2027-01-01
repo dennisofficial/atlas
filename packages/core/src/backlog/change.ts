@@ -12,6 +12,7 @@ export enum EBacklogChange {
   Reopen = 'reopen',
   Ask = 'ask',
   Answer = 'answer',
+  Discuss = 'discuss',
 }
 
 export enum EClaimEnd {
@@ -49,6 +50,7 @@ export type BacklogChange =
   | { type: EBacklogChange.Reopen; note?: string | undefined }
   | { type: EBacklogChange.Ask; question: BacklogQuestion }
   | ({ type: EBacklogChange.Answer } & BacklogAnswerDraft)
+  | { type: EBacklogChange.Discuss; sessionId: string }
 
 export type BacklogChangeRequest = { change: BacklogChange; by: BacklogActor; at: string }
 

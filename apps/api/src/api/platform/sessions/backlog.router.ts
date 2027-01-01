@@ -4,6 +4,10 @@ import {
   backlogAddInputSchema,
   type BacklogAnswerInput,
   backlogAnswerInputSchema,
+  type BacklogAnswerOutput,
+  backlogAnswerOutputSchema,
+  type BacklogDecisionsOutput,
+  backlogDecisionsOutputSchema,
   type BacklogItemView,
   backlogItemViewSchema,
   type BacklogListInput,
@@ -22,6 +26,8 @@ import {
   backlogStartInputSchema,
   type BacklogStartOutput,
   backlogStartOutputSchema,
+  type BacklogTalkInput,
+  backlogTalkInputSchema,
   type BacklogUpdateInput,
   backlogUpdateInputSchema,
 } from '@dltech/atlas-protocol'
@@ -53,8 +59,11 @@ export class BacklogRouter {
     return this.backlog.update({ userId: ctx.auth.userId, input })
   }
 
-  @Mutation({ input: backlogAnswerInputSchema, output: backlogOutcomeSchema })
-  answer(@Input() input: BacklogAnswerInput, @Ctx() ctx: SessionTrpcCtx): Promise<BacklogOutcome> {
+  @Mutation({ input: backlogAnswerInputSchema, output: backlogAnswerOutputSchema })
+  answer(
+    @Input() input: BacklogAnswerInput,
+    @Ctx() ctx: SessionTrpcCtx,
+  ): Promise<BacklogAnswerOutput> {
     return this.backlog.answer({ userId: ctx.auth.userId, input })
   }
 
@@ -72,5 +81,15 @@ export class BacklogRouter {
     @Ctx() ctx: SessionTrpcCtx,
   ): Promise<BacklogStartOutput> {
     return this.backlog.start({ userId: ctx.auth.userId, input })
+  }
+
+  @Mutation({ input: backlogTalkInputSchema, output: backlogStartOutputSchema })
+  talk(@Input() input: BacklogTalkInput, @Ctx() ctx: SessionTrpcCtx): Promise<BacklogStartOutput> {
+    return this.backlog.talk({ userId: ctx.auth.userId, input })
+  }
+
+  @Query({ output: backlogDecisionsOutputSchema })
+  decisions(@Ctx() ctx: SessionTrpcCtx): Promise<BacklogDecisionsOutput> {
+    return this.backlog.decisions({ userId: ctx.auth.userId })
   }
 }

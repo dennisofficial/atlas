@@ -11,6 +11,8 @@ model BacklogItem {
   reason     String?
   sessionId  String?
   claimedAt  TimestamptzJsDate(3)?
+  foundBySessionId String?
+  lastSessionId    String?
   area       Jsonb                 @default(json`[]`)
   prRepo     String?
   prNumber   Int?

@@ -31,6 +31,7 @@ export type ConformanceParams = {
   seedProject: (project: { projectId: string; name: string }) => Promise<void>
   setBacklogLimit: (params: { projectId: string; limit: number }) => Promise<void>
   backlogChanges: (projectId: string) => Promise<number>
+  forgetSession: (sessionId: string) => Promise<void>
 }
 
 const consumed = (inboxId: number): RecordEventBody => ({ type: 'input-consumed', inboxId })

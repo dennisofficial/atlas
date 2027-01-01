@@ -1,90 +1,85 @@
 import {
   type BacklogActor,
-  type BacklogAnswerDraft,
-  type BacklogChange,
   type BacklogItem,
   type BacklogRefusal,
   backlogStartText,
+  backlogTalkText,
   claimBacklogItem,
   EBacklogChange,
-  EMessageOrigin,
+  stepBacklogItem,
 } from '@dltech/atlas-core'
-import { INBOX_KIND_MESSAGE } from '@dltech/atlas-protocol'
 import type { SessionModelAsk } from '@dltech/atlas-models'
 
 import { boardIn } from './backlog-claim-ops'
-import { steppedThrough } from './backlog-ops'
+import { type FreshSession, openItemSessionIn } from './backlog-sessions'
 import {
   type BacklogScope,
   type BacklogWrite,
   requireItemIn,
   writeStepIn,
 } from './backlog-tx-helpers'
-import { postIn } from './inbox-ops'
 import type { ControlTx } from './port'
-import { createSessionIn } from './session-ops'
 
-export type BacklogStartRequest = {
+export type BacklogStartRequest = FreshSession & {
   number: number
-  sessionId: string
-  mainThreadId: string
-  answer?: BacklogAnswerDraft | undefined
   text?: string | undefined
   model?: SessionModelAsk | undefined
 }
 
+export type BacklogTalkRequest = BacklogStartRequest & { text: string }
+
 export type BacklogStart = { write: BacklogWrite; modelRef: string | null }
+
+type OpenArgs<T> = {
+  tx: ControlTx
+  scope: BacklogScope
+  request: T
+  by: BacklogActor
+  at: string
+}
 
 const refusedStart = (args: { item: BacklogItem; refusal: BacklogRefusal }): BacklogStart => ({
   write: { ok: false, ...args },
   modelRef: null,
 })
 
-const answerChangesOf = (answer: BacklogAnswerDraft | undefined): readonly BacklogChange[] =>
-  answer === undefined ? [] : [{ type: EBacklogChange.Answer, ...answer }]
+const sessionOf = ({ sessionId, mainThreadId }: FreshSession): FreshSession => ({
+  sessionId,
+  mainThreadId,
+})
 
-export const startBacklogItemIn = async (args: {
-  tx: ControlTx
-  scope: BacklogScope
-  request: BacklogStartRequest
-  by: BacklogActor
-  at: string
-}): Promise<BacklogStart> => {
+export const startBacklogItemIn = async (
+  args: OpenArgs<BacklogStartRequest>,
+): Promise<BacklogStart> => {
   const { tx, scope, request, by, at } = args
-  const { number, sessionId, mainThreadId } = request
+  const { number, sessionId, model } = request
   await tx.lockBacklog(scope.projectId)
   const before = await requireItemIn({ tx, scope, number })
-  const answered = steppedThrough({
-    item: before,
-    changes: answerChangesOf(request.answer),
-    by,
-    at,
-  })
-  if (!answered.ok) return refusedStart({ item: before, refusal: answered.refusal })
   const board = await boardIn({ tx, projectId: scope.projectId, number })
-  const claimed = claimBacklogItem({ item: answered.item, sessionId, board, by, at })
+  const claimed = claimBacklogItem({ item: before, sessionId, board, by, at })
   if (!claimed.ok) return refusedStart({ item: before, refusal: claimed.refusal })
-  const { item } = claimed
-  const { modelRef } = await createSessionIn({
-    tx,
-    ...scope,
-    sessionId,
-    mainThreadId,
-    title: item.title,
-    model: request.model,
-    at,
-  })
-  await postIn({
-    tx,
-    sessionId,
-    kind: INBOX_KIND_MESSAGE,
-    payload: JSON.stringify({
-      text: backlogStartText({ item, note: request.text }),
-      via: EMessageOrigin.Operator,
-    }),
-    at,
-  })
-  const entries = [...answered.entries, ...claimed.entries]
+  const { item, entries } = claimed
+  const text = backlogStartText({ item, note: request.text })
+  const session = sessionOf(request)
+  const modelRef = await openItemSessionIn({ tx, scope, session, item, text, model, at })
+  await writeStepIn({ tx, before, item, entries })
+  return { write: { ok: true, item }, modelRef }
+}
+
+export const talkAboutBacklogItemIn = async (
+  args: OpenArgs<BacklogTalkRequest>,
+): Promise<BacklogStart> => {
+  const { tx, scope, request, by, at } = args
+  const { number, sessionId, model } = request
+  await tx.lockBacklog(scope.projectId)
+  const before = await requireItemIn({ tx, scope, number })
+  const change = { type: EBacklogChange.Discuss as const, sessionId }
+  const step = stepBacklogItem({ item: before, change, by, at })
+  if (!step.ok) return refusedStart({ item: before, refusal: step.refusal })
+  const { item, entries } = step
+  const text = backlogTalkText({ item, note: request.text })
+  const session = sessionOf(request)
+  const modelRef = await openItemSessionIn({ tx, scope, session, item, text, model, at })
   await writeStepIn({ tx, before, item, entries })
   return { write: { ok: true, item }, modelRef }
 }

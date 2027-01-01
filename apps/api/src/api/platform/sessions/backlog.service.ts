@@ -1,9 +1,16 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common'
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common'
 import {
   BacklogInvalidError,
   BacklogItemNotFoundError,
   BacklogNotFoundError,
   backlogChangesOf,
+  type BacklogScope,
   ControlPlane,
 } from '@dltech/atlas-control'
 import { type BacklogActor, EBacklogActor, EBacklogChange } from '@dltech/atlas-core'
@@ -11,6 +18,8 @@ import type { ProductAnalytics } from '@dltech/atlas-observability'
 import type {
   BacklogAddInput,
   BacklogAnswerInput,
+  BacklogAnswerOutput,
+  BacklogDecisionsOutput,
   BacklogItemView,
   BacklogListInput,
   BacklogListOutput,
@@ -20,14 +29,23 @@ import type {
   BacklogReleaseInput,
   BacklogStartInput,
   BacklogStartOutput,
+  BacklogTalkInput,
   BacklogUpdateInput,
 } from '@dltech/atlas-protocol'
 import { randomUUID } from 'node:crypto'
 
 import { PRODUCT_ANALYTICS } from '../../../agent'
+import { PreviewTeardownService } from '../previews/preview-teardown.service'
 import { badRequestOnUnknownModelRef } from './unknown-model-ref'
 
 const OPERATOR: BacklogActor = { kind: EBacklogActor.Operator }
+
+type FreshSession = { sessionId: string; mainThreadId: string }
+
+const freshSession = (): FreshSession => ({
+  sessionId: randomUUID(),
+  mainThreadId: randomUUID(),
+})
 
 const refused = (failure: unknown): never => {
   if (failure instanceof BacklogInvalidError) throw new BadRequestException(failure.message)
@@ -43,6 +61,9 @@ export class BacklogService {
   constructor(
     @Inject(ControlPlane) private readonly plane: ControlPlane,
     @Inject(PRODUCT_ANALYTICS) private readonly analytics: ProductAnalytics,
+    @Optional()
+    @Inject(PreviewTeardownService)
+    private readonly previews: PreviewTeardownService | null = null,
   ) {}
 
   list({ userId, input }: By<BacklogListInput>): Promise<BacklogListOutput> {
@@ -82,12 +103,30 @@ export class BacklogService {
       .catch(refused)
   }
 
-  answer({ userId, input }: By<BacklogAnswerInput>): Promise<BacklogOutcome> {
-    const { projectId, number, option, text } = input
-    const change = { type: EBacklogChange.Answer as const, option, text }
-    return this.plane.backlog
-      .change({ userId, projectId, number, by: OPERATOR, changes: [change] })
+  async answer({ userId, input }: By<BacklogAnswerInput>): Promise<BacklogAnswerOutput> {
+    const { projectId, number, askedAt, option, text } = input
+    const { outcome, delivery } = await this.plane.backlog
+      .answer({
+        scope: { userId, projectId },
+        by: OPERATOR,
+        request: { number, askedAt, answer: { option, text }, fresh: freshSession() },
+      })
       .catch(refused)
+    if (!outcome.ok) return outcome
+    if (delivery === null) return { ...outcome, sessionId: outcome.item.sessionId }
+    const { sessionId, restoredSessionIds, newSessionModelRef } = delivery
+    for (const restored of restoredSessionIds) await this.keepPreviews(restored)
+    if (restoredSessionIds.length > 0) {
+      this.analytics.capture({
+        userId,
+        event: 'session_unarchived',
+        properties: { session_id: sessionId },
+      })
+    }
+    if (newSessionModelRef !== null) {
+      this.reportCreated({ userId, projectId, sessionId, modelRef: newSessionModelRef })
+    }
+    return { ...outcome, sessionId }
   }
 
   release({ userId, input }: By<BacklogReleaseInput>): Promise<BacklogOutcome> {
@@ -98,32 +137,68 @@ export class BacklogService {
       .catch(refused)
   }
 
-  async start({ userId, input }: By<BacklogStartInput>): Promise<BacklogStartOutput> {
-    const { projectId, number, answer, text, model, effort, fast } = input
-    const session = { sessionId: randomUUID(), mainThreadId: randomUUID() }
+  start({ userId, input }: By<BacklogStartInput>): Promise<BacklogStartOutput> {
+    const { projectId, number, text, model, effort, fast } = input
+    return this.opened({
+      scope: { userId, projectId },
+      open: (scope, session) =>
+        this.plane.backlog.start({
+          scope,
+          by: OPERATOR,
+          request: { ...session, number, text, model: { ref: model, effort, fast } },
+        }),
+    })
+  }
+
+  talk({ userId, input }: By<BacklogTalkInput>): Promise<BacklogStartOutput> {
+    const { projectId, number, text, model, effort, fast } = input
+    return this.opened({
+      scope: { userId, projectId },
+      open: (scope, session) =>
+        this.plane.backlog.talk({
+          scope,
+          by: OPERATOR,
+          request: { ...session, number, text, model: { ref: model, effort, fast } },
+        }),
+    })
+  }
+
+  decisions({ userId }: { userId: string }): Promise<BacklogDecisionsOutput> {
+    return this.plane.backlog.decisions({ userId })
+  }
+
+  private async opened(args: {
+    scope: BacklogScope
+    open: (
+      scope: BacklogScope,
+      session: FreshSession,
+    ) => Promise<{ outcome: BacklogOutcome; modelRef: string | null }>
+  }): Promise<BacklogStartOutput> {
+    const { scope, open } = args
+    const session = freshSession()
     const { outcome, modelRef } = await badRequestOnUnknownModelRef(() =>
-      this.plane.backlog.start({
-        userId,
-        projectId,
-        number,
-        by: OPERATOR,
-        answer,
-        text,
-        model: { ref: model, effort, fast },
-        ...session,
-      }),
+      open(scope, session),
     ).catch(refused)
     if (!outcome.ok) return outcome
+    this.reportCreated({ ...scope, sessionId: session.sessionId, modelRef })
+    return { ...outcome, ...session }
+  }
+
+  private reportCreated(args: BacklogScope & { sessionId: string; modelRef: string | null }): void {
     this.analytics.capture({
-      userId,
+      userId: args.userId,
       event: 'session_created',
       properties: {
-        session_id: session.sessionId,
-        project_id: projectId,
-        model: modelRef,
+        session_id: args.sessionId,
+        project_id: args.projectId,
+        model: args.modelRef,
         has_first_message: true,
       },
     })
-    return { ...outcome, ...session }
+  }
+
+  private async keepPreviews(sessionId: string): Promise<void> {
+    const session = await this.plane.readSession({ sessionId })
+    await this.previews?.clearDeleting({ podSessionId: session?.podSessionId ?? sessionId })
   }
 }

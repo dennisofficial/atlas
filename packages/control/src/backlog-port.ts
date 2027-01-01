@@ -39,6 +39,7 @@ export interface BacklogTx {
   readBacklogItem(key: BacklogItemKey): Promise<BacklogItem | undefined>
   listBacklogItems(params: BacklogListParams): Promise<BacklogItem[]>
   countBacklogItems(params: BacklogFilter): Promise<number>
+  openBacklogDecisions(projectIds: readonly string[]): Promise<BacklogItem[]>
   backlogItemsHeldBy(sessionIds: readonly string[]): Promise<BacklogItem[]>
   insertBacklogItem(item: BacklogItem): Promise<void>
   writeBacklogItem(item: BacklogItem): Promise<void>

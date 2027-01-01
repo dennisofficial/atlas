@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'87121b5e5c2ba0359769fdde31415248271af9651b03bf1ae39951e1236000b9'>;
+  StorageHashBase<'45ef006989808010d22eced878df02e85254081ad1088e42421b1fdeba8efaad'>;
 export type ExecutionHash =
   ExecutionHashBase<'1124237bcf45298eece68dafe258a92a511a43333fd13b5b31c1bbd762b8ee25'>;
 export type ProfileHash =
@@ -409,6 +409,8 @@ export namespace Models {
     createdAt: FieldOutputTypes['public']['BacklogItem']['createdAt'];
     decision: FieldOutputTypes['public']['BacklogItem']['decision'];
     evidence: FieldOutputTypes['public']['BacklogItem']['evidence'];
+    foundBySessionId: FieldOutputTypes['public']['BacklogItem']['foundBySessionId'];
+    lastSessionId: FieldOutputTypes['public']['BacklogItem']['lastSessionId'];
     number: FieldOutputTypes['public']['BacklogItem']['number'];
     position: FieldOutputTypes['public']['BacklogItem']['position'];
     prNumber: FieldOutputTypes['public']['BacklogItem']['prNumber'];
@@ -2378,6 +2380,18 @@ type ContractBase = Omit<
                     readonly kind: 'literal';
                     readonly value: DefaultLiteralValue<'pg/text@1', ''>;
                   };
+                  readonly many: false;
+                };
+                readonly foundBySessionId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly lastSessionId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly number: {
@@ -10276,6 +10290,14 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly foundBySessionId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly lastSessionId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly number: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -10380,6 +10402,8 @@ type ContractBase = Omit<
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly decision: { readonly column: 'decision' };
                 readonly evidence: { readonly column: 'evidence' };
+                readonly foundBySessionId: { readonly column: 'foundBySessionId' };
+                readonly lastSessionId: { readonly column: 'lastSessionId' };
                 readonly number: { readonly column: 'number' };
                 readonly position: { readonly column: 'position' };
                 readonly prNumber: { readonly column: 'prNumber' };
