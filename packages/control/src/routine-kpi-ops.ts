@@ -4,6 +4,7 @@ import {
   type EKpiBetter,
   existingKpiRefusal,
   importedKpiPointsOf,
+  instantAfter,
   kpiLimitRefusal,
   MAX_KPIS,
   routineKpiKeySchema,
@@ -153,7 +154,18 @@ export const recordRoutineKpiIn = async (args: {
   const { tx, routine, key, sessionId, at } = args
   const value = checked({ schema: z.number(), value: args.value })
   const row = await kpiIn({ tx, routineId: routine.routineId, key })
-  await tx.upsertRoutineKpiPoint({ id: randomUUID(), kpiId: row.id, sessionId, value, at })
+  const [newest] = await tx.newestRoutineKpiPoints({ kpiIds: [row.id], limit: 1 })
+  const instant = instantAfter({
+    at: new Date(at),
+    previous: newest === undefined ? undefined : new Date(newest.at),
+  })
+  await tx.upsertRoutineKpiPoint({
+    id: randomUUID(),
+    kpiId: row.id,
+    sessionId,
+    value,
+    at: instant.toISOString(),
+  })
   return viewIn({ tx, routine, key })
 }
 

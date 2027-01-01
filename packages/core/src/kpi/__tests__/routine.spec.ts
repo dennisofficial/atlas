@@ -139,6 +139,28 @@ describe('importedKpiPointsOf', () => {
     })
   })
 
+  it('sorts by time and keeps the given order of points at one instant', () => {
+    const imported = importedKpiPointsOf({
+      now,
+      points: [
+        { at: '2026-12-31', value: 1 },
+        { at: '2026-12-31', value: 2 },
+        { at: '2026-12-30', value: 0 },
+        { at: '2026-12-31', value: 3 },
+      ],
+    })
+
+    expect(imported).toEqual({
+      ok: true,
+      points: [
+        { at: new Date('2026-12-30T00:00:00.000Z'), value: 0 },
+        { at: new Date('2026-12-31T00:00:00.000Z'), value: 1 },
+        { at: new Date('2026-12-31T00:00:00.001Z'), value: 2 },
+        { at: new Date('2026-12-31T00:00:00.002Z'), value: 3 },
+      ],
+    })
+  })
+
   it('takes a date up to a day ahead, for a zone ahead of UTC', () => {
     expect(importedKpiPointsOf({ now, points: [{ at: '2027-01-02', value: 1 }] }).ok).toBe(true)
   })

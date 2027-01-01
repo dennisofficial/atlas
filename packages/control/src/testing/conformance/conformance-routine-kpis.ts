@@ -149,6 +149,40 @@ export function describeControlPlaneRoutineKpis(params: ConformanceParams): void
       expect(await plane.routineKpis.list(ROUTINE)).toHaveLength(1)
     })
 
+    it('keeps readings of the same instant in the order they were recorded', async () => {
+      await define('ci')
+      const values = Array.from({ length: ROUTINE_KPI_POINTS + 2 }, (_, index) => index)
+      for (const value of values) await record({ value, sessionId: `s${value}` })
+
+      expect(await readings()).toEqual(values.slice(-ROUTINE_KPI_POINTS))
+
+      await record({ value: 100, sessionId: 's5' })
+
+      expect((await readings()).at(-1)).toBe(100)
+    })
+
+    it('keeps earlier readings of one date in the order they were given', async () => {
+      const values = Array.from({ length: ROUTINE_KPI_POINTS + 2 }, (_, index) => index)
+      await plane.routineKpis.define({
+        ...ROUTINE,
+        draft: draftOf('ci'),
+        points: values.map((value) => ({ at: '2026-10-01', value })),
+      })
+
+      expect(await readings()).toEqual(values.slice(-ROUTINE_KPI_POINTS))
+    })
+
+    it('puts a new reading after an earlier one that is dated ahead', async () => {
+      await plane.routineKpis.define({
+        ...ROUTINE,
+        draft: draftOf('ci'),
+        points: [{ at: at(60), value: 1 }],
+      })
+      await record({ value: 2, sessionId: 's1' })
+
+      expect(await readings()).toEqual([1, 2])
+    })
+
     it('changes a definition and keeps its readings', async () => {
       await define('ci')
       await record({ value: 3, sessionId: 's1' })
