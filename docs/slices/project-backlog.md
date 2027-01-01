@@ -166,8 +166,9 @@ are gone.
 
 One tool, `backlog`, for the project of the session. In a run of a routine, `list` shows the items
 of that routine and `add` gives it the new item. `routine` names another routine, `all` or `none`.
-A sub-agent cannot call the tool, as with `routine`: the claim belongs to the session, and the
-parent keeps the list free of duplicates.
+A sub-agent has the tool, and every action works in it: it reads the dropped items and adds its own
+findings. The actor and the claim are the session of the calling thread. The answer to its `ask` goes
+to the main thread of the session.
 
 | Action    | Needs                                               | What it does                                                                                              |
 | --------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |

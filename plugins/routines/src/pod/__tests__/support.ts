@@ -8,6 +8,7 @@ import {
   EMPTY_MCP_CONTROL,
   EMPTY_SESSIONS,
   EMPTY_ARTIFACTS,
+  EMPTY_BACKLOG,
   EMPTY_SUBSCRIPTIONS,
   EMPTY_WORKTREES,
   type PluginPodContext,
@@ -123,6 +124,7 @@ export const rig = (routines: PodRoutines = fakeRoutines().port) => {
         throw new Error('this rig exposes no port')
       },
       routines,
+      backlog: EMPTY_BACKLOG,
       subscriptions: EMPTY_SUBSCRIPTIONS,
       artifacts: EMPTY_ARTIFACTS,
       memory: {

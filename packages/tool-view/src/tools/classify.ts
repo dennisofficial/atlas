@@ -27,6 +27,7 @@ import {
 import { agentCall } from './agents'
 import { readShell } from './bash'
 import { awaitingApproval, denied } from './call-state'
+import { backlogCall } from './backlog'
 import { BROWSER_TOOL } from './call-kind'
 import { changed, pending } from './classify-change'
 import { memoizedClassify } from './classify-cache'
@@ -165,6 +166,9 @@ function settledCall(args: { call: ToolCall; cwd: string }): Classified {
 
   const remembered = memoryCall(call)
   if (remembered !== null) return remembered
+
+  const backlogged = backlogCall(call)
+  if (backlogged !== null) return backlogged
 
   if (call.name === 'edit' || call.name === 'multi_edit' || call.name === 'write') {
     return changed(args)

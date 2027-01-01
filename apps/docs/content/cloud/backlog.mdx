@@ -1,0 +1,54 @@
+---
+title: Backlog
+description: One list of work items for each project, which the agent reads and changes and where it asks you questions.
+task: Work from a project backlog
+keywords:
+  - backlog
+  - work items
+  - tasks
+  - todo
+  - claim
+  - decision
+  - question
+  - findings
+  - routine
+---
+
+A backlog is one ordered list of work items for a project. You and every session of the project read and change the same list.
+
+## What the agent does
+
+Ask the agent to work from the list:
+
+```text
+Add the flaky upload test to the backlog, with the file and line that show the problem.
+Then claim the first open item and fix it.
+```
+
+The agent can:
+
+- List the items in order and search them, dropped items included.
+- Read one item with its evidence, its decision and its history.
+- Add an item, change it and move it in the list.
+- Claim an item before it changes code, and release it with a note.
+- Drop an item with a reason, so that it is not reported again.
+- Ask you a question about an item.
+
+A claim names the files or folders that the session will change. Atlas refuses the claim when another session holds the item or works in those files.
+
+An item follows its pull request. An open pull request puts the item in review, a merge ships it and a close puts it back.
+
+A sub-agent of a session uses the same backlog. A claim that a sub-agent makes belongs to its session.
+
+## Answer a question
+
+A question has options, a recommended option and a reason. The agent's claim on the item ends while the question waits. You see the item and answer it in the Atlas app. Your answer arrives as a message in the main thread of the session that asked.
+
+## Backlogs and routines
+
+An item can belong to a [routine](/cloud/routines). In a run of that routine, the agent lists the items of the routine and gives it the items that it adds.
+
+## Related
+
+- [Routines](/cloud/routines) to run work from the list on a schedule.
+- [Pull requests](/cloud/pull-requests) for the checks and reviews of the work.

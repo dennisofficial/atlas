@@ -16,6 +16,7 @@ import {
   EMPTY_MESSAGES,
   EMPTY_POD_RESOURCES,
   EMPTY_ROUTINES,
+  EMPTY_BACKLOG,
   EMPTY_SESSIONS,
   EMPTY_SUBSCRIPTIONS,
   EMPTY_WORKTREES,
@@ -71,6 +72,7 @@ const control: PodControl = {
   gateway: EMPTY_GATEWAY,
   mcp: EMPTY_MCP_CONTROL,
   routines: EMPTY_ROUTINES,
+  backlog: EMPTY_BACKLOG,
   subscriptions: EMPTY_SUBSCRIPTIONS,
   artifacts: EMPTY_ARTIFACTS,
 } as PodControl
