@@ -70,6 +70,7 @@ const view: FactoryView = {
   openWorkLimit: 3,
   jobs: [],
   shipped: [],
+  shippedTotal: 0,
   missingSources: [],
 }
 
@@ -227,6 +228,30 @@ describe('the jobs of a factory setup', () => {
     const home = await mounted(row(setupJob, 'Asia/Tokyo'))
     expect(home.text()).not.toContain('Runs on')
     await home.unmount()
+  })
+})
+
+describe('a factory with every job off', () => {
+  const PAUSED = 'All jobs will be paused.'
+  const off = { ...jobOf('0 7 * * *') }
+  const idle = { ...off, routine: { ...off.routine, enabled: false } }
+
+  it('says saving pauses all jobs', async () => {
+    const screen = await mounted(
+      <FactorySetup view={{ ...running, jobs: [idle] }} onDismiss={nothing} />,
+    )
+    expect(screen.text()).toContain(PAUSED)
+    await screen.unmount()
+  })
+
+  it('says nothing of it while one is on, or while turning on is blocked', async () => {
+    const on = await mounted(<FactorySetup view={running} onDismiss={nothing} />)
+    expect(on.text()).not.toContain(PAUSED)
+    await on.unmount()
+
+    const blocked = await mounted(<FactorySetup view={view} onDismiss={nothing} />)
+    expect(blocked.text()).not.toContain(PAUSED)
+    await blocked.unmount()
   })
 })
 

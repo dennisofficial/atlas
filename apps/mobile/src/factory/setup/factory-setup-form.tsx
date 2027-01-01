@@ -19,12 +19,14 @@ export const FactorySetupForm = ({
 }) => {
   const theme = useTheme()
   const { draft, timezone, blocker, turningOn, conflicts, edit } = setup
+  const count = enabledJobCountOf(draft)
+  const notice = blocker ?? (count === 0 ? 'All jobs will be paused.' : null)
   return (
     <>
       <View style={styles.jobs}>
         <View style={styles.header}>
           <Text size={ETextRole.Sm} accessibilityRole="header">
-            {`Jobs · ${enabledJobCountOf(draft)} on`}
+            {`Jobs · ${count} on`}
           </Text>
           <View
             style={styles.zone}
@@ -60,7 +62,7 @@ export const FactorySetupForm = ({
         conflicts={conflicts}
         onChange={edit}
       />
-      {blocker === null ? null : <FormMessage text={blocker} />}
+      {notice === null ? null : <FormMessage text={notice} />}
     </>
   )
 }
