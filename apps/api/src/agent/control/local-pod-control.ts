@@ -23,11 +23,13 @@ import { localArtifactsOf } from './local-artifacts-control'
 import { localBacklogOf } from './local-backlog-control'
 import { localFactoryOf } from './local-factory-control'
 import { localMemoryOf } from './local-memory-control'
+import { localRoutineFolderOf } from './local-routine-folder-control'
 import { localRoutineKpisOf } from './local-routine-kpi-control'
 import { localSubscriptionsOf } from './local-subscriptions-control'
 import { imageModelOf } from './image-model-setting'
 import { settingsVersionsOf } from './settings-versions'
 import { scopedSettingsOf } from '../config/scoped-settings'
+import type { RoutineFolderAccess } from '../runtime/routine-folder'
 
 const NOT_IN_A_PROJECT = 'this session has no Atlas Cloud project, and routines belong to a project'
 
@@ -51,6 +53,7 @@ export const localPodControlOf = (args: {
   cipher: SecretCipher
   plane: ControlPlane
   artifacts: ArtifactsPort | undefined
+  routineFolders?: RoutineFolderAccess | undefined
 }): PodControlClient => {
   const ownerOf = (threadId: string) => threadOwnerOf({ handle: args.db, threadId })
   const publisherOfThread = async (threadId: string): Promise<EPublisher> => {
@@ -151,6 +154,11 @@ export const localPodControlOf = (args: {
           return routineRefused(failure)
         }
       },
+      folder: localRoutineFolderOf({
+        db: args.db,
+        plane: args.plane,
+        routineFolders: args.routineFolders,
+      }),
       kpis: localRoutineKpisOf({ db: args.db, plane: args.plane }),
       factory: localFactoryOf({ db: args.db, plane: args.plane }),
     },

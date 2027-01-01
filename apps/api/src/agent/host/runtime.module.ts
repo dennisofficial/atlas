@@ -30,8 +30,10 @@ import { sandboxProviderOf } from '@dltech/atlas-pods/sandbox/sandbox-providers'
 import { GithubTokenReader } from '../tokens/github-token-reader'
 import { ModelTokenService } from '../tokens/model-token-service'
 import { OauthConnectionStore } from '../tokens/oauth-connection-store'
+import type { RoutineFolderAccess } from '../runtime/routine-folder'
 import { SigningKeyReader } from '../tokens/signing-key-reader'
 import { MediaSignerSource } from './media-signer-source'
+import { routineFoldersProvider } from './routine-folders.provider'
 import {
   AGENT_HOST_ENV,
   ARTIFACTS_PORT,
@@ -48,6 +50,7 @@ import {
   PREVIEWS,
   PREVIEW_RECONCILER,
   PRESENCE,
+  ROUTINE_FOLDERS,
   SANDBOX,
   SIGNING_KEYS,
 } from './tokens'
@@ -105,6 +108,7 @@ const podControlProvider: Provider = {
     plane: ControlPlane,
     reconciler: PreviewReconciler,
     artifacts: ArtifactsPort | undefined,
+    routineFolders: RoutineFolderAccess | null,
   ): PodControlClient =>
     localPodControlOf({
       db,
@@ -113,6 +117,7 @@ const podControlProvider: Provider = {
       plane,
       reconciler,
       artifacts,
+      routineFolders: routineFolders ?? undefined,
       podOf: ({ threadId }) => db.transaction((tx) => podSessionIdOfThreadIn({ tx, threadId })),
     }),
   inject: [
@@ -122,6 +127,7 @@ const podControlProvider: Provider = {
     CONTROL_PLANE,
     PREVIEW_RECONCILER,
     { token: ARTIFACTS_PORT, optional: true },
+    ROUTINE_FOLDERS,
   ],
 }
 
@@ -200,6 +206,7 @@ export const runtimeProviders: readonly Provider[] = [
   mediaSignerProvider,
   changeContentStoreProvider,
   presenceProvider,
+  routineFoldersProvider,
 ]
 
 export const runtimeExports: readonly symbol[] = [
@@ -213,6 +220,7 @@ export const runtimeExports: readonly symbol[] = [
   MODEL_TOKENS,
   MEDIA_SIGNER,
   PRESENCE,
+  ROUTINE_FOLDERS,
 ]
 
 @Module({
