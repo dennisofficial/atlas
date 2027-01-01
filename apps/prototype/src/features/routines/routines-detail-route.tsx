@@ -2,6 +2,7 @@
 
 import { useParams, useSearchParams } from 'next/navigation'
 
+import { RoutinePreview } from '@/features/factory/routine-preview'
 import { usePrototype } from '@/proto/use-prototype'
 
 import { RoutineDetail } from './routine-detail'
@@ -10,7 +11,8 @@ import { ROUTINE_CONTROLS, routinesOfParams } from './routines-tweaks'
 export function RoutineDetailRoute() {
   usePrototype(ROUTINE_CONTROLS)
   const params = useParams<{ routineId: string }>()
-  const routines = routinesOfParams(useSearchParams())
+  const search = useSearchParams()
+  const routines = routinesOfParams(search)
   const routine = routines.find((candidate) => candidate.id === params.routineId)
   if (routine === undefined) {
     return (
@@ -18,6 +20,9 @@ export function RoutineDetailRoute() {
         No routine with id {params.routineId}
       </div>
     )
+  }
+  if (params.routineId === 'rte-dep-audit' && search.get('preview') === 'jobs') {
+    return <RoutinePreview routine={routine} />
   }
   return (
     <div className="flex h-full min-h-0 flex-col">

@@ -7,7 +7,9 @@ import { SidebarHeader } from '@dltech/atlas-ui/components/sidebar'
 
 import { EAppNav } from './shell-types'
 
-const COPY: Record<EAppNav, { search: string; create: string; href: string }> = {
+type StandardNav = Exclude<EAppNav, EAppNav.Factory>
+
+const COPY: Record<StandardNav, { search: string; create: string; href: string }> = {
   [EAppNav.Threads]: {
     search: 'Search threads and projects',
     create: 'New thread',
@@ -25,7 +27,7 @@ const COPY: Record<EAppNav, { search: string; create: string; href: string }> = 
   },
 }
 
-export function ShellTopBar({ nav = EAppNav.Threads }: { nav?: EAppNav }) {
+export function ShellTopBar({ nav = EAppNav.Threads }: { nav?: StandardNav }) {
   const copy = COPY[nav]
   return (
     <SidebarHeader className="flex-row items-center gap-1.5 p-2 group-data-[collapsible=icon]:flex-col">

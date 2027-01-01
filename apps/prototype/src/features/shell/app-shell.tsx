@@ -6,6 +6,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { SidebarInset, SidebarProvider } from '@dltech/atlas-ui/components/sidebar'
 import { TooltipProvider } from '@dltech/atlas-ui/components/tooltip'
 
+import { FactoryProvider } from '@/features/factory/demo'
 import { activeNavOf, activeRoutineIdOf, activeThreadIdOf } from './active-route'
 import { AppSidebar } from './app-sidebar'
 import { AtlasMark } from './atlas-mark'
@@ -51,9 +52,11 @@ function ShellFrame({ children }: { children: ReactNode }) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname()
+  const shell = <ShellFrame>{children}</ShellFrame>
   return (
     <PendingThreadProvider>
-      <ShellFrame>{children}</ShellFrame>
+      {pathname === '/factory' ? <FactoryProvider>{shell}</FactoryProvider> : shell}
     </PendingThreadProvider>
   )
 }

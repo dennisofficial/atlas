@@ -21,6 +21,7 @@ export function activeRoutineIdOf(pathname: string): string | undefined {
 }
 
 export function activeNavOf(pathname: string): EAppNav {
+  if (pathname === '/factory') return EAppNav.Factory
   if (PROJECTS_PATH.test(pathname)) return EAppNav.Projects
   if (ROUTINES_PATH.test(pathname)) return EAppNav.Routines
   return EAppNav.Threads
