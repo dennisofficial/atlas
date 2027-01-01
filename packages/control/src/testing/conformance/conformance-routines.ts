@@ -29,6 +29,7 @@ const routineOf = (params: {
   timezone: 'UTC',
   once: false,
   publisher: EPublisher.Operator,
+  jobKind: null,
   enabled: params.enabled ?? true,
   modelRef: null,
   modelEffort: null,

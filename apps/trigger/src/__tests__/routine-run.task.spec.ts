@@ -125,7 +125,7 @@ describe('routine run task', () => {
 })
 
 describe('a failed routine run', () => {
-  const writes = (): WriteRecord => ({ advanced: [], runs: [] })
+  const writes = (): WriteRecord => ({ advanced: [], runs: [], announced: [] })
 
   it('advances past the failed occurrence and records why', async () => {
     const record = writes()
@@ -143,6 +143,7 @@ describe('a failed routine run', () => {
       userId: 'usr_1',
       reason: 'failed: sandbox never answered',
     })
+    expect(record.announced).toEqual([{ userId: 'usr_1', projectId: routineRowOf().projectId }])
 
     expect(record.advanced).toEqual([
       {
@@ -250,7 +251,7 @@ describe('a failed routine run', () => {
       now: '2026-11-10T03:00:02.000Z',
     })
 
-    expect(record).toEqual({ advanced: [], runs: [] })
+    expect(record).toEqual({ advanced: [], runs: [], announced: [] })
   })
 
   it('still advances when the cron cannot produce a next occurrence', async () => {

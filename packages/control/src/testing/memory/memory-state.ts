@@ -1,4 +1,11 @@
-import type { BacklogEntry, BacklogItem, InboxEntry, JsonValue, Lease } from '@dltech/atlas-core'
+import type {
+  BacklogEntry,
+  BacklogItem,
+  FactorySettings,
+  InboxEntry,
+  JsonValue,
+  Lease,
+} from '@dltech/atlas-core'
 
 import type { RoutineKpiPointRow, RoutineKpiRow } from '../../routine-kpi-port'
 import { subscriptionSubjectKey } from '../../port'
@@ -46,6 +53,8 @@ export type MemoryProject = {
   name: string
   ownerUserId: string
   backlogLimit?: number | undefined
+  repos?: readonly string[] | undefined
+  factory?: FactorySettings | undefined
 }
 
 export type State = {
@@ -80,6 +89,8 @@ export type State = {
   routineKpis: RoutineKpiRow[]
   routineKpiPoints: RoutineKpiPointRow[]
   routineChanges: string[]
+  accessNames: Map<string, readonly string[]>
+  userSettings: Map<string, string>
   effectReceipts: Map<string, EffectReceiptEntry>
 }
 
@@ -125,6 +136,8 @@ export const emptyState = (): State => ({
   routineKpis: [],
   routineKpiPoints: [],
   routineChanges: [],
+  accessNames: new Map(),
+  userSettings: new Map(),
   effectReceipts: new Map(),
 })
 
@@ -173,6 +186,8 @@ export const cloneState = (state: State): State => ({
   routineKpis: [...state.routineKpis],
   routineKpiPoints: [...state.routineKpiPoints],
   routineChanges: [...state.routineChanges],
+  accessNames: new Map(state.accessNames),
+  userSettings: new Map(state.userSettings),
   effectReceipts: new Map(state.effectReceipts),
 })
 

@@ -11,9 +11,9 @@ import type { z } from 'zod'
 
 import { postIn } from './inbox-ops'
 import type { LeaseOps } from './lease-ops'
+import { factoryOffIn, runPromptIn } from './factory-run'
 import type { ControlTx, RoutineRow, RoutineRunOutcome } from './port'
-import { liveViewIn } from './live-view'
-import { currentViewIn } from './session-view-read'
+import { mainThreadLiveViewIn } from './session-liveness'
 import { createSessionIn } from './session-ops'
 
 export type RunRoutineParams = {
@@ -59,25 +59,8 @@ const busyStateOf = async (params: {
 }): Promise<ESessionStatus | undefined> => {
   const lastSessionId = params.routine.lastSessionId
   if (lastSessionId === null) return undefined
-  const session = await params.tx.readSession({ sessionId: lastSessionId })
-  if (session === undefined) return undefined
-  const threadId = session.mainThreadId
-  const state = await currentViewIn({
-    tx: params.tx,
-    sessionId: lastSessionId,
-    threadId,
-    eventSchema: params.eventSchema,
-    pluginViews: params.pluginViews,
-  })
-  const live = await liveViewIn({
-    tx: params.tx,
-    leases: params.leases,
-    sessionId: lastSessionId,
-    threadId,
-    state,
-    now: params.now,
-    eventSchema: params.eventSchema,
-  })
+  const live = await mainThreadLiveViewIn({ ...params, sessionId: lastSessionId })
+  if (live === undefined) return undefined
   const status = live.value.status
   if (finishedStates.has(status.state)) return undefined
   const wedged = isWedged({
@@ -121,7 +104,10 @@ const startRoutineSessionIn = async (params: {
     tx,
     sessionId,
     kind: INBOX_KIND_MESSAGE,
-    payload: JSON.stringify({ text: routine.prompt, via: EMessageOrigin.Routine }),
+    payload: JSON.stringify({
+      text: await runPromptIn({ tx, routine }),
+      via: EMessageOrigin.Routine,
+    }),
     at,
   })
   await tx.insertRoutineRun({
@@ -161,6 +147,7 @@ export const runRoutineNowIn = async (params: {
     lastSessionId: sessionId,
     at,
   })
+  await tx.announceRoutines({ userId: routine.userId, projectId: routine.projectId })
   return { sessionId }
 }
 
@@ -192,13 +179,26 @@ export const runRoutineIn = async (
         nextRunAt: params.nextOccurrence({ after: scheduledFor }),
         at: now,
       })
+      await tx.announceRoutines({ userId: routine.userId, projectId: routine.projectId })
     }
     return { outcome: advance ? 'skipped-busy' : 'skipped', reason }
   }
 
+  const nextAfterNow = () =>
+    params.nextOccurrence({ after: laterOccurrence({ scheduledFor, now }) })
+
   if (isRoutineFinished(routine)) return skip('already-ran', false)
   if (!routine.enabled) return skip('disabled', false)
   if (Date.parse(routine.nextRunAt) > Date.parse(scheduledFor)) return skip('already-ran', false)
+  if (await factoryOffIn({ tx, routine })) {
+    await tx.advanceRoutine({
+      routineId,
+      expectedNextRunAt: routine.nextRunAt,
+      nextRunAt: nextAfterNow(),
+      at: now,
+    })
+    return { outcome: 'skipped', reason: 'factory-off' }
+  }
 
   const busy = routine.once
     ? undefined
@@ -220,10 +220,11 @@ export const runRoutineIn = async (
     expectedNextRunAt: routine.nextRunAt,
     ...(routine.once
       ? { nextRunAt: routine.nextRunAt, enabled: false }
-      : { nextRunAt: params.nextOccurrence({ after: laterOccurrence({ scheduledFor, now }) }) }),
+      : { nextRunAt: nextAfterNow() }),
     lastRunAt: now,
     lastSessionId: sessionId,
     at: now,
   })
+  await tx.announceRoutines({ userId: routine.userId, projectId: routine.projectId })
   return { outcome: 'started', sessionId }
 }

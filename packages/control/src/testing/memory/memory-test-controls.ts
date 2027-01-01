@@ -1,6 +1,7 @@
 import type { SessionChange } from '@dltech/atlas-protocol'
 
 import { MemoryChangeFeed } from './memory-change-feed'
+import { userSettingKey } from './memory-factory-tx'
 import { prKey, type State } from './memory-state'
 import type {
   InsertRoutineRunParams,
@@ -49,6 +50,20 @@ export class MemoryTestControls {
   setBacklogLimit(params: { projectId: string; limit: number }): void {
     const project = this.stateOf().projects.get(params.projectId)
     if (project !== undefined) project.backlogLimit = params.limit
+  }
+
+  setProjectRepos(params: { projectId: string; repos: string[] }): void {
+    const project = this.stateOf().projects.get(params.projectId)
+    if (project !== undefined) project.repos = params.repos
+  }
+
+  addAccessName(params: { projectId: string; name: string }): void {
+    const held = this.stateOf().accessNames.get(params.projectId) ?? []
+    this.stateOf().accessNames.set(params.projectId, [...held, params.name])
+  }
+
+  setUserSetting(params: { userId: string; key: string; value: string }): void {
+    this.stateOf().userSettings.set(userSettingKey(params), params.value)
   }
 
   backlogChanges(projectId: string): number {

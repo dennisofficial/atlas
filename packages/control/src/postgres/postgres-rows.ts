@@ -1,4 +1,11 @@
-import { type Hash, type InboxEntry, type Lease, publisherOf, toThreadId } from '@dltech/atlas-core'
+import {
+  type Hash,
+  type InboxEntry,
+  jobKindOf,
+  type Lease,
+  publisherOf,
+  toThreadId,
+} from '@dltech/atlas-core'
 
 import type {
   ControlSessionRow,
@@ -122,6 +129,7 @@ export const toRoutineRow = (row: {
   timezone: string
   once: boolean
   publisher: string
+  jobKind: string | null
   enabled: boolean
   modelRef: string | null
   modelEffort: string | null
@@ -141,6 +149,7 @@ export const toRoutineRow = (row: {
   timezone: row.timezone,
   once: row.once,
   publisher: publisherOf(row.publisher),
+  jobKind: jobKindOf(row.jobKind),
   enabled: row.enabled,
   modelRef: row.modelRef,
   modelEffort: row.modelEffort,
@@ -162,6 +171,7 @@ export const fromRoutineRow = (row: RoutineRow) => ({
   timezone: row.timezone,
   once: row.once,
   publisher: row.publisher,
+  jobKind: row.jobKind,
   enabled: row.enabled,
   modelRef: row.modelRef,
   modelEffort: row.modelEffort,

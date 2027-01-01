@@ -9,6 +9,7 @@ import { jsonValueSchema } from '@dltech/atlas-core'
 import type { BacklogTx } from '../backlog-port'
 import type { CheckpointTx } from '../checkpoint-port'
 import type { ContentTx } from '../content-port'
+import type { FactoryTx } from '../factory-port'
 import type { ControlTx } from '../port'
 import type { McpTaskTx } from '../mcp-task-port'
 import type { PullRequestTx } from '../pull-request-port'
@@ -20,6 +21,7 @@ import { backlogTxOf } from './postgres-backlog-tx'
 import { checkpointTxOf } from './postgres-checkpoint-tx'
 import { claimNeedingIn } from './postgres-claim-next'
 import { contentTxOf } from './postgres-content-tx'
+import { factoryTxOf } from './postgres-factory-tx'
 import {
   allocateInboxIdIn,
   deleteInboxEntryIn,
@@ -60,6 +62,7 @@ type CoordinationTx = Omit<
   | keyof McpTaskTx
   | keyof BacklogTx
   | keyof RoutineKpiTx
+  | keyof FactoryTx
 >
 
 const leaseTxOf = (tx: Tx) =>
@@ -189,5 +192,6 @@ export const controlTxOf = (tx: Tx): ControlTx => ({
   ...mcpTaskTxOf(tx),
   ...backlogTxOf(tx),
   ...routineKpiTxOf(tx),
+  ...factoryTxOf(tx),
   ...coordinationTxOf(tx),
 })

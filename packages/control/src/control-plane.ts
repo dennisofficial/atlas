@@ -35,6 +35,7 @@ import {
   type CheckpointWriteResult,
 } from './checkpoint-ops'
 import { onceInReceipt } from './effect-receipts'
+import { Factory } from './factory'
 import type { ViewChangeHook } from './view-hooks'
 import { readBlobIn } from './blob-ops'
 import { UnknownThreadError } from './errors'
@@ -191,6 +192,7 @@ const assertThreadOwner = (params: {
 
 export class ControlPlane {
   readonly backlog: Backlog
+  readonly factory: Factory
   readonly routineKpis: RoutineKpis
   private readonly store: ControlStorePort
   private readonly clock: (() => string) | undefined
@@ -213,6 +215,13 @@ export class ControlPlane {
     this.leases = new LeaseOps({ store: params.store })
     this.backlog = new Backlog({ store: params.store, nowIn: (tx) => this.nowIn(tx) })
     this.routineKpis = new RoutineKpis({ store: params.store, nowIn: (tx) => this.nowIn(tx) })
+    this.factory = new Factory({
+      store: params.store,
+      leases: this.leases,
+      nowIn: (tx) => this.nowIn(tx),
+      eventSchema: params.eventSchema,
+      pluginViews: this.pluginViews,
+    })
     this.viewCatchUp = new ViewCatchUpQueue({
       store: params.store,
       eventSchema: params.eventSchema,

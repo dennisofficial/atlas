@@ -3,7 +3,10 @@ import { PostgresControlStore } from '@dltech/atlas-control/postgres'
 import { db } from '@dltech/atlas-db'
 import { composedControlPlaneOver } from '@dltech/atlas-pods'
 
-export type RoutineTxPort = Pick<ControlTx, 'readRoutine' | 'advanceRoutine' | 'insertRoutineRun'>
+export type RoutineTxPort = Pick<
+  ControlTx,
+  'readRoutine' | 'advanceRoutine' | 'insertRoutineRun' | 'announceRoutines'
+>
 
 export type RoutineStorePort = {
   listDueRoutines: ControlStorePort['listDueRoutines']

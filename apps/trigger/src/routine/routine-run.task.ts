@@ -87,6 +87,7 @@ export const recordRoutineFailure = async (params: {
       reason,
       at: params.now,
     })
+    await tx.announceRoutines({ userId: routine.userId, projectId: routine.projectId })
     return {
       routineId: routine.routineId,
       routineName: routine.name,

@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 export * from './backlog'
 export * from './backlog-inputs'
+export * from './factory'
 export * from './routine-kpis'
 export * from './routines'
 export * from './session-changes'

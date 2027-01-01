@@ -14,6 +14,7 @@ export const rowOf = (patch: Partial<RoutineRow> = {}): RoutineRow => ({
   timezone: 'Europe/London',
   once: false,
   publisher: EPublisher.Operator,
+  jobKind: null,
   enabled: true,
   modelRef: null,
   modelEffort: null,

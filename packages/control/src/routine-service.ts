@@ -11,28 +11,14 @@ import {
   type RoutineRunsOutput,
   type RoutineUpdateInput,
 } from '@dltech/atlas-protocol'
-import {
-  type Cron,
-  CronNeverFiresError,
-  minimumGapMinutes,
-  nextOccurrenceAfter,
-  parseCron,
-} from '@dltech/atlas-schedule'
-
 import type { ControlPlane } from './control-plane'
 import type { EffectReceiptKey } from './port'
 import type { RoutinePatch } from './routine-crud'
 import { replayedMaybeRoutineOf, replayedRunNowOf } from './routine-receipts'
 import type { RoutineRow, RoutineRunRow as ControlRoutineRunRow } from './routine-rows'
+import { checkedCron, nextRunOf } from './routine-schedule'
 
-export const MINIMUM_ROUTINE_GAP_MINUTES = 5
-
-export class RoutineInvalidError extends Error {
-  constructor(message: string) {
-    super(message)
-    this.name = 'RoutineInvalidError'
-  }
-}
+export { MINIMUM_ROUTINE_GAP_MINUTES, RoutineInvalidError } from './routine-schedule'
 
 export class RoutineNotFoundError extends Error {
   constructor(routineId: string) {
@@ -59,51 +45,6 @@ export type RoutinesFor = {
   projectId?: string | undefined
 }
 
-const knownTimezone = (timezone: string): void => {
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: timezone })
-  } catch {
-    throw new RoutineInvalidError(`unknown timezone: ${timezone}`)
-  }
-}
-
-const checkedCron = ({
-  cron,
-  timezone,
-  once,
-}: {
-  cron: string
-  timezone: string
-  once: boolean
-}): Cron => {
-  const parsed = parseCron(cron)
-  if (!parsed.ok) throw new RoutineInvalidError(`cron: ${parsed.reason}`)
-  knownTimezone(timezone)
-  if (!once && minimumGapMinutes(parsed.cron) < MINIMUM_ROUTINE_GAP_MINUTES) {
-    throw new RoutineInvalidError(
-      `a routine runs at most every ${MINIMUM_ROUTINE_GAP_MINUTES} minutes`,
-    )
-  }
-  return parsed.cron
-}
-
-const nextRunOf = ({
-  cron,
-  timezone,
-  after,
-}: {
-  cron: Cron
-  timezone: string
-  after: Date
-}): string => {
-  try {
-    return nextOccurrenceAfter({ cron, after, timezone }).toISOString()
-  } catch (failure) {
-    if (failure instanceof CronNeverFiresError) throw new RoutineInvalidError(failure.message)
-    throw failure
-  }
-}
-
 export const routineOf = (row: RoutineRow): Routine => ({
   routineId: row.routineId,
   projectId: row.projectId,
@@ -122,6 +63,7 @@ export const routineOf = (row: RoutineRow): Routine => ({
   lastSessionId: row.lastSessionId,
   createdAt: row.createdAt,
   updatedAt: row.updatedAt,
+  jobKind: row.jobKind,
 })
 
 const runOf = (row: ControlRoutineRunRow): RoutineRunRow => ({
@@ -179,6 +121,7 @@ export const routineCreateOf = async (
     timezone: args.input.timezone,
     once,
     publisher: args.input.publisher ?? EPublisher.Operator,
+    jobKind: null,
     enabled: args.input.enabled ?? true,
     modelRef: args.input.model ?? null,
     modelEffort: args.input.effort ?? null,

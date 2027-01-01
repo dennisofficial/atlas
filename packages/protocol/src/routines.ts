@@ -1,4 +1,4 @@
-import { EPublisher, parseRef } from '@dltech/atlas-core'
+import { EJobKind, EPublisher, parseRef } from '@dltech/atlas-core'
 import { z } from 'zod'
 
 import { routineKpiSchema } from './routine-kpis'
@@ -24,6 +24,7 @@ export const routineSchema = z.strictObject({
   createdAt: z.string().min(1),
   updatedAt: z.string().min(1),
   kpis: z.array(routineKpiSchema).optional(),
+  jobKind: z.enum(EJobKind).nullable().optional(),
 })
 
 export const routineListInputSchema = z.strictObject({
@@ -59,7 +60,7 @@ export const routineCreateInputSchema = z.strictObject({
 export const routineUpdateInputSchema = z.strictObject({
   routineId: z.string().min(1),
   name: z.string().min(1).max(120).optional(),
-  prompt: z.string().min(1).max(20_000).optional(),
+  prompt: z.string().max(20_000).optional(),
   cron: z.string().min(1).max(120).optional(),
   timezone: z.string().min(1).max(80).optional(),
   once: z.boolean().optional(),
