@@ -78,7 +78,7 @@ const listedChangesOf = (args: {
   if (kind === EJobKind.Custom && instructions === '') {
     throw new FactoryRefusedError('a custom job needs instructions')
   }
-  const resumable = missingSourceOf({ kind, missing: args.missing }) === null
+  const resumable = row.enabled || missingSourceOf({ kind, missing: args.missing }) === null
   return {
     ...row,
     ...(instructions === undefined ? {} : { prompt: storedJobPromptOf({ kind, instructions }) }),
