@@ -83,7 +83,6 @@ const engine = new DaemonEngine({
     EDaemonCapability.ExecOutputLimit,
     EDaemonCapability.McpRequest,
     EDaemonCapability.CancelScope,
-    EDaemonCapability.ReadBytesRegularOnly,
   ],
   health: () => {
     const memory = workMemory(env)

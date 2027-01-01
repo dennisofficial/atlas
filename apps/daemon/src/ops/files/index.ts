@@ -7,6 +7,7 @@ import { digestFile } from './digest-file'
 import { fetchToFile } from './fetch-to-file'
 import { grepRipgrep } from './grep'
 import { putFile } from './put-file'
+import { readLines, statResultOf } from './read-lines'
 import { readRegularFile, readTextFile } from './read-regular-file'
 import { searchFiles } from './search-files'
 import { writeFileOp } from './write-file'
@@ -39,16 +40,7 @@ export const filesGroup =
         defineOp({
           op: 'stat',
           deadlineMs,
-          run: async ({ op }) => {
-            const info = await stat(op.path)
-            return {
-              size: info.size,
-              mode: info.mode,
-              mtimeMs: info.mtimeMs,
-              isFile: info.isFile(),
-              isDirectory: info.isDirectory(),
-            }
-          },
+          run: async ({ op }) => statResultOf(await stat(op.path)),
         }),
         defineOp({
           op: 'readLink',
@@ -66,8 +58,12 @@ export const filesGroup =
         defineOp({
           op: 'readBytes',
           deadlineMs,
-          run: async ({ op }) =>
-            (await readRegularFile({ path: op.path, range: op.range })).toString('base64'),
+          run: async ({ op }) => (await readRegularFile({ path: op.path })).toString('base64'),
+        }),
+        defineOp({
+          op: 'readLines',
+          deadlineMs,
+          run: async ({ op, ctx }) => await readLines({ op, signal: ctx.signal }),
         }),
         defineOp({
           op: 'writeFile',

@@ -1,8 +1,10 @@
 import {
+  EFileContent,
   FileSystemPort,
-  type FileRange,
   type FileStat,
   type FileSystemEntry,
+  type LineRange,
+  type LineRead,
 } from '@dltech/atlas-core'
 
 import type { RemoteCalls } from '../remote-calls'
@@ -64,13 +66,19 @@ export class DaemonFileSystemPort extends FileSystemPort {
     return new Uint8Array(Buffer.from(base64, 'base64'))
   }
 
-  async readRange(args: FileRange & { path: string }): Promise<Uint8Array> {
-    const { path, offset, length } = args
-    const base64 = await invoke({
+  async readLines(args: LineRange & { path: string }): Promise<LineRead> {
+    const { path, firstLine, limit } = args
+    const { stat, content } = await invoke({
       calls: this.args.calls,
-      op: { op: 'readBytes', path, range: { offset, length } },
+      op: { op: 'readLines', path, firstLine, limit },
     })
-    return new Uint8Array(Buffer.from(base64, 'base64'))
+    return {
+      stats: statOf(stat),
+      content:
+        content.kind === EFileContent.NotText
+          ? { kind: content.kind, head: new Uint8Array(Buffer.from(content.head, 'base64')) }
+          : content,
+    }
   }
 
   async writeFile(args: {

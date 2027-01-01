@@ -42,7 +42,7 @@ share. Every frame and every call is a `zod` schema here, and the daemon engine 
 The ops are `exec` (`deadlineMs` and `shellId` background it at the deadline; `timeoutMs` kills it
 when it has run that long and `outputLimitBytes` caps the combined stdout and stderr it delivers),
 `exec.background`,
-`stat`, `readFile`, `readBytes`, `readLink`, `readDirectory`, `writeFile`,
+`stat`, `readFile`, `readBytes`, `readLines`, `readLink`, `readDirectory`, `writeFile`,
 `fetchToFile`, `digestFile`, `putFile`, `remove`, `mkdir`, `rename`, `glob`, `searchFiles`, `grep` and the groups
 `changes.*`, `git.*`, `mcp.*`, `metrics.*`, `oom.*`, `previews.*`, `services.*`, `shells.*`, `terminal.*`, `watch.*`.
 `metrics.sample` events carry `podSampleSchema`: CPU, memory and OOM counters, plus the `/atlas` disk bytes and the optional inode figures `diskUsedInodes` and `diskInodeLimit`, and `diskFullAt` (epoch ms of the daemon's last ENOSPC write).
@@ -53,8 +53,9 @@ response to a temporary file beside the path, checks the size and renames. A fai
 `writeFile` with `atomic: true` stages `.atlas-<hex>.tmp` beside the path, renames it onto the path and
 removes the staged file when the write or the rename fails.
 
-`readBytes` with a `range` returns at most `length` bytes from `offset`, and fewer only at the end of
-the file. Without a range, `readBytes` and `readFile` refuse a file over `MAX_READ_RESULT_BYTES` (32 MB).
+`readLines` scans the file in the pod and answers with its stat and only the lines asked for, so its
+cost does not grow with the file. `readBytes` and `readFile` send a whole file, and refuse one over
+`MAX_WHOLE_READ_BYTES` (32 MB).
 
 `mcp.request` writes one JSON-RPC request to a stdio MCP server and answers with `response`, `timed-out`
 or `exited`, keyed by the call key so a replay returns the same answer without writing again. A daemon
@@ -86,8 +87,6 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - `cancel-scope` and `scope-cancelled`: a host aborts every running key of one call scope — the
   `<scope>.<n>` steps, its `read.<id>` and `no-step.<id>` keys — and the daemon answers with the keys
   it stopped. `EDaemonCapability.CancelScope` announces it.
-- `EDaemonCapability.ReadBytesRegularOnly`: `readBytes` refuses a pipe, a device or a socket at once
-  instead of blocking on it, so a host can send it beside the `stat` of the same path.
 - `isReadOnlyOp(op)`: whether an op changes nothing in the pod, so a host can send a lost one again.
 - `DAEMON_PORT`, `DAEMON_PORT_ENV`, `DAEMON_LINK_PROTOCOL_VERSION`,
   `DAEMON_LINK_PROTOCOL_MIN_VERSION`: the link constants. `DAEMON_PORT_ENV` names the variable that

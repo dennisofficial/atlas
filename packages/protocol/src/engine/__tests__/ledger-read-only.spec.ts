@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EDaemonAnswer } from '@dltech/atlas-core'
+import { EDaemonAnswer, EFileContent } from '@dltech/atlas-core'
 
 import { ECallStatus, type CallOp, type CallResult, type OpName } from '../../ops'
 import {
@@ -20,6 +20,7 @@ const READ_ONLY: readonly CallOp[] = [
   { op: 'readLink', path: '/a' },
   { op: 'readFile', path: '/a' },
   { op: 'readBytes', path: '/a' },
+  { op: 'readLines', path: '/a', firstLine: 1, limit: 1 },
   { op: 'readDirectory', path: '/' },
   { op: 'glob', pattern: '*', cwd: '/' },
   { op: 'grep', pattern: 'x', path: '/' },
@@ -48,6 +49,7 @@ const ledgerOver = (args: {
     answering('readLink', null),
     answering('readFile', 'a'),
     answering('readBytes', 'YQ=='),
+    answering('readLines', { stat: STAT_VALUE, content: { kind: EFileContent.NotAFile } }),
     answering('readDirectory', []),
     answering('glob', []),
     answering('grep', []),

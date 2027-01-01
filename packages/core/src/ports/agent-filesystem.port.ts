@@ -1,12 +1,9 @@
 import type { ThreadId } from '../events/ids'
+import { EFileContent, fileContentOf, type FileContent } from '../files/file-content'
+import type { LineRange } from '../files/line-scan'
 import type { FileStat, FileSystemEntry } from './filesystem.port'
 
-export type FileRange = { offset: number; length: number }
-
-export type StattedFile = {
-  readonly stats: FileStat
-  readonly bytes: Uint8Array | null
-}
+export type LineRead = { readonly stats: FileStat; readonly content: FileContent }
 
 export abstract class AgentFileSystemPort {
   abstract stat(args: { path: string; threadId?: ThreadId | undefined }): Promise<FileStat>
@@ -18,26 +15,15 @@ export abstract class AgentFileSystemPort {
 
   abstract readBytes(args: { path: string; threadId?: ThreadId | undefined }): Promise<Uint8Array>
 
-  /** Fewer bytes than `length` come back only at the end of the file. */
-  async readRange(
-    args: FileRange & { path: string; threadId?: ThreadId | undefined },
-  ): Promise<Uint8Array> {
-    const { offset, length, ...file } = args
-    return (await this.readBytes(file)).subarray(offset, offset + length)
-  }
-
-  /** The first `length` bytes, or null for a path that is not a regular file: reading a named pipe can block forever. */
-  async readWithStat(args: {
-    path: string
-    length: number
-    threadId?: ThreadId | undefined
-  }): Promise<StattedFile> {
-    const { length, ...file } = args
+  /** The default reads the whole file, so a port over a link overrides it to send only the lines. */
+  async readLines(
+    args: LineRange & { path: string; threadId?: ThreadId | undefined },
+  ): Promise<LineRead> {
+    const { firstLine, limit, ...file } = args
     const stats = await this.stat(file)
-    return {
-      stats,
-      bytes: stats.isFile() ? await this.readRange({ ...file, offset: 0, length }) : null,
-    }
+    if (!stats.isFile()) return { stats, content: { kind: EFileContent.NotAFile } }
+    const bytes = await this.readBytes(file)
+    return { stats, content: fileContentOf({ bytes, range: { firstLine, limit } }) }
   }
 
   abstract writeFile(args: {

@@ -19,7 +19,7 @@ export const DAEMON_LINK_PROTOCOL_VERSION = 13
 export const DAEMON_LINK_PROTOCOL_MIN_VERSION = 13
 
 export const DAEMON_LINK_SCHEMA_HASH =
-  '29aaa6854f4a5914b241de1a441d010f6d96e0ecc2e9f54fcbbe9c45aa5c126e'
+  'd1c318157e96d3faee81722b669f780ccd703405f36228274304e2a4ba7ffe72'
 
 export const DAEMON_PROTOCOL_HEADER = 'x-atlas-daemon-protocol'
 

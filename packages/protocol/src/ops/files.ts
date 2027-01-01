@@ -1,3 +1,4 @@
+import { EFileContent, EScan, EStop } from '@dltech/atlas-core'
 import { z } from 'zod'
 
 import { filesSearchOutputSchema } from '../files'
@@ -13,20 +14,18 @@ export const readFileOpSchema = z
   .object({ op: z.literal('readFile'), path: z.string().min(1) })
   .strict()
 
-export const MAX_READ_RESULT_BYTES = 32 * 1024 * 1024
-
-export const fileRangeSchema = z
-  .object({
-    offset: z.number().int().min(0),
-    length: z.number().int().min(1).max(MAX_READ_RESULT_BYTES),
-  })
+export const readBytesOpSchema = z
+  .object({ op: z.literal('readBytes'), path: z.string().min(1) })
   .strict()
 
-export const readBytesOpSchema = z
+export const MAX_WHOLE_READ_BYTES = 32 * 1024 * 1024
+
+export const readLinesOpSchema = z
   .object({
-    op: z.literal('readBytes'),
+    op: z.literal('readLines'),
     path: z.string().min(1),
-    range: fileRangeSchema.optional(),
+    firstLine: z.number().int().min(1),
+    limit: z.number().int().min(1),
   })
   .strict()
 
@@ -133,6 +132,26 @@ export const statResultSchema = z.object({
   isDirectory: z.boolean(),
 })
 
+const lineScanSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal(EScan.Selected),
+    lines: z.array(z.string()),
+    stop: z.enum(EStop),
+    clipped: z.number().int().min(0),
+    nextLine: z.number().int().min(1),
+  }),
+  z.object({ kind: z.literal(EScan.PastEnd), totalLines: z.number().int().min(0) }),
+])
+
+export const readLinesResultSchema = z.object({
+  stat: statResultSchema,
+  content: z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal(EFileContent.Text), scan: lineScanSchema }),
+    z.object({ kind: z.literal(EFileContent.NotText), head: z.base64() }),
+    z.object({ kind: z.literal(EFileContent.NotAFile) }),
+  ]),
+})
+
 export const directoryEntrySchema = z.object({
   name: z.string(),
   isFile: z.boolean(),
@@ -151,6 +170,7 @@ export const filesOpSchemas = [
   readLinkOpSchema,
   readFileOpSchema,
   readBytesOpSchema,
+  readLinesOpSchema,
   writeFileOpSchema,
   removeOpSchema,
   mkdirOpSchema,
@@ -169,6 +189,7 @@ export const filesResultSchemas = [
   okResultSchema({ op: 'readLink', value: z.string().nullable() }),
   okResultSchema({ op: 'readFile', value: z.string() }),
   okResultSchema({ op: 'readBytes', value: z.base64() }),
+  okResultSchema({ op: 'readLines', value: readLinesResultSchema }),
   okResultSchema({ op: 'writeFile', value: z.null() }),
   okResultSchema({ op: 'remove', value: z.null() }),
   okResultSchema({ op: 'mkdir', value: z.null() }),
@@ -188,6 +209,8 @@ export type StatOp = z.infer<typeof statOpSchema>
 export type ReadLinkOp = z.infer<typeof readLinkOpSchema>
 export type ReadFileOp = z.infer<typeof readFileOpSchema>
 export type ReadBytesOp = z.infer<typeof readBytesOpSchema>
+export type ReadLinesOp = z.infer<typeof readLinesOpSchema>
+export type ReadLinesResult = z.infer<typeof readLinesResultSchema>
 export type WriteFileOp = z.infer<typeof writeFileOpSchema>
 export type RemoveOp = z.infer<typeof removeOpSchema>
 export type MkdirOp = z.infer<typeof mkdirOpSchema>

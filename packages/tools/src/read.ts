@@ -1,13 +1,19 @@
 import {
   AgentFileSystemPort,
   EContentAccess,
+  EFileContent,
   EPathForm,
   EPathPresence,
+  EScan,
+  EStop,
   EToolEffect,
   imageMediaType,
+  MAX_INLINE_BYTES,
+  MAX_LINE_CHARS,
   nativeFileMediaType,
   SchemaTool,
   type DeclaredPathField,
+  type ThreadId,
   type ToolOutcome,
   type ToolRun,
   type WholeFileClaim,
@@ -20,23 +26,11 @@ import { readInputSchema } from './inputs'
 import { missingPathReason } from './missing-path'
 import { readFile } from './read-file'
 import { readImage, type ImageReadOutput } from './read-image'
-import {
-  EScan,
-  EStop,
-  MAX_LINE_CHARS,
-  noticeFor,
-  READ_WINDOW_BYTES,
-  scanLines,
-  tooFarReason,
-} from './read-lines'
+import { noticeFor } from './read-notice'
 import type { FileReadOutput } from './read-file'
 import type { PathEnvironment } from './paths'
 
 const DEFAULT_LINE_LIMIT = 2_000
-
-const BINARY_SNIFF_LENGTH = 4096
-
-const NUL_BYTE = 0
 
 export { readInputSchema } from './inputs'
 
@@ -107,8 +101,9 @@ export class ReadTool extends SchemaTool<typeof readInputSchema> {
     if (!resolved.ok) return { ok: false, reason: resolved.reason }
     const path = resolved.path
     const { offset, limit } = input
+    const firstLine = offset ?? 1
     const found = await this.files
-      .readWithStat({ path, length: READ_WINDOW_BYTES, threadId })
+      .readLines({ path, firstLine, limit: limit ?? DEFAULT_LINE_LIMIT, threadId })
       .catch(nullIfMissing)
     if (found === null) {
       return {
@@ -121,45 +116,21 @@ export class ReadTool extends SchemaTool<typeof readInputSchema> {
         }),
       }
     }
-    const { stats, bytes } = found
+    const { stats, content } = found
     if (stats.isDirectory()) {
       return {
         ok: false,
         reason: `${path} is a directory. Use glob or grep to inspect its contents.`,
       }
     }
-    if (bytes === null) return { ok: false, reason: `${path} is not a regular file.` }
-
-    const head = bytes.subarray(0, BINARY_SNIFF_LENGTH)
-
-    const mediaType = imageMediaType(head)
-    if (mediaType !== null) {
-      return readImage({ path, mediaType, byteLength: stats.size, head, bytes })
+    if (content.kind === EFileContent.NotAFile) {
+      return { ok: false, reason: `${path} is not a regular file.` }
+    }
+    if (content.kind === EFileContent.NotText) {
+      return await this.runNotText({ path, head: content.head, byteLength: stats.size, threadId })
     }
 
-    const fileMediaType = nativeFileMediaType(head)
-    if (fileMediaType !== null) {
-      return readFile({ path, mediaType: fileMediaType, byteLength: stats.size, bytes })
-    }
-
-    if (head.includes(NUL_BYTE)) {
-      return { ok: false, reason: `${path} looks like a binary file and cannot be read as text.` }
-    }
-
-    const firstLine = offset ?? 1
-    const scan = await scanLines({
-      firstWindow: bytes,
-      readWindow: (range) => this.files.readRange({ path, ...range, threadId }),
-      firstLine,
-      limit: limit ?? DEFAULT_LINE_LIMIT,
-    })
-
-    if (scan.kind === EScan.TooFar) {
-      return {
-        ok: false,
-        reason: tooFarReason({ path, firstLine, scannedLines: scan.scannedLines }),
-      }
-    }
+    const { scan } = content
 
     if (scan.kind === EScan.PastEnd) {
       return {
@@ -184,5 +155,28 @@ export class ReadTool extends SchemaTool<typeof readInputSchema> {
       } satisfies ReadOutput,
       modelText: notice === undefined ? numbered : `${numbered}\n\n${notice}`,
     }
+  }
+
+  private async runNotText(args: {
+    path: string
+    head: Uint8Array
+    byteLength: number
+    threadId: ThreadId
+  }): Promise<ToolOutcome> {
+    const { path, head, byteLength, threadId } = args
+    const sendable = async (): Promise<Uint8Array> =>
+      byteLength > MAX_INLINE_BYTES ? head : await this.files.readBytes({ path, threadId })
+
+    const imageType = imageMediaType(head)
+    if (imageType !== null) {
+      return readImage({ path, mediaType: imageType, byteLength, head, bytes: await sendable() })
+    }
+
+    const fileType = nativeFileMediaType(head)
+    if (fileType !== null) {
+      return readFile({ path, mediaType: fileType, byteLength, bytes: await sendable() })
+    }
+
+    return { ok: false, reason: `${path} looks like a binary file and cannot be read as text.` }
   }
 }
