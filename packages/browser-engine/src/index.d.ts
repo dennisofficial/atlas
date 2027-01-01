@@ -51,7 +51,6 @@ export interface BrowserPage {
   isDestroyed(): boolean
   onDestroyed(handler: () => void): void
   attach(): void
-  detach(): void
   send(command: BrowserPageCommand): Promise<unknown>
   onMessage(handler: (message: BrowserPageMessage) => void): Unsubscribe
   onDetach(handler: () => void): Unsubscribe

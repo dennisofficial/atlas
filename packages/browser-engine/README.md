@@ -64,7 +64,7 @@ A `BrowserPage` must obey these rules:
 - `url()`, `isLoading()`, `isDestroyed()` and `downloads()` return at once. Update them from page
   events.
 - `attach()` returns at once. A host that attaches later must make `send()` wait for it.
-- `detach()` must call the `onDetach` handlers.
+- Call the `onDetach` handlers when the session of the page ends.
 - `send()` without a `sessionId` uses the session of this page. Forward messages only from this page
   and its child frames. Give the messages of this page no `sessionId`.
 - `evaluate(code)` runs in one isolated world that stays for the life of a document.

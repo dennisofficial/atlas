@@ -108,9 +108,6 @@ const createPage = (contents) => ({
   attach: () => {
     if (contents.debugger.isAttached() !== true) contents.debugger.attach(CDP_VERSION)
   },
-  detach: () => {
-    if (contents.debugger.isAttached() === true) contents.debugger.detach()
-  },
   send: ({ method, params, sessionId }) => commandOf({ contents, method, params, sessionId }),
   onMessage: (handler) =>
     listen({

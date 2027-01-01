@@ -221,11 +221,3 @@ export const answerDialog = async ({ page, accept, text }) => {
   log.clearDialog()
   return true
 }
-
-export const detachCdp = (page) => {
-  try {
-    page.detach()
-  } catch {
-    return
-  }
-}

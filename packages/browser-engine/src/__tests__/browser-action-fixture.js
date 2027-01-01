@@ -39,7 +39,6 @@ const initialStateOf = ({ url, size }) => ({
   holdLoad: false,
   attached: false,
   attachCalls: 0,
-  detachCalls: 0,
   cdpCalls: [],
   cdp: undefined,
   loaderId: 'L1',
@@ -128,7 +127,6 @@ const pageFor = (state) => ({
   },
   detach: () => {
     if (!state.attached) return
-    state.detachCalls += 1
     state.attached = false
     emit({ state, name: 'detach' })
   },

@@ -41,7 +41,7 @@ describe('the Electron page adapter', () => {
     expect(page.isDestroyed()).toBe(false)
   })
 
-  test('attaches the debugger once with its protocol version and detaches it', () => {
+  test('attaches the debugger once with its protocol version', () => {
     const { contents, state, page } = attached()
     let attaches = 0
     const attach = contents.debugger.attach
@@ -52,8 +52,6 @@ describe('the Electron page adapter', () => {
     page.attach()
     expect(attaches).toBe(0)
     expect(state.version).toBe('1.3')
-    page.detach()
-    expect(state.attached).toBe(false)
   })
 
   test('sends a command with a session id only when there is one', async () => {

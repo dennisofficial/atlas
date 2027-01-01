@@ -17,7 +17,6 @@ const typedPage = (): { page: BrowserPage; sent: string[] } => {
     isDestroyed: () => false,
     onDestroyed: () => undefined,
     attach: () => undefined,
-    detach: () => undefined,
     send: async ({ method }) => {
       sent.push(method)
       return {}

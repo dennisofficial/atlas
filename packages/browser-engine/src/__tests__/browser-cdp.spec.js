@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { CDP_DOMAINS, answerDialog, cdpOf, cdpStateOf, detachCdp, sendCdp } from '../browser-cdp.js'
+import { CDP_DOMAINS, answerDialog, cdpOf, cdpStateOf, sendCdp } from '../browser-cdp.js'
 import { eventLogOf } from '../browser-cdp-events.js'
 import { fakePage, methodCallsOf } from './browser-action-fixture.js'
 
@@ -78,14 +78,6 @@ describe('the CDP session', () => {
     await cdpOf(page)
     expect(state.attachCalls).toBe(2)
     expect(cdpStateOf(page)).toBe('attached')
-  })
-
-  test('detaches on request and reports a detached state', async () => {
-    const { page, state } = fakePage()
-    await cdpOf(page)
-    detachCdp(page)
-    expect(state.detachCalls).toBe(1)
-    expect(cdpStateOf(page)).toBe('detached')
   })
 
   test('reports a tab that cannot be inspected', async () => {
