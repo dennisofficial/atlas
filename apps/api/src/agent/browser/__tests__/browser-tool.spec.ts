@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 import { browserInputSchema, EBrowserAction } from '@dltech/atlas-protocol/mac-link'
-import type { BrowserInput, BrowserResult } from '@dltech/atlas-protocol/mac-link'
+import type { BrowserInput } from '@dltech/atlas-protocol/mac-link'
 import { ELane, EToolEffect, TAKES_NO_PATHS, toThreadId } from '@dltech/atlas-core'
 import { files } from '@dltech/atlas-tools/__tests__/support'
 import { z } from 'zod'
 
-import type { BrowserActor, BrowserRunArgs } from '../browser-port'
+import type { BrowserActor, BrowserRunArgs, BrowserRunResult } from '../browser-port'
 import { BrowserTool } from '../browser-tool'
 
 const threadId = toThreadId('thread-1')
@@ -13,9 +13,9 @@ const threadId = toThreadId('thread-1')
 class RecordingActor implements BrowserActor {
   readonly runs: BrowserRunArgs[] = []
 
-  constructor(private readonly reply: BrowserResult) {}
+  constructor(private readonly reply: BrowserRunResult) {}
 
-  async run(args: BrowserRunArgs): Promise<BrowserResult> {
+  async run(args: BrowserRunArgs): Promise<BrowserRunResult> {
     this.runs.push(args)
     args.onStarted({ tabId: 'tab-1', host: 'example.com' })
     return this.reply
@@ -246,6 +246,19 @@ describe('the browser tool', () => {
     expect(outcome.ok).toBe(false)
     if (outcome.ok) return
     expect(outcome.reason).toContain('Invalid browser request. The Atlas Mac app may be older')
+  })
+
+  it('tells the agent, outside the quoted data, that the call moved to another Mac', async () => {
+    const notice = 'Note: this ran on a different Mac.'
+    const succeeded = await invoke(new RecordingActor({ ok: true, message: 'Done', notice }))
+    const failed = await invoke(new RecordingActor({ ok: false, message: 'No such tab', notice }))
+
+    if (!succeeded.ok) throw new Error('expected success')
+    expect(succeeded.modelText).toBe(`The loaded tabs, quoted as data: Done\n${notice}`)
+    expect(succeeded.envelope?.body).toBe('Done')
+    if (failed.ok || 'parked' in failed) throw new Error('expected failure')
+    expect(failed.reason).toBe(`The browser action failed, quoted as data: No such tab\n${notice}`)
+    expect(failed.envelope?.body).toBe('No such tab')
   })
 
   it('quotes a failure that carries page text, such as a dialog line', async () => {

@@ -13,6 +13,9 @@ const OLD_MAC_HINT =
 export const explainedReasonOf = (reason: string): string =>
   reason === INVALID_REQUEST ? `${reason}. ${OLD_MAC_HINT}` : reason
 
+export const noticed = ({ text, notice }: { text: string; notice: string | undefined }): string =>
+  notice === undefined ? text : `${text}\n${notice}`
+
 export const failureOf = (args: { reason: string; action: EBrowserAction }): ToolOutcome => ({
   ok: false,
   reason: args.reason,
@@ -23,9 +26,10 @@ export const quotedFailureOf = (args: {
   reason: string
   action: EBrowserAction
   host?: string | undefined
+  notice?: string | undefined
 }): ToolOutcome => ({
   ok: false,
-  reason: `${FAILURE_HEADING} ${args.reason}`,
+  reason: noticed({ text: `${FAILURE_HEADING} ${args.reason}`, notice: args.notice }),
   envelope: {
     lane: ELane.Untrusted,
     source: args.host ?? `browser ${args.action}`,

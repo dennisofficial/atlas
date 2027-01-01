@@ -1,54 +1,37 @@
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 import {
-  MAC_LINK_PRESENCE_TTL_SECONDS,
-  MAC_LINK_RECENT_TTL_SECONDS,
+  macDeviceMessageSchema,
   macLinkChannel,
-  macLinkPresenceKey,
+  macLinkDeviceChannel,
   macLinkReturnChannel,
-  macLinkSeenKey,
   macRelayFrameSchema,
+  type MacDeviceMessage,
   type MacRelayFrame,
 } from '@dltech/atlas-protocol/mac-link'
 import { Redis } from 'ioredis'
+import type { z } from 'zod'
 
-export type MacPresence = { instanceId: string; deviceId: string }
+import { createMacAffinityStore, type MacAffinityStore } from './affinity-store'
+import { createMacDeviceStore, type MacDeviceStore } from './device-store'
+import type { MacRelayRedis } from './redis-port'
 
-export type MacLinkRelay = {
-  presence(userId: string): Promise<MacPresence | undefined>
-  claim(userId: string, presence: MacPresence): Promise<void>
-  release(userId: string, instanceId: string): Promise<void>
-  publish(userId: string, frame: MacRelayFrame): Promise<void>
-  listen(userId: string, listener: (frame: MacRelayFrame) => void): Promise<() => Promise<void>>
-  seenRecently(userId: string): Promise<boolean>
-  announce(userId: string): Promise<void>
-  onReturn(userId: string, listener: () => void): Promise<() => Promise<void>>
-  close(): Promise<void>
-}
-
-export type MacRelayRedis = {
-  get(key: string): Promise<string | null>
-  set(key: string, value: string, mode: 'EX', ttlSeconds: number): Promise<unknown>
-  del(key: string): Promise<number>
-  publish(channel: string, message: string): Promise<number>
-  subscribe(...channels: string[]): Promise<unknown>
-  unsubscribe(channel: string): Promise<unknown>
-  on(event: 'ready' | 'error' | 'message', listener: (...args: never[]) => void): unknown
-  quit(): Promise<unknown>
-  disconnect(): void
-}
-
-const presenceOf = (raw: string | null): MacPresence | undefined => {
-  if (raw === null) return undefined
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    if (typeof parsed !== 'object' || parsed === null) return undefined
-    const { instanceId, deviceId } = parsed as Partial<MacPresence>
-    if (typeof instanceId !== 'string' || typeof deviceId !== 'string') return undefined
-    return { instanceId, deviceId }
-  } catch {
-    return undefined
+export type MacLinkRelay = MacDeviceStore &
+  MacAffinityStore & {
+    publish(userId: string, frame: MacRelayFrame): Promise<void>
+    publishToDevice(args: {
+      userId: string
+      deviceId: string
+      message: MacDeviceMessage
+    }): Promise<void>
+    listen(userId: string, listener: (frame: MacRelayFrame) => void): Promise<() => Promise<void>>
+    listenDevice(
+      args: { userId: string; deviceId: string },
+      listener: (message: MacDeviceMessage) => void,
+    ): Promise<() => Promise<void>>
+    announce(userId: string): Promise<void>
+    onReturn(userId: string, listener: () => void): Promise<() => Promise<void>>
+    close(): Promise<void>
   }
-}
 
 export const createMacLinkRelay = (args: {
   url: string
@@ -73,10 +56,10 @@ export const createMacLinkRelay = (args: {
     for (const listener of [...(listeners.get(channel) ?? [])]) listener(raw)
   }
 
-  const frameListenerOf =
-    (listener: (frame: MacRelayFrame) => void) =>
+  const foreignListenerOf =
+    <T extends { origin: string }>(schema: z.ZodType<T>, listener: (message: T) => void) =>
     (raw: string): void => {
-      const parsed = macRelayFrameSchema.safeParse(safeJson(raw))
+      const parsed = schema.safeParse(safeJson(raw))
       if (!parsed.success) {
         logError('dropped a malformed mac relay frame', parsed.error)
         return
@@ -123,46 +106,22 @@ export const createMacLinkRelay = (args: {
   }
 
   return {
-    async presence(userId) {
-      try {
-        return presenceOf(await publisher.get(macLinkPresenceKey(userId)))
-      } catch (error) {
-        logError('redis mac-link presence read failed', error)
-        return undefined
-      }
-    },
-    async claim(userId, presence) {
-      await publisher.set(
-        macLinkPresenceKey(userId),
-        JSON.stringify(presence),
-        'EX',
-        MAC_LINK_PRESENCE_TTL_SECONDS,
-      )
-      await publisher.set(
-        macLinkSeenKey(userId),
-        presence.deviceId,
-        'EX',
-        MAC_LINK_RECENT_TTL_SECONDS,
-      )
-    },
-    async release(userId, instanceId) {
-      const current = presenceOf(await publisher.get(macLinkPresenceKey(userId)))
-      if (current === undefined || current.instanceId !== instanceId) return
-      await publisher.del(macLinkPresenceKey(userId))
-    },
+    ...createMacDeviceStore({ redis: publisher, logError }),
+    ...createMacAffinityStore({ redis: publisher, logError }),
     async publish(userId, frame) {
       await publisher.publish(macLinkChannel(userId), JSON.stringify(frame))
     },
-    async listen(userId, listener) {
-      return await follow(macLinkChannel(userId), frameListenerOf(listener))
+    async publishToDevice({ userId, deviceId, message }) {
+      await publisher.publish(macLinkDeviceChannel({ userId, deviceId }), JSON.stringify(message))
     },
-    async seenRecently(userId) {
-      try {
-        return (await publisher.get(macLinkSeenKey(userId))) !== null
-      } catch (error) {
-        logError('redis mac-link seen read failed', error)
-        return false
-      }
+    async listen(userId, listener) {
+      return await follow(macLinkChannel(userId), foreignListenerOf(macRelayFrameSchema, listener))
+    },
+    async listenDevice(of, listener) {
+      return await follow(
+        macLinkDeviceChannel(of),
+        foreignListenerOf(macDeviceMessageSchema, listener),
+      )
     },
     async announce(userId) {
       await publisher.publish(macLinkReturnChannel(userId), userId)

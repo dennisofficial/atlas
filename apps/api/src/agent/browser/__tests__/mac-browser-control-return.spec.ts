@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'bun:test'
 import type { BrowserResult } from '@dltech/atlas-protocol/mac-link'
 
-import type { MacLink, MacOpenArgs, MacReturnWait } from '../../mac-link/port'
+import {
+  EMacRoute,
+  type MacLink,
+  type MacOpenArgs,
+  type MacRoute,
+  type MacRouteArgs,
+} from '../../mac-link/port'
 import {
   BROWSER_INTERRUPTED_MESSAGE,
   BROWSER_OFFLINE_MESSAGE,
@@ -11,16 +17,18 @@ import {
 import { FakeChannel, macLinkOf, runArgs, settle } from './mac-browser-control.fixture'
 
 const returningLink = (args: { channel: FakeChannel; opened: MacOpenArgs[] }) => {
-  const waits: (MacReturnWait | undefined)[] = []
+  const routed: MacRouteArgs[] = []
   const back = Promise.withResolvers<boolean>()
   const link: MacLink = {
     ...macLinkOf(args),
-    online: (_userId, wait) => {
-      waits.push(wait)
-      return back.promise
+    route: async (routeArgs): Promise<MacRoute> => {
+      routed.push(routeArgs)
+      return (await back.promise)
+        ? { kind: EMacRoute.Ready, deviceId: 'mac-1', moved: false, seen: undefined }
+        : { kind: EMacRoute.Offline }
     },
   }
-  return { link, waits, settle: back.resolve }
+  return { link, routed, settle: back.resolve }
 }
 
 const answering = (): FakeChannel => {
@@ -41,7 +49,7 @@ describe('the Mac browser control after a link drop', () => {
   it('waits up to 15 s for the Mac and then sends the action once', async () => {
     const opened: MacOpenArgs[] = []
     const channel = answering()
-    const { link, waits, settle: comeBack } = returningLink({ channel, opened })
+    const { link, routed, settle: comeBack } = returningLink({ channel, opened })
     const run = runArgs()
 
     const pending = actorOf(link).run(run)
@@ -52,7 +60,9 @@ describe('the Mac browser control after a link drop', () => {
     comeBack(true)
 
     expect(await pending).toEqual({ ok: true, message: 'Listed the tabs' })
-    expect(waits).toEqual([{ waitMs: BROWSER_RECONNECT_WAIT_MS, signal: run.signal }])
+    expect(routed.map((each) => each.wait)).toEqual([
+      { waitMs: BROWSER_RECONNECT_WAIT_MS, signal: run.signal },
+    ])
     expect(BROWSER_RECONNECT_WAIT_MS).toBe(15_000)
     expect(channel.sent).toHaveLength(1)
   })

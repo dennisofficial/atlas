@@ -10,6 +10,7 @@ export function createWindowLayers({
   hostBackground = '#252525',
   onShortcut = () => false,
   routeInput = routePaneInput,
+  onOperatorInput = () => undefined,
 }) {
   const content = win.contentView
   const host = content.children[0]
@@ -30,12 +31,14 @@ export function createWindowLayers({
   const observeInput = (contents, owner, id) => {
     const handleInput = (event, input) => {
       if (isAgentInput({ contents, input })) return
+      const pressed = ['mouseDown', 'keyDown', 'rawKeyDown'].includes(input.type)
+      if (pressed) onOperatorInput({ paneId: owner === 'browser' ? id : undefined })
       if (input.type === 'keyDown') {
         const handled = onShortcut({ win, event, input, id, paneId: id, contents }) === true
         if (handled) event?.preventDefault?.()
       }
       if (blocking()) return
-      if (['mouseDown', 'keyDown', 'rawKeyDown'].includes(input.type)) lastInput = owner
+      if (pressed) lastInput = owner
     }
     contents?.on?.('before-mouse-event', handleInput)
     contents?.on?.('before-input-event', handleInput)

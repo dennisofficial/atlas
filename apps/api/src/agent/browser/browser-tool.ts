@@ -21,7 +21,7 @@ import {
   type BrowserResult,
 } from '@dltech/atlas-protocol/mac-link'
 
-import { explainedReasonOf, failureOf, quotedFailureOf } from './browser-outcome'
+import { explainedReasonOf, failureOf, noticed, quotedFailureOf } from './browser-outcome'
 import type { BrowserActor } from './browser-port'
 import { isSignInAction, runSignInAction } from './sign-in-action'
 
@@ -190,6 +190,7 @@ export class BrowserTool extends SchemaTool<typeof browserInputSchema> {
         reason: explainedReasonOf(result.message),
         action: input.action,
         host: result.host,
+        notice: result.notice,
       })
 
     const output = withoutSecrets(result)
@@ -197,13 +198,14 @@ export class BrowserTool extends SchemaTool<typeof browserInputSchema> {
 
     if (input.action === EBrowserAction.Screenshot) {
       const jpeg = result.jpeg
-      if (jpeg === undefined) return { ok: true, output, modelText: SCREENSHOT_TEXT, spanDetail }
+      const text = noticed({ text: SCREENSHOT_TEXT, notice: result.notice })
+      if (jpeg === undefined) return { ok: true, output, modelText: text, spanDetail }
       return {
         ok: true,
         output,
-        modelText: SCREENSHOT_TEXT,
+        modelText: text,
         modelParts: [
-          { type: 'text', text: SCREENSHOT_TEXT },
+          { type: 'text', text },
           {
             type: 'image',
             bytes: { kind: 'inline', data: jpeg },
@@ -218,7 +220,10 @@ export class BrowserTool extends SchemaTool<typeof browserInputSchema> {
     return {
       ok: true,
       output,
-      modelText: `${envelopeHeading(input.action)} ${shown.message}`,
+      modelText: noticed({
+        text: `${envelopeHeading(input.action)} ${shown.message}`,
+        notice: result.notice,
+      }),
       envelope: envelopeOf({ action: input.action, result: shown }),
       spanDetail,
     }

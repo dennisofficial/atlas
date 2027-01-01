@@ -5,6 +5,7 @@ import {
   type MacHostFrame,
 } from '@dltech/atlas-protocol/mac-link'
 
+import { EMacRoute, type MacReturnWait, type MacRoute } from '../port'
 import { MacLinkRegistry, type MacSocket } from '../registry'
 import { createMacLinkRelay } from '../relay'
 import { fakeRedisHub } from './fake-redis-hub.fixture'
@@ -24,7 +25,11 @@ const macOn = (host: MacLinkRegistry) => {
     send: (frame) => {
       sent.push(frame)
       if (frame.type === 'open')
-        void host.handleSocketFrame('u1', { type: 'opened', channelId: frame.channelId })
+        void host.handleSocketFrame({
+          userId: 'u1',
+          deviceId: 'mac-1',
+          frame: { type: 'opened', channelId: frame.channelId },
+        })
     },
     close: () => undefined,
   }
@@ -32,7 +37,7 @@ const macOn = (host: MacLinkRegistry) => {
     sent,
     socket,
     connect: () => host.attach({ userId: 'u1', deviceId: 'mac-1', socket }),
-    drop: () => host.detach('u1', socket),
+    drop: () => host.detach({ userId: 'u1', socket }),
   }
 }
 
@@ -47,8 +52,20 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 5))
 
 const waitOf = (waitMs: number, signal = new AbortController().signal) => ({ waitMs, signal })
 
-const tracked = (pending: Promise<boolean>) => {
-  const state: { answer?: boolean } = {}
+const routeOf = (host: MacLinkRegistry, wait: MacReturnWait) =>
+  host.route({ userId: 'u1', sessionId: 'session', wait, mayMove: false })
+
+const READY: MacRoute = {
+  kind: EMacRoute.Ready,
+  deviceId: 'mac-1',
+  moved: false,
+  seen: undefined,
+}
+
+const OFFLINE: MacRoute = { kind: EMacRoute.Offline }
+
+const tracked = (pending: Promise<MacRoute>) => {
+  const state: { answer?: MacRoute } = {}
   void pending.then((answer) => {
     state.answer = answer
   })
@@ -61,14 +78,14 @@ describe('waiting for a Mac whose link just dropped', () => {
     await mac.connect()
     await mac.drop()
 
-    const pending = caller.online('u1', waitOf(5_000))
+    const pending = routeOf(caller, waitOf(5_000))
     const state = tracked(pending)
     await settle()
     expect(state.answer).toBeUndefined()
 
     await mac.connect()
 
-    expect(await pending).toBe(true)
+    expect(await pending).toEqual(READY)
     const channel = await caller.open({
       userId: 'u1',
       server: { name: 'paper', transport: { kind: 'stdio', command: 'paper' } },
@@ -83,7 +100,7 @@ describe('waiting for a Mac whose link just dropped', () => {
     await mac.connect()
     await mac.drop()
 
-    expect(await caller.online('u1', waitOf(20))).toBe(false)
+    expect(await routeOf(caller, waitOf(20))).toEqual(OFFLINE)
     expect([...hub.subscriptions()]).toEqual([])
   })
 
@@ -91,7 +108,7 @@ describe('waiting for a Mac whose link just dropped', () => {
     const { hub, caller } = setup()
     const startedAt = Date.now()
 
-    expect(await caller.online('u1', waitOf(60_000))).toBe(false)
+    expect(await routeOf(caller, waitOf(60_000))).toEqual(OFFLINE)
     expect(Date.now() - startedAt).toBeLessThan(1_000)
     expect([...hub.subscriptions()]).toEqual([])
   })
@@ -103,7 +120,7 @@ describe('waiting for a Mac whose link just dropped', () => {
     hub.expire(macLinkSeenKey('u1'))
     const startedAt = Date.now()
 
-    expect(await caller.online('u1', waitOf(60_000))).toBe(false)
+    expect(await routeOf(caller, waitOf(60_000))).toEqual(OFFLINE)
     expect(Date.now() - startedAt).toBeLessThan(1_000)
   })
 
@@ -121,11 +138,11 @@ describe('waiting for a Mac whose link just dropped', () => {
     await mac.drop()
     const controller = new AbortController()
 
-    const pending = caller.online('u1', waitOf(60_000, controller.signal))
+    const pending = routeOf(caller, waitOf(60_000, controller.signal))
     await settle()
     controller.abort()
 
-    expect(await pending).toBe(false)
+    expect(await pending).toEqual(OFFLINE)
     expect([...hub.subscriptions()]).toEqual([])
   })
 
@@ -136,7 +153,7 @@ describe('waiting for a Mac whose link just dropped', () => {
     expect(hub.ttlOf(macLinkSeenKey('u1'))).toBe(MAC_LINK_RECENT_TTL_SECONDS)
 
     hub.expire(macLinkSeenKey('u1'))
-    await holder.touch('u1')
+    await holder.touch({ userId: 'u1', deviceId: 'mac-1' })
 
     expect(hub.ttlOf(macLinkSeenKey('u1'))).toBe(MAC_LINK_RECENT_TTL_SECONDS)
   })

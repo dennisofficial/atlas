@@ -1,6 +1,14 @@
 import { EBrowserAction, type JsonRpcMessage } from '@dltech/atlas-protocol/mac-link'
 
-import type { MacChannel, MacLink, MacOpenArgs } from '../../mac-link/port'
+import {
+  EMacRoute,
+  type MacBindArgs,
+  type MacChannel,
+  type MacLink,
+  type MacOpenArgs,
+  type MacRoute,
+  type MacRouteArgs,
+} from '../../mac-link/port'
 
 export type Reply = (message: JsonRpcMessage) => void
 
@@ -40,10 +48,22 @@ export class FakeChannel implements MacChannel {
 
 export const macLinkOf = (args: {
   online?: boolean
+  route?: MacRoute
   channel?: FakeChannel
   opened?: MacOpenArgs[]
+  routed?: MacRouteArgs[]
+  pinned?: MacBindArgs[]
 }): MacLink => ({
   online: async () => args.online ?? true,
+  route: async (routeArgs) => {
+    args.routed?.push(routeArgs)
+    if (args.online === false) return { kind: EMacRoute.Offline }
+    return args.route ?? { kind: EMacRoute.Ready, deviceId: 'mac-1', moved: false, seen: undefined }
+  },
+  bind: async (bindArgs) => {
+    args.pinned?.push(bindArgs)
+    return true
+  },
   open: async (openArgs) => {
     args.opened?.push(openArgs)
     if (args.channel === undefined) throw new Error('no channel')

@@ -293,15 +293,29 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - `signInSiteSchema` trims and lowercases one host name, and refuses an IP address or a single
   label. `isHostInSites({ host, sites })` matches a host or a cookie domain against the sites at a
   dot boundary.
-- `macLinkPresenceKey(userId)`, `macLinkChannel(userId)`: the presence key and channel of a user.
+- `macLinkPresenceKey(userId)`, `macLinkChannel(userId)`: the presence key and frame channel of a
+  user. The API writes them so that an instance from before several Macs can still reach one Mac.
   `MAC_LINK_PRESENCE_TTL_SECONDS` (60) is how long a presence lasts.
+- `macLinkDevicesKey(userId)`, `macLinkDeviceKey`, `macLinkDeviceChannel`: the set of Macs of a
+  user, the instance that holds one Mac, and the frame channel of that Mac. `macLinkDeviceKey` and
+  `macLinkDeviceChannel` take `{ userId, deviceId }`, as do `macLinkDeviceSeenKey` and
+  `macLinkActiveKey` (when the operator last used Atlas on that Mac).
+- `macLinkEpochKey({ userId, deviceId })`: the counter that numbers the connections of one Mac. The
+  connection with the highest number owns the Mac.
+- `macLinkAffinityKey({ userId, sessionId })`: the Mac that holds a session's browser tabs.
+  `MAC_LINK_MEMORY_TTL_SECONDS` (14 days) is how long affinity and activity last after their last
+  use.
 - `macLinkSeenKey(userId)` marks a Mac that connected lately and lasts
   `MAC_LINK_RECENT_TTL_SECONDS` (120). `macLinkReturnChannel(userId)` announces that a Mac connected.
 - `MAC_LINK_PING_INTERVAL_MS` (20,000) is how often the host pings the Mac app.
   `MAC_LINK_SILENCE_LIMIT_MS` (45,000) is how long either side waits without hearing from the other
   before it drops the socket. The Mac app then reconnects.
 - `macHostFrameSchema`, `macClientFrameSchema`, `macRelayFrameSchema`: the host frames, the client
-  frames, and the relay envelope that carries one frame to a peer.
+  frames, and the relay envelope that carries one frame to a peer. The client frame `activity`, with
+  an optional `sessionId`, says that the operator used Atlas on this Mac, and in which session.
+- `macDeviceMessageSchema`: what travels on the channel of one Mac. It is a relay envelope, or the
+  notice that the same Mac connected again to another instance, with the `supersededBy` number of the
+  newer connection.
 
 ### Test against a fake daemon
 

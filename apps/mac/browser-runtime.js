@@ -55,6 +55,7 @@ export function createBrowserRuntime({
   prepareProfile = () => undefined,
   trackPage = () => undefined,
   signInHost,
+  onCommand = () => undefined,
   openWaitMs = BROWSER_OPEN_WAIT_MS,
 }) {
   let presentedWindow
@@ -180,6 +181,7 @@ export function createBrowserRuntime({
     if (win === undefined) return false
     const command = paneCommandOf(request)
     if (command === null || !validCommand(command)) return false
+    onCommand(command)
     return panes.apply(command, { win })
   }
 
