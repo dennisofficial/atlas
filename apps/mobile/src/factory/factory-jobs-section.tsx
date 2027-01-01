@@ -1,10 +1,5 @@
-import {
-  EFactoryRunState,
-  FACTORY_RUN_WORD,
-  factoryJobNoteOf,
-  headlineKpiOf,
-  isWaitingFactoryJob,
-} from '@dltech/atlas-client/factory'
+import { factoryJobNoteOf, headlineKpiOf, isWaitingFactoryJob } from '@dltech/atlas-client/factory'
+import { ERoutineRunState, ROUTINE_RUN_WORD } from '@dltech/atlas-client/routines'
 import { routineKpiViewOf } from '@dltech/atlas-core'
 import type { FactoryJob } from '@dltech/atlas-protocol'
 import {
@@ -35,7 +30,7 @@ const JobRow = ({ job, onPress }: { job: FactoryJob; onPress: () => void }) => {
   const headline = headlineKpiOf(job)
   const kpi = headline === null ? null : routineKpiViewOf(headline)
   const note = factoryJobNoteOf({ job, now: Date.now(), timeZone: DEVICE_TIME_ZONE })
-  const waiting = isWaitingFactoryJob(job) ? FACTORY_RUN_WORD[EFactoryRunState.Waiting] : undefined
+  const waiting = isWaitingFactoryJob(job) ? ROUTINE_RUN_WORD[ERoutineRunState.Waiting] : undefined
   const verdict = kpi?.isGood === true ? theme.success : theme.destructive
   const tone = kpi === null || kpi.isGood === null ? theme.mutedForeground : verdict
   const reading =

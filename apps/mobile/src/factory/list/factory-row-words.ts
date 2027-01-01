@@ -2,8 +2,8 @@ import {
   decisionsWaitingWordsOf,
   EFactoryProjectState,
   factoryProjectStateOf,
-  factoryTimeWordsOf,
 } from '@dltech/atlas-client/factory'
+import { timeWordsOf } from '@dltech/atlas-client/routines'
 import type { FactoryProjectSummary } from '@dltech/atlas-protocol'
 
 export const factoryRowTrailingOf = ({
@@ -19,7 +19,7 @@ export const factoryRowTrailingOf = ({
   if (state === EFactoryProjectState.None) return 'Set up'
   if (state === EFactoryProjectState.Off) return 'Off'
   const { nextRunAt } = summary
-  return nextRunAt === null ? 'Paused' : factoryTimeWordsOf({ iso: nextRunAt, now, timeZone })
+  return nextRunAt === null ? 'Paused' : timeWordsOf({ iso: nextRunAt, now, timeZone })
 }
 
 export const factoryRowLabelOf = ({

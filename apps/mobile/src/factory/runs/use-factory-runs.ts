@@ -1,4 +1,5 @@
-import { factoryRunDetailOf, mergedFactoryRunsOf } from '@dltech/atlas-client/factory'
+import { mergedFactoryRunsOf } from '@dltech/atlas-client/factory'
+import { routineRunDetailOf } from '@dltech/atlas-client/routines'
 import type { FactoryJob, RoutineRunRow, SessionSummary } from '@dltech/atlas-protocol'
 import { useCallback, useMemo } from 'react'
 
@@ -51,7 +52,7 @@ export const useFactoryRuns = ({
         at: run.at,
         sessionId: run.sessionId,
         jobName,
-        ...factoryRunDetailOf({ run, lastRun, sessions }),
+        ...routineRunDetailOf({ run, lastRun, sessions }),
       }
     })
   }, [held.data, jobs, sessions, limit])

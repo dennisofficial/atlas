@@ -1,10 +1,10 @@
 import {
   factoryShippedPartialOf,
   factoryStatusOf,
-  factoryTimeWordsOf,
   listedFactoryJobsOf,
   nextFactoryRunOf,
 } from '@dltech/atlas-client/factory'
+import { timeWordsOf } from '@dltech/atlas-client/routines'
 import type { FactoryView } from '@dltech/atlas-protocol'
 import { router, Stack } from 'expo-router'
 
@@ -77,7 +77,7 @@ export const FactoryProjectScreen = ({ projectId }: { projectId: string }) => {
             nextRunWords={
               next === null
                 ? undefined
-                : factoryTimeWordsOf({ iso: next, now, timeZone: DEVICE_TIME_ZONE })
+                : timeWordsOf({ iso: next, now, timeZone: DEVICE_TIME_ZONE })
             }
             onRetryJob={(routineId) =>
               void runNow({ routineId, name: retried?.routine.name ?? 'the job' })

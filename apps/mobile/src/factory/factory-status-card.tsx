@@ -1,4 +1,4 @@
-import { EFactoryStatus, type FactoryStatus } from '@dltech/atlas-client/factory'
+import { EStatusKind, type PageStatus } from '@dltech/atlas-client/routines'
 import {
   Button,
   Card,
@@ -22,16 +22,16 @@ import {
 } from 'lucide-react-native'
 import { StyleSheet, View } from 'react-native'
 
-const StatusMark = ({ kind }: { kind: EFactoryStatus }) => {
+const StatusMark = ({ kind }: { kind: EStatusKind }) => {
   const theme = useTheme()
-  if (kind === EFactoryStatus.Running) return <Spinner color={theme.primary} size={18} />
-  if (kind === EFactoryStatus.Waiting) {
+  if (kind === EStatusKind.Running) return <Spinner color={theme.primary} size={18} />
+  if (kind === EStatusKind.Waiting) {
     return <Icon icon={CircleHelp} color={theme.warning} size={20} />
   }
-  if (kind === EFactoryStatus.Failed) {
+  if (kind === EStatusKind.Failed) {
     return <Icon icon={CircleAlert} color={theme.warning} size={20} />
   }
-  if (kind === EFactoryStatus.FirstRun) {
+  if (kind === EStatusKind.FirstRun) {
     return <Icon icon={Clock} color={theme.mutedForeground} size={20} />
   }
   return <Icon icon={CircleCheck} color={theme.success} size={20} />
@@ -45,7 +45,7 @@ export const FactoryStatusCard = ({
   onOpenSession,
   onViewRuns,
 }: {
-  status: FactoryStatus
+  status: PageStatus
   retrying?: boolean
   nextRunWords?: string | undefined
   onRetryJob: (routineId: string) => void
@@ -53,9 +53,9 @@ export const FactoryStatusCard = ({
   onViewRuns?: (() => void) | undefined
 }) => {
   const { kind, routineId, sessionId } = status
-  const failed = kind === EFactoryStatus.Failed
-  const quiet = kind === EFactoryStatus.Quiet || kind === EFactoryStatus.FirstRun
-  const waiting = kind === EFactoryStatus.Waiting
+  const failed = kind === EStatusKind.Failed
+  const quiet = kind === EStatusKind.Quiet || kind === EStatusKind.FirstRun
+  const waiting = kind === EStatusKind.Waiting
 
   return (
     <Card style={styles.card}>
@@ -93,7 +93,7 @@ export const FactoryStatusCard = ({
             onPress={onViewRuns}
           />
         ) : null}
-        {kind === EFactoryStatus.Quiet && nextRunWords !== undefined ? (
+        {kind === EStatusKind.Quiet && nextRunWords !== undefined ? (
           <Text size={ETextRole.Xs} tone={ETextTone.Muted} style={styles.next}>
             {`Next run · ${nextRunWords}`}
           </Text>

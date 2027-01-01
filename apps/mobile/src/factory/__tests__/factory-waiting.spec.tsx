@@ -30,7 +30,8 @@ mock.module('@dltech/atlas-ui-native', () => ({
 }))
 
 const { semantic, EColorScheme } = await import('@dltech/atlas-ui/tokens')
-const { EFactoryRunState, factoryStatusOf } = await import('@dltech/atlas-client/factory')
+const { factoryStatusOf } = await import('@dltech/atlas-client/factory')
+const { ERoutineRunState } = await import('@dltech/atlas-client/routines')
 const { FactoryJobsSection } = await import('../factory-jobs-section')
 const { FactoryStatusCard } = await import('../factory-status-card')
 const { factoryProjectRowsOf } = await import('../list/factory-list-rows')
@@ -122,7 +123,7 @@ describe('a factory run that waits for the operator', () => {
   it('says so in amber in the run history', async () => {
     const host = await rendered(
       <FactoryRunRow
-        run={{ ...waitingRun, state: EFactoryRunState.Waiting }}
+        run={{ ...waitingRun, state: ERoutineRunState.Waiting }}
         onOpenSession={nothing}
       />,
     )

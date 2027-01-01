@@ -14,11 +14,11 @@ import Link from 'next/link'
 import { useState } from 'react'
 
 import {
-  EFactoryRunState,
-  FACTORY_RUN_WORD,
-  factoryDayTimeOf,
-  factoryRunDetailOf,
-} from '@dltech/atlas-client/factory'
+  ERoutineRunState,
+  ROUTINE_RUN_WORD,
+  dayTimeOf,
+  routineRunDetailOf,
+} from '@dltech/atlas-client/routines'
 import type { FactoryRun, RoutineRunRow } from '@dltech/atlas-protocol'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
@@ -31,22 +31,22 @@ export type FactoryRunLine = {
   jobName?: string | undefined
 }
 
-const ICONS: Record<EFactoryRunState, { Icon: LucideIcon; tone: string }> = {
-  [EFactoryRunState.Running]: { Icon: Play, tone: 'text-foreground' },
-  [EFactoryRunState.Waiting]: { Icon: MessageCircleQuestion, tone: 'text-warning' },
-  [EFactoryRunState.Completed]: { Icon: Check, tone: 'text-success' },
-  [EFactoryRunState.Failed]: { Icon: CircleAlert, tone: 'text-warning' },
-  [EFactoryRunState.Skipped]: { Icon: CircleSlash, tone: 'text-foreground/70' },
-  [EFactoryRunState.Started]: { Icon: CircleDot, tone: 'text-foreground/70' },
+const ICONS: Record<ERoutineRunState, { Icon: LucideIcon; tone: string }> = {
+  [ERoutineRunState.Running]: { Icon: Play, tone: 'text-foreground' },
+  [ERoutineRunState.Waiting]: { Icon: MessageCircleQuestion, tone: 'text-warning' },
+  [ERoutineRunState.Completed]: { Icon: Check, tone: 'text-success' },
+  [ERoutineRunState.Failed]: { Icon: CircleAlert, tone: 'text-warning' },
+  [ERoutineRunState.Skipped]: { Icon: CircleSlash, tone: 'text-foreground/70' },
+  [ERoutineRunState.Started]: { Icon: CircleDot, tone: 'text-foreground/70' },
 }
 
-const DETAIL: Record<EFactoryRunState, string | null> = {
-  [EFactoryRunState.Running]: 'The session is working.',
-  [EFactoryRunState.Waiting]: 'The session stopped and needs you.',
-  [EFactoryRunState.Completed]: 'The run finished. Its transcript has what it did.',
-  [EFactoryRunState.Failed]: 'The run stopped before it finished.',
-  [EFactoryRunState.Skipped]: 'No session started.',
-  [EFactoryRunState.Started]: null,
+const DETAIL: Record<ERoutineRunState, string | null> = {
+  [ERoutineRunState.Running]: 'The session is working.',
+  [ERoutineRunState.Waiting]: 'The session stopped and needs you.',
+  [ERoutineRunState.Completed]: 'The run finished. Its transcript has what it did.',
+  [ERoutineRunState.Failed]: 'The run stopped before it finished.',
+  [ERoutineRunState.Skipped]: 'No session started.',
+  [ERoutineRunState.Started]: null,
 }
 
 function RunRow({
@@ -59,7 +59,7 @@ function RunRow({
   onToggle,
 }: {
   line: FactoryRunLine
-  state: EFactoryRunState
+  state: ERoutineRunState
   reason: string | null
   open: boolean
   now: number
@@ -81,16 +81,16 @@ function RunRow({
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           {jobName === undefined ? null : <span className="truncate">{jobName}</span>}
           <span className="text-[13px] text-foreground/75">
-            {factoryDayTimeOf({ iso: run.at, now, timeZone })}
+            {dayTimeOf({ iso: run.at, now, timeZone })}
           </span>
         </span>
         <span
           className={cn(
             'shrink-0 text-[13px]',
-            state === EFactoryRunState.Waiting && 'text-warning',
+            state === ERoutineRunState.Waiting && 'text-warning',
           )}
         >
-          {FACTORY_RUN_WORD[state]}
+          {ROUTINE_RUN_WORD[state]}
         </span>
         <ChevronDown
           aria-hidden
@@ -132,7 +132,7 @@ export function FactoryRunList({
     <ul className="divide-y divide-border/80">
       {lines.map((line) => {
         const { runId } = line.run
-        const { state, reason } = factoryRunDetailOf({
+        const { state, reason } = routineRunDetailOf({
           run: line.run,
           lastRun: line.lastRun,
           sessions,

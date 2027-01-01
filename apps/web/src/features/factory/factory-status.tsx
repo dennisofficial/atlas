@@ -13,18 +13,20 @@ import type { LucideIcon } from 'lucide-react'
 import Link from 'next/link'
 import { useId, type ReactNode } from 'react'
 
-import { EFactoryStatus, type FactoryStatus } from '@dltech/atlas-client/factory'
+import { EStatusKind, type PageStatus } from '@dltech/atlas-client/routines'
 import { Button } from '@dltech/atlas-ui/components/button'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
 import { sessionHref } from '@/features/shell/session-rows'
 
-const ICONS: Record<EFactoryStatus, { Icon: LucideIcon; tone: string }> = {
-  [EFactoryStatus.Failed]: { Icon: CircleAlert, tone: 'text-warning' },
-  [EFactoryStatus.Waiting]: { Icon: MessageCircleQuestion, tone: 'text-warning' },
-  [EFactoryStatus.Running]: { Icon: Play, tone: 'text-foreground' },
-  [EFactoryStatus.FirstRun]: { Icon: CircleCheck, tone: 'text-success' },
-  [EFactoryStatus.Quiet]: { Icon: CircleCheck, tone: 'text-success' },
+const ICONS: Record<EStatusKind, { Icon: LucideIcon; tone: string }> = {
+  [EStatusKind.Failed]: { Icon: CircleAlert, tone: 'text-warning' },
+  [EStatusKind.Waiting]: { Icon: MessageCircleQuestion, tone: 'text-warning' },
+  [EStatusKind.Running]: { Icon: Play, tone: 'text-foreground' },
+  [EStatusKind.Paused]: { Icon: CirclePause, tone: 'text-foreground/70' },
+  [EStatusKind.Finished]: { Icon: CircleCheck, tone: 'text-success' },
+  [EStatusKind.FirstRun]: { Icon: CircleCheck, tone: 'text-success' },
+  [EStatusKind.Quiet]: { Icon: CircleCheck, tone: 'text-success' },
 }
 
 const ACTION = 'max-md:min-h-11'
@@ -80,16 +82,16 @@ export function FactoryStatusCard({
   onRetry,
   onRuns,
 }: {
-  status: FactoryStatus
+  status: PageStatus
   nextRunWords: string | null
   retrying: boolean
   onRetry: (routineId: string) => void
   onRuns?: (() => void) | undefined
 }) {
   const { Icon, tone } = ICONS[status.kind]
-  const failed = status.kind === EFactoryStatus.Failed
-  const running = status.kind === EFactoryStatus.Running
-  const waiting = status.kind === EFactoryStatus.Waiting
+  const failed = status.kind === EStatusKind.Failed
+  const running = status.kind === EStatusKind.Running
+  const waiting = status.kind === EStatusKind.Waiting
   const { routineId, sessionId } = status
   const session =
     (failed || running || waiting) && sessionId !== null ? (
@@ -119,7 +121,7 @@ export function FactoryStatusCard({
               View runs
             </Button>
           ))}
-        {status.kind === EFactoryStatus.Quiet && nextRunWords !== null ? (
+        {status.kind === EStatusKind.Quiet && nextRunWords !== null ? (
           <span className="text-[13px] text-foreground/70">Next run · {nextRunWords}</span>
         ) : null}
       </StatusCard>

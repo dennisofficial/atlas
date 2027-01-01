@@ -4,16 +4,14 @@ import { CalendarClock, Play } from 'lucide-react'
 import { useState } from 'react'
 
 import {
-  EFactoryStatus,
   factoryDecisionsOf,
   factoryJobShippedPartialOf,
   factoryStatusOf,
   isRunningFactoryJob,
   isWaitingFactoryJob,
-  liveSessionStatesOf,
-  timezoneCityOf,
   withLiveRunStates,
 } from '@dltech/atlas-client/factory'
+import { EStatusKind, liveSessionStatesOf, timezoneCityOf } from '@dltech/atlas-client/routines'
 import { ROUTINE_RECENT_RUN_LIMIT, scheduleSummaryOf } from '@dltech/atlas-client/routines'
 import { missingSourceOf } from '@dltech/atlas-core'
 import type { FactoryJob, FactoryListOutput, FactoryView } from '@dltech/atlas-protocol'
@@ -105,9 +103,9 @@ export function FactoryJobDetail({
     timeZone,
   })
   const alerting =
-    status?.kind === EFactoryStatus.Failed ||
-    status?.kind === EFactoryStatus.Waiting ||
-    status?.kind === EFactoryStatus.Running
+    status?.kind === EStatusKind.Failed ||
+    status?.kind === EStatusKind.Waiting ||
+    status?.kind === EStatusKind.Running
   const unfinished = isRunningFactoryJob(job) || isWaitingFactoryJob(job)
   const missing =
     routine.jobKind === undefined || routine.jobKind === null

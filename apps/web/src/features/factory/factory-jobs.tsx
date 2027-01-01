@@ -2,8 +2,6 @@ import { ChevronRight } from 'lucide-react'
 import Link from 'next/link'
 
 import {
-  EFactoryRunState,
-  FACTORY_RUN_WORD,
   factoryJobNoteOf,
   headlineKpiOf,
   isFailedFactoryJob,
@@ -11,6 +9,7 @@ import {
   isWaitingFactoryJob,
   listedFactoryJobsOf,
 } from '@dltech/atlas-client/factory'
+import { ERoutineRunState, ROUTINE_RUN_WORD } from '@dltech/atlas-client/routines'
 import type { FactoryJob } from '@dltech/atlas-protocol'
 
 import { factoryJobHref } from './factory-href'
@@ -64,7 +63,7 @@ export function FactoryJobs({
                     </span>
                     {waiting ? (
                       <span className="shrink-0 text-[13px] text-warning">
-                        {FACTORY_RUN_WORD[EFactoryRunState.Waiting]}
+                        {ROUTINE_RUN_WORD[ERoutineRunState.Waiting]}
                       </span>
                     ) : null}
                   </span>

@@ -1,43 +1,9 @@
 import { ESessionStatus, isFailedFactoryRun } from '@dltech/atlas-core'
-import type { FactoryJob, RoutineKpi, RoutineRunRow, SessionSummary } from '@dltech/atlas-protocol'
+import type { FactoryJob, RoutineKpi, RoutineRunRow } from '@dltech/atlas-protocol'
 
-import { isRoutineSessionLive } from '../routines/routine-state'
+import { dayWordOf } from '../routines/routine-day-words'
+import { ERoutineRunState, routineRunStateOf } from '../routines/routine-run-state'
 import { scheduleSummaryOf } from '../routines/routine-schedule'
-import { factoryDayWordOf } from './factory-words'
-
-export enum EFactoryRunState {
-  Running = 'running',
-  Waiting = 'waiting',
-  Completed = 'completed',
-  Failed = 'failed',
-  Skipped = 'skipped',
-  Started = 'started',
-}
-
-export const FACTORY_RUN_WORD: Record<EFactoryRunState, string> = {
-  [EFactoryRunState.Running]: 'Running',
-  [EFactoryRunState.Waiting]: 'Waiting for you',
-  [EFactoryRunState.Completed]: 'Completed',
-  [EFactoryRunState.Failed]: 'Failed',
-  [EFactoryRunState.Skipped]: 'Skipped',
-  [EFactoryRunState.Started]: 'Started',
-}
-
-const WAITING_STATES: ReadonlySet<ESessionStatus> = new Set([
-  ESessionStatus.WaitingForOperator,
-  ESessionStatus.WaitingForCredentials,
-])
-
-export const factoryRunStateOf = (run: {
-  outcome: RoutineRunRow['outcome']
-  state: ESessionStatus | null
-}): EFactoryRunState => {
-  if (isFailedFactoryRun(run)) return EFactoryRunState.Failed
-  if (run.outcome !== 'started') return EFactoryRunState.Skipped
-  if (run.state === null) return EFactoryRunState.Started
-  if (WAITING_STATES.has(run.state)) return EFactoryRunState.Waiting
-  return isRoutineSessionLive(run.state) ? EFactoryRunState.Running : EFactoryRunState.Completed
-}
 
 export type FactoryRunEntry = { routineId: string; jobName: string; run: RoutineRunRow }
 
@@ -49,15 +15,6 @@ export const mergedFactoryRunsOf = (args: {
     .flatMap(({ routineId, name, runs }) => runs.map((run) => ({ routineId, jobName: name, run })))
     .sort((left, right) => Date.parse(right.run.at) - Date.parse(left.run.at))
     .slice(0, args.limit)
-
-export const liveSessionStatesOf = (
-  sessions: readonly SessionSummary[],
-): ReadonlyMap<string, ESessionStatus> =>
-  new Map(
-    sessions.flatMap(({ sessionId, status }) =>
-      status === undefined ? [] : [[sessionId, status.state] as const],
-    ),
-  )
 
 export const withLiveRunStates = (args: {
   jobs: readonly FactoryJob[]
@@ -75,10 +32,10 @@ export const isFailedFactoryJob = (job: FactoryJob): boolean =>
   job.lastRun !== null && isFailedFactoryRun(job.lastRun)
 
 export const isRunningFactoryJob = (job: FactoryJob): boolean =>
-  job.lastRun !== null && factoryRunStateOf(job.lastRun) === EFactoryRunState.Running
+  job.lastRun !== null && routineRunStateOf(job.lastRun) === ERoutineRunState.Running
 
 export const isWaitingFactoryJob = (job: FactoryJob): boolean =>
-  job.lastRun !== null && factoryRunStateOf(job.lastRun) === EFactoryRunState.Waiting
+  job.lastRun !== null && routineRunStateOf(job.lastRun) === ERoutineRunState.Waiting
 
 export const headlineKpiOf = (job: FactoryJob): RoutineKpi | null => job.routine.kpis?.[0] ?? null
 
@@ -99,7 +56,7 @@ const staleWordOf = (args: {
   const read = kpi.points.at(-1)?.at
   if (read === undefined || job.lastRun === null || !isFailedFactoryJob(job)) return null
   if (Date.parse(read) >= Date.parse(job.lastRun.at)) return null
-  return factoryDayWordOf({ iso: read, now, timeZone })
+  return dayWordOf({ iso: read, now, timeZone })
 }
 
 export const factoryJobNoteOf = (args: {

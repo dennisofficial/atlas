@@ -10,11 +10,11 @@ import {
   factoryProjectAlertsOf,
   factoryProjectLineOf,
   factoryProjectStateOf,
-  factoryTimeWordsOf,
   hasFactoryRunOf,
   orderedFactoryProjectsOf,
   withLiveProjectRuns,
 } from '@dltech/atlas-client/factory'
+import { timeWordsOf } from '@dltech/atlas-client/routines'
 import type { BacklogItemSummary, FactoryListOutput, Routine } from '@dltech/atlas-protocol'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
@@ -123,7 +123,7 @@ export function FactoryOverview({
                         ) : (
                           <>
                             <span className="max-sm:sr-only">Next run · </span>
-                            {factoryTimeWordsOf({ iso: next, now, timeZone })}
+                            {timeWordsOf({ iso: next, now, timeZone })}
                           </>
                         )}
                       </span>

@@ -3,13 +3,15 @@ import type { FactoryJobRun } from '@dltech/atlas-protocol'
 import { describe, expect, it } from 'bun:test'
 
 import {
+  ERoutineRunState,
+  ROUTINE_RUN_WORD,
+  routineRunStateOf,
+} from '../../routines/routine-run-state'
+import { EStatusKind } from '../../routines/routine-run-status'
+import {
   EFactoryBadge,
-  EFactoryRunState,
-  EFactoryStatus,
-  FACTORY_RUN_WORD,
   factoryProjectBadgesOf,
   factoryProjectLineOf,
-  factoryRunStateOf,
   factoryStatusOf,
   isRunningFactoryJob,
   isWaitingFactoryJob,
@@ -59,9 +61,9 @@ const failedRun = jobRun({ routineId: 'rt-docs', name: 'Docs', outcome: 'failed'
 describe('a factory run that waits for the operator', () => {
   it('is not called running', () => {
     for (const state of WAITING) {
-      expect(factoryRunStateOf({ outcome: 'started', state })).toBe(EFactoryRunState.Waiting)
+      expect(routineRunStateOf({ outcome: 'started', state })).toBe(ERoutineRunState.Waiting)
     }
-    expect(FACTORY_RUN_WORD[EFactoryRunState.Waiting]).toBe('Waiting for you')
+    expect(ROUTINE_RUN_WORD[ERoutineRunState.Waiting]).toBe('Waiting for you')
   })
 
   it('keeps a job from looking like it runs', () => {
@@ -72,7 +74,7 @@ describe('a factory run that waits for the operator', () => {
 
   it('heads the project page with its session', () => {
     expect(statusOf([running('Docs'), waiting('Dependencies')])).toEqual({
-      kind: EFactoryStatus.Waiting,
+      kind: EStatusKind.Waiting,
       title: 'Dependencies is waiting for you',
       description: 'Its session stopped and needs you. Open it to go on.',
       routineId: 'rt-Dependencies',
@@ -81,7 +83,7 @@ describe('a factory run that waits for the operator', () => {
   })
 
   it('ranks below a failure', () => {
-    expect(statusOf([waiting('Dependencies'), failed('Docs')])?.kind).toBe(EFactoryStatus.Failed)
+    expect(statusOf([waiting('Dependencies'), failed('Docs')])?.kind).toBe(EStatusKind.Failed)
     expect(lineOf([jobRun(), failedRun])).toBe('Docs failed')
     expect(badgesOf([jobRun(), failedRun]).map((badge) => badge.kind)).toEqual([
       EFactoryBadge.Failed,

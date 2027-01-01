@@ -1,4 +1,4 @@
-import { EFactoryRunState, FACTORY_RUN_WORD, factoryDayTimeOf } from '@dltech/atlas-client/factory'
+import { ERoutineRunState, ROUTINE_RUN_WORD, dayTimeOf } from '@dltech/atlas-client/routines'
 import {
   CardRow,
   ETextRole,
@@ -24,25 +24,25 @@ import { DEVICE_TIME_ZONE } from '../factory-device-zone'
 export type TFactoryRunLine = {
   runId: string
   at: string
-  state: EFactoryRunState
+  state: ERoutineRunState
   reason: string | null
   sessionId: string | null
   jobName?: string | undefined
 }
 
-const RunMark = ({ state }: { state: EFactoryRunState }) => {
+const RunMark = ({ state }: { state: ERoutineRunState }) => {
   const theme = useTheme()
-  if (state === EFactoryRunState.Running) return <Spinner color={theme.primary} size={16} />
-  if (state === EFactoryRunState.Waiting) {
+  if (state === ERoutineRunState.Running) return <Spinner color={theme.primary} size={16} />
+  if (state === ERoutineRunState.Waiting) {
     return <Icon icon={CircleHelp} color={theme.warning} size={16} />
   }
-  if (state === EFactoryRunState.Failed) {
+  if (state === ERoutineRunState.Failed) {
     return <Icon icon={CircleAlert} color={theme.warning} size={16} />
   }
-  if (state === EFactoryRunState.Skipped) {
+  if (state === ERoutineRunState.Skipped) {
     return <Icon icon={CircleSlash} color={theme.mutedForeground} size={16} />
   }
-  if (state === EFactoryRunState.Started) {
+  if (state === ERoutineRunState.Started) {
     return <Icon icon={CircleDot} color={theme.mutedForeground} size={16} />
   }
   return <Icon icon={Check} color={theme.success} size={16} />
@@ -57,10 +57,10 @@ export const FactoryRunRow = ({
 }) => {
   const theme = useTheme()
   const { sessionId, jobName, state } = run
-  const when = factoryDayTimeOf({ iso: run.at, now: Date.now(), timeZone: DEVICE_TIME_ZONE })
-  const word = FACTORY_RUN_WORD[state]
+  const when = dayTimeOf({ iso: run.at, now: Date.now(), timeZone: DEVICE_TIME_ZONE })
+  const word = ROUTINE_RUN_WORD[state]
   const reason =
-    state === EFactoryRunState.Failed || state === EFactoryRunState.Skipped ? run.reason : null
+    state === ERoutineRunState.Failed || state === ERoutineRunState.Skipped ? run.reason : null
   const body = (
     <CardRow>
       <RunMark state={state} />
@@ -79,7 +79,7 @@ export const FactoryRunRow = ({
       </View>
       <Text
         size={ETextRole.Xs}
-        color={state === EFactoryRunState.Waiting ? theme.warning : theme.mutedForeground}
+        color={state === ERoutineRunState.Waiting ? theme.warning : theme.mutedForeground}
       >
         {word}
       </Text>

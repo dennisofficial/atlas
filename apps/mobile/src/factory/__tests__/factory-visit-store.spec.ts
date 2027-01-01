@@ -1,4 +1,4 @@
-import { FACTORY_VISIT_GAP_MS } from '@dltech/atlas-client/factory'
+import { PAGE_VISIT_GAP_MS } from '@dltech/atlas-client/routines'
 import { describe, expect, it } from 'bun:test'
 
 import { failingJsonStore, memoryJsonStore } from '../../storage/json-store'
@@ -14,7 +14,7 @@ describe('what shipped since the last visit', () => {
   it('counts from the visit before this one', async () => {
     const store = memoryJsonStore()
     await recordFactoryVisit({ store, scope: 'p1', now: NOW })
-    const later = NOW + FACTORY_VISIT_GAP_MS + 1
+    const later = NOW + PAGE_VISIT_GAP_MS + 1
     expect(await recordFactoryVisit({ store, scope: 'p1', now: later })).toBe(
       new Date(NOW).toISOString(),
     )
@@ -29,7 +29,7 @@ describe('what shipped since the last visit', () => {
   it('holds each page apart', async () => {
     const store = memoryJsonStore()
     await recordFactoryVisit({ store, scope: 'p1', now: NOW })
-    const later = NOW + FACTORY_VISIT_GAP_MS + 1
+    const later = NOW + PAGE_VISIT_GAP_MS + 1
     expect(await recordFactoryVisit({ store, scope: 'p2', now: later })).toBeNull()
   })
 

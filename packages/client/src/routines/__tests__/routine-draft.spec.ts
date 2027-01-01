@@ -166,6 +166,32 @@ describe('the publisher of a draft', () => {
   })
 })
 
+describe('the switch of a draft', () => {
+  const context = { projectId: 'project-1', defaultTimezone: 'UTC' }
+  const savedBody = (draft: RoutineDraft) => {
+    const save = routineSaveOf(draft)
+    if (!save.ok) throw new Error(save.reason)
+    return save.body
+  }
+
+  it('is on for a new routine and left out of the save', () => {
+    const draft = { ...draftOf(undefined, context), name: 'n', prompt: 'p' }
+    expect(draft.enabled).toBe(true)
+    expect(savedBody(draft)).not.toHaveProperty('enabled')
+  })
+
+  it('keeps a paused routine paused unless it is switched on', () => {
+    const draft = draftOf(routine({ enabled: false }), context)
+    expect(savedBody(draft)).not.toHaveProperty('enabled')
+    expect(savedBody({ ...draft, enabled: true }).enabled).toBe(true)
+  })
+
+  it('sends the pause', () => {
+    const draft = draftOf(routine(), context)
+    expect(savedBody({ ...draft, enabled: false }).enabled).toBe(false)
+  })
+})
+
 describe('modelPatchOf', () => {
   it('clears every model field when the routine follows the account default', () => {
     expect(modelPatchOf({ id: '', effort: 'medium', fast: false })).toEqual({

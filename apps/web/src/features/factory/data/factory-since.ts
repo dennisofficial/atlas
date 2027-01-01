@@ -2,14 +2,14 @@
 
 import { useState } from 'react'
 
-import { factoryVisitFrom, factoryVisitOf } from '@dltech/atlas-client/factory'
+import { pageVisitFrom, pageVisitOf } from '@dltech/atlas-client/routines'
 
 const VISIT_KEY = 'atlas:factory-visit'
 
 export const readFactorySince = (now: number): string | null => {
   try {
-    const stored = factoryVisitFrom(window.localStorage.getItem(VISIT_KEY))
-    const visit = factoryVisitOf({ stored, now })
+    const stored = pageVisitFrom(window.localStorage.getItem(VISIT_KEY))
+    const visit = pageVisitOf({ stored, now })
     window.localStorage.setItem(VISIT_KEY, JSON.stringify(visit))
     return visit.since
   } catch {

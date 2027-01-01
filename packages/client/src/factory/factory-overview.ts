@@ -2,11 +2,11 @@ import { isFailedFactoryRun } from '@dltech/atlas-core'
 import type { FactoryProjectSummary, Routine, SessionSummary } from '@dltech/atlas-protocol'
 
 import {
-  EFactoryRunState,
-  FACTORY_RUN_WORD,
-  factoryRunStateOf,
+  ERoutineRunState,
   liveSessionStatesOf,
-} from './factory-jobs'
+  ROUTINE_RUN_WORD,
+  routineRunStateOf,
+} from '../routines/routine-run-state'
 import { decisionsWaitingWordsOf } from './factory-words'
 
 export enum EFactoryProjectState {
@@ -89,7 +89,7 @@ const workLineOf = (summary: Pick<FactoryProjectSummary, 'shipped' | 'inReview'>
     .join(' · ')
 
 const waitingJobsOf = (summary: Pick<FactoryProjectSummary, 'lastRuns'>) =>
-  summary.lastRuns.filter((run) => factoryRunStateOf(run) === EFactoryRunState.Waiting)
+  summary.lastRuns.filter((run) => routineRunStateOf(run) === ERoutineRunState.Waiting)
 
 export const factoryProjectAlertsOf = (summary: FactoryProjectSummary): boolean =>
   factoryProjectStateOf(summary) === EFactoryProjectState.On &&
@@ -133,7 +133,7 @@ export const factoryProjectBadgesOf = (summary: FactoryProjectSummary): readonly
   if (waitingJobsOf(summary).length > 0) {
     badges.push({
       kind: EFactoryBadge.Waiting,
-      label: FACTORY_RUN_WORD[EFactoryRunState.Waiting],
+      label: ROUTINE_RUN_WORD[ERoutineRunState.Waiting],
     })
   }
   return badges

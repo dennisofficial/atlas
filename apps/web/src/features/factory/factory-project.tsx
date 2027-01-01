@@ -8,12 +8,11 @@ import {
   factoryDecisionsOf,
   factoryShippedPartialOf,
   factoryStatusOf,
-  factoryTimeWordsOf,
   listedFactoryJobsOf,
-  liveSessionStatesOf,
   nextFactoryRunOf,
   withLiveRunStates,
 } from '@dltech/atlas-client/factory'
+import { liveSessionStatesOf, timeWordsOf } from '@dltech/atlas-client/routines'
 import type { FactoryListOutput, FactoryView } from '@dltech/atlas-protocol'
 import { Button } from '@dltech/atlas-ui/components/button'
 import { NativeSelect, NativeSelectOption } from '@dltech/atlas-ui/components/native-select'
@@ -125,7 +124,7 @@ export function FactoryProject({
       {status === null ? null : (
         <FactoryStatusCard
           status={status}
-          nextRunWords={next === null ? null : factoryTimeWordsOf({ iso: next, now, timeZone })}
+          nextRunWords={next === null ? null : timeWordsOf({ iso: next, now, timeZone })}
           retrying={starting}
           onRetry={runNow}
           onRuns={() => onRunsOpenChange(true)}

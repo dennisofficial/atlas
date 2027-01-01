@@ -1,4 +1,5 @@
-import { liveSessionStatesOf, withLiveRunStates } from '@dltech/atlas-client/factory'
+import { withLiveRunStates } from '@dltech/atlas-client/factory'
+import { liveSessionStatesOf } from '@dltech/atlas-client/routines'
 import type { FactoryView, SessionSummary } from '@dltech/atlas-protocol'
 import { useMemo } from 'react'
 

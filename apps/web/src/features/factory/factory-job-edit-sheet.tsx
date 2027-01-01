@@ -11,8 +11,8 @@ import {
   factoryJobRemoveConfirmOf,
   factoryJobUpdateOf,
   heldFactoryJobEditOf,
-  timezoneCityOf,
 } from '@dltech/atlas-client/factory'
+import { timezoneCityOf } from '@dltech/atlas-client/routines'
 import { DATA_SOURCE_NAMES, type EDataSource, EJobKind } from '@dltech/atlas-core'
 import type { FactoryJob } from '@dltech/atlas-protocol'
 import { Button } from '@dltech/atlas-ui/components/button'
