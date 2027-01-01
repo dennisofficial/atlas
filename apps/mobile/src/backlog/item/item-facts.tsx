@@ -9,11 +9,12 @@ import { StyleSheet, View } from 'react-native'
 import { FactRow } from '../../routines/fact-row'
 import { NavRow, Section } from '../../settings/settings-parts'
 import { STATE_ICON, stateColorOf } from '../backlog-row-words'
-import { holderLineOf } from './backlog-item-words'
+import { basisLineOf, holderLineOf } from './backlog-item-words'
 
 export const ItemFacts = ({ item }: { item: BacklogItemView }) => {
   const theme = useTheme()
   const { pullRequest } = item
+  const basis = basisLineOf(item)
 
   const handleOpenPullRequest = () => {
     if (pullRequest === null) return
@@ -42,6 +43,7 @@ export const ItemFacts = ({ item }: { item: BacklogItemView }) => {
           </View>
         }
       />
+      {basis === null ? null : <FactRow label="Depends on" value={basis} mono />}
       <FactRow label="Holder" value={holderLineOf(item)} />
       <FactRow label="Routine" value={item.routineName ?? 'None'} />
       {item.area.length === 0 ? null : <FactRow label="Area" value={item.area.join('\n')} mono />}

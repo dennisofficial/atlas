@@ -1,4 +1,5 @@
 import { backlogGroupsOf, movedItems } from '@dltech/atlas-client/backlog'
+import { pickerChoices } from '@dltech/atlas-client/settings'
 import { EBacklogState } from '@dltech/atlas-core'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 
@@ -6,7 +7,7 @@ import { DECISION, itemOf } from './backlog-fixtures'
 
 const MISSING_IN_HERMES = ['toSorted', 'toSpliced'] as const
 
-describe('the shared backlog logic on the iOS engine', () => {
+describe('shared logic on the iOS engine', () => {
   const kept = MISSING_IN_HERMES.map((name) => ({
     name,
     descriptor: Object.getOwnPropertyDescriptor(Array.prototype, name)!,
@@ -33,6 +34,10 @@ describe('the shared backlog logic on the iOS engine', () => {
       asked(2, '2026-12-01T00:00:00.000Z'),
     ])
     expect(groups[0]?.items.map((item) => item.number)).toEqual([2, 1])
+  })
+
+  it('ranks the paths of the access file picker', () => {
+    expect(pickerChoices({ entries: [], query: '' })).toEqual([])
   })
 
   it('moves an item before another one', () => {

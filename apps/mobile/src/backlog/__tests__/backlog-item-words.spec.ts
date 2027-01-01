@@ -3,6 +3,7 @@ import { EBacklogActor, EBacklogEntryKind, EBacklogState } from '@dltech/atlas-c
 import { describe, expect, it } from 'bun:test'
 
 import {
+  basisLineOf,
   dropInputOf,
   historyRowsOf,
   holderLineOf,
@@ -29,6 +30,16 @@ describe('the words and inputs of one item', () => {
     expect(holderLineOf(itemOf())).toBe('No session')
     expect(holderLineOf(itemOf({ sessionId: 'ses_1' }))).toBe('Untitled session')
     expect(holderLineOf(itemOf({ sessionId: 'ses_1', holderTitle: 'Fix it' }))).toBe('Fix it')
+  })
+
+  it('names the files and the commit behind a drop, and survives an API without them', () => {
+    const files = ['apps/web/src/theme.ts', 'apps/web/src/app.css']
+    expect(basisLineOf({ basis: { files, commit: 'c4fe593f9aa11' } })).toBe(
+      'apps/web/src/theme.ts\napps/web/src/app.css\nat c4fe593f9',
+    )
+    expect(basisLineOf({ basis: { files, commit: null } })).toBe(files.join('\n'))
+    expect(basisLineOf({ basis: null })).toBeNull()
+    expect(basisLineOf({})).toBeNull()
   })
 
   it('joins the roles of one session', () => {

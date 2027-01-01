@@ -28,6 +28,12 @@ export const holderLineOf = (item: Pick<BacklogItemView, 'sessionId' | 'holderTi
   return item.holderTitle ?? 'Untitled session'
 }
 
+export const basisLineOf = ({ basis }: Partial<Pick<BacklogItemView, 'basis'>>): string | null => {
+  if (!basis) return null
+  const commit = basis.commit === null ? [] : [`at ${basis.commit.slice(0, 9)}`]
+  return [...basis.files, ...commit].join('\n')
+}
+
 export const historyRowsOf = (
   entries: readonly BacklogEntryView[],
 ): readonly { key: string; actor: string; text: string; at: string }[] =>
