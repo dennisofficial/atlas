@@ -15,6 +15,7 @@ import {
 export type FragmentContext = {
   repeated: ReadonlySet<string>
   dropped: ReadonlySet<string>
+  movedSummaries: ReadonlySet<EventId>
   opened: ReadonlyMap<string, ToolRun>
   contextByAnchor: ReadonlyMap<EventId, SystemContextEntry>
   steers: ReadonlySet<EventId>
@@ -72,6 +73,7 @@ function depsOf(args: { event: Event; ctx: FragmentContext }): unknown[] {
   const deps: unknown[] = [
     ctx.repeated.has(event.id as string),
     ctx.dropped.has(event.id as string),
+    ctx.movedSummaries.has(event.id),
   ]
 
   if (event.type === 'tool-called') deps.push(...runDeps(ctx.opened.get(event.callId)))
@@ -100,6 +102,7 @@ function buildFragment(args: { event: Event; ctx: FragmentContext }): Transcript
     event,
     repeated: ctx.repeated,
     dropped: ctx.dropped,
+    movedSummaries: ctx.movedSummaries,
     opened: ctx.opened,
     contextByAnchor: ctx.contextByAnchor,
     steers: ctx.steers,

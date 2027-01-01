@@ -25,6 +25,7 @@ type NamedEntries = {
   [EEntryKind.ModelThought]: transcript.ModelThoughtEntry
   [EEntryKind.ToolsRan]: transcript.ToolsRanEntry
   [EEntryKind.HistoryCompacted]: transcript.HistoryCompactedEntry
+  [EEntryKind.SummaryWritten]: transcript.SummaryWrittenEntry
   [EEntryKind.BackgroundShellEnded]: transcript.BackgroundShellEndedEntry
   [EEntryKind.BackgroundShellAwaitingInput]: transcript.BackgroundShellAwaitingInputEntry
   [EEntryKind.BackgroundShellMatched]: transcript.BackgroundShellMatchedEntry
@@ -62,6 +63,7 @@ const FIELDS = {
   'model-thought': { required: ['streaming', 'heldOpen', 'interrupted'], optional: ['stopped'] },
   'tools-ran': { required: ['streaming', 'interrupted', 'run'], optional: [] },
   'history-compacted': { required: ['compactedEntries'], optional: ['automatic'] },
+  'summary-written': { required: [], optional: [] },
   'background-shell-ended': { required: ['shellId', 'output', 'failed'], optional: [] },
   'background-shell-awaiting-input': { required: ['shellId', 'output'], optional: [] },
   'background-shell-matched': { required: ['shellId', 'output'], optional: [] },

@@ -1,44 +1,53 @@
-import type { Event } from '@dltech/atlas-core'
+import { toEventId, type Event, type EventId } from '@dltech/atlas-core'
 
 type SummaryEvent = Event & { type: 'history-compacted' }
 
-const targetOf = (args: {
-  event: SummaryEvent
-  others: readonly Event[]
-  ownIndex: number
-}): number => {
-  const found = args.others.findIndex((other) => other.seq > args.event.throughSeq)
-  const target = found === -1 ? args.others.length : found
-  return Math.min(target, args.ownIndex)
+export type PlacedSummaries = {
+  events: Event[]
+  moved: ReadonlySet<EventId>
 }
 
-const stampedAtTarget = (args: {
-  event: SummaryEvent
-  before: Event | undefined
-  moved: boolean
-}): SummaryEvent =>
-  args.moved && args.before !== undefined ? { ...args.event, at: args.before.at } : args.event
+const BETWEEN_TWO_SEQS = 0.5
 
-export function summariesAtTarget(events: readonly Event[]): Event[] {
-  const summaries = new Map<number, SummaryEvent[]>()
+export const boundaryIdOf = (summaryId: string): EventId => toEventId(`${summaryId}:cut`)
+
+const cutIndexOf = (args: { event: SummaryEvent; others: readonly Event[] }): number => {
+  const found = args.others.findIndex((other) => other.seq > args.event.throughSeq)
+  return found === -1 ? args.others.length : found
+}
+
+const boundaryOf = (args: { event: SummaryEvent; neighbour: Event | undefined }): SummaryEvent => ({
+  ...args.event,
+  id: boundaryIdOf(args.event.id),
+  seq: args.event.throughSeq + BETWEEN_TWO_SEQS,
+  at: args.neighbour?.at ?? args.event.at,
+})
+
+export function withSummaryBoundaries(events: readonly Event[]): PlacedSummaries {
+  const placed = new Map<number, SummaryEvent[]>()
+  const moved = new Set<EventId>()
   const others: Event[] = []
+
+  const place = (args: { index: number; event: SummaryEvent }): void => {
+    placed.set(args.index, [...(placed.get(args.index) ?? []), args.event])
+  }
+
   for (const event of events) {
     if (event.type !== 'history-compacted') {
       others.push(event)
       continue
     }
-    const target = targetOf({ event, others, ownIndex: others.length })
-    const placed = summaries.get(target) ?? []
-    placed.push(
-      stampedAtTarget({ event, before: others[target - 1], moved: target < others.length }),
-    )
-    summaries.set(target, placed)
+    const cut = cutIndexOf({ event, others })
+    if (cut < others.length) {
+      moved.add(event.id)
+      place({
+        index: cut,
+        event: boundaryOf({ event, neighbour: others[cut - 1] ?? others[cut] }),
+      })
+    }
+    place({ index: others.length, event })
   }
 
-  const ordered: Event[] = []
-  others.forEach((event, index) => {
-    ordered.push(...(summaries.get(index) ?? []), event)
-  })
-  ordered.push(...(summaries.get(others.length) ?? []))
-  return ordered
+  const ordered = others.flatMap((event, index): Event[] => [...(placed.get(index) ?? []), event])
+  return { events: [...ordered, ...(placed.get(others.length) ?? [])], moved }
 }

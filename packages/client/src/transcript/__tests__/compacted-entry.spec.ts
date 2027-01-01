@@ -1,9 +1,11 @@
-import { ECompactionAnchor } from '@dltech/atlas-core'
+import { EAgentRestart, ECompactionAnchor, toThreadId } from '@dltech/atlas-core'
 import { describe, expect, it } from 'bun:test'
 
 import { deriveTranscript } from '../derive-transcript'
 import { EEntryKind } from '../transcript-model'
 import { log } from './fixture'
+
+const agentId = toThreadId('thread-sub-agent')
 
 describe('the transcript across a compaction', () => {
   it('still shows the turns the model can no longer read, with the summary between them', () => {
@@ -31,7 +33,7 @@ describe('the transcript across a compaction', () => {
     ])
   })
 
-  it('draws the summary where its range ends, not at the log tail', () => {
+  it('draws the summary where its range ends, and a line where it was written', () => {
     const events = log([
       { type: 'user-said', text: 'first' },
       { type: 'assistant-said', parts: [{ type: 'text', text: 'one' }] },
@@ -55,6 +57,35 @@ describe('the transcript across a compaction', () => {
       [EEntryKind.HistoryCompacted, 'two rows'],
       [EEntryKind.OperatorSaid, 'third'],
       [EEntryKind.ModelSaid, 'two'],
+      [EEntryKind.SummaryWritten, 'Summary written here'],
+    ])
+  })
+
+  it('draws one line when nothing visible stands between the cut and the writing', () => {
+    const events = log([
+      { type: 'user-said', text: 'first' },
+      {
+        type: 'agent-restarted',
+        agentId,
+        agentType: 'builder',
+        intent: '',
+        via: EAgentRestart.Wake,
+      },
+      {
+        type: 'history-compacted',
+        anchor: ECompactionAnchor.Prefix,
+        fromSeq: 1,
+        throughSeq: 1,
+        summary: 'one row',
+        replaced: 1,
+      },
+    ])
+
+    const model = deriveTranscript({ events, signals: [] })
+
+    expect(model.entries.map((entry) => entry.kind)).toEqual([
+      EEntryKind.OperatorSaid,
+      EEntryKind.HistoryCompacted,
     ])
   })
 

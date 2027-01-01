@@ -64,6 +64,12 @@ export const sampleEntryOf: { [K in EEntryKind]: Extract<TranscriptEntry, { kind
     text: 'Compacted history',
     compactedEntries: 3,
   },
+  [EEntryKind.SummaryWritten]: {
+    kind: EEntryKind.SummaryWritten,
+    ...model,
+    key: 'summary-written',
+    text: 'Summary written here',
+  },
   [EEntryKind.BackgroundShellEnded]: {
     kind: EEntryKind.BackgroundShellEnded,
     ...model,

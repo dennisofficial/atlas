@@ -15,9 +15,9 @@ import type { TranscriptEntryFold } from './entry-builders'
 import { createFragments, type FragmentCache } from './fragments'
 import { withPodOomsGrouped } from './pod-oom-entry'
 import { droppedShellEndingIds } from './shell-endings'
-import { summariesAtTarget } from './summary-placement'
+import { boundaryIdOf, withSummaryBoundaries } from './summary-placement'
 import { attachmentsOf, toolRuns, type ToolRun } from '@dltech/atlas-tool-view'
-import type { TranscriptEntry } from './transcript-model'
+import { EEntryKind, type TranscriptEntry } from './transcript-model'
 import { turnsBySeq } from './turn-rows'
 import type { TurnSpend } from './turn-spend'
 
@@ -33,13 +33,20 @@ function visibleEventsOf(events: readonly Event[]): Event[] {
   })
 }
 
+const withoutAdjacentWrittenLines = (entries: readonly TranscriptEntry[]): TranscriptEntry[] =>
+  entries.filter(
+    (entry, index) =>
+      entry.kind !== EEntryKind.SummaryWritten ||
+      entries[index - 1]?.key !== boundaryIdOf(entry.key),
+  )
+
 export function durableEntries(args: {
   events: readonly Event[]
   turns?: readonly TurnSpend[] | undefined
   pluginEntries?: readonly TranscriptEntryFold[] | undefined
   fragments?: FragmentCache | undefined
 }): TranscriptEntry[] {
-  const events = summariesAtTarget(visibleEventsOf(args.events))
+  const { events, moved } = withSummaryBoundaries(visibleEventsOf(args.events))
   const repeated = new Set([...redundantEndingIds(events), ...supersededEndingIds(events)])
   const dropped = droppedShellEndingIds({ events, repeated })
   const opened = new Map<string, ToolRun>(toolRuns(events).map((run) => [run.openedBy, run]))
@@ -69,6 +76,7 @@ export function durableEntries(args: {
     ctx: {
       repeated,
       dropped,
+      movedSummaries: moved,
       opened,
       contextByAnchor,
       steers,
@@ -80,5 +88,6 @@ export function durableEntries(args: {
     store: args.fragments ?? new WeakMap(),
   })
 
-  return inOneBreath(withPodOomsGrouped(events.flatMap((event) => fragmentOf(event))))
+  const entries = withoutAdjacentWrittenLines(events.flatMap((event) => fragmentOf(event)))
+  return inOneBreath(withPodOomsGrouped(entries))
 }

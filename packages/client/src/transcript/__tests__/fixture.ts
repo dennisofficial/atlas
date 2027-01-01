@@ -111,6 +111,7 @@ export const fromTheModel = (model: TranscriptModel) =>
       | { kind: EEntryKind.OperatorSaid }
       | { kind: EEntryKind.AgentSaid }
       | { kind: EEntryKind.HistoryCompacted }
+      | { kind: EEntryKind.SummaryWritten }
       | { kind: EEntryKind.BackgroundShellEnded }
       | { kind: EEntryKind.BackgroundShellAwaitingInput }
       | { kind: EEntryKind.BackgroundShellMatched }
@@ -138,6 +139,7 @@ export const fromTheModel = (model: TranscriptModel) =>
       entry.kind !== EEntryKind.OperatorSaid &&
       entry.kind !== EEntryKind.AgentSaid &&
       entry.kind !== EEntryKind.HistoryCompacted &&
+      entry.kind !== EEntryKind.SummaryWritten &&
       entry.kind !== EEntryKind.BackgroundShellEnded &&
       entry.kind !== EEntryKind.BackgroundShellAwaitingInput &&
       entry.kind !== EEntryKind.BackgroundShellMatched &&

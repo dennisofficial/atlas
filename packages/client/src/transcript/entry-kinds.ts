@@ -10,6 +10,7 @@ export enum EEntryKind {
   ModelThought = 'model-thought',
   ToolsRan = 'tools-ran',
   HistoryCompacted = 'history-compacted',
+  SummaryWritten = 'summary-written',
   BackgroundShellEnded = 'background-shell-ended',
   BackgroundShellAwaitingInput = 'background-shell-awaiting-input',
   BackgroundShellMatched = 'background-shell-matched',

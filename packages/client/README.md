@@ -466,7 +466,7 @@ The headless client library that web, the TUI and the mobile app share.
 - `deriveTranscript(args)`, `assembleTranscript(args)`, `durableEntries(args)`, `TranscriptEntry`,
   `TranscriptModel`, `EEntryKind`: the transcript rows, the model they build and the durable rows of a thread; `pluginEntries` adds a plugin's rows, one `TranscriptEntryFold` per plugin. `deriveTranscript` folds the log's directory and passes it as `directory`, which places a
   call still arriving in the project directory; without it, the last durable call's directory is the
-  fallback. `summariesAtTarget(events)`: the events with each summary, manual or automatic, where the range it covers ends.
+  fallback. `withSummaryBoundaries(events)`: the events with a boundary added where the range of each summary ends, and the ids of the summaries written below their boundary (`moved`), which draw as a `SummaryWritten` line.
   Pass `working` to `assembleTranscript` for the turn's live state: adjacent `browser` runs on one tab merge across the
   durable/live seam, and a run whose call never settled is marked `interrupted` once the turn is not
   streaming, which is what stops its card spinning at rest.

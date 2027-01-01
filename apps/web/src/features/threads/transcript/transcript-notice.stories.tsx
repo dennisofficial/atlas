@@ -13,6 +13,18 @@ export default {
   parameters: { layout: 'fullscreen' },
 }
 
+const pod = { phase: undefined, sandboxReason: undefined, agent37Status: undefined }
+
+function WrittenLine() {
+  const item = noticeItemOf({
+    kind: EEntryKind.SummaryWritten,
+    key: 'written',
+    author: EAuthor.Model,
+    text: 'Summary written here',
+  })
+  return item === null ? null : <TranscriptNotice item={item} now={0} pod={pod} />
+}
+
 function Summary({ automatic, text = contextSummary }: { automatic: boolean; text?: string }) {
   const item = noticeItemOf({
     kind: EEntryKind.HistoryCompacted,
@@ -37,15 +49,15 @@ function Summary({ automatic, text = contextSummary }: { automatic: boolean; tex
           }
         </TranscriptMarkdown>
       </UserMessage>
-      <TranscriptNotice
-        item={item}
-        now={0}
-        pod={{ phase: undefined, sandboxReason: undefined, agent37Status: undefined }}
-      />
+      <TranscriptNotice item={item} now={0} pod={pod} />
       <AgentMessage>
         <TranscriptMarkdown>
           {'I’ll check the remaining cases and attach `orders_for_review.csv` to the review.'}
         </TranscriptMarkdown>
+      </AgentMessage>
+      <WrittenLine />
+      <AgentMessage>
+        <TranscriptMarkdown>All 32 rows are in the review.</TranscriptMarkdown>
       </AgentMessage>
     </div>
   )

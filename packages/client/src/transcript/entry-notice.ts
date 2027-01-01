@@ -48,6 +48,7 @@ export function entryNoticeOf(entry: TranscriptEntry): EntryNotice | null {
     case EEntryKind.SystemContext:
     case EEntryKind.OperatorInput:
     case EEntryKind.RotationPending:
+    case EEntryKind.SummaryWritten:
       return { title: entry.text, body: '', tone: ENoticeTone.Quiet }
     case EEntryKind.SandboxNotice: {
       const [title = '', ...rest] = entry.text.split('\n\n')
