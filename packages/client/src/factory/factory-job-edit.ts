@@ -13,12 +13,15 @@ export const factoryJobBlockerOf = ({
   draft,
   kind,
   missing,
+  savedEnabled = false,
 }: {
   draft: FactoryJobDraft
   kind: EJobKind
   missing: EDataSource | null
+  savedEnabled?: boolean
 }): string | null => {
-  if (draft.enabled && missing !== null) return missingSourceText({ kind, source: missing })
+  const turnsOn = draft.enabled && !savedEnabled
+  if (turnsOn && missing !== null) return missingSourceText({ kind, source: missing })
   return kind === EJobKind.Custom && draft.instructions.trim() === ''
     ? 'Write what the job should do.'
     : null
