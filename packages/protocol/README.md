@@ -44,7 +44,7 @@ when it has run that long and `outputLimitBytes` caps the combined stdout and st
 `exec.background`,
 `stat`, `readFile`, `readBytes`, `readLines`, `readLink`, `readDirectory`, `writeFile`,
 `fetchToFile`, `digestFile`, `putFile`, `remove`, `mkdir`, `rename`, `glob`, `searchFiles`, `grep` and the groups
-`changes.*`, `folder.*`, `git.*`, `mcp.*`, `metrics.*`, `oom.*`, `previews.*`, `services.*`, `shells.*`, `terminal.*`, `watch.*`.
+`browser.*`, `changes.*`, `folder.*`, `git.*`, `mcp.*`, `metrics.*`, `oom.*`, `previews.*`, `services.*`, `shells.*`, `terminal.*`, `watch.*`.
 `metrics.sample` events carry `podSampleSchema`: CPU, memory and OOM counters, plus the `/atlas` disk bytes and the optional inode figures `diskUsedInodes` and `diskInodeLimit`, and `diskFullAt` (epoch ms of the daemon's last ENOSPC write).
 
 `fetchToFile` keeps a file that is already at its path and fetches nothing. Otherwise it writes the
@@ -66,6 +66,20 @@ conflicts, the unsaved files, and the `FOLDER_NOTES_FILE` text when another run 
 `mcp.request` writes one JSON-RPC request to a stdio MCP server and answers with `response`, `timed-out`
 or `exited`, keyed by the call key so a replay returns the same answer without writing again. A daemon
 that serves it advertises `EDaemonCapability.McpRequest`.
+
+### Drive the pod browser
+
+A daemon that advertises `EDaemonCapability.Browser` runs one ordinary Chrome per pod (not headless,
+no automation flags) on its own Xvfb display.
+- `browser.ensure` answers `BrowserEndpoint`: `cdpUrl`, the browser's CDP WebSocket on the pod's
+  loopback, and `reused`. It starts the browser on first use, reuses one that still answers (also
+  after a daemon restart) and starts a new one after a crash, a kill or a pod restart.
+  `reused: false` means a new browser process with the profile on disk.
+- `browser.stop` answers `BrowserStopped` and ends the browser and its display. It asks Chrome to
+  close over CDP first, so cookies reach the profile. A `SIGTERM` loses the recent ones.
+- `cdpUrl` is reachable only inside the pod, so the CDP client runs there. Processes in the pod can
+  connect to it. Web pages in that browser cannot: Chrome refuses a WebSocket that carries an
+  `Origin`, and a `Host` that is not an IP address or `localhost`.
 
 ### Call a pod from the API
 

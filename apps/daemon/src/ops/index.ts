@@ -1,6 +1,7 @@
 import type { DaemonGroupFactory } from '@dltech/atlas-protocol/engine'
 
 import type { DaemonOpsDeps } from './deps'
+import { browserGroup } from './browser'
 import { changesGroup } from './changes'
 import { execGroup } from './exec'
 import { filesGroup } from './files'
@@ -16,6 +17,7 @@ import { shellsGroup } from './shells'
 import { watchGroup } from './watch'
 
 export const daemonGroups = (deps: DaemonOpsDeps): readonly DaemonGroupFactory[] => [
+  browserGroup(deps),
   changesGroup(deps),
   execGroup(deps),
   filesGroup(deps),
