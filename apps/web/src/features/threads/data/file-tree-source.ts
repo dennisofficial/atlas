@@ -1,4 +1,4 @@
-export type TreeEntry = { name: string; isDirectory: boolean; changed?: boolean }
+export type TreeEntry = { name: string; isDirectory: boolean }
 
 export const ROOT_DIRECTORY = ''
 

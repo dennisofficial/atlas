@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { FolderTreeIcon, SearchIcon } from 'lucide-react'
 
+import type { ChangedFile } from '@dltech/atlas-protocol'
 import { FileSearchResults } from '@dltech/atlas-ui/ai/file-search-results'
 import { EFileChange, FileTree } from '@dltech/atlas-ui/ai/file-tree'
 import {
@@ -12,7 +13,6 @@ import {
 } from '@dltech/atlas-ui/components/input-group'
 
 import { nodesOf } from '@/features/threads/data/file-tree-nodes'
-import { pathWithin } from '@/features/threads/data/file-tree-source'
 import { EFileSearchStatus, useFileSearch } from '@/features/threads/data/use-file-search'
 import { EFileTreeStatus, useFileTree } from '@/features/threads/data/use-file-tree'
 import type { FileSource } from '@/features/threads/data/file-source'
@@ -43,12 +43,13 @@ export function Loading(args: { waking: boolean }) {
 export function FilesBody(props: {
   sessionId: string
   source: FileSource
+  changedFiles: readonly ChangedFile[]
   podAwake: boolean
   waking: boolean
   selectedPath: string | undefined
   onSelectFile: (path: string) => void
 }) {
-  const { source } = props
+  const { source, changedFiles } = props
   const [query, setQuery] = useState('')
   const {
     view: tree,
@@ -60,17 +61,10 @@ export function FilesBody(props: {
     threadId: props.sessionId,
   })
   const search = useFileSearch({ source, query })
-  const changes = useMemo(() => {
-    const map = new Map<string, EFileChange>()
-    if (tree.status !== EFileTreeStatus.Ready) return map
-    for (const [directory, entries] of tree.listings) {
-      for (const entry of entries) {
-        if (entry.changed === true)
-          map.set(pathWithin({ directory, name: entry.name }), EFileChange.Modified)
-      }
-    }
-    return map
-  }, [tree])
+  const changes = useMemo(
+    () => new Map(changedFiles.map((file) => [file.path, EFileChange.Modified])),
+    [changedFiles],
+  )
   const nodes = useMemo(
     () =>
       tree.status === EFileTreeStatus.Ready

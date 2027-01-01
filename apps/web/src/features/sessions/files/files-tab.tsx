@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { FolderTreeIcon } from 'lucide-react'
 
-import { EFilesRoot } from '@dltech/atlas-protocol'
+import { EFilesRoot, type ChangedFile } from '@dltech/atlas-protocol'
 import { api, cloudCall } from '@/lib/api-client'
 import { fileSource, type FileSource } from '@/features/threads/data/file-source'
 import { usePodReadySource } from '@/features/threads/data/use-pod-ready-source'
@@ -19,6 +19,8 @@ import { usePodWakingLine } from '../panel/use-pod-waking-line'
 import { PodNotReady } from '../panel/pod-not-ready'
 import { useReadyDeadline } from '../data/use-ready-deadline'
 import { FilesBody, Loading, Notice } from './files-body'
+
+const NO_CHANGED_FILES: readonly ChangedFile[] = []
 
 const requestWake = (sessionId: string) => cloudCall(api.sessions.wake.mutate({ sessionId }))
 
@@ -149,11 +151,15 @@ export function FilesTab(
       </div>
     )
   }
+  const changedFiles =
+    changes.checkouts.find((checkout) => checkout.checkoutId === selectedId)?.files ??
+    NO_CHANGED_FILES
   return (
     <FilesBody
       key={selectedId}
       sessionId={sessionId}
       source={readySource}
+      changedFiles={changedFiles}
       podAwake={ready}
       waking={waking}
       selectedPath={selectedPath}

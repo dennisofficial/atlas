@@ -159,8 +159,8 @@ async function mount(): Promise<HTMLDivElement> {
 const viewerOf = (host: HTMLElement) => host.querySelector('[data-session-file-viewer]')
 
 const fileRow = (host: HTMLElement) =>
-  [...host.querySelectorAll('[data-files-tree] button')].find(
-    (button) => button.textContent === 'app.ts',
+  [...host.querySelectorAll('[data-files-tree] button')].find((button) =>
+    button.textContent?.startsWith('app.ts'),
   )
 
 const changedRow = (host: HTMLElement) => host.querySelector('[data-changed-path="app.ts"]')

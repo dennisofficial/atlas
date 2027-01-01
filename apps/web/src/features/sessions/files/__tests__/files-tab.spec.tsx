@@ -3,12 +3,14 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { act } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
+import { EChangeFileStatus } from '@dltech/atlas-protocol'
 import { ESessionFileKind } from '../../panel/context-viewer-state'
 import {
   attachedValue,
   browsed,
   changes,
   checkout,
+  folders,
   mount,
   mountFailingTree,
   names,
@@ -101,6 +103,41 @@ describe('FilesTab', () => {
     await settle()
     expect(host.textContent).toContain('new-dir')
     expect(host.textContent).not.toContain('old-dir')
+  })
+
+  it('marks a folder that holds changes before it is ever opened', async () => {
+    folders.add('src')
+    changes.answer = {
+      checkouts: [
+        checkout({
+          files: [
+            {
+              path: 'src/client/index.ts',
+              oldPath: null,
+              status: EChangeFileStatus.Modified,
+              additions: 1,
+              deletions: 0,
+              binary: false,
+              size: 4,
+              baseHash: 'base',
+              currentHash: 'current',
+            },
+          ],
+        }),
+      ],
+    }
+    const host = await mount(valueOf(true))
+    expect(browsed).toEqual([''])
+    expect(host.querySelector('[data-files-tree]')?.textContent).toContain(
+      'src, holds modified files',
+    )
+  })
+
+  it('leaves a folder without changes unmarked', async () => {
+    folders.add('src')
+    const host = await mount(valueOf(true))
+    expect(host.textContent).toContain('src')
+    expect(host.textContent).not.toContain('holds modified files')
   })
 
   it('reports a failed tree instead of an empty one', async () => {
