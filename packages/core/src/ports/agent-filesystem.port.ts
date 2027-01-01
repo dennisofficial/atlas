@@ -1,6 +1,8 @@
 import type { ThreadId } from '../events/ids'
 import type { FileStat, FileSystemEntry } from './filesystem.port'
 
+export type FileRange = { offset: number; length: number }
+
 export type StattedFile = {
   readonly stats: FileStat
   readonly bytes: Uint8Array | null
@@ -16,13 +18,26 @@ export abstract class AgentFileSystemPort {
 
   abstract readBytes(args: { path: string; threadId?: ThreadId | undefined }): Promise<Uint8Array>
 
-  /** Bytes are null for a path that is not a regular file: reading a named pipe can block forever. */
+  /** Fewer bytes than `length` come back only at the end of the file. */
+  async readRange(
+    args: FileRange & { path: string; threadId?: ThreadId | undefined },
+  ): Promise<Uint8Array> {
+    const { offset, length, ...file } = args
+    return (await this.readBytes(file)).subarray(offset, offset + length)
+  }
+
+  /** The first `length` bytes, or null for a path that is not a regular file: reading a named pipe can block forever. */
   async readWithStat(args: {
     path: string
+    length: number
     threadId?: ThreadId | undefined
   }): Promise<StattedFile> {
-    const stats = await this.stat(args)
-    return { stats, bytes: stats.isFile() ? await this.readBytes(args) : null }
+    const { length, ...file } = args
+    const stats = await this.stat(file)
+    return {
+      stats,
+      bytes: stats.isFile() ? await this.readRange({ ...file, offset: 0, length }) : null,
+    }
   }
 
   abstract writeFile(args: {

@@ -33,7 +33,7 @@ Cloud and the SDK compose these classes over the ports that the host supplies.
 
 ### Change a file
 
-- `ReadTool`: read text, an image or a PDF. A text read can take a line range.
+- `ReadTool`: read text, an image or a PDF. A text read can take a line range. It fetches a large file in 8 MB windows and stops at the lines it needs, or after 256 MB.
 - `WriteTool`: create or replace a file through the write guard.
 - `EditTool`, `MultiEditTool`: replace one exact string, or a batch of them.
 - `SerializedWrites`, `FileWriteGuardPort`: serialize the writes of one path. `withPathLock({ path, run })` is the lock below them, and it covers one process.

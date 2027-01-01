@@ -104,13 +104,13 @@ const rigOf = async (args: { capabilities?: readonly string[] | undefined } = {}
     daemon,
     ran,
     running,
-    read: (path: string) =>
+    read: (path: string, length = 1024) =>
       runInCallScope({
         scopeKey: 'call-read',
         body: async () => {
           const bootId = calls.bootId()
           if (bootId !== undefined) markDispatched({ bootId })
-          return await files.readWithStat({ path })
+          return await files.readWithStat({ path, length })
         },
       }),
     hold: (): Gate => {
@@ -157,6 +157,16 @@ describe('reading a file with its stat', () => {
     expect((await directory.read('/work')).bytes).toBeNull()
     expect(directory.ran).toEqual(['stat'])
     await directory.stop()
+  })
+
+  it('brings back no more bytes than it was asked for', async () => {
+    const rig = await rigOf()
+
+    const found = await rig.read(PATH, 3)
+
+    expect(found.stats.size).toBe(5)
+    expect(textOf(found.bytes)).toBe('alp')
+    await rig.stop()
   })
 
   it('reports a directory by its stat and a missing path as missing', async () => {

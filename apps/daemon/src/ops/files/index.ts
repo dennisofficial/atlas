@@ -1,4 +1,4 @@
-import { lstat, mkdir, readFile, readdir, readlink, rename, rm, stat } from 'node:fs/promises'
+import { lstat, mkdir, readdir, readlink, rename, rm, stat } from 'node:fs/promises'
 
 import { type DaemonGroupFactory, defineOp } from '@dltech/atlas-protocol/engine'
 
@@ -7,7 +7,7 @@ import { digestFile } from './digest-file'
 import { fetchToFile } from './fetch-to-file'
 import { grepRipgrep } from './grep'
 import { putFile } from './put-file'
-import { readRegularFile } from './read-regular-file'
+import { readRegularFile, readTextFile } from './read-regular-file'
 import { searchFiles } from './search-files'
 import { writeFileOp } from './write-file'
 
@@ -61,12 +61,13 @@ export const filesGroup =
         defineOp({
           op: 'readFile',
           deadlineMs,
-          run: async ({ op }) => await readFile(op.path, 'utf8'),
+          run: async ({ op }) => await readTextFile({ path: op.path }),
         }),
         defineOp({
           op: 'readBytes',
           deadlineMs,
-          run: async ({ op }) => (await readRegularFile({ path: op.path })).toString('base64'),
+          run: async ({ op }) =>
+            (await readRegularFile({ path: op.path, range: op.range })).toString('base64'),
         }),
         defineOp({
           op: 'writeFile',

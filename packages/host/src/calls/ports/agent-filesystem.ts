@@ -1,5 +1,6 @@
 import {
   AgentFileSystemPort,
+  type FileRange,
   type FileStat,
   type FileSystemEntry,
   type StattedFile,
@@ -36,12 +37,22 @@ export class DaemonAgentFileSystemPort extends AgentFileSystemPort {
     return this.files.readBytes(args)
   }
 
+  override readRange(
+    args: FileRange & { path: string; threadId?: ThreadId | undefined },
+  ): Promise<Uint8Array> {
+    return this.files.readRange(args)
+  }
+
   override async readWithStat(args: {
     path: string
+    length: number
     threadId?: ThreadId | undefined
   }): Promise<StattedFile> {
     if (!this.readBytesRefusesSpecialFiles()) return await super.readWithStat(args)
-    const [stats, bytes] = await Promise.allSettled([this.stat(args), this.readBytes(args)])
+    const [stats, bytes] = await Promise.allSettled([
+      this.stat(args),
+      this.readRange({ ...args, offset: 0 }),
+    ])
     if (stats.status === 'rejected') throw stats.reason
     if (!stats.value.isFile()) return { stats: stats.value, bytes: null }
     if (bytes.status === 'rejected') throw bytes.reason

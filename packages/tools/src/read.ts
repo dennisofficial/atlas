@@ -20,14 +20,19 @@ import { readInputSchema } from './inputs'
 import { missingPathReason } from './missing-path'
 import { readFile } from './read-file'
 import { readImage, type ImageReadOutput } from './read-image'
+import {
+  EScan,
+  EStop,
+  MAX_LINE_CHARS,
+  noticeFor,
+  READ_WINDOW_BYTES,
+  scanLines,
+  tooFarReason,
+} from './read-lines'
 import type { FileReadOutput } from './read-file'
 import type { PathEnvironment } from './paths'
 
-const MAX_READ_BYTES = 262_144
-
 const DEFAULT_LINE_LIMIT = 2_000
-
-const MAX_LINE_CHARS = 2_000
 
 const BINARY_SNIFF_LENGTH = 4096
 
@@ -54,97 +59,6 @@ const isReadOutput = (output: unknown): output is ReadOutput =>
   output !== null &&
   'truncated' in output &&
   typeof (output as ReadOutput).truncated === 'boolean'
-
-enum EScan {
-  Selected = 'selected',
-  PastEnd = 'past-end',
-}
-
-enum EStop {
-  EndOfFile = 'end-of-file',
-  LineLimit = 'line-limit',
-  ByteLimit = 'byte-limit',
-}
-
-type Selection = {
-  kind: EScan.Selected
-  lines: string[]
-  stop: EStop
-  clipped: number
-  nextLine: number
-}
-
-type LineScan = Selection | { kind: EScan.PastEnd; totalLines: number }
-
-const withoutCarriageReturn = (line: string): string =>
-  line.endsWith('\r') ? line.slice(0, -1) : line
-
-function linesOf(content: string): string[] {
-  const lines = content.split('\n')
-  if (lines[lines.length - 1] === '') lines.pop()
-  return lines.map(withoutCarriageReturn)
-}
-
-function scanLines(args: { content: string; firstLine: number; limit: number }): LineScan {
-  const lines: string[] = []
-  let lineNumber = 0
-  let bytes = 0
-  let clipped = 0
-
-  for (const line of linesOf(args.content)) {
-    lineNumber += 1
-    if (lineNumber < args.firstLine) continue
-
-    if (lines.length >= args.limit) {
-      return { kind: EScan.Selected, lines, stop: EStop.LineLimit, clipped, nextLine: lineNumber }
-    }
-
-    const kept = line.length > MAX_LINE_CHARS ? line.slice(0, MAX_LINE_CHARS) : line
-    if (kept.length < line.length) clipped += 1
-
-    bytes += Buffer.byteLength(kept, 'utf8') + 1
-    if (bytes > MAX_READ_BYTES && lines.length > 0) {
-      return { kind: EScan.Selected, lines, stop: EStop.ByteLimit, clipped, nextLine: lineNumber }
-    }
-
-    lines.push(kept)
-  }
-
-  if (lines.length === 0) return { kind: EScan.PastEnd, totalLines: lineNumber }
-
-  return { kind: EScan.Selected, lines, stop: EStop.EndOfFile, clipped, nextLine: lineNumber + 1 }
-}
-
-const utf8Decoder = new TextDecoder()
-
-const resumeAt = (nextLine: number): string =>
-  `Choose one: read the next lines with offset ${nextLine}, or use grep to find what you need.`
-
-function noticeFor(args: { path: string; scan: Selection }): string | undefined {
-  const { path, scan } = args
-  const notes: string[] = []
-
-  if (scan.stop === EStop.LineLimit) {
-    notes.push(`Stopped after ${scan.lines.length} lines. ${resumeAt(scan.nextLine)}`)
-  }
-  if (scan.stop === EStop.ByteLimit) {
-    notes.push(
-      `Stopped at the ${MAX_READ_BYTES} byte limit after ${scan.lines.length} lines. ${resumeAt(scan.nextLine)}`,
-    )
-  }
-  if (scan.clipped === 1) {
-    notes.push(
-      `1 line ran past ${MAX_LINE_CHARS} characters and was clipped. ${path} is not shown in full.`,
-    )
-  }
-  if (scan.clipped > 1) {
-    notes.push(
-      `${scan.clipped} lines ran past ${MAX_LINE_CHARS} characters and were clipped. ${path} is not shown in full.`,
-    )
-  }
-
-  return notes.length === 0 ? undefined : notes.join(' ')
-}
 
 export type ReadToolArgs = {
   files: AgentFileSystemPort
@@ -193,7 +107,9 @@ export class ReadTool extends SchemaTool<typeof readInputSchema> {
     if (!resolved.ok) return { ok: false, reason: resolved.reason }
     const path = resolved.path
     const { offset, limit } = input
-    const found = await this.files.readWithStat({ path, threadId }).catch(nullIfMissing)
+    const found = await this.files
+      .readWithStat({ path, length: READ_WINDOW_BYTES, threadId })
+      .catch(nullIfMissing)
     if (found === null) {
       return {
         ok: false,
@@ -231,11 +147,19 @@ export class ReadTool extends SchemaTool<typeof readInputSchema> {
     }
 
     const firstLine = offset ?? 1
-    const scan = scanLines({
-      content: utf8Decoder.decode(bytes),
+    const scan = await scanLines({
+      firstWindow: bytes,
+      readWindow: (range) => this.files.readRange({ path, ...range, threadId }),
       firstLine,
       limit: limit ?? DEFAULT_LINE_LIMIT,
     })
+
+    if (scan.kind === EScan.TooFar) {
+      return {
+        ok: false,
+        reason: tooFarReason({ path, firstLine, scannedLines: scan.scannedLines }),
+      }
+    }
 
     if (scan.kind === EScan.PastEnd) {
       return {

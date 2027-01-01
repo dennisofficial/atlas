@@ -13,8 +13,21 @@ export const readFileOpSchema = z
   .object({ op: z.literal('readFile'), path: z.string().min(1) })
   .strict()
 
+export const MAX_READ_RESULT_BYTES = 32 * 1024 * 1024
+
+export const fileRangeSchema = z
+  .object({
+    offset: z.number().int().min(0),
+    length: z.number().int().min(1).max(MAX_READ_RESULT_BYTES),
+  })
+  .strict()
+
 export const readBytesOpSchema = z
-  .object({ op: z.literal('readBytes'), path: z.string().min(1) })
+  .object({
+    op: z.literal('readBytes'),
+    path: z.string().min(1),
+    range: fileRangeSchema.optional(),
+  })
   .strict()
 
 export const writeFileOpSchema = z

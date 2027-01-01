@@ -6,8 +6,9 @@ import {
 } from '@dltech/atlas-protocol/engine'
 
 import type { DaemonCpuReading } from './cpu'
+import { PacedOutbox } from './paced-outbox'
 
-type SocketData = { link: EngineLink | null }
+type SocketData = { link: EngineLink | null; outbox: PacedOutbox | null }
 
 export type DaemonListener = { port: number; stop(): void }
 
@@ -99,18 +100,21 @@ export const listenWebSocket = (args: {
         }
         return Response.json(args.cpu())
       }
-      if (server.upgrade(request, { data: { link: null } })) return undefined
+      if (server.upgrade(request, { data: { link: null, outbox: null } })) return undefined
       return new Response('atlas-daemon', { status: 200 })
     },
     websocket: {
       closeOnBackpressureLimit: true,
       open(ws) {
+        const outbox = new PacedOutbox(ws)
+        ws.data.outbox = outbox
         ws.data.link = args.engine.connect({
-          send: (text) => {
-            ws.send(text)
-          },
+          send: (text) => outbox.send(text),
           close: ({ code, reason }) => ws.close(code, reason),
         })
+      },
+      drain(ws) {
+        ws.data.outbox?.flush()
       },
       message(ws, message) {
         const text = typeof message === 'string' ? message : Buffer.from(message).toString('utf8')
@@ -119,6 +123,8 @@ export const listenWebSocket = (args: {
       close(ws) {
         ws.data.link?.closed()
         ws.data.link = null
+        ws.data.outbox?.clear()
+        ws.data.outbox = null
       },
     },
   })

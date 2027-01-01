@@ -129,7 +129,11 @@ export const fakeFilesGroup =
         }),
         defineOp({
           op: 'readBytes',
-          run: async ({ op }) => Buffer.from(fs.readBytes({ path: op.path })).toString('base64'),
+          run: async ({ op }) => {
+            const bytes = fs.readBytes({ path: op.path })
+            const { offset, length } = op.range ?? { offset: 0, length: bytes.length }
+            return Buffer.from(bytes.subarray(offset, offset + length)).toString('base64')
+          },
         }),
         defineOp({
           op: 'writeFile',

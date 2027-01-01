@@ -1,4 +1,9 @@
-import { FileSystemPort, type FileStat, type FileSystemEntry } from '@dltech/atlas-core'
+import {
+  FileSystemPort,
+  type FileRange,
+  type FileStat,
+  type FileSystemEntry,
+} from '@dltech/atlas-core'
 
 import type { RemoteCalls } from '../remote-calls'
 import { invoke } from './results'
@@ -55,6 +60,15 @@ export class DaemonFileSystemPort extends FileSystemPort {
     const base64 = await invoke({
       calls: this.args.calls,
       op: { op: 'readBytes', path: args.path },
+    })
+    return new Uint8Array(Buffer.from(base64, 'base64'))
+  }
+
+  async readRange(args: FileRange & { path: string }): Promise<Uint8Array> {
+    const { path, offset, length } = args
+    const base64 = await invoke({
+      calls: this.args.calls,
+      op: { op: 'readBytes', path, range: { offset, length } },
     })
     return new Uint8Array(Buffer.from(base64, 'base64'))
   }

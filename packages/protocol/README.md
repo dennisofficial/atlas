@@ -53,6 +53,9 @@ response to a temporary file beside the path, checks the size and renames. A fai
 `writeFile` with `atomic: true` stages `.atlas-<hex>.tmp` beside the path, renames it onto the path and
 removes the staged file when the write or the rename fails.
 
+`readBytes` with a `range` returns at most `length` bytes from `offset`, and fewer only at the end of
+the file. Without a range, `readBytes` and `readFile` refuse a file over `MAX_READ_RESULT_BYTES` (32 MB).
+
 `mcp.request` writes one JSON-RPC request to a stdio MCP server and answers with `response`, `timed-out`
 or `exited`, keyed by the call key so a replay returns the same answer without writing again. A daemon
 that serves it advertises `EDaemonCapability.McpRequest`.

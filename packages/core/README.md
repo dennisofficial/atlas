@@ -125,7 +125,8 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `ModelPort.failover?({ failure, tried })` is the optional way a port offers another credential after a failure, and it answers `EFailover.Switched` with the account it left, or `EFailover.None`.
 - `IdPort`, `CredentialPort`, `AccountStorePort`, `DecisionPort`, `AgentFileSystemPort`: the other contracts.
 - `runsInParallel(toolName)`: whether the host runs neighbouring calls of this tool together, for a reader that has only the tool's name. An MCP tool, or a tool that is parallel only for some inputs, counts as running alone.
-- `AgentFileSystemPort.readWithStat({ path, threadId? })` returns a `StattedFile`: the stat, and the bytes or `null` when the path is not a regular file. The default asks for the stat first; a port with a slow link can override it.
+- `AgentFileSystemPort.readWithStat({ path, length, threadId? })` returns a `StattedFile`: the stat, and the first `length` bytes or `null` when the path is not a regular file. The default asks for the stat first; a port with a slow link can override it.
+- `AgentFileSystemPort.readRange({ path, offset, length, threadId? })` returns one `FileRange` of a file, and fewer bytes than `length` only at its end. The default slices `readBytes`; a port with a slow link overrides it.
 
 ### Describe a model, its spend, a secret, and an account
 

@@ -1,13 +1,13 @@
 import { execFileSync } from 'node:child_process'
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, symlink, truncate, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 
-import { ECallFailure, callFailureOf } from '@dltech/atlas-protocol'
+import { ECallFailure, MAX_READ_RESULT_BYTES, callFailureOf } from '@dltech/atlas-protocol'
 
-import { readRegularFile } from '../read-regular-file'
+import { readRegularFile, readTextFile } from '../read-regular-file'
 
 let root = ''
 
@@ -41,6 +41,30 @@ describe('readRegularFile', () => {
 
   it('reads a proc file, which reports no size', async () => {
     expect((await readRegularFile({ path: '/proc/self/status' })).length).toBeGreaterThan(0)
+  })
+
+  it('returns only the range it was asked for, and less at the end of the file', async () => {
+    const path = join(root, 'range.txt')
+    await writeFile(path, '0123456789')
+
+    const middle = await readRegularFile({ path, range: { offset: 3, length: 4 } })
+    const last = await readRegularFile({ path, range: { offset: 8, length: 100 } })
+    const past = await readRegularFile({ path, range: { offset: 50, length: 4 } })
+
+    expect(middle.toString()).toBe('3456')
+    expect(last.toString()).toBe('89')
+    expect(past).toHaveLength(0)
+  })
+
+  it('reads a range of a file it refuses to read whole', async () => {
+    const path = join(root, 'huge.log')
+    await writeFile(path, 'start')
+    await truncate(path, MAX_READ_RESULT_BYTES + 1)
+
+    expect(await failureOf(path)).toBe(ECallFailure.InvalidInput)
+    await expect(readTextFile({ path })).rejects.toThrow('a whole-file read stops at 32 MB')
+    const head = await readRegularFile({ path, range: { offset: 0, length: 5 } })
+    expect(head.toString()).toBe('start')
   })
 
   it('refuses a pipe nobody writes to, at once', async () => {
