@@ -1,3 +1,4 @@
+import { PENDING_INPUTS_FOLD } from '@dltech/atlas-core'
 import { and, type Tx } from '@dltech/atlas-db'
 
 import { checkpointsToDelete, STALE_CHECKPOINT_AGE_MS } from '../checkpoint-ops'
@@ -118,7 +119,7 @@ export const sweepStaleCheckpointsIn = async (params: {
     params.tx.raw.sql`DELETE FROM "public"."ThreadCheckpoint"
       WHERE ("threadId", "foldVersion", "atSeq") IN (
         SELECT "threadId", "foldVersion", "atSeq" FROM "public"."ThreadCheckpoint"
-        WHERE "foldVersion" <> ${params.foldVersion}
+        WHERE "foldVersion" NOT IN (${params.foldVersion}, ${PENDING_INPUTS_FOLD})
           AND "createdAt" < ${cutoff}
         ORDER BY "createdAt" LIMIT ${params.limit}
       )`
@@ -136,7 +137,9 @@ export const readThreadSummariesIn = async (params: {
   const rows = await tx.query(
     tx.raw.sql`SELECT t."id" AS "threadId", t."headSeq", t."headHash",
         c."atSeq" AS "checkpointAtSeq", c."headHash" AS "checkpointHeadHash",
-        c."pendingInputs", c."owesEnding"
+        c."pendingInputs", c."owesEnding",
+        i."atSeq" AS "inputsAtSeq", i."headHash" AS "inputsHeadHash",
+        i."pendingInputs" AS "countedInputs"
       FROM "public"."Thread" t
       LEFT JOIN LATERAL (
         SELECT k."atSeq", k."headHash", k."pendingInputs", k."owesEnding"
@@ -144,6 +147,12 @@ export const readThreadSummariesIn = async (params: {
         WHERE k."threadId" = t."id" AND k."foldVersion" = ${params.foldVersion}
         ORDER BY k."atSeq" DESC LIMIT 1
       ) c ON true
+      LEFT JOIN LATERAL (
+        SELECT k."atSeq", k."headHash", k."pendingInputs"
+        FROM "public"."ThreadCheckpoint" k
+        WHERE k."threadId" = t."id" AND k."foldVersion" = ${PENDING_INPUTS_FOLD}
+        ORDER BY k."atSeq" DESC LIMIT 1
+      ) i ON true
       WHERE t."id" IN (SELECT jsonb_array_elements_text(${JSON.stringify(params.threadIds)}::jsonb))`
       .returnsRow({
         threadId: 'pg/text@1',
@@ -153,6 +162,9 @@ export const readThreadSummariesIn = async (params: {
         checkpointHeadHash: { codecId: 'pg/text@1', nullable: true },
         pendingInputs: { codecId: 'pg/int4@1', nullable: true },
         owesEnding: { codecId: 'pg/bool@1', nullable: true },
+        inputsAtSeq: { codecId: 'pg/int4@1', nullable: true },
+        inputsHeadHash: { codecId: 'pg/text@1', nullable: true },
+        countedInputs: { codecId: 'pg/int4@1', nullable: true },
       })
       .build(),
   )
@@ -171,6 +183,15 @@ export const readThreadSummariesIn = async (params: {
             headHash: row.checkpointHeadHash,
             pendingInputs: row.pendingInputs,
             owesEnding: row.owesEnding,
+          },
+        }),
+    ...(row.inputsAtSeq === null || row.inputsHeadHash === null || row.countedInputs === null
+      ? {}
+      : {
+          inputs: {
+            atSeq: row.inputsAtSeq,
+            headHash: row.inputsHeadHash,
+            pendingInputs: row.countedInputs,
           },
         }),
   }))

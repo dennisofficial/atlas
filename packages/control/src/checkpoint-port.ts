@@ -35,11 +35,14 @@ export type CheckpointMeta = Pick<
   'atSeq' | 'headHash' | 'pendingInputs' | 'owesEnding'
 >
 
+export type InputsMeta = Pick<CheckpointMeta, 'atSeq' | 'headHash' | 'pendingInputs'>
+
 export type ThreadSummaryRow = {
   threadId: string
   headSeq: number
   headHash: string
   checkpoint?: CheckpointMeta | undefined
+  inputs?: InputsMeta | undefined
 }
 
 export interface CheckpointTx {

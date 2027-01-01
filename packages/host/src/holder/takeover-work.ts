@@ -10,6 +10,7 @@ import type { SessionRuntime } from './ports'
 import type { SessionRecord } from './record/record-adapter'
 
 export const settleAndAdoptOf = async (args: {
+  takeOver: Pick<TakeOver, 'lapped'>
   crew: {
     adoptAll(children: readonly OpenChild[]): Promise<void>
     adoptAllSettled(children: readonly OpenChild[]): Promise<void>
@@ -18,6 +19,7 @@ export const settleAndAdoptOf = async (args: {
   runtime: SessionRuntime
   record: SessionRecord
   threadId: ThreadId
+  epoch: number
   continueChildren: boolean
 }): Promise<void> => {
   await settleCrashedOf(args)
@@ -27,9 +29,15 @@ export const settleAndAdoptOf = async (args: {
     runId: () => args.deps.ids.nextRunId(),
     ...(args.deps.log === undefined ? {} : { log: args.deps.log }),
   })
-  const children = await adoptChildrenOf(args)
-  if (args.continueChildren) await args.crew.adoptAll(children)
-  else await args.crew.adoptAllSettled(children)
+  const children = await args.takeOver.lapped({
+    lap: ETakeoverLap.Children,
+    work: () => adoptChildrenOf(args),
+  })
+  await args.takeOver.lapped({
+    lap: ETakeoverLap.Adopt,
+    work: () =>
+      args.continueChildren ? args.crew.adoptAll(children) : args.crew.adoptAllSettled(children),
+  })
   relayOwedTeammateFailuresOf({ deps: args.deps, record: args.record })
 }
 
