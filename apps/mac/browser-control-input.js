@@ -24,7 +24,11 @@ const ACTIONS = new Set([
   'dialog',
   'upload',
   'batch',
+  'copySignIns',
+  'applySignIns',
 ])
+
+export const SIGN_IN_ACTIONS = new Set(['copySignIns', 'applySignIns'])
 
 export const httpUrlOf = (value) => {
   if (typeof value !== 'string') return undefined
@@ -52,6 +56,7 @@ export const inputProblemOf = (input) => {
   if (action === 'tabs') return undefined
   if (typeof action !== 'string' || !ACTIONS.has(action))
     return 'That browser action is not supported'
+  if (SIGN_IN_ACTIONS.has(action)) return undefined
   if (action === 'open') {
     return httpUrlOf(input.url) === undefined
       ? 'Atlas can only open an http or https page'

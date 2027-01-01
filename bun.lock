@@ -199,6 +199,7 @@
         "@dltech/atlas-protocol": "workspace:*",
         "@dltech/atlas-wire": "workspace:*",
         "electron-updater": "^6.8.11",
+        "tldts": "^7.6.4",
         "zod": "^4.4.3",
       },
       "devDependencies": {

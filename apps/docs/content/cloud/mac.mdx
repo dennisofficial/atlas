@@ -52,6 +52,18 @@ Choose **Take over** in the Mac browser toolbar to stop agent input, for example
 
 If Atlas can't reach the tab, check that the Mac app is up to date and connected, and that the tab is still open in that session. Atlas acts only on http and https pages.
 
+### Share a sign-in with the sandbox
+
+Atlas can copy the cookies of sites you name into a file in the session's sandbox, and put such a file back on your Mac. Ask for it by name, for example:
+
+> Copy my sign-in for stripe.com into the sandbox.
+
+The Mac app asks you every time. The question names the sites, the direction, the session and the browser profile, and **Don't Allow** is the default. Atlas remembers no answer. If the Atlas window is hidden, or you don't answer within 45 seconds, nothing happens.
+
+- A copy takes the cookies of each site and its subdomains, from the profile the session uses. It does not take local storage.
+- Putting a file back replaces the cookies of those sites on your Mac and reloads their open tabs. Other sites are not changed.
+- The file holds live sign-ins. Anyone who can read it can act as you on those sites.
+
 ## Browse beside a session
 
 Open **Browser** in a session. Press **⌘L** to enter a URL, a preview port such as `3000`, a path such as `/settings`, or a search. Suggestions come from your preview ports, bookmarks and recent visits. A web search goes to Google when you submit it.
@@ -64,7 +76,7 @@ Open **Browser** in a session. Press **⌘L** to enter a URL, a preview port suc
 - To use it across a group, open the profile menu again and choose **Use [profile] for [group]**. For an ungrouped project, the same button sets the project default.
 - Pick the default again to follow future changes to the group or project default.
 
-Profiles, sign-ins, site permissions, bookmarks, visit history and the downloads list stay on this Mac. **Open tabs and their back and forward addresses still belong to the session** and can sync to your other devices. Switching profiles does not close these tabs.
+Profiles, sign-ins, site permissions, bookmarks, visit history and the downloads list stay on this Mac. Cookies leave it only when you allow a [sign-in copy](#share-a-sign-in-with-the-sandbox). **Open tabs and their back and forward addresses still belong to the session** and can sync to your other devices. Switching profiles does not close these tabs.
 
 ### Sign in on a website
 

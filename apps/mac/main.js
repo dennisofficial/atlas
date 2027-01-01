@@ -9,7 +9,7 @@ import electronUpdater from 'electron-updater'
 import { createAppWindow, windowOf } from './app-window.js'
 import { createApnsBridge, sessionIdOfLaunchInfo, userInfoOfLaunchInfo } from './apns.js'
 import { createBrowserRuntime } from './browser-runtime.js'
-import { setupBrowserProfiles } from './browser-storage.js'
+import { browserProfileHooks, setupBrowserProfiles } from './browser-storage.js'
 import {
   createDeepLinkOpener,
   deepLinkOf,
@@ -59,8 +59,7 @@ const hostTrust = createHostTrust({ sessionOf: () => electronSession.defaultSess
 
 let profiles
 const browser = createBrowserRuntime({
-  prepareProfile: (args) => profiles.prepareProfile(args),
-  trackPage: (args) => profiles.trackPage(args),
+  ...browserProfileHooks(() => profiles),
   windowNow: () => windowNow(),
   windowOf: (contents) => windowOf(contents),
   reveal: (win) => revealWindow({ app, win }),

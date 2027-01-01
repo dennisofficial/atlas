@@ -3,12 +3,14 @@ import type {
   BrowserFile,
   BrowserInput,
   BrowserResult,
+  SignInFile,
 } from '@dltech/atlas-protocol/mac-link'
 
 export type BrowserRunArgs = {
   callId: string
   input: BrowserInput
   files?: readonly BrowserFile[] | undefined
+  signIns?: SignInFile | undefined
   signal: AbortSignal
   onStarted: (activity: BrowserActivity) => void
 }

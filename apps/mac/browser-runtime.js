@@ -5,6 +5,7 @@ import { createPaneView } from './pane-create.js'
 import { createPaneRegistry } from './panes.js'
 import { DEFAULT_PROFILE_PARTITION, partitionOfProfile, profileIdOf } from './pane-profile.js'
 import { paneCommandOf, trustedWindowOf } from './pane-sender.js'
+import { createSignInCall } from './sign-in-actions.js'
 
 const PANE_EVENT = 'atlas-desktop:pane-event'
 const PANE_NAVIGATED = 'atlas-desktop:pane-navigated'
@@ -53,6 +54,7 @@ export function createBrowserRuntime({
   run = runBrowserAction,
   prepareProfile = () => undefined,
   trackPage = () => undefined,
+  signInHost,
   openWaitMs = BROWSER_OPEN_WAIT_MS,
 }) {
   let presentedWindow
@@ -156,11 +158,21 @@ export function createBrowserRuntime({
 
   const trusted = (sender) => trustedWindowOf({ sender, windowOf })
 
+  const signInsOf = ({ takenOver }) =>
+    createSignInCall({
+      ...signInHost,
+      prepareProfile,
+      panes,
+      windowNow: () => presentedWindow,
+      takenOver,
+    })
+
   control = createBrowserControl({
     panes,
     run,
     openTab: askOpen,
     send: (activity) => send(BROWSER_ACTIVITY, activity),
+    ...(signInHost === undefined ? {} : { signInsOf }),
   })
 
   const handleCommand = (sender, request) => {

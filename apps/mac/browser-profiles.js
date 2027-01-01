@@ -5,6 +5,10 @@ import { DEFAULT_PROFILE_ID, partitionOfProfile, validProfileId } from './pane-p
 
 const DEFAULT_PROFILE = { id: DEFAULT_PROFILE_ID, name: 'Default' }
 const INDEX = 'profiles'
+const SESSIONS = 'sessions'
+const MAX_REMEMBERED_SESSIONS = 500
+
+const emptyDirectory = () => ({ profiles: [DEFAULT_PROFILE], assignments: {}, overrides: {} })
 
 function selectionOf({ directory, request }) {
   const { assignments, overrides } = directory
@@ -85,6 +89,35 @@ export function createBrowserProfiles({
   const active = new Map()
   const pending = new Map()
   let directory
+  let scopes
+
+  const directoryNow = () => (directory ??= read(INDEX) ?? emptyDirectory())
+  const scopesNow = () => (scopes ??= new Map(Object.entries(read(SESSIONS) ?? {})))
+
+  const rememberScope = ({ sessionId, scope }) => {
+    try {
+      const known = scopesNow()
+      if (known.get(sessionId) === scope) return
+      known.delete(sessionId)
+      known.set(sessionId, scope)
+      if (known.size > MAX_REMEMBERED_SESSIONS) known.delete(known.keys().next().value)
+      write({ key: SESSIONS, data: Object.fromEntries(known) })
+    } catch (error) {
+      console.error('[browser] Could not remember the session profile', error)
+    }
+  }
+
+  const signInProfileOf = ({ sessionId, liveProfileId }) => {
+    const { profiles } = directoryNow()
+    const scope = scopesNow().get(sessionId)
+    const chosen =
+      scope === undefined
+        ? undefined
+        : selectionOf({ directory, request: { sessionId, scope } }).profileId
+    const only = profiles.length === 1 ? profiles[0].id : undefined
+    const id = chosen ?? liveProfileId ?? only
+    return profiles.find((profile) => profile.id === id)
+  }
 
   const save = (id) => {
     clearTimeout(pending.get(id))
@@ -134,7 +167,8 @@ export function createBrowserProfiles({
       throw new Error('Invalid browser scope.')
     if (typeof request.sessionId !== 'string' || !request.sessionId)
       throw new Error('Invalid session.')
-    directory ??= read(INDEX) ?? { profiles: [DEFAULT_PROFILE], assignments: {}, overrides: {} }
+    directoryNow()
+    rememberScope(request)
     let selection = selectionOf({ directory, request })
     const { profileId } = selection
     if (kind !== 'read' && request.profileId !== profileId)
@@ -161,6 +195,7 @@ export function createBrowserProfiles({
     handle,
     flush,
     prepareProfile,
+    signInProfileOf,
     trackPage: ({ profileId, contents }) => prepareProfile({ profileId }).track(contents),
   }
 }

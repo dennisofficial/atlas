@@ -19,6 +19,19 @@ describe('browser action wording', () => {
     expect(wordingOf({ action: 'drag' }).done).toBe('Dragged')
   })
 
+  it('names the sign-in actions in every state', () => {
+    expect(wordingOf({ action: 'copySignIns', sites: ['stripe.com'] })).toEqual({
+      done: 'Copied sign-ins',
+      under: 'Copying sign-ins',
+      failed: 'Could not copy sign-ins',
+    })
+    expect(wordingOf({ action: 'applySignIns', path: 'signins.json' })).toEqual({
+      done: 'Applied sign-ins',
+      under: 'Applying sign-ins',
+      failed: 'Could not apply sign-ins',
+    })
+  })
+
   it('says what a wait waited for', () => {
     expect(wordingOf({ action: 'wait', text: 'Done' }).done).toBe('Waited for text')
     expect(wordingOf({ action: 'wait', ref: 'e3' }).done).toBe('Waited for an element to leave')

@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { EBrowserAction, EMouseButton, coordinate, delta, ref, tabId } from './browser-action-kinds'
 import { refineBrowserInput, refineBrowserStep } from './browser-action-rules'
+import { SIGN_IN_MAX_SITES, signInFileSchema, signInSiteSchema } from './browser-sign-ins'
 
 export { EBrowserAction, EMouseButton } from './browser-action-kinds'
 
@@ -69,6 +70,8 @@ export const browserInputSchema = z
     ...sharedFields,
     paths: z.array(z.string().min(1)).min(1).max(10).optional(),
     steps: z.array(browserStepSchema).min(1).max(20).optional(),
+    sites: z.array(signInSiteSchema).min(1).max(SIGN_IN_MAX_SITES).optional(),
+    path: z.string().min(1).optional(),
   })
   .superRefine((input, context) => refineBrowserInput({ input, context, requireTab: true }))
 
@@ -83,6 +86,7 @@ export const browserRequestSchema = z.strictObject({
   callId: z.string().min(1),
   input: browserInputSchema,
   files: z.array(browserFileSchema).optional(),
+  signIns: signInFileSchema.optional(),
 })
 
 export const browserActivitySchema = z.strictObject({ tabId, host: z.string() })
@@ -91,6 +95,7 @@ export const browserResultSchema = browserActivitySchema.partial().extend({
   ok: z.boolean(),
   message: z.string(),
   jpeg: z.string().min(1).optional(),
+  signIns: signInFileSchema.optional(),
 })
 
 export type BrowserInput = z.infer<typeof browserInputSchema>

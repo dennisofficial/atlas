@@ -5,6 +5,17 @@ import { EBrowserAction, isPressKey } from './browser-action-kinds'
 
 type Refinement = { input: BrowserActionInput; context: z.RefinementCtx; requireTab: boolean }
 
+const PROFILE_ACTIONS: ReadonlySet<EBrowserAction> = new Set([
+  EBrowserAction.CopySignIns,
+  EBrowserAction.ApplySignIns,
+])
+
+const TABLESS_ACTIONS: ReadonlySet<EBrowserAction> = new Set([
+  EBrowserAction.Tabs,
+  EBrowserAction.Open,
+  ...PROFILE_ACTIONS,
+])
+
 const rejectMisplacedFields = ({
   input,
   fail,
@@ -55,15 +66,12 @@ const refineTarget = ({
 export const refineBrowserInput = ({ input, context, requireTab }: Refinement): void => {
   const fail = (message: string) => context.addIssue({ code: 'custom', message })
 
-  if (
-    requireTab &&
-    input.action !== EBrowserAction.Tabs &&
-    input.action !== EBrowserAction.Open &&
-    !input.tabId
-  )
+  if (requireTab && !TABLESS_ACTIONS.has(input.action) && !input.tabId)
     fail('Use tabs to get a tabId first, or open with a url.')
   if (input.action === EBrowserAction.Tabs && input.tabId !== undefined)
     fail('tabs lists every tab, so leave out tabId.')
+  if (PROFILE_ACTIONS.has(input.action) && input.tabId !== undefined)
+    fail(`${input.action} works on the browser profile, so leave out tabId.`)
   if ((input.x === undefined) !== (input.y === undefined)) fail('Supply both x and y.')
   if ((input.toX === undefined) !== (input.toY === undefined)) fail('Supply both toX and toY.')
   rejectMisplacedFields({ input, fail })
@@ -157,6 +165,14 @@ export const refineBrowserInput = ({ input, context, requireTab }: Refinement): 
     case EBrowserAction.Batch:
       if (input.steps === undefined || input.steps.length === 0)
         fail('Supply at least one step to run.')
+      break
+    case EBrowserAction.CopySignIns:
+      if (input.sites === undefined || input.sites.length === 0)
+        fail('Supply the sites to copy, such as stripe.com.')
+      if (input.path === undefined) fail('Supply the path of the sign-in file to write.')
+      break
+    case EBrowserAction.ApplySignIns:
+      if (input.path === undefined) fail('Supply the path of the sign-in file to apply.')
       break
     case EBrowserAction.Tabs:
     case EBrowserAction.Read:

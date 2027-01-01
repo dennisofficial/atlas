@@ -1,5 +1,5 @@
 import { createAnsweredCalls, outboundOf, resultOf } from './browser-control-calls.js'
-import { inputProblemOf, pageUrlOf } from './browser-control-input.js'
+import { SIGN_IN_ACTIONS, inputProblemOf, pageUrlOf } from './browser-control-input.js'
 import { createOpenCall } from './browser-control-open.js'
 import { createRuns } from './browser-control-run.js'
 import { createPerform } from './browser-control-perform.js'
@@ -21,6 +21,7 @@ export function createBrowserControl({
   run,
   openTab,
   send = () => undefined,
+  signInsOf = () => () => failureOf('This Atlas build cannot copy sign-ins'),
   openAppearMs = OPEN_APPEAR_MS,
 }) {
   const activeOf = new Map()
@@ -176,6 +177,8 @@ export function createBrowserControl({
     awaitTarget,
   })
 
+  const signInCall = signInsOf({ takenOver: takenOverOnSession })
+
   const execute = async (request, { signal, onStarted = () => undefined } = {}) => {
     if (typeof request !== 'object' || request === null) return failureOf('Invalid browser request')
     const { sessionId, callId } = request
@@ -210,7 +213,9 @@ export function createBrowserControl({
           ? await openCall({ sessionId, input, call, onStarted })
           : input.action === 'batch'
             ? await batchCall({ request, input, call, onStarted })
-            : await actCall({ request, input, call, onStarted })
+            : SIGN_IN_ACTIONS.has(input.action)
+              ? await signInCall({ request, signal: call.signal })
+              : await actCall({ request, input, call, onStarted })
     } finally {
       if (activeOf.get(sessionId) === call) activeOf.delete(sessionId)
       if (call.id !== undefined) emit({ id: call.id, kind: 'end', human: false, callId })

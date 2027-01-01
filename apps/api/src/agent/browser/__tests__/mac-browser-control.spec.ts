@@ -31,6 +31,31 @@ describe('the Mac browser control', () => {
     expect(opened).toHaveLength(0)
   })
 
+  it('carries the sign-ins of an apply to the Mac', async () => {
+    const signIns = {
+      version: 1 as const,
+      copiedAt: '2027-01-01T00:00:00.000Z',
+      profileId: 'default',
+      sites: ['stripe.com'],
+      cookies: [],
+    }
+    const channel = new FakeChannel((message) =>
+      channel.deliver({ jsonrpc: '2.0', id: message.id, result: { ok: true, message: 'ok' } }),
+    )
+    const actor = macBrowserControlOf({ macLink: macLinkOf({ channel }) }).of({
+      sessionId: 'session-1',
+      userId: 'user-1',
+    })
+
+    await actor.run({
+      ...runArgs(),
+      input: { action: EBrowserAction.ApplySignIns, path: '/tmp/signins.json' },
+      signIns,
+    })
+
+    expect(channel.sent[0]?.params).toMatchObject({ signIns })
+  })
+
   it('opens the internal browser transport bound to the trusted session', async () => {
     const opened: MacOpenArgs[] = []
     const channel = new FakeChannel((message) =>
