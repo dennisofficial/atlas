@@ -12,6 +12,7 @@ keywords:
   - preview browser
   - browser control
   - take over
+  - sandbox browser
 ---
 
 The Mac app uses the same sessions and account as the web client. It can run MCP servers on your Mac and let Atlas work in a browser tab where you're already signed in.
@@ -40,19 +41,30 @@ Open **Browser** in your session on the Mac. Load the site and sign in there. Le
 
 > In the Mac Browser tab, find the most recent paid invoice and tell me its date and amount.
 
-You can ask from the Mac, web, iPhone or terminal. Atlas works in the tab on your Mac, not in Safari, Chrome or a browser in the sandbox. It reads the page as a list of controls and text, each labelled with a short ref, including content inside iframes. From that list it clicks (left, right, middle, once or twice), fills a field, chooses an option, types, presses keys and shortcuts, drags, scrolls, goes back and forward, reloads, opens a URL, closes a tab, uploads a file from the session workspace, waits for text or an element to appear or leave, runs a short script, reads the console and network requests, answers a page dialog, and takes a screenshot. It can run a short batch of steps in one call; a batch stops at the first failure and keeps to a 50 second budget, then names the step it did not run. A drag moves a pointer-driven control and completes an HTML5 drag and drop. `window.prompt` is not supported by the Mac app's embedded browser, so prompt dialogs never open. An alert is accepted at once and reported in the next result. Clicking, filling, typing, choosing an option, dragging, waiting and moving between pages report what changed on the page afterwards, including console errors, failed requests, downloads and dialogs, and a batch keeps each step's lines under the step that caused them, so one step rarely needs a second look. Page text and screenshots can go to the model. Actions use your permissions on the site.
+You can ask from the Mac, web, iPhone or terminal. Atlas works in the tab on your Mac, not in Safari or Chrome. It reads the page as a list of controls and text, each labelled with a short ref, including content inside iframes. From that list it clicks (left, right, middle, once or twice), fills a field, chooses an option, types, presses keys and shortcuts, drags, scrolls, goes back and forward, reloads, opens a URL, closes a tab, uploads a file from the session workspace, waits for text or an element to appear or leave, runs a short script, reads the console and network requests, answers a page dialog, and takes a screenshot. It can run a short batch of steps in one call; a batch stops at the first failure and keeps to a 50 second budget, then names the step it did not run. A drag moves a pointer-driven control and completes an HTML5 drag and drop. `window.prompt` is not supported by the Mac app's embedded browser, so prompt dialogs never open there. An alert is accepted at once and reported in the next result. Clicking, filling, typing, choosing an option, dragging, waiting and moving between pages report what changed on the page afterwards, including console errors, failed requests, downloads and dialogs, and a batch keeps each step's lines under the step that caused them, so one step rarely needs a second look. Page text and screenshots can go to the model. Actions use your permissions on the site.
 
 Atlas keeps working in the session's tabs when you switch to another session or hide the Mac window. You don't need to keep the tab visible while Atlas works; watching is optional. **Take over** still stops it.
 
 Atlas can also open a new tab in the session's browser, on screen or in the background. It asks for a URL, brings the new tab forward when the session is on screen and works in it. A link that opens its own tab is followed: the link opens the tab, and Atlas carries on there.
 
-The **Atlas** cursor shows where the agent points and clicks. Your mouse stays where you left it. The chat card groups actions on the same tab. It shows activity only while the Mac is running an action. You can expand the card to review earlier steps.
+The **Atlas** cursor shows where the agent points and clicks. Your mouse stays where you left it. The chat card groups actions on the same tab. It shows activity only while an action is running. You can expand the card to review earlier steps.
 
 Choose **Take over** in the Mac browser toolbar to stop agent input, for example to enter a sign-in code yourself. Switching tabs does not return control. Choose **Return control** when you're done. This allows new actions; it doesn't repeat a stopped click. If the Mac disconnects during a submission, check the page before asking Atlas to try again.
 
-You can use Atlas on several Macs at once. A session keeps working on the Mac where its browser tabs are, and a new session uses the Mac you used last. If a session's Mac is offline, Atlas says so and does not act in its tabs. It can open a page fresh on another connected Mac, where you may need to sign in again. To move a session yourself, use its **Browser** pane on the other Mac.
+You can use Atlas on several Macs at once. A session keeps working on the Mac where its browser tabs are, and a new session uses the Mac you used last. If a session's Mac is offline, Atlas says so and does not act in its tabs. It can open a page fresh on another connected Mac, where you may need to sign in again, or in the [sandbox browser](#when-your-mac-is-away) when no Mac answers. To move a session yourself, use its **Browser** pane on the other Mac.
 
 If Atlas can't reach the tab, check that the Mac app is up to date and connected, and that the tab is still open in that session. Atlas acts only on http and https pages.
+
+### When your Mac is away
+
+Each session also has a browser in its sandbox. Atlas uses it in two cases:
+
+- The page is on the sandbox itself or on a private network, such as `localhost:3000`. Atlas opens your dev server there, and your Mac does not need to be on.
+- Your Mac does not answer when Atlas opens a page, for example because it is asleep or the app is closed. The result says that the page opened in the sandbox.
+
+The sandbox browser starts signed out. Your sign-ins stay on your Mac, and [sign-in copies](#share-a-sign-in-with-the-sandbox) work only with the Mac. You can ask Atlas to use one or the other by name, for example "open it in the sandbox browser".
+
+A tab stays where it opened. Atlas does not move a Mac tab to the sandbox when the Mac goes to sleep. The chat card marks sandbox work with **sandbox**. Sandbox tabs do not appear in your **Browser** pane, so you cannot watch them or take them over. They close when the sandbox browser restarts.
 
 ### Share a sign-in with the sandbox
 
