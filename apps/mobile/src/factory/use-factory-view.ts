@@ -9,6 +9,8 @@ import { useFactoryClient } from './use-factory-client'
 import { useFactoryResource } from './use-factory-resource'
 import { useFactoryVisit } from './use-factory-visit'
 
+const NO_SESSIONS: readonly SessionSummary[] = []
+
 const liveStatesOf = (sessions: readonly SessionSummary[]): ReadonlyMap<string, ESessionStatus> =>
   new Map(
     sessions.flatMap(({ sessionId, status }) =>
@@ -28,10 +30,11 @@ export const useFactoryView = (projectId: string) => {
   const { data } = factory
   const routines = useMemo(() => data?.jobs.map((job) => job.routine) ?? null, [data])
   const live = useRoutineRunWatch({ api, routines })
+  const sessions = live ?? NO_SESSIONS
   const view: FactoryView | null = useMemo(() => {
     if (data === null) return null
-    const jobs = withLiveRunStates({ jobs: data.jobs, states: liveStatesOf(live ?? []) })
+    const jobs = withLiveRunStates({ jobs: data.jobs, states: liveStatesOf(sessions) })
     return { ...data, jobs: [...jobs] }
-  }, [data, live])
-  return { ...factory, client, view, since: visit?.since ?? null }
+  }, [data, sessions])
+  return { ...factory, client, view, sessions, since: visit?.since ?? null }
 }
