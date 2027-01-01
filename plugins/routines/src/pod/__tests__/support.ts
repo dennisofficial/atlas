@@ -16,6 +16,7 @@ import {
   EMPTY_POD_RESOURCES,
   UNVERSIONED_SETTINGS,
   EMPTY_MESSAGES,
+  EMPTY_ROUTINE_KPIS,
 } from '@dltech/atlas-plugin-sdk'
 import type { Routine } from '@dltech/atlas-protocol'
 
@@ -102,6 +103,7 @@ export const fakeRoutines = (
       if (!rows.has(routineId)) throw new Error(`routine not found: ${routineId}`)
       return { sessionId: 'session-1' }
     },
+    kpis: EMPTY_ROUTINE_KPIS,
   }
   return { port, rows, calls }
 }

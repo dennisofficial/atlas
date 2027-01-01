@@ -83,6 +83,16 @@ export type {
 } from './backlog'
 export { EMPTY_ROUTINES } from './routines'
 export type { PodRoutineInput, PodRoutines } from './routines'
+export { EMPTY_ROUTINE_KPIS } from './routine-kpis'
+export type {
+  PodRoutineKpiChangeInput,
+  PodRoutineKpiDefineInput,
+  PodRoutineKpiRecordInput,
+  PodRoutineKpiRemoval,
+  PodRoutineKpiRemoveInput,
+  PodRoutineKpis,
+  PodRoutineKpiTarget,
+} from './routine-kpis'
 export { EMPTY_SUBSCRIPTIONS } from './subscriptions'
 export type {
   PodSubscribeArgs,
