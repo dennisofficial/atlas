@@ -7,6 +7,7 @@ import {
   factoryRunStateOf,
   liveSessionStatesOf,
 } from './factory-jobs'
+import { decisionsWaitingWordsOf } from './factory-words'
 
 export enum EFactoryProjectState {
   On = 'on',
@@ -114,6 +115,7 @@ export const factoryProjectLineOf = (args: {
   }
   const work = workLineOf(summary)
   if (work !== '') return work
+  if (summary.decisions > 0) return decisionsWaitingWordsOf(summary.decisions)
   return hasRun ? 'No changes needed' : 'First run scheduled'
 }
 

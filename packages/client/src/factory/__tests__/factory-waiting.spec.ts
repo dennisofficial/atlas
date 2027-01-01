@@ -95,6 +95,17 @@ describe('a factory run that waits for the operator', () => {
     )
   })
 
+  it('never lets a project with a decision or a run that waits read as done', () => {
+    const line = (over: Parameters<typeof summaryOf>[0], hasRun = true) =>
+      factoryProjectLineOf({ summary: summaryOf(over), hasRun })
+
+    expect(line({ decisions: 1 })).toBe('1 decision waiting')
+    expect(line({ decisions: 3 }, false)).toBe('3 decisions waiting')
+    expect(line({ decisions: 1, shipped: 2 })).toBe('2 shipped')
+    expect(line({ decisions: 1, lastRuns: [jobRun()] })).toBe('Dependencies is waiting for you')
+    expect(line({ decisions: 1, failedJobs: [failedRun] })).toBe('Docs failed')
+  })
+
   it('marks the project in the sidebar', () => {
     expect(badgesOf([jobRun()])).toEqual([
       { kind: EFactoryBadge.Waiting, label: 'Waiting for you' },
