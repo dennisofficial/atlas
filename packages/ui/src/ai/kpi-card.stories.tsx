@@ -105,6 +105,26 @@ export const InABubble: Story = {
   ),
 }
 
+export const Rows: Story = {
+  args: {
+    variant: 'rows',
+    kpis: [
+      { ...ciTime, delta: '−0.4' },
+      { ...flaky, delta: '+1.5' },
+      { ...first, delta: 'first reading' },
+    ],
+  },
+}
+
+export const RowsLongAndNarrow: Story = {
+  args: { variant: 'rows', kpis: [large, negative] },
+  render: (args) => (
+    <div className="w-80 text-foreground">
+      <KpiCard {...args} />
+    </div>
+  ),
+}
+
 export const Widths: Story = {
   args: { kpis: [ciTime, flaky, open] },
   render: () => (

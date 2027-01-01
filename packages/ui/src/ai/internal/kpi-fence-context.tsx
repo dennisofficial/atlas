@@ -7,6 +7,7 @@ export type KpiCardItem = {
   value: string
   suffix: string
   change: string
+  delta?: string
   isGood: boolean | null
   target: string | null
   trend: readonly number[]

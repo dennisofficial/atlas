@@ -5,6 +5,10 @@ import { cn } from 'cn'
 import { Card, CardRow } from '#components/card'
 import { Skeleton } from '#components/skeleton'
 import type { KpiCardItem } from './internal/kpi-fence-context'
+import { KpiRows, type KpiRowAction } from './internal/kpi-rows'
+import { changeClassOf, KpiTrend } from './internal/kpi-trend'
+
+export type { KpiRowAction } from './internal/kpi-rows'
 
 export {
   KpiFenceProvider,
@@ -13,10 +17,6 @@ export {
   type ReadKpiFence,
 } from './internal/kpi-fence-context'
 
-const TREND_WIDTH = 64
-const TREND_HEIGHT = 24
-const TREND_INSET = 2
-
 const FRAME_WIDTHS = [
   'grid-cols-[minmax(0,24rem)]',
   'grid-cols-[minmax(0,36rem)]',
@@ -24,20 +24,6 @@ const FRAME_WIDTHS = [
 ]
 const COLUMNS = ['', '@md:grid-cols-2', '@xl:grid-cols-3']
 const ROWS_TO_COLUMNS = ['', '@md:divide-x @md:divide-y-0', '@xl:divide-x @xl:divide-y-0']
-
-const trendPointsOf = (trend: readonly number[]): string =>
-  trend
-    .map((height, index) => {
-      const x = (index / (trend.length - 1)) * TREND_WIDTH
-      const y = TREND_INSET + (1 - height) * (TREND_HEIGHT - TREND_INSET * 2)
-      return `${Math.round(x * 10) / 10},${Math.round(y * 10) / 10}`
-    })
-    .join(' ')
-
-const changeClassOf = (isGood: boolean | null): string => {
-  if (isGood === null) return 'text-muted-foreground'
-  return isGood ? 'text-success' : 'text-destructive'
-}
 
 function KpiFrame({ count, children }: { count: number; children: React.ReactNode }) {
   const index = Math.min(COLUMNS.length, Math.max(1, count)) - 1
@@ -54,28 +40,6 @@ function KpiFrame({ count, children }: { count: number; children: React.ReactNod
   )
 }
 
-function KpiTrend({ trend }: { trend: readonly number[] }) {
-  if (trend.length < 2) return null
-  return (
-    <svg
-      aria-hidden
-      viewBox={`0 0 ${TREND_WIDTH} ${TREND_HEIGHT}`}
-      preserveAspectRatio="none"
-      className="ml-auto h-6 w-16 min-w-0 shrink text-muted-foreground"
-    >
-      <polyline
-        points={trendPointsOf(trend)}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={1.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        vectorEffect="non-scaling-stroke"
-      />
-    </svg>
-  )
-}
-
 function KpiTile({ kpi }: { kpi: KpiCardItem }) {
   return (
     <CardRow className="min-w-0">
@@ -88,7 +52,10 @@ function KpiTile({ kpi }: { kpi: KpiCardItem }) {
             {kpi.value}
             <span className="text-sm font-normal text-muted-foreground">{kpi.suffix}</span>
           </p>
-          <KpiTrend trend={kpi.trend} />
+          <KpiTrend
+            trend={kpi.trend}
+            className="ml-auto w-16 min-w-0 shrink text-muted-foreground"
+          />
         </div>
         <p className="truncate text-xs tabular-nums">
           <span className={changeClassOf(kpi.isGood)}>{kpi.change}</span>
@@ -101,7 +68,16 @@ function KpiTile({ kpi }: { kpi: KpiCardItem }) {
   )
 }
 
-export function KpiCard({ kpis }: { kpis: readonly KpiCardItem[] }) {
+export function KpiCard({
+  kpis,
+  variant = 'tiles',
+  actionOf,
+}: {
+  kpis: readonly KpiCardItem[]
+  variant?: 'tiles' | 'rows'
+  actionOf?: KpiRowAction
+}) {
+  if (variant === 'rows') return <KpiRows kpis={kpis} actionOf={actionOf} />
   return (
     <KpiFrame count={kpis.length}>
       {kpis.map((kpi, index) => (
