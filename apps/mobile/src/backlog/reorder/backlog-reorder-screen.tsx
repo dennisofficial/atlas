@@ -19,6 +19,7 @@ import { DragRow } from '../../projects/reorder/drag-row'
 import { positionsOf, REORDER_ROW_HEIGHT } from '../../projects/reorder/reorder-math'
 import { StatusRows } from '../../settings/settings-parts'
 import { STATE_ICON, stateColorOf } from '../backlog-row-words'
+import { reorderCutOffNoteOf } from '../backlog-search'
 import { useBacklogOrder } from './use-backlog-order'
 
 export const REORDER_BACKLOG_HINT = 'Touch and hold an item, then drag it. The top item is next.'
@@ -44,6 +45,7 @@ export const BacklogReorderScreen = ({
   const theme = useTheme()
   const order = useBacklogOrder({ projectId, routine })
   const items = order.items ?? []
+  const cutOff = reorderCutOffNoteOf({ hidden: order.hidden, total: order.total })
   const idsKey = items.map((item) => item.number).join(',')
   const positions = useSharedValue<Record<string, number>>({})
   const activeId = useSharedValue<string | null>(null)
@@ -120,6 +122,11 @@ export const BacklogReorderScreen = ({
           </DragRow>
         ))}
       </View>
+      {cutOff === null ? null : (
+        <Text size={ETextRole.Sm} tone={ETextTone.Muted} style={styles.hint}>
+          {cutOff}
+        </Text>
+      )}
     </ScrollView>
   )
 }

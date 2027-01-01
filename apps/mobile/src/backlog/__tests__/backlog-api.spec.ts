@@ -6,7 +6,7 @@ import { itemOf, setupBacklog } from './backlog-fixtures'
 describe('mobile backlog API', () => {
   it('lists the open items of a project without a routine filter', async () => {
     const { client, requests } = setupBacklog({ 'backlog.list': { items: [itemOf()], total: 1 } })
-    expect(await client.list({ projectId: 'p1' })).toEqual([itemOf()])
+    expect(await client.list({ projectId: 'p1' })).toEqual({ items: [itemOf()], total: 1 })
     expect(requests).toEqual([{ route: 'backlog.list', input: { projectId: 'p1' } }])
   })
 
@@ -24,6 +24,24 @@ describe('mobile backlog API', () => {
       states: [...CLOSED_BACKLOG_STATES],
       routineId: 'rt_1',
     })
+  })
+
+  it('sends the search for open and for closed states', async () => {
+    const { client, requests } = setupBacklog({ 'backlog.list': { items: [], total: 0 } })
+    await client.list({ projectId: 'p1', query: 'flaky' })
+    await client.closed({ projectId: 'p1', query: 'flaky' })
+    await client.closedTotal({ projectId: 'p1', query: 'flaky' })
+    expect(requests.map((request) => request.input)).toEqual([
+      { projectId: 'p1', query: 'flaky' },
+      { projectId: 'p1', states: [...CLOSED_BACKLOG_STATES], query: 'flaky' },
+      { projectId: 'p1', states: [...CLOSED_BACKLOG_STATES], query: 'flaky', limit: 1 },
+    ])
+  })
+
+  it('sends no search when the field is empty', async () => {
+    const { client, requests } = setupBacklog({ 'backlog.list': { items: [], total: 0 } })
+    await client.list({ projectId: 'p1', query: '' })
+    expect(requests[0]?.input).toEqual({ projectId: 'p1' })
   })
 
   it('counts the closed items without loading them all', async () => {

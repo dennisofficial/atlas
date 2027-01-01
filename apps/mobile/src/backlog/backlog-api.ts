@@ -5,7 +5,6 @@ import type {
   BacklogAnswerInput,
   BacklogAnswerOutput,
   BacklogDecisionsOutput,
-  BacklogItemSummary,
   BacklogItemView,
   BacklogListOutput,
   BacklogOutcome,
@@ -20,10 +19,14 @@ import type {
 
 export type BacklogItemKey = { projectId: string; number: number }
 
-export type BacklogListArgs = { projectId: string; routineId?: string | null | undefined }
+export type BacklogListArgs = {
+  projectId: string
+  routineId?: string | null | undefined
+  query?: string | undefined
+}
 
 export type BacklogApi = {
-  list: (args: BacklogListArgs) => Promise<readonly BacklogItemSummary[]>
+  list: (args: BacklogListArgs) => Promise<BacklogListOutput>
   closed: (args: BacklogListArgs) => Promise<BacklogListOutput>
   closedTotal: (args: BacklogListArgs) => Promise<number>
   read: (key: BacklogItemKey) => Promise<BacklogReadOutput>
@@ -37,21 +40,25 @@ export type BacklogApi = {
   routines: (args: { projectId: string }) => Promise<readonly Routine[]>
 }
 
-const routineOf = ({ routineId }: BacklogListArgs): { routineId?: string | null } =>
-  routineId === undefined ? {} : { routineId }
+const filtersOf = ({
+  routineId,
+  query,
+}: BacklogListArgs): { routineId?: string | null; query?: string } => ({
+  ...(routineId === undefined ? {} : { routineId }),
+  ...(query === undefined || query === '' ? {} : { query }),
+})
 
 export const backlogApi = ({ api }: { api: ApiClient }): BacklogApi => {
   const closedList = (args: BacklogListArgs & { limit?: number }) =>
     api.backlog.list.query({
       projectId: args.projectId,
       states: [...CLOSED_BACKLOG_STATES],
-      ...routineOf(args),
+      ...filtersOf(args),
       ...(args.limit === undefined ? {} : { limit: args.limit }),
     })
 
   return {
-    list: async (args) =>
-      (await api.backlog.list.query({ projectId: args.projectId, ...routineOf(args) })).items,
+    list: (args) => api.backlog.list.query({ projectId: args.projectId, ...filtersOf(args) }),
     closed: (args) => closedList(args),
     closedTotal: async (args) => (await closedList({ ...args, limit: 1 })).total,
     read: (key) => api.backlog.read.query(key),

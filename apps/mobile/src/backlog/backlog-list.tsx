@@ -3,7 +3,7 @@ import type { BacklogItemSummary } from '@dltech/atlas-protocol'
 import { ETextRole, ETextTone, Spinner, Text, useTheme } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { router } from 'expo-router'
-import { CircleAlert, ListFilter, ListTodo } from 'lucide-react-native'
+import { CircleAlert, ListFilter, ListTodo, SearchX } from 'lucide-react-native'
 import { Pressable, StyleSheet, View } from 'react-native'
 
 import { sessionRouteOf } from '../routines/routine-routes'
@@ -15,6 +15,7 @@ import { backlogEmptyOf, EBacklogEmpty, EBacklogScope } from './backlog-empty-co
 import { BacklogEmptyState } from './backlog-empty-state'
 import { backlogItemRouteOf } from './backlog-routes'
 import { BacklogRow } from './backlog-row'
+import { openCutOffNoteOf } from './backlog-search'
 import { ClosedSection } from './closed-section'
 import { DecisionCard } from './decision-card'
 import { useBacklogAnswer } from './use-backlog-answer'
@@ -25,6 +26,13 @@ const handleOpenSession = (sessionId: string) => router.push(sessionRouteOf({ se
 const handleOpenItem = (item: BacklogItemSummary) =>
   router.push(backlogItemRouteOf({ projectId: item.projectId, number: item.number }))
 
+const EMPTY_ICON = {
+  [EBacklogEmpty.FirstRun]: ListTodo,
+  [EBacklogEmpty.AllClosed]: ListTodo,
+  [EBacklogEmpty.Filtered]: ListFilter,
+  [EBacklogEmpty.NoResults]: SearchX,
+}
+
 export const BacklogList = ({
   backlog,
   scope,
@@ -32,6 +40,7 @@ export const BacklogList = ({
   onAdd,
   onShowAll,
   onReorder,
+  onClearSearch,
 }: {
   backlog: IBacklogList
   scope: EBacklogScope
@@ -39,10 +48,11 @@ export const BacklogList = ({
   onAdd: () => void
   onShowAll?: (() => void) | undefined
   onReorder?: (() => void) | undefined
+  onClearSearch?: (() => void) | undefined
 }) => {
   const theme = useTheme()
   const answering = useBacklogAnswer({ client: backlog.client, reload: backlog.reload })
-  const { items, state, reload } = backlog
+  const { items, state, reload, search } = backlog
 
   if (items === null) {
     if (state === EResourceState.Failed) {
@@ -71,7 +81,20 @@ export const BacklogList = ({
     filterName,
     openCount: decisions.length + open.length,
     closedTotal: backlog.closedTotal,
+    search,
   })
+  const cutOff = openCutOffNoteOf({
+    shown: items.length,
+    total: backlog.total,
+    search,
+    searchable: scope !== EBacklogScope.Routine,
+  })
+  const emptyActions = {
+    [EBacklogEmpty.FirstRun]: onAdd,
+    [EBacklogEmpty.AllClosed]: onAdd,
+    [EBacklogEmpty.Filtered]: onShowAll,
+    [EBacklogEmpty.NoResults]: onClearSearch,
+  }
 
   return (
     <View style={styles.list}>
@@ -110,7 +133,7 @@ export const BacklogList = ({
         <Section
           title={`Open · ${open.length}`}
           accessory={
-            onReorder === undefined || open.length < 2 ? undefined : (
+            onReorder === undefined || search !== '' || open.length < 2 ? undefined : (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Reorder open items"
@@ -129,16 +152,21 @@ export const BacklogList = ({
           ))}
         </Section>
       )}
+      {cutOff === null ? null : (
+        <Text size={ETextRole.Sm} tone={ETextTone.Muted} style={styles.title}>
+          {cutOff}
+        </Text>
+      )}
       {empty === null ? null : (
         <BacklogEmptyState
-          icon={empty.kind === EBacklogEmpty.Filtered ? ListFilter : ListTodo}
+          icon={EMPTY_ICON[empty.kind]}
           title={empty.title}
           body={empty.body}
           action={empty.action}
-          onAction={empty.kind === EBacklogEmpty.Filtered ? onShowAll : onAdd}
+          onAction={emptyActions[empty.kind]}
         />
       )}
-      <ClosedSection backlog={backlog} />
+      <ClosedSection backlog={backlog} searchable={scope !== EBacklogScope.Routine} />
     </View>
   )
 }

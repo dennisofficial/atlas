@@ -10,8 +10,9 @@ import {
 } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { router, Stack } from 'expo-router'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
+import type { SearchBarCommands } from 'react-native-screens'
 
 import { TabScroll } from '../layout/tab-scroll'
 import { useContentWidth } from '../layout/use-content-width'
@@ -47,7 +48,16 @@ export const BacklogScreen = ({
   const handleShowAll = () => setChoice(ALL_ROUTINES)
   const handleReorder = () => router.push(backlogReorderRouteOf({ projectId, routine: choice }))
   const reorderable =
+    backlog.search === '' &&
     (backlog.items?.filter((item) => item.state !== EBacklogState.NeedsDecision).length ?? 0) > 1
+  const searchBar = useRef<SearchBarCommands>(null)
+  const handleSearch = (event: { nativeEvent: { text: string } }) =>
+    backlog.handleSearch(event.nativeEvent.text)
+  const handleCancelSearch = () => backlog.handleSearch('')
+  const handleClearSearch = () => {
+    searchBar.current?.cancelSearch()
+    backlog.handleSearch('')
+  }
 
   const headerItems = () =>
     backlogHeaderItemsOf({
@@ -64,6 +74,13 @@ export const BacklogScreen = ({
         options={{
           ...pushedHeaderOptionsOf({ title: 'Backlog', barWidth, buttons: 3 }),
           unstable_headerRightItems: headerItems,
+          headerSearchBarOptions: {
+            ref: searchBar,
+            placement: 'integratedButton',
+            placeholder: 'Search the backlog',
+            onChangeText: handleSearch,
+            onCancelButtonPress: handleCancelSearch,
+          },
           headerRight:
             Platform.OS === 'ios'
               ? undefined
@@ -99,6 +116,7 @@ export const BacklogScreen = ({
         onAdd={handleAdd}
         onShowAll={handleShowAll}
         onReorder={handleReorder}
+        onClearSearch={handleClearSearch}
       />
     </TabScroll>
   )

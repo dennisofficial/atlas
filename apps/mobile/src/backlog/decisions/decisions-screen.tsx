@@ -16,6 +16,7 @@ import { BacklogEmptyState } from '../backlog-empty-state'
 import { backlogItemRouteOf } from '../backlog-routes'
 import { DecisionCard } from '../decision-card'
 import { useBacklogAnswer } from '../use-backlog-answer'
+import { EDecisionsView } from './decisions-view'
 import { useDecisions } from './use-decisions'
 
 const handleOpenSession = (sessionId: string) => router.push(sessionRouteOf({ sessionId }))
@@ -23,30 +24,30 @@ const handleOpenSession = (sessionId: string) => router.push(sessionRouteOf({ se
 export const DecisionsScreen = () => {
   const theme = useTheme()
   const barWidth = useContentWidth()
-  const { client, items, state, reload } = useDecisions()
+  const { client, items, state, view, reload } = useDecisions()
   const { refreshing, handleRefresh } = usePullRefresh({ state, reload })
   const answering = useBacklogAnswer({ client, reload })
 
   const renderBody = () => {
-    if (items === null) {
-      if (state === EResourceState.Failed) {
-        return (
-          <BacklogEmptyState
-            icon={CircleAlert}
-            title="We couldn’t load your questions"
-            body="Check your connection and try again."
-            action="Try again"
-            onAction={reload}
-          />
-        )
-      }
+    if (view === EDecisionsView.Failed) {
+      return (
+        <BacklogEmptyState
+          icon={CircleAlert}
+          title="We couldn’t load your questions"
+          body="Check your connection and try again."
+          action="Try again"
+          onAction={reload}
+        />
+      )
+    }
+    if (view === EDecisionsView.Loading) {
       return (
         <View style={styles.loading}>
           <Spinner color={theme.primary} size={20} />
         </View>
       )
     }
-    if (items.length === 0) {
+    if (view === EDecisionsView.Empty) {
       return (
         <BacklogEmptyState
           icon={CircleCheck}
@@ -55,7 +56,7 @@ export const DecisionsScreen = () => {
         />
       )
     }
-    return items.map((item) => (
+    return items?.map((item) => (
       <DecisionCard
         key={decisionKeyOf(item)}
         item={item}
@@ -73,7 +74,7 @@ export const DecisionsScreen = () => {
   return (
     <TabScroll refreshing={refreshing} onRefresh={handleRefresh} avoidsKeyboard>
       <Stack.Screen options={pushedHeaderOptionsOf({ title: 'Decisions', barWidth })} />
-      {items !== null && state === EResourceState.Failed ? (
+      {view === EDecisionsView.List && state === EResourceState.Failed ? (
         <Pressable accessibilityRole="button" accessibilityLabel="Try again" onPress={reload}>
           <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
             The questions could not be refreshed. Tap to try again.
