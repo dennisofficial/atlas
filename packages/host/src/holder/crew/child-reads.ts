@@ -135,7 +135,7 @@ export const childWaitsOnInput = async (args: {
     const inputs = await threadEventsOf({
       plane: args.plane,
       threadId: args.child.agentId,
-      visible: true,
+      visible: false,
       onlyTypes: PENDING_INPUT_TYPES,
     })
     const pendingInputs = logPendingInputIdsOf(inputs).length

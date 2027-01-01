@@ -4,6 +4,7 @@ import { InMemoryControlStore } from '@dltech/atlas-control/testing'
 import {
   EAgentStart,
   EAgentStatus,
+  ECompactionAnchor,
   EInputKind,
   chainEvents,
   toRunId,
@@ -14,7 +15,7 @@ import {
 
 import { fakeEventCache } from '../../__tests__/fake-event-cache'
 import type { SessionRecord } from '../../record/record-adapter'
-import { rememberInputCounts, type InputCount } from '../child-inputs'
+import { inputCountsOf, rememberInputCounts, type InputCount } from '../child-inputs'
 import { openChildren } from '../open-children'
 
 const SESSION = 'session-1'
@@ -117,6 +118,34 @@ const rig = async () => {
 }
 
 describe('finished sub-agents without a checkpoint of the current fold', () => {
+  it('keep a message that a summary hid before they took it, as their host state does', async () => {
+    const { plane, append, takeOver } = await rig()
+    await append(QUIET, [
+      { ...waiting, inboxId: 3 },
+      {
+        type: 'history-summarised',
+        fromSeq: 1,
+        throughSeq: 2,
+        anchor: ECompactionAnchor.Prefix,
+        summary: 'the build',
+      },
+      { type: 'assistant-said', parts: [{ type: 'text', text: 'done' }] },
+    ])
+    const { events } = await plane.readEvents({
+      threadId: QUIET,
+      afterSeq: 0,
+      limit: 100,
+      visible: false,
+    })
+    const cache = fakeEventCache({ events: () => events, threadId: QUIET })
+    const [atEnd] = inputCountsOf({ threadId: QUIET, cache })
+
+    expect((await takeOver('fold-a')).open).toEqual([QUIET, ASKED])
+    const [summary] = await plane.readThreadSummaries({ threadIds: [QUIET], foldVersion: 'fold-a' })
+    expect(atEnd?.pendingInputs).toBe(1)
+    expect(summary?.inputs?.pendingInputs).toBe(1)
+  })
+
   it('have their logs read once, and not again after the fold version changes', async () => {
     const { takeOver } = await rig()
 
