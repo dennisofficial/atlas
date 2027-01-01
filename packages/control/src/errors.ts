@@ -33,6 +33,13 @@ export class BacklogAnswerOvertakenError extends Error {
   }
 }
 
+export class RoutineKpiRefusedError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'RoutineKpiRefusedError'
+  }
+}
+
 export class LeaseConflictError extends Error {
   constructor(sessionId: string) {
     super(`lease for ${sessionId} changed concurrently`)

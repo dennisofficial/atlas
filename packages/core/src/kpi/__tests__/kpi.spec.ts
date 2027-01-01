@@ -140,6 +140,7 @@ describe('kpiViewOf', () => {
       value: '6.7',
       suffix: ' min',
       change: '↓ 0.4 better',
+      delta: '−0.4',
       isGood: true,
       target: 'target ≤ 5',
       trend: [1, 0],
@@ -160,6 +161,7 @@ describe('kpiViewOf', () => {
 
     expect(view.suffix).toBe('%')
     expect(view.change).toBe('↑ 1.5 worse')
+    expect(view.delta).toBe('+1.5')
     expect(view.isGood).toBe(false)
     expect(view.target).toBeNull()
     expect(view.summary).toBe('Flaky rate: 3.5%, up 1.5, worse')
@@ -176,6 +178,7 @@ describe('kpiViewOf', () => {
     })
 
     expect(view.change).toBe('→ no change')
+    expect(view.delta).toBe('0')
     expect(view.isGood).toBeNull()
     expect(view.target).toBe('target ≥ 5')
     expect(view.trend).toEqual([0.5, 0.5])
@@ -186,6 +189,7 @@ describe('kpiViewOf', () => {
 
     expect(view.suffix).toBe('')
     expect(view.change).toBe('first reading')
+    expect(view.delta).toBe('first reading')
     expect(view.isGood).toBeNull()
     expect(view.trend).toEqual([])
   })

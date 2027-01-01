@@ -14,6 +14,7 @@ import {
 import {
   type Routine,
   type RoutineCreateInput,
+  type RoutineKpiRemoveOutput,
   type RoutineListOutput,
   type RoutineRunOutput,
   type RoutineRunsOutput,
@@ -21,6 +22,7 @@ import {
 } from '@dltech/atlas-protocol'
 import { TRPCError } from '@trpc/server'
 import { ProjectAccess } from './project-access'
+import { routinesWithKpis, routineWithKpis } from './routine-kpi-views'
 
 const refused = (failure: unknown): never => {
   if (failure instanceof RoutineInvalidError) {
@@ -43,11 +45,12 @@ export class RoutinesService {
   }
 
   async list(args: { userId: string; projectId?: string | undefined }): Promise<RoutineListOutput> {
-    return await routineListOf({
+    const { routines } = await routineListOf({
       plane: this.plane,
       userId: args.userId,
       projectId: args.projectId,
     })
+    return { routines: await routinesWithKpis({ plane: this.plane, routines }) }
   }
 
   async get(args: {
@@ -56,12 +59,30 @@ export class RoutinesService {
     projectId?: string | undefined
   }): Promise<Routine> {
     try {
-      return await routineGetOf({
+      const routine = await routineGetOf({
         plane: this.plane,
         userId: args.userId,
         routineId: args.routineId,
         projectId: args.projectId,
       })
+      return await routineWithKpis({ plane: this.plane, routine })
+    } catch (failure) {
+      return refused(failure)
+    }
+  }
+
+  async removeKpi(args: {
+    userId: string
+    routineId: string
+    key: string
+  }): Promise<RoutineKpiRemoveOutput> {
+    try {
+      const { removed } = await this.plane.routineKpis.remove({
+        userId: args.userId,
+        routineId: args.routineId,
+        key: args.key,
+      })
+      return { removed }
     } catch (failure) {
       return refused(failure)
     }

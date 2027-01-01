@@ -16,6 +16,7 @@ import type {
   RoutineRow,
   RoutineRunRow,
 } from './routine-rows'
+import type { RoutineKpiTx } from './routine-kpi-port'
 import type { SessionTx } from './session-port'
 import type { SubscriptionTx } from './subscription-port'
 import type {
@@ -29,6 +30,7 @@ import type { ThreadTx } from './thread-port'
 export * from './checkpoint-port'
 export * from './content-port'
 export * from './pull-request-port'
+export * from './routine-kpi-port'
 export * from './session-port'
 export * from './subscription-port'
 export * from './thread-port'
@@ -82,7 +84,8 @@ export interface ControlTx
     PullRequestTx,
     SubscriptionTx,
     McpTaskTx,
-    BacklogTx {
+    BacklogTx,
+    RoutineKpiTx {
   readLease(sessionId: string): Promise<Lease | undefined>
   readLeases(sessionIds: readonly string[]): Promise<Lease[]>
   leasesHeldBy(params: { hostId: number; limit: number }): Promise<Lease[]>

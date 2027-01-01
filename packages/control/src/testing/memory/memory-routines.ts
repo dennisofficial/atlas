@@ -4,6 +4,7 @@ import type {
   RoutineRow,
   RoutineRunRow,
 } from '../../port'
+import { dropRoutineKpisIn } from './memory-routine-kpi-tx'
 import type { State } from './memory-state'
 
 export const readRoutineIn = async (params: {
@@ -72,6 +73,7 @@ export const deleteRoutineIn = async (params: {
   routineId: string
 }): Promise<void> => {
   params.state.routines.delete(params.routineId)
+  dropRoutineKpisIn({ state: params.state, keep: (kpi) => kpi.routineId !== params.routineId })
   params.state.routineRuns = params.state.routineRuns.filter(
     (run) => run.routineId !== params.routineId,
   )

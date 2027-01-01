@@ -122,6 +122,10 @@ export class InMemoryControlStore extends ControlStorePort implements ChangeFeed
     return this.controls.backlogChanges(projectId)
   }
 
+  routineChanges(projectId: string): number {
+    return this.controls.routineChanges(projectId)
+  }
+
   setPrState(row: PrStateRow): void {
     this.controls.setPrState(row)
   }

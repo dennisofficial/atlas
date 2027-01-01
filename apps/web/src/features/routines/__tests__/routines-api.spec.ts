@@ -7,7 +7,12 @@ import {
   trpcOk,
 } from '@/features/threads/data/__tests__/trpc-fake'
 
-import { fetchRoutineRuns, fetchRoutines, runRoutineNow } from '../data/routines-api'
+import {
+  fetchRoutineRuns,
+  fetchRoutines,
+  removeRoutineKpi,
+  runRoutineNow,
+} from '../data/routines-api'
 
 const realFetch = globalThis.fetch
 
@@ -30,6 +35,15 @@ describe('routines api', () => {
     expect(calls[0]?.url).toBe(
       queryUrl({ procedure: 'routines.runs', input: { routineId: 'rte-1', limit: 20 } }),
     )
+  })
+
+  it('removes one KPI of a routine', async () => {
+    const calls = fakeFetch(() => trpcOk({ removed: true }))
+
+    await removeRoutineKpi({ routineId: 'rte-1', key: 'findings' })
+
+    expect(calls[0]?.url).toBe(mutationUrl('routines.removeKpi'))
+    expect(calls[0]?.body).toEqual({ routineId: 'rte-1', key: 'findings' })
   })
 
   it('runs a routine now and returns the session it started', async () => {

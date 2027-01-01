@@ -13,7 +13,9 @@ export const rigRoutineKeyOf = (args: { sessionId: string; path: string }): stri
 export const rigRoutineRunOf = (sessionId: string): { routineRun?: RoutineRun } =>
   endpoint() === undefined
     ? {}
-    : { routineRun: { routineId: routineIdOf(sessionId), snapshot: sessionId } }
+    : {
+        routineRun: { routineId: routineIdOf(sessionId), snapshot: sessionId, hasKpis: false },
+      }
 
 export const rigRoutineFoldersOf = (): { routineFolders?: RoutineFolderAccess } => {
   const url = endpoint()

@@ -37,8 +37,12 @@ export {
   BacklogNotFoundError,
   LeaseConflictError,
   MainThreadOnlyKindError,
+  RoutineKpiRefusedError,
   UnknownThreadError,
 } from './errors'
+export { RoutineKpis } from './routine-kpis'
+export type { RoutineKpiRemoval, RoutineKpiScope } from './routine-kpis'
+export type { RoutineKpiDraft, RoutineKpiPatch } from './routine-kpi-ops'
 export { Backlog, BACKLOG_LIST_LIMIT } from './backlog'
 export type { BacklogListRequest } from './backlog'
 export { backlogChangesOf } from './backlog-changes'

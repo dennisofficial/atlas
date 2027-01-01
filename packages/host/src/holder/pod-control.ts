@@ -28,6 +28,7 @@ import type {
 } from '@dltech/atlas-plugin-sdk'
 import { podArtifactsOf } from './pod-artifacts'
 import { podBacklogOf, type PodBacklogClient } from './pod-backlog'
+import { podRoutineKpisOf, type PodRoutineKpisClient } from './pod-routine-kpis'
 import type { HostStepPort } from './record/host-step'
 import { stepKeyOf } from './step-key'
 import type {
@@ -94,6 +95,7 @@ export type PodControlClient = {
     update(args: Called & RoutineUpdateInput): Promise<Routine>
     remove(args: Called & { routineId: string }): Promise<RoutineRemoveOutput>
     run(args: Called & { routineId: string }): Promise<RoutineRunOutput>
+    kpis: PodRoutineKpisClient
   }
   backlog: PodBacklogClient
   artifacts: {
@@ -180,6 +182,7 @@ const routinesOf = (args: {
       routineId,
     })
   },
+  kpis: podRoutineKpisOf(args),
 })
 
 const subscriptionsOf = (args: {

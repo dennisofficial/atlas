@@ -7,6 +7,10 @@ import {
   type RoutineGetInput,
   type RoutineIdInput,
   routineIdInputSchema,
+  type RoutineKpiRemoveInput,
+  routineKpiRemoveInputSchema,
+  type RoutineKpiRemoveOutput,
+  routineKpiRemoveOutputSchema,
   type RoutineListInput,
   routineListInputSchema,
   type RoutineListOutput,
@@ -67,6 +71,18 @@ export class RoutinesRouter {
   @Mutation({ input: routineIdInputSchema, output: routineRemoveOutputSchema })
   remove(@Input() input: RoutineIdInput, @Ctx() ctx: SessionTrpcCtx): Promise<RoutineRemoveOutput> {
     return this.routines.remove({ userId: ctx.auth.userId, routineId: input.routineId })
+  }
+
+  @Mutation({ input: routineKpiRemoveInputSchema, output: routineKpiRemoveOutputSchema })
+  removeKpi(
+    @Input() input: RoutineKpiRemoveInput,
+    @Ctx() ctx: SessionTrpcCtx,
+  ): Promise<RoutineKpiRemoveOutput> {
+    return this.routines.removeKpi({
+      userId: ctx.auth.userId,
+      routineId: input.routineId,
+      key: input.key,
+    })
   }
 
   @Mutation({ input: routineIdInputSchema, output: routineRunOutputSchema })

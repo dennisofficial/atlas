@@ -3,6 +3,7 @@
 import type {
   Routine,
   RoutineCreateInput,
+  RoutineKpiRemoveInput,
   RoutineRunRow,
   RoutineUpdateInput,
 } from '@dltech/atlas-protocol'
@@ -30,6 +31,9 @@ export const updateRoutine = (input: RoutineUpdateInput) =>
 
 export const removeRoutine = (routineId: string) =>
   cloudCall(api.routines.remove.mutate({ routineId }))
+
+export const removeRoutineKpi = (input: RoutineKpiRemoveInput) =>
+  cloudCall(api.routines.removeKpi.mutate(input))
 
 export const runRoutineNow = (routineId: string) =>
   cloudCall(api.routines.runNow.mutate({ routineId }))
@@ -65,6 +69,14 @@ export function useRemoveRoutine() {
   const invalidate = useInvalidateCloud()
   return useMutation({
     mutationFn: removeRoutine,
+    onSuccess: () => invalidate([ROUTINES_KEY]),
+  })
+}
+
+export function useRemoveRoutineKpi() {
+  const invalidate = useInvalidateCloud()
+  return useMutation({
+    mutationFn: removeRoutineKpi,
     onSuccess: () => invalidate([ROUTINES_KEY]),
   })
 }

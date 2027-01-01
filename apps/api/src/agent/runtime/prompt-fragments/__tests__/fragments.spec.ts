@@ -15,6 +15,7 @@ import { EnvelopeContractFragment } from '../envelope-contract'
 import { FeaturesFragment } from '../features'
 import { OutputShapeFragment } from '../output'
 import { TaskListFragment } from '../plan'
+import { RoutineKpisFragment, routineKpiPromptsOf } from '../routine-kpis'
 import { DestructiveActionsFragment, GitEtiquetteFragment } from '../safety'
 import { WorkLoopFragment } from '../scope'
 
@@ -22,6 +23,27 @@ const promptOf = (groups: readonly EPromptGroup[]): PromptContext => ({
   groups: [...groups],
   provider: { id: 'anthropic', modelId: 'claude-sonnet-4-5' },
   projectDirectory: '/work',
+})
+
+describe('routine KPIs', () => {
+  const run = { routineId: 'r1', snapshot: 's' }
+
+  it('asks a run to record its values, only when the routine has KPIs', () => {
+    expect(routineKpiPromptsOf(undefined)).toEqual([])
+    expect(routineKpiPromptsOf({ ...run, hasKpis: false })).toEqual([])
+    const [fragment, ...rest] = routineKpiPromptsOf({ ...run, hasKpis: true })
+    expect(rest).toEqual([])
+    expect(fragment?.id).toBe('environment.routine-kpis')
+  })
+
+  it('is one sentence for the main thread only', () => {
+    const fragment = new RoutineKpisFragment()
+    expect(fragment.applies(promptOf(ALL_PROMPT_GROUPS))).toBe(true)
+    expect(fragment.applies(promptOf(SUB_AGENT_PROMPT_GROUPS))).toBe(false)
+    expect(fragment.text()).toContain('`routine_kpi`')
+    expect(fragment.text()).toContain('could not measure')
+    expect(fragment.text().match(/\.(\s|$)/g)).toHaveLength(1)
+  })
 })
 
 describe('message authority', () => {

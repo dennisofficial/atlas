@@ -22,6 +22,7 @@ const clientOf = (artifacts: PodControlClient['artifacts']): PodControlClient =>
     update: unused,
     remove: unused,
     run: unused,
+    kpis: { list: unused, define: unused, change: unused, record: unused, remove: unused },
   },
   backlog: {
     list: unused,

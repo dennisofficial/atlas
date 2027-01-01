@@ -25,6 +25,7 @@ import {
   describeControlPlaneReads,
   describeControlPlaneMcpTaskLinks,
   describeControlPlaneMcpTasks,
+  describeControlPlaneRoutineKpis,
   describeControlPlaneRoutines,
   describeControlPlaneSessionBuckets,
   describeControlPlaneSessionArchive,
@@ -53,6 +54,7 @@ const conformanceParams = {
     store.setProject({ ...project, ownerUserId: 'user-1' }),
   forgetSession: async (sessionId: string) => store.forgetSession(sessionId),
   backlogChanges: async (projectId: string) => store.backlogChanges(projectId),
+  routineChanges: async (projectId: string) => store.routineChanges(projectId),
   setBacklogLimit: async (params: { projectId: string; limit: number }) =>
     store.setBacklogLimit(params),
   nextHostId: async () => store.nextHostId(),
@@ -70,6 +72,7 @@ describeControlPlaneBacklogPullRequests(conformanceParams)
 describeControlPlaneBacklogClaimEnds(conformanceParams)
 describeControlPlaneBacklogReceipts(conformanceParams)
 describeControlPlaneBacklogStart(conformanceParams)
+describeControlPlaneRoutineKpis(conformanceParams)
 describeControlPlaneSessions(conformanceParams)
 describeControlPlaneSessionBuckets(conformanceParams)
 describeControlPlaneSessionArchive(conformanceParams)

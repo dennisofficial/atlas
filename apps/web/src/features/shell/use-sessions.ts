@@ -10,7 +10,7 @@ import { fetchSessions } from '@/features/sessions/data/sessions-api'
 import { sessionLog, sessionStream } from '@/features/sessions/data/session-stream'
 import { track } from '@/lib/analytics/analytics'
 import { sidebarSnapshotProps } from '@/lib/analytics/perf'
-import { SESSIONS_KEY } from '@/lib/cloud-keys'
+import { ROUTINES_KEY, SESSIONS_KEY } from '@/lib/cloud-keys'
 
 import { requestProjectsRefresh } from './use-project-reorder'
 
@@ -36,6 +36,7 @@ const feedOf = (queryClient: QueryClient): SessionsFeed => {
     },
     onProjectsChanged: () => requestProjectsRefresh(queryClient),
     onBacklogChanged: (projectId) => void refreshBacklog({ client: queryClient, projectId }),
+    onRoutinesChanged: () => void queryClient.invalidateQueries({ queryKey: [ROUTINES_KEY] }),
   })
   feeds.set(queryClient, feed)
   return feed

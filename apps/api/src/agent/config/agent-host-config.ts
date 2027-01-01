@@ -35,7 +35,7 @@ export type { SandboxConfig } from '@dltech/atlas-pods/config/sandbox-config'
 
 export type SkillIndexEntry = { name: string; description: string; scope: SkillScope }
 
-export type RoutineRun = { routineId: string; snapshot: string }
+export type RoutineRun = { routineId: string; snapshot: string; hasKpis: boolean }
 
 export type AgentHostConfig = {
   userId: string

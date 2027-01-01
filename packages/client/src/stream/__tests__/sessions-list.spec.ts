@@ -78,6 +78,21 @@ describe('sessions list', () => {
     expect(rows.state.count).toBe(0)
   })
 
+  it('announces a routines change with its project, and any project on a snapshot', () => {
+    const list = createSessionsList()
+    const heard: (string | undefined)[] = []
+    const rows = counter()
+    const stop = list.view.subscribeRoutinesChanged?.((projectId) => heard.push(projectId))
+    list.handleMessage({ type: 'snapshot', id: 's', rows: [rowOf('a')] })
+    list.view.subscribe(rows.listener)
+    list.handleMessage({ type: 'routines-changed', id: 's', projectId: 'p1' })
+    list.handleMessage({ type: 'backlog-changed', id: 's', projectId: 'p2' })
+    stop?.()
+    list.handleMessage({ type: 'routines-changed', id: 's', projectId: 'p1' })
+    expect(heard).toEqual([undefined, 'p1'])
+    expect(rows.state.count).toBe(0)
+  })
+
   it('stops announcing projects once its listener unsubscribes', () => {
     const list = createSessionsList()
     const projects = counter()

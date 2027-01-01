@@ -69,6 +69,61 @@ describe('KpiCard', () => {
   })
 })
 
+describe('KpiCard rows', () => {
+  const rowsOf = (kpis: KpiCardItem[], actionOf?: (index: number) => React.ReactNode) =>
+    renderToStaticMarkup(<KpiCard variant="rows" kpis={kpis} actionOf={actionOf} />)
+
+  const signed: KpiCardItem = { ...ciTime, delta: '−0.4' }
+
+  it('shows the label, target, value and signed change in one frameless row', () => {
+    const html = rowsOf([signed])
+
+    for (const text of ['CI time on a PR', 'target ≤ 5', '6.7', ' min', '−0.4']) {
+      expect(html).toContain(text)
+    }
+    expect(html).not.toContain('↓ 0.4 better')
+    expect(html).not.toContain('data-slot="card"')
+    expect(html).toContain(`aria-label="${ciTime.summary}"`)
+    expect(tilesOf(html)).toBe(1)
+  })
+
+  it('falls back to the change words without a signed change', () => {
+    expect(rowsOf([ciTime])).toContain('↓ 0.4 better')
+  })
+
+  it('draws the line and its last point in the colour of the verdict', () => {
+    const good = rowsOf([signed])
+    const bad = rowsOf([{ ...signed, isGood: false }])
+
+    expect(good).toContain('<polyline')
+    expect(good).toContain('data-slot="kpi-last-point"')
+    expect(good.split('text-success').length - 1).toBe(2)
+    expect(bad.split('text-destructive').length - 1).toBe(2)
+  })
+
+  it('draws no line for a single reading', () => {
+    const html = rowsOf([{ ...first, delta: 'first reading' }])
+
+    expect(html).toContain('first reading')
+    expect(html).not.toContain('<polyline')
+    expect(html).not.toMatch(/text-(success|destructive)/)
+  })
+
+  it('lets a long label wrap', () => {
+    const label = 'Time from a push to the first useful review comment on a pull request'
+
+    expect(rowsOf([{ ...signed, label }])).not.toContain('truncate')
+  })
+
+  it('puts the action of each row beside it, outside the spoken reading', () => {
+    const html = rowsOf([signed, signed], (index) => <button type="button">Remove {index}</button>)
+
+    expect(tilesOf(html)).toBe(2)
+    expect(html.split('<button').length - 1).toBe(2)
+    expect(html).not.toMatch(/role="img"[^>]*>(?:(?!<\/div>).)*<button/)
+  })
+})
+
 const readStub: ReadKpiFence = ({ source, closed }) => {
   if (source.startsWith('good')) return { kpis: [ciTime] }
   return closed ? null : { pending: 2 }

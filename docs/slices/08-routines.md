@@ -261,3 +261,25 @@ A routine carries `once`. Its cron still says when, and the occurrence it names 
 4. **No busy skip.** A skip would lose the only run, so a one-time routine starts even while a
    session from **Run now** works. The five-minute floor does not apply either.
 5. **A changed schedule arms a finished routine again.** Saving the same schedule does not.
+
+## 11. Follow-up, 2027-01-01: routine KPIs
+
+The operator asked for numbers a routine is judged by, shown on its page.
+1. **Two tables of their own.** `RoutineKpi` (unique per routine and key) and `RoutineKpiPoint`
+   (unique per KPI and session). Both cascade from the routine, so an instance that predates them can
+   still delete one. An imported reading has no session.
+2. **At most three, held by the store.** `plane.routineKpis` (`packages/control`) locks the routine
+   row before it counts, so two definitions at once cannot pass the limit. The refusal names the
+   three that exist. Writes carry a receipt, so a retried call writes once.
+3. **A separate tool, `routine_kpi`.** `routine` has one flat schema that needs `routineId` for its
+   actions; KPI fields would double it, and a run passes no id. The session names its routine. A
+   sub-agent cannot call either tool.
+4. **Screens.** `routines.list` and `routines.get` carry `kpis` with the newest 24 readings, optional
+   so an older client or API keeps working. A change notifies `atlas_routines_changed`, and the
+   stream frame `routines-changed` makes open screens reload. Web, Mac and iOS show the rows above
+   the backlog and let the operator remove one with `routines.removeKpi`. There is no form, and the
+   TUI does not show them.
+5. **One prompt sentence**, only in a run of a routine that has KPIs: record each value before
+   finishing, and leave out one that could not be measured.
+
+Left out: chart types, alerts, goals with dates, and KPIs for projects or ordinary sessions.

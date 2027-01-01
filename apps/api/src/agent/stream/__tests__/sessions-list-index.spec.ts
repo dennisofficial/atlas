@@ -167,6 +167,25 @@ describe('sessions list index', () => {
     }
   })
 
+  it('pushes a routines change to the lists of that user that show the project', async () => {
+    const { index, subscription, frames } = await rig()
+    await subscription.begin()
+    const elsewhere = subscriber({ index, userId: OWNER, id: 'list-2', projectId: 'project-2' })
+    const theirs = subscriber({ index, userId: 'user-b', id: 'list-b' })
+    await elsewhere.subscription.begin()
+    await theirs.subscription.begin()
+
+    index.handleRoutinesChanged({ userId: OWNER, projectId: 'project-1' })
+
+    expect(frames('routines-changed')).toEqual([
+      { type: 'routines-changed', id: 'list', projectId: 'project-1' },
+    ])
+    for (const other of [elsewhere, theirs]) {
+      expect(other.frames.filter((frame) => frame.type === 'routines-changed')).toEqual([])
+      other.subscription.stop()
+    }
+  })
+
   it('pushes nothing once that user has no open subscription', async () => {
     const { index, subscription, frames } = await rig()
     await subscription.begin()

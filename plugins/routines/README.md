@@ -1,20 +1,23 @@
 # @dltech/atlas-plugin-routines
 
-The `routine` tool. A routine is a saved prompt that runs on a cron, repeating or one time, in a new
-session each time.
-The tool lists, reads, creates, changes, deletes and runs the routines of this session's project.
-The API composes it as the `routines` plugin.
+The `routine` and `routine_kpi` tools. A routine is a saved prompt that runs on a cron, repeating or
+one time, in a new session each time.
+`routine` lists, reads, creates, changes, deletes and runs the routines of this session's project.
+`routine_kpi` keeps the numbers a routine is judged by.
+The API composes them as the `routines` plugin.
 
 ## Owns
 
 - The `routine` tool and its input schema, with six actions.
-- The rules between its fields: what each action needs, and when an update changes nothing.
-- The description the model reads for each action.
+- The `routine_kpi` tool and its input schema, with five actions.
+- The rules between their fields: what each action needs, and when an update changes nothing.
+- The descriptions the model reads for each action.
 
 ## Does not own
 
 - The routine store, the cron parser and the scheduler. The `PodRoutines` port reaches them, and
   the control plane implements them.
+- The KPI store and the limit of three KPIs per routine. `PodRoutines.kpis` reaches them.
 - The session that a run starts. `run` asks for it and returns its id.
 
 ## Entry points
@@ -22,24 +25,25 @@ The API composes it as the `routines` plugin.
 | Import                                  | Use it for                                         |
 | --------------------------------------- | -------------------------------------------------- |
 | `@dltech/atlas-plugin-routines/core`    | `routinesCoreSlots`: no events, views or commands. |
-| `@dltech/atlas-plugin-routines/pod`     | `routinesPod`: the `routine` tool.                 |
+| `@dltech/atlas-plugin-routines/pod`     | `routinesPod`: the two tools.                      |
 | `@dltech/atlas-plugin-routines/control` | `routinesControl`, an empty control slot.          |
 | `@dltech/atlas-plugin-routines/client`  | `routinesClient`, a client slot with no hooks.     |
 
 ## Capabilities
 
-- `ROUTINE_TOOLS`: the list that holds `routine`.
-- `routinesPod`: the tool, with the `PodRoutines` port of the pod context.
+- `ROUTINE_TOOLS`: the list that holds `routine` and `routine_kpi`.
+- `routinesPod`: the tools, with the `PodRoutines` port of the pod context.
 
 ## Plugin contributions
 
 ### Pod tier (`routinesPod`)
 
-| Kind       | Name                | What it adds                                                                                              |
-| ---------- | ------------------- | --------------------------------------------------------------------------------------------------------- |
-| Tool       | `routine`           | The six actions below.                                                                                    |
-| Prompt     | `routines.schedule` | Tells the main thread how to schedule a new session, one time or repeating. See `references/routines.md`. |
-| Child deny | `routine`           | A sub-agent cannot call the tool.                                                                         |
+| Kind       | Name                     | What it adds                                                                                              |
+| ---------- | ------------------------ | --------------------------------------------------------------------------------------------------------- |
+| Tool       | `routine`                | The six actions below.                                                                                    |
+| Tool       | `routine_kpi`            | The five KPI actions below.                                                                               |
+| Prompt     | `routines.schedule`      | Tells the main thread how to schedule a new session, one time or repeating. See `references/routines.md`. |
+| Child deny | `routine`, `routine_kpi` | A sub-agent cannot call the tools.                                                                        |
 
 `routine` takes one `action`:
 
@@ -53,6 +57,19 @@ The API composes it as the `routines` plugin.
 | `run`    | `routineId`                               | Start the routine now, off its schedule, in its own session.                                                                      |
 
 The tool is immediately callable, so the model calls it by name without discovery.
+
+`routine_kpi` takes one `action`. In a run of a routine, no `routineId` is passed: the port acts on
+that routine. Anywhere else, pass `routineId`.
+
+| Action   | Needs                                                 | What it does                                                                    |
+| -------- | ----------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `list`   | nothing                                               | Name each KPI with its latest value, change and target.                         |
+| `define` | `key`, `label`, `better`                              | Add a KPI. `unit`, `target` and `points` (`{at, value}`, history) are optional. |
+| `change` | `key`, and one of `label`, `unit`, `better`, `target` | Edit a KPI. A `null` `target` removes the target.                               |
+| `record` | `key`, `value`                                        | Store the value of this session. A second record replaces it.                   |
+| `remove` | `key`                                                 | Delete the KPI and its history.                                                 |
+
+It refuses a field that the action does not take, so no value is dropped without a word.
 
 ## Usage
 
@@ -90,3 +107,4 @@ definePlugin({
 - `docs/architecture.md`
 - `docs/decisions/0019-v2-package-map.md`
 - `packages/plugin-sdk/src/routines.ts` for the `PodRoutines` port.
+- `packages/plugin-sdk/src/routine-kpis.ts` for the `PodRoutineKpis` port.

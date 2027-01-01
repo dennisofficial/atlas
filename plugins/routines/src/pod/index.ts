@@ -1,9 +1,10 @@
 import { EPromptGroup, PromptFragment, type PromptContext } from '@dltech/atlas-core'
 import { EMPTY_POD, type PodSlot } from '@dltech/atlas-plugin-sdk'
 
+import { RoutineKpiTool } from './kpi/tool'
 import { RoutineTool } from './tool'
 
-export const ROUTINE_TOOLS = ['routine'] as const
+export const ROUTINE_TOOLS = ['routine', 'routine_kpi'] as const
 
 class RoutinesFragment extends PromptFragment {
   readonly id = 'routines.schedule'
@@ -21,5 +22,5 @@ export const routinesPod: PodSlot = {
   ...EMPTY_POD,
   childDeny: ROUTINE_TOOLS,
   prompts: [new RoutinesFragment()],
-  tools: (ctx) => [new RoutineTool(ctx)],
+  tools: (ctx) => [new RoutineTool(ctx), new RoutineKpiTool(ctx)],
 }

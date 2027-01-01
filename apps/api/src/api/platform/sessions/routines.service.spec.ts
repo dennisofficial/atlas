@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 
 import { NotFoundException } from '@nestjs/common'
-import type { ControlPlane } from '@dltech/atlas-control'
-import { EPublisher } from '@dltech/atlas-core'
+import { ControlPlane } from '@dltech/atlas-control'
+import { InMemoryControlStore } from '@dltech/atlas-control/testing'
+import { EKpiBetter, EPublisher } from '@dltech/atlas-core'
 
 import type { ProjectAccess } from './project-access'
 import { RoutinesService } from './routines.service'
@@ -29,7 +30,57 @@ const row = {
 }
 
 const serviceOf = (readRoutine: ControlPlane['readRoutine']): RoutinesService =>
-  new RoutinesService({ readRoutine } as unknown as ControlPlane, {} as unknown as ProjectAccess)
+  new RoutinesService(
+    { readRoutine, routineKpis: { ofRoutines: async () => new Map() } } as unknown as ControlPlane,
+    {} as unknown as ProjectAccess,
+  )
+
+const withKpi = async () => {
+  const plane = new ControlPlane({ store: new InMemoryControlStore() })
+  await plane.createRoutine(row)
+  await plane.createRoutine({ ...row, routineId: 'r2', name: 'sweep' })
+  await plane.routineKpis.define({
+    userId: 'u1',
+    routineId: 'r1',
+    draft: { key: 'latency', label: 'Latency', unit: 'ms', better: EKpiBetter.Lower },
+    points: [{ at: '2026-11-01', value: 12 }],
+  })
+  const service = new RoutinesService(plane, {} as unknown as ProjectAccess)
+  return { service, plane }
+}
+
+describe('RoutinesService KPIs', () => {
+  it('lists each routine with its KPIs, and none as an empty list', async () => {
+    const { service } = await withKpi()
+    const { routines } = await service.list({ userId: 'u1', projectId: 'p1' })
+    const kpisOf = (routineId: string) =>
+      routines.find((routine) => routine.routineId === routineId)?.kpis
+    expect(kpisOf('r1')).toMatchObject([
+      { key: 'latency', label: 'Latency', unit: 'ms', target: null, points: [{ value: 12 }] },
+    ])
+    expect(kpisOf('r2')).toEqual([])
+  })
+
+  it('reads one routine with its KPIs', async () => {
+    const { service } = await withKpi()
+    const routine = await service.get({ userId: 'u1', routineId: 'r1' })
+    expect(routine.kpis?.map((kpi) => kpi.key)).toEqual(['latency'])
+  })
+
+  it('removes a KPI once, then says there was none', async () => {
+    const { service } = await withKpi()
+    const call = { userId: 'u1', routineId: 'r1', key: 'latency' }
+    expect(await service.removeKpi(call)).toEqual({ removed: true })
+    expect(await service.removeKpi(call)).toEqual({ removed: false })
+  })
+
+  it('answers not found when another user removes a KPI', async () => {
+    const { service } = await withKpi()
+    await expect(
+      service.removeKpi({ userId: 'u2', routineId: 'r1', key: 'latency' }),
+    ).rejects.toBeInstanceOf(NotFoundException)
+  })
+})
 
 describe('RoutinesService.get', () => {
   it('returns one routine with its full prompt', async () => {

@@ -6,16 +6,17 @@ export const MAX_KPIS = 3
 
 const atSchema = z.union([z.iso.date(), z.iso.datetime({ offset: true, local: true })])
 
-const kpiPointSchema = z.object({ at: atSchema, value: z.number() })
+export const kpiPointSchema = z.object({ at: atSchema, value: z.number() })
 
 const HAS_OFFSET = /(?:Z|[+-]\d{2}:?\d{2})$/
 
-const instantOf = (at: string): number =>
+export const kpiInstantOf = (at: string): number =>
   Date.parse(at.includes('T') && !HAS_OFFSET.test(at) ? `${at}Z` : at)
 
 const inOrder = (points: readonly { at: string }[]): boolean =>
   points.every(
-    (point, index) => index === 0 || instantOf(points[index - 1]?.at ?? '') <= instantOf(point.at),
+    (point, index) =>
+      index === 0 || kpiInstantOf(points[index - 1]?.at ?? '') <= kpiInstantOf(point.at),
   )
 
 export const kpiSchema = z.object({

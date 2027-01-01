@@ -36,7 +36,10 @@ palette and one type scale. `apps/mobile` is the only consumer.
 - `Card`, `CardList`, `CardRow`: a card, and the rows of a divided list.
 - `KpiCard({ kpis })`: 1 to 3 numbers, each with its label, change, target and a small trend line, from
   `IKpiCardItem` values the caller has already worded (`isGood` picks the change colour, `trend` is
-  scaled 0 to 1). `KpiCardPlaceholder({ count })` holds the same height. `KpiFenceProvider value={read}`
+  scaled 0 to 1). `variant="rows"` draws the same items as frameless rows with a divider between them:
+  label and target, value, signed change (`delta`, else `change`) and a line in the verdict colour with
+  its last point marked; `actionOf(index)` adds a control at the end of a row.
+  `KpiCardPlaceholder({ count })` holds the same height. `KpiFenceProvider value={read}`
   makes every `Markdown` below it draw a ` ```kpi ` fence: `ReadKpiFence` takes `{ source, closed }`
   and returns a `KpiFenceReading`, `{ kpis }` or `{ pending }`, or `null` for a code block. Without a
   provider the fence stays code. Pass `streaming` to a `Markdown` whose `value` is still arriving:

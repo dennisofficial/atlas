@@ -3,7 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { trendPointsOf } from '../kpi-trend'
+import { trendPlacesOf, trendPointsOf } from '../kpi-trend'
 import { kpiReadingOf } from '../markdown/kpi-reading'
 import { EMdBlock, parseMarkdown } from '../markdown/parse'
 
@@ -84,5 +84,14 @@ describe('trendPointsOf', () => {
     expect(trendPointsOf({ trend: [1, 0.5, 0], width: 64, height: 24, inset: 2 })).toBe(
       '0,2 32,12 64,22',
     )
+  })
+
+  it('keeps both ends inside the drawing when a dot marks the last point', () => {
+    const places = trendPlacesOf({ trend: [1, 0], width: 64, height: 24, inset: 2, insetX: 3 })
+
+    expect(places).toEqual([
+      { x: 3, y: 2 },
+      { x: 61, y: 22 },
+    ])
   })
 })

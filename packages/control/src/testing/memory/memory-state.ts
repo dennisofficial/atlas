@@ -1,5 +1,6 @@
 import type { BacklogEntry, BacklogItem, InboxEntry, JsonValue, Lease } from '@dltech/atlas-core'
 
+import type { RoutineKpiPointRow, RoutineKpiRow } from '../../routine-kpi-port'
 import { subscriptionSubjectKey } from '../../port'
 import type { McpTaskRow } from '../../mcp-task-port'
 import type { ChangeBlobState } from './memory-changes'
@@ -76,6 +77,9 @@ export type State = {
   trackingTargets: Map<string, TrackingTarget>
   routines: Map<string, RoutineRow>
   routineRuns: InsertRoutineRunParams[]
+  routineKpis: RoutineKpiRow[]
+  routineKpiPoints: RoutineKpiPointRow[]
+  routineChanges: string[]
   effectReceipts: Map<string, EffectReceiptEntry>
 }
 
@@ -118,6 +122,9 @@ export const emptyState = (): State => ({
   trackingTargets: new Map(),
   routines: new Map(),
   routineRuns: [],
+  routineKpis: [],
+  routineKpiPoints: [],
+  routineChanges: [],
   effectReceipts: new Map(),
 })
 
@@ -163,6 +170,9 @@ export const cloneState = (state: State): State => ({
   trackingTargets: new Map([...state.trackingTargets].map(([key, value]) => [key, { ...value }])),
   routines: new Map([...state.routines].map(([key, value]) => [key, { ...value }])),
   routineRuns: state.routineRuns.map((run) => ({ ...run })),
+  routineKpis: [...state.routineKpis],
+  routineKpiPoints: [...state.routineKpiPoints],
+  routineChanges: [...state.routineChanges],
   effectReceipts: new Map(state.effectReceipts),
 })
 

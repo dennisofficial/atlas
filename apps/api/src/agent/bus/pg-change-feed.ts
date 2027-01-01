@@ -8,6 +8,9 @@ import {
   projectsChangedOfPayload,
   sessionChangeSchema,
   type BacklogChanged,
+  PG_ROUTINES_CHANGED_CHANNEL,
+  routinesChangedOfPayload,
+  type RoutinesChanged,
   type SessionChange,
 } from '@dltech/atlas-protocol'
 
@@ -16,6 +19,7 @@ import { startPgListener, type PgListenerClient } from './pg-listener'
 export type PgChangeFeed = ChangeFeed & {
   onProjectsChanged(listener: (userId: string) => void): () => void
   onBacklogChanged(listener: (change: BacklogChanged) => void): () => void
+  onRoutinesChanged(listener: (change: RoutinesChanged) => void): () => void
   close(): Promise<void>
 }
 
@@ -28,10 +32,16 @@ export const startPgChangeFeed = (args: {
   const changeListeners = new Set<(change: SessionChange) => void>()
   const projectsListeners = new Set<(userId: string) => void>()
   const backlogListeners = new Set<(change: BacklogChanged) => void>()
+  const routinesListeners = new Set<(change: RoutinesChanged) => void>()
   const gapListeners = new Set<() => void>()
   const listener = startPgListener({
     url: args.url,
-    channels: [PG_CHANGE_CHANNEL, PG_PROJECTS_CHANGED_CHANNEL, PG_BACKLOG_CHANGED_CHANNEL],
+    channels: [
+      PG_CHANGE_CHANNEL,
+      PG_PROJECTS_CHANGED_CHANNEL,
+      PG_BACKLOG_CHANGED_CHANNEL,
+      PG_ROUTINES_CHANGED_CHANNEL,
+    ],
     applicationName: args.applicationName ?? 'atlas-change-feed',
     createClient: args.createClient,
     log: args.log,
@@ -68,6 +78,17 @@ export const startPgChangeFeed = (args: {
     }
     for (const backlogListener of [...backlogListeners]) backlogListener(change)
   })
+  listener.on(PG_ROUTINES_CHANGED_CHANNEL, (payload) => {
+    const change = routinesChangedOfPayload(payload)
+    if (change === undefined) {
+      args.log?.warn({
+        source: 'bus.pg-change-feed',
+        message: 'dropped malformed routines changed payload',
+      })
+      return
+    }
+    for (const routinesListener of [...routinesListeners]) routinesListener(change)
+  })
   listener.onReconnect(() => {
     for (const gapListener of [...gapListeners]) gapListener()
   })
@@ -91,6 +112,13 @@ export const startPgChangeFeed = (args: {
       backlogListeners.add(backlogListener)
       return () => {
         backlogListeners.delete(backlogListener)
+      }
+    },
+
+    onRoutinesChanged(routinesListener) {
+      routinesListeners.add(routinesListener)
+      return () => {
+        routinesListeners.delete(routinesListener)
       }
     },
 

@@ -27,6 +27,7 @@ import {
   RoutinePromptSection,
   RoutineRunsSection,
 } from './routine-detail-sections'
+import { RoutineKpiSection } from './routine-kpi-section'
 import { editRoutineRouteOf, sessionRouteOf } from './routine-routes'
 import { usePullRefresh } from './use-pull-refresh'
 import { useRoutineDetailResource } from './use-routine-detail'
@@ -97,6 +98,16 @@ export const RoutineDetailScreen = ({ routineId }: { routineId: string }) => {
 
   const handleEdit = () => router.push(editRoutineRouteOf({ routineId }))
 
+  const removeKpi = async (key: string) => {
+    if (client === null) return
+    try {
+      await client.removeKpi({ routineId, key })
+      reload()
+    } catch (error) {
+      alertFailure({ title: 'Could not remove the KPI', error })
+    }
+  }
+
   const renderDetail = () => {
     if (detail === null || routine === null) return null
     const sessionState = pushedSessionStateOf({
@@ -123,6 +134,7 @@ export const RoutineDetailScreen = ({ routineId }: { routineId: string }) => {
           })}
           onOpenSession={handleOpenSession}
         />
+        <RoutineKpiSection kpis={routine.kpis} onRemove={(key) => void removeKpi(key)} />
         <RoutineBacklog projectId={routine.projectId} routineId={routine.routineId} />
         <RoutineActionsSection
           enabled={routine.enabled}

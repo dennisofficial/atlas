@@ -20,6 +20,10 @@ class ProjectsWatch implements ProjectsChangedWatch {
     return () => undefined
   }
 
+  onRoutinesChanged(): () => void {
+    return () => undefined
+  }
+
   announce(userId: string): void {
     for (const listener of [...this.listeners]) listener(userId)
   }

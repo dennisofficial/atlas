@@ -129,7 +129,10 @@ consume it. The package ships TypeScript source with no build step.
 - `ai/transcript-rail` draws the marks of one transcript on its right edge as one slider. A mark holds a `key` (the row to jump to), a `preview` (the slider's name) and the `text` its card shows. `positions` gives each mark its share of the scroll size, and `focus` sets its opacity. Hover or the arrow keys select the nearest mark, and a click or Enter calls `onJump(key)`. The rail hides when the pane has no room for its gutter, and `topInset` starts it below an overlaid header.
 - `ai/kpi-card`: `KpiCard({ kpis })` draws 1 to 3 numbers, each with its label, change, target and
   a small trend line, from `KpiCardItem` values the caller has already worded (`isGood` picks the
-  change colour, `trend` is scaled 0 to 1). `KpiCardPlaceholder({ count })` holds the same height.
+  change colour, `trend` is scaled 0 to 1). `variant="rows"` draws the same items as frameless rows
+  with a divider between them: label and target, value, signed change (`delta`, else `change`) and a
+  line in the verdict colour with its last point marked. `actionOf(index)` adds a control at the end
+  of a row. `KpiCardPlaceholder({ count })` holds the same height.
   `KpiFenceProvider read={…}` makes every `ai/message-response` below it draw a ` ```kpi ` fence:
   `read({ source, closed })` returns `{ kpis }`, `{ pending }` or `null` for a code block. Without a
   provider the fence stays code.
