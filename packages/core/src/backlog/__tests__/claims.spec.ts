@@ -120,6 +120,18 @@ describe('a claim that overlaps', () => {
     expect(overlap('docs/**', 'docs/slices/a.md')).toBe(true)
     expect(overlap('docs/*.md', 'docs/a.ts')).toBe(false)
     expect(overlap('.', 'docs')).toBe(true)
+    expect(overlap('apps/web*', 'apps/mobile*')).toBe(false)
+    expect(overlap('docs/*.md', 'docs/*.ts')).toBe(false)
+    expect(overlap('apps/web*', 'apps/*-next')).toBe(true)
+  })
+
+  it('reads a path through its parent folder', () => {
+    const left = 'packages/control/../core'
+    expect(pathsOverlap({ left, right: 'packages/core/src' })).toBe(true)
+    expect(pathsOverlap({ left, right: 'packages/control' })).toBe(false)
+    expect(claimed({ item: itemOf(), sessionId: 'a', area: [left] }).item.area).toEqual([
+      'packages/core',
+    ])
   })
 })
 

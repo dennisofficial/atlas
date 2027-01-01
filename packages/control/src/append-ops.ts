@@ -3,6 +3,7 @@ import {
   blobRefsOf,
   canonicalJson,
   EClaimEnd,
+  isMessageInputKind,
   sessionJustFailed,
   stepVisibility,
   type LogHead,
@@ -15,7 +16,7 @@ import type { z } from 'zod'
 
 import { runAppendHooks, type AppendHook } from './append-hooks'
 import { missingBlobHashes, verifyBlobWrites } from './blob-ops'
-import { endBacklogClaimsIn } from './backlog-ops'
+import { endBacklogClaimsIn } from './backlog-claim-ops'
 import { UnknownThreadError } from './errors'
 import { initialLease } from './lease-ops'
 import { parseAppendEvents } from './parse-append'
@@ -98,6 +99,22 @@ const settleViewIn = async (args: {
   })
 }
 
+const WAITING_INPUTS_READ = 100
+
+const hasWaitingMessageIn = async (args: {
+  tx: ControlTx
+  sessionId: string
+  after: SessionViewState
+}): Promise<boolean> => {
+  const waiting = await args.tx.readInboxEntries({
+    sessionId: args.sessionId,
+    afterId: args.after.failure.failureHead ?? 0,
+    limit: WAITING_INPUTS_READ,
+    forThread: null,
+  })
+  return waiting.some((entry) => isMessageInputKind(entry.kind))
+}
+
 const endClaimsOfFailureIn = async (args: {
   tx: ControlTx
   sessionId: string
@@ -109,6 +126,7 @@ const endClaimsOfFailureIn = async (args: {
   const last = args.events.at(-1)
   if (last === undefined) return
   if (!sessionJustFailed({ before: args.before, after: args.after, now: last.at })) return
+  if (await hasWaitingMessageIn(args)) return
   await endBacklogClaimsIn({
     tx: args.tx,
     sessionIds: [args.sessionId],

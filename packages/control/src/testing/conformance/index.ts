@@ -1,3 +1,4 @@
+export { describeControlPlaneBacklogClaimEnds, FAILED_TURN } from './conformance-backlog-claim-ends'
 export { describeControlPlaneBacklogClaims } from './conformance-backlog-claims'
 export { describeControlPlaneBacklogReceipts } from './conformance-backlog-receipts'
 export { describeControlPlaneBacklog } from './conformance-backlog'

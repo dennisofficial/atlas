@@ -21,16 +21,10 @@ import {
   backlogOutcomeSchema,
 } from '@dltech/atlas-protocol'
 
-import {
-  addBacklogItemIn,
-  type BacklogDraft,
-  type BacklogScope,
-  type BacklogWrite,
-  changeBacklogItemIn,
-  claimBacklogItemIn,
-  requireBacklogIn,
-} from './backlog-ops'
+import { claimBacklogItemIn } from './backlog-claim-ops'
+import { addBacklogItemIn, type BacklogDraft, changeBacklogItemIn } from './backlog-ops'
 import { type BacklogNames, EBacklogOrder } from './backlog-port'
+import { type BacklogScope, type BacklogWrite, requireBacklogIn } from './backlog-tx-helpers'
 import { onceInReceipt } from './effect-receipts'
 import type { ControlStorePort, ControlTx, EffectReceiptKey } from './port'
 

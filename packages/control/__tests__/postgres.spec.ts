@@ -6,6 +6,7 @@ import { PG_PRESENCE_LOCK_NAMESPACE } from '@dltech/atlas-protocol'
 
 import {
   describeControlPlaneBacklog,
+  describeControlPlaneBacklogClaimEnds,
   describeControlPlaneBacklogClaims,
   describeControlPlaneBacklogReceipts,
   describeControlPlaneBlobs,
@@ -127,6 +128,7 @@ const conformanceParams = {
 describeControlPlaneConformance(conformanceParams)
 describeControlPlaneBacklog(conformanceParams)
 describeControlPlaneBacklogClaims(conformanceParams)
+describeControlPlaneBacklogClaimEnds(conformanceParams)
 describeControlPlaneBacklogReceipts(conformanceParams)
 describeControlPlaneSessions(conformanceParams)
 describeControlPlaneSessionBuckets(conformanceParams)

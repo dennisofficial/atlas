@@ -1,55 +1,37 @@
 import {
   type BacklogActor,
-  type BacklogBoard,
   type BacklogChange,
   type BacklogEntry,
   type BacklogItem,
   type BacklogPlace,
-  type BacklogRefusal,
   type BacklogSeat,
   type BacklogStep,
   backlogEntryOf,
-  claimBacklogItem,
   EBacklogActor,
   EBacklogChange,
   EBacklogEnd,
   EBacklogEntryKind,
   EBacklogState,
-  type EClaimEnd,
-  OPEN_BACKLOG_STATES,
   placeInBacklog,
   stepBacklogItem,
 } from '@dltech/atlas-core'
 
-import { EBacklogOrder } from './backlog-port'
-import { BacklogInvalidError, BacklogItemNotFoundError, BacklogNotFoundError } from './errors'
+import {
+  type BacklogScope,
+  type BacklogWrite,
+  lockClaimantIn,
+  openItemsIn,
+  requireItemIn,
+  writeStepIn,
+} from './backlog-tx-helpers'
+import { BacklogInvalidError } from './errors'
 import type { ControlTx } from './port'
-
-export type BacklogScope = { userId: string; projectId: string }
 
 export type BacklogDraft = {
   title: string
   routineId: string | null
   problem: string
   evidence: string
-}
-
-const EVERY_OPEN_ITEM = 10_000
-
-const openItemsIn = (args: { tx: ControlTx; projectId: string }): Promise<BacklogItem[]> =>
-  args.tx.listBacklogItems({
-    projectId: args.projectId,
-    states: OPEN_BACKLOG_STATES,
-    order: EBacklogOrder.Rank,
-    limit: EVERY_OPEN_ITEM,
-  })
-
-export const requireBacklogIn = async (args: {
-  tx: ControlTx
-  scope: BacklogScope
-}): Promise<void> => {
-  const owner = await args.tx.readProjectOwner({ projectId: args.scope.projectId })
-  if (owner !== args.scope.userId) throw new BacklogNotFoundError(args.scope.projectId)
 }
 
 const requireRoutineIn = async (args: {
@@ -62,17 +44,6 @@ const requireRoutineIn = async (args: {
   const routine = await tx.readRoutine(routineId)
   if (routine?.userId === scope.userId && routine.projectId === scope.projectId) return
   throw new BacklogInvalidError(`this project has no routine ${routineId}`)
-}
-
-const requireItemIn = async (args: {
-  tx: ControlTx
-  scope: BacklogScope
-  number: number
-}): Promise<BacklogItem> => {
-  const { projectId } = args.scope
-  const item = await args.tx.readBacklogItem({ projectId, number: args.number })
-  if (item === undefined) throw new BacklogItemNotFoundError(args.number)
-  return item
 }
 
 const placedIn = async (args: {
@@ -133,17 +104,6 @@ export const addBacklogItemIn = async (args: {
   return item
 }
 
-const writeStepIn = async (args: {
-  tx: ControlTx
-  item: BacklogItem
-  entries: readonly BacklogEntry[]
-}): Promise<void> => {
-  const { tx, item, entries } = args
-  if (entries.length === 0) return
-  await tx.writeBacklogItem(item)
-  await tx.insertBacklogEntries({ projectId: item.projectId, number: item.number, entries })
-}
-
 const steppedThrough = (args: {
   item: BacklogItem
   changes: readonly BacklogChange[]
@@ -161,9 +121,21 @@ const steppedThrough = (args: {
   return { ok: true, item, entries }
 }
 
-export type BacklogWrite =
-  | { ok: true; item: BacklogItem }
-  | { ok: false; item: BacklogItem; refusal: BacklogRefusal }
+const prepareChangeIn = async (args: {
+  tx: ControlTx
+  scope: BacklogScope
+  change: BacklogChange
+  by: BacklogActor
+}): Promise<void> => {
+  const { tx, scope, change, by } = args
+  if (change.type === EBacklogChange.Edit) {
+    await requireRoutineIn({ tx, scope, routineId: change.fields.routineId })
+  }
+  const canTakeItem = change.type === EBacklogChange.LinkPullRequest
+  if (canTakeItem && by.kind === EBacklogActor.Session) {
+    await lockClaimantIn({ tx, scope, sessionId: by.sessionId })
+  }
+}
 
 export const changeBacklogItemIn = async (args: {
   tx: ControlTx
@@ -176,16 +148,13 @@ export const changeBacklogItemIn = async (args: {
 }): Promise<BacklogWrite> => {
   const { tx, scope, number, changes, place, by, at } = args
   const { projectId } = scope
-  for (const change of changes) {
-    if (change.type !== EBacklogChange.Edit) continue
-    await requireRoutineIn({ tx, scope, routineId: change.fields.routineId })
-  }
+  for (const change of changes) await prepareChangeIn({ tx, scope, change, by })
   await tx.lockBacklog(projectId)
   const held = await requireItemIn({ tx, scope, number })
   const step = steppedThrough({ item: held, changes, by, at })
   if (!step.ok) return { ok: false, item: held, refusal: step.refusal }
   if (place === undefined) {
-    await writeStepIn({ tx, item: step.item, entries: step.entries })
+    await writeStepIn({ tx, before: held, item: step.item, entries: step.entries })
     return { ok: true, item: step.item }
   }
   const { position, respaced } = await placedIn({ tx, projectId, number, place })
@@ -193,77 +162,6 @@ export const changeBacklogItemIn = async (args: {
   const note = placeTextOf(place)
   const moved = backlogEntryOf({ kind: EBacklogEntryKind.Moved, by, note, at })
   await tx.writeBacklogSeats({ projectId, seats: respaced })
-  await writeStepIn({ tx, item, entries: [...step.entries, moved] })
+  await writeStepIn({ tx, before: held, item, entries: [...step.entries, moved] })
   return { ok: true, item }
-}
-
-const boardIn = async (args: {
-  tx: ControlTx
-  projectId: string
-  number: number
-}): Promise<BacklogBoard> => {
-  const open = await openItemsIn(args)
-  return {
-    others: open.filter((item) => item.number !== args.number),
-    limit: await args.tx.readBacklogLimit(args.projectId),
-  }
-}
-
-const requireClaimantIn = async (args: {
-  tx: ControlTx
-  scope: BacklogScope
-  sessionId: string
-}): Promise<void> => {
-  const session = await args.tx.lockSession(args.sessionId)
-  const owned = session?.userId === args.scope.userId && session.projectId === args.scope.projectId
-  if (!owned) {
-    throw new BacklogInvalidError(`session ${args.sessionId} does not belong to this project`)
-  }
-  if (session.archivedAt !== null || session.deletedAt !== null) {
-    throw new BacklogInvalidError(`session ${args.sessionId} is archived`)
-  }
-}
-
-export const claimBacklogItemIn = async (args: {
-  tx: ControlTx
-  scope: BacklogScope
-  number: number
-  sessionId: string
-  area?: readonly string[] | undefined
-  by: BacklogActor
-  at: string
-}): Promise<BacklogWrite> => {
-  const { tx, scope, number, sessionId, area, by, at } = args
-  await requireClaimantIn(args)
-  await tx.lockBacklog(scope.projectId)
-  const item = await requireItemIn({ tx, scope, number })
-  const board = await boardIn({ tx, projectId: scope.projectId, number })
-  const step = claimBacklogItem({ item, sessionId, area, board, by, at })
-  if (!step.ok) return { ok: false, item, refusal: step.refusal }
-  await writeStepIn({ tx, item: step.item, entries: step.entries })
-  return { ok: true, item: step.item }
-}
-
-export const endBacklogClaimsIn = async (args: {
-  tx: ControlTx
-  sessionIds: readonly string[]
-  cause: EClaimEnd
-  at: string
-}): Promise<void> => {
-  const { tx, sessionIds, cause, at } = args
-  const held = await tx.backlogItemsHeldBy(sessionIds)
-  const projectIds = [...new Set(held.map((item) => item.projectId))].sort()
-  for (const projectId of projectIds) await tx.lockBacklog(projectId)
-  for (const { projectId, number } of held) {
-    const item = await tx.readBacklogItem({ projectId, number })
-    if (item === undefined || item.sessionId === null) continue
-    if (!sessionIds.includes(item.sessionId)) continue
-    const step = stepBacklogItem({
-      item,
-      change: { type: EBacklogChange.EndClaim, sessionId: item.sessionId, cause },
-      by: { kind: EBacklogActor.Atlas },
-      at,
-    })
-    if (step.ok) await writeStepIn({ tx, item: step.item, entries: step.entries })
-  }
 }

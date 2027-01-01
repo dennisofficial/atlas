@@ -1,11 +1,16 @@
 const ANY = '*'
 const ANY_DEPTH = '**'
+const PARENT = '..'
 
-const segmentsOf = (path: string): string[] =>
-  path
-    .trim()
-    .split('/')
-    .filter((segment) => segment !== '' && segment !== '.')
+const segmentsOf = (path: string): string[] => {
+  const segments: string[] = []
+  for (const segment of path.trim().split('/')) {
+    if (segment === '' || segment === '.') continue
+    if (segment !== PARENT) segments.push(segment)
+    else if (segments.at(-1) !== ANY_DEPTH) segments.pop()
+  }
+  return segments
+}
 
 const matcherOf = (segment: string): RegExp =>
   new RegExp(
@@ -15,10 +20,19 @@ const matcherOf = (segment: string): RegExp =>
       .join('.*')}$`,
   )
 
+const globsMeet = (left: string, right: string): boolean => {
+  const leftHead = left.slice(0, left.indexOf(ANY))
+  const rightHead = right.slice(0, right.indexOf(ANY))
+  const leftTail = left.slice(left.lastIndexOf(ANY) + 1)
+  const rightTail = right.slice(right.lastIndexOf(ANY) + 1)
+  const headsMeet = leftHead.startsWith(rightHead) || rightHead.startsWith(leftHead)
+  return headsMeet && (leftTail.endsWith(rightTail) || rightTail.endsWith(leftTail))
+}
+
 const segmentsMeet = (left: string, right: string): boolean => {
   const leftIsGlob = left.includes(ANY)
   const rightIsGlob = right.includes(ANY)
-  if (leftIsGlob && rightIsGlob) return true
+  if (leftIsGlob && rightIsGlob) return globsMeet(left, right)
   if (leftIsGlob) return matcherOf(left).test(right)
   if (rightIsGlob) return matcherOf(right).test(left)
   return left === right

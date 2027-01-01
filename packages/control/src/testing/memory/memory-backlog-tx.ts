@@ -14,8 +14,17 @@ const keyOf = (key: BacklogItemKey): string => `${key.projectId}#${key.number}`
 const textOf = (item: BacklogItem): string =>
   [item.title, item.problem, item.evidence, item.reason ?? ''].join('\n').toLowerCase()
 
+const withoutDeletedRoutine = (params: { state: State; item: BacklogItem }): BacklogItem => {
+  const { item, state } = params
+  const gone = item.routineId !== null && !state.routines.has(item.routineId)
+  return structuredClone(gone ? { ...item, routineId: null } : item)
+}
+
+const itemsOf = (state: State): BacklogItem[] =>
+  [...state.backlog.values()].map((item) => withoutDeletedRoutine({ state, item }))
+
 const filteredIn = (params: BacklogFilter & { state: State }): BacklogItem[] =>
-  [...params.state.backlog.values()].filter((item) => {
+  itemsOf(params.state).filter((item) => {
     if (item.projectId !== params.projectId) return false
     if (params.states !== undefined && !params.states.includes(item.state)) return false
     if (params.routineId !== undefined && item.routineId !== params.routineId) return false
@@ -32,14 +41,7 @@ const storedIn = (params: { state: State; item: BacklogItem }): void => {
   params.state.backlog.set(keyOf(params.item), structuredClone(params.item))
 }
 
-const withoutDeletedRoutine = (params: { state: State; item: BacklogItem }): BacklogItem => {
-  const { item, state } = params
-  const gone = item.routineId !== null && !state.routines.has(item.routineId)
-  return structuredClone(gone ? { ...item, routineId: null } : item)
-}
-
 export const backlogTxOf = ({ state }: MemoryTxScope): BacklogTx => {
-  const read = (item: BacklogItem): BacklogItem => withoutDeletedRoutine({ state, item })
   return {
     async lockBacklog() {},
     async nextBacklogNumber(projectId) {
@@ -47,21 +49,20 @@ export const backlogTxOf = ({ state }: MemoryTxScope): BacklogTx => {
     },
     async readBacklogItem(key) {
       const item = state.backlog.get(keyOf(key))
-      return item === undefined ? undefined : read(item)
+      return item === undefined ? undefined : withoutDeletedRoutine({ state, item })
     },
     async listBacklogItems({ order, limit, ...filter }) {
       return filteredIn({ state, ...filter })
         .sort(order === EBacklogOrder.Rank ? byRank : byLastClosed)
         .slice(0, limit)
-        .map(read)
     },
     async countBacklogItems(params) {
       return filteredIn({ state, ...params }).length
     },
     async backlogItemsHeldBy(sessionIds) {
-      return [...state.backlog.values()]
-        .filter((item) => item.sessionId !== null && sessionIds.includes(item.sessionId))
-        .map(read)
+      return itemsOf(state).filter(
+        (item) => item.sessionId !== null && sessionIds.includes(item.sessionId),
+      )
     },
     async insertBacklogItem(item) {
       if (state.backlog.has(keyOf(item))) throw new Error(`duplicate backlog item ${keyOf(item)}`)

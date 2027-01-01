@@ -110,7 +110,8 @@ Rules that the picture does not show:
 - A link of a pull request is never refused for the area or the limit: the work exists already.
 
 **What counts as failed.** The session status `failed`, `start-failed` or `setup-failed`, with no
-turn open and no message waiting. A missing or used-up credential is not a failure: the session
+turn open and no message waiting that will start the session again. The message of a failed start
+does not count. A missing or used-up credential is not a failure: the session
 waits for the operator and resumes, so it keeps its claim. When the operator retries a failed
 session, it claims the item again.
 

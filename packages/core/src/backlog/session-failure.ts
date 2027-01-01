@@ -1,4 +1,5 @@
 import { deriveStatus } from '../record/views/derive-status'
+import { messageAfterFailureOf } from '../record/views/failure-message'
 import type { SessionViewState } from '../record/views/session-view'
 import { ESessionStatus } from '../record/views/status-types'
 
@@ -8,7 +9,7 @@ const FAILED_STATUSES: ReadonlySet<ESessionStatus> = new Set([
   ESessionStatus.SetupFailed,
 ])
 
-type FailureFacts = Pick<SessionViewState, 'facts' | 'pending'>
+type FailureFacts = Pick<SessionViewState, 'facts' | 'pending' | 'failure'>
 
 const hasFailed = (args: { state: FailureFacts; now: string }): boolean => {
   if (args.state.facts.openTurn !== null) return false
@@ -17,7 +18,7 @@ const hasFailed = (args: { state: FailureFacts; now: string }): boolean => {
     live: true,
     queuedSince: null,
     pending: args.state.pending,
-    messageAfterFailure: false,
+    messageAfterFailure: messageAfterFailureOf(args.state.failure),
     now: args.now,
   })
   return FAILED_STATUSES.has(status.state)

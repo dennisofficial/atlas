@@ -11,7 +11,7 @@ import {
 import type { SessionModelAsk } from '@dltech/atlas-models'
 import { ECredentialSource } from '@dltech/atlas-protocol'
 
-import { endBacklogClaimsIn } from './backlog-ops'
+import { endBacklogClaimsIn } from './backlog-claim-ops'
 import { EMPTY_VISIBILITY_TEXT } from './stored-event'
 import { postIn } from './inbox-ops'
 import { endOpenMcpTasksIn } from './mcp-task-ops'

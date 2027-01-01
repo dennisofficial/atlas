@@ -52,6 +52,8 @@ export function describeControlPlaneBacklog(params: ConformanceParams): void {
       expect(free.items.map((item) => item.title)).toEqual(['free'])
       await plane.deleteRoutine({ routineId: 'sweep', userId: SCOPE.userId })
       expect((await backlog.read(1)).item).toMatchObject({ routineId: null, routineName: null })
+      const unowned = await plane.backlog.list({ ...SCOPE, routineId: null })
+      expect(unowned.items.map((item) => item.title)).toEqual(['owned', 'free'])
     })
 
     it('finds a dropped item by words of its text, with the reason', async () => {

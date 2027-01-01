@@ -3,6 +3,7 @@ import type { RoutineRow } from '../src/port'
 import { InMemoryControlStore } from '../src/testing/memory'
 import {
   describeControlPlaneBacklog,
+  describeControlPlaneBacklogClaimEnds,
   describeControlPlaneBacklogClaims,
   describeControlPlaneBacklogReceipts,
   describeControlPlaneBlobs,
@@ -59,6 +60,7 @@ const conformanceParams = {
 describeControlPlaneConformance(conformanceParams)
 describeControlPlaneBacklog(conformanceParams)
 describeControlPlaneBacklogClaims(conformanceParams)
+describeControlPlaneBacklogClaimEnds(conformanceParams)
 describeControlPlaneBacklogReceipts(conformanceParams)
 describeControlPlaneSessions(conformanceParams)
 describeControlPlaneSessionBuckets(conformanceParams)
