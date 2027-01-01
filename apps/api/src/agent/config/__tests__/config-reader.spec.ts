@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { EEffort } from '@dltech/atlas-core'
+import { ControlPlane } from '@dltech/atlas-control'
+import { PostgresControlStore } from '@dltech/atlas-control/postgres'
+import { EEffort, EKpiBetter } from '@dltech/atlas-core'
 import { ECredentialSource } from '@dltech/atlas-protocol'
 import { countQueries, useTestDatabase } from '@dltech/atlas-db/testing'
 
@@ -81,7 +83,42 @@ describe('ConfigReader', () => {
     expect((await readerOver(db).read({ sessionId: 's-1' })).routineRun).toEqual({
       routineId: 'routine-1',
       snapshot: '2027-01-01T07:00:00.000Z-s-1',
+      hasKpis: false,
     })
+  })
+
+  it('says that a run has KPIs once its routine has one', async () => {
+    const { db } = testDb()
+    await seedOwner(db)
+    const plane = new ControlPlane({ store: new PostgresControlStore(db) })
+    const now = '2027-01-01T07:00:00.000Z'
+    await plane.createRoutine({
+      routineId: 'routine-1',
+      userId: 'user-1',
+      projectId: 'proj-1',
+      name: 'Sweep',
+      prompt: 'look for work',
+      cron: '0 5 * * *',
+      timezone: 'UTC',
+      once: false,
+      enabled: true,
+      modelRef: null,
+      modelEffort: null,
+      modelFast: null,
+      nextRunAt: now,
+      lastRunAt: null,
+      lastSessionId: null,
+      createdAt: now,
+      updatedAt: now,
+    })
+    await plane.routineKpis.define({
+      userId: 'user-1',
+      routineId: 'routine-1',
+      draft: { key: 'latency', label: 'Latency', better: EKpiBetter.Lower },
+    })
+    await db.orm.public.Session.where({ id: 's-1' }).update({ routineId: 'routine-1' })
+
+    expect((await readerOver(db).read({ sessionId: 's-1' })).routineRun?.hasKpis).toBe(true)
   })
 
   it('reports a retired gap for a session still pinned to its owner byok credential', async () => {

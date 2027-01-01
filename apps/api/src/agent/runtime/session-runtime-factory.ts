@@ -85,6 +85,7 @@ import { modelLabelOf } from '../config/model-labels'
 import { podAnalyticsOf, podLifecycleCaptureOf } from './pod-analytics'
 import { additionalReposOf, workspaceRepoMap } from './workspace-repo-map'
 import { sessionRoutineFolderOf, type RoutineFolderAccess } from './routine-folder'
+import { routineKpiPromptsOf } from './prompt-fragments/routine-kpis'
 
 export { SandboxNotConfiguredError }
 
@@ -484,7 +485,11 @@ export const createSessionRuntimeFactory = (
       assembly: defaultPipeline({
         prompt: agentHostPrompt({
           ...promptArgs,
-          extraFragments: [...promptArgs.extraFragments, ...(routineFolder?.prompts ?? [])],
+          extraFragments: [
+            ...promptArgs.extraFragments,
+            ...(routineFolder?.prompts ?? []),
+            ...routineKpiPromptsOf(config.routineRun),
+          ],
         }),
         launchDirectory,
         additionalRepos,

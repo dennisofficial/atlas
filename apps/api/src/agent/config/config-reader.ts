@@ -7,6 +7,7 @@ import { z } from 'zod'
 import type { AgentHostConfig, ConfigSource, WorkspaceConfig } from './agent-host-config'
 import { classifierConfigOf } from './classifier-config'
 import { rotationConfigOf } from './rotation-config'
+import { routineRunOf } from './routine-run'
 import {
   modelSourceOf,
   type ActiveAccountRow,
@@ -86,12 +87,13 @@ export class ConfigReader implements ConfigSource {
     const session = await db.orm.public.Session.first({ id: sessionId })
     if (session === null) throw new SessionNotFoundError(sessionId)
     const { userId, projectId } = session
-    const [project, accounts, activeAccounts, layers, skills] = await Promise.all([
+    const [project, accounts, activeAccounts, layers, skills, routineRun] = await Promise.all([
       this.projectOf(projectId),
       db.orm.public.AgentAccount.where({ userId }).all(),
       db.orm.public.ActiveAccount.where({ userId }).all(),
       settingLayersOf({ db, userId, projectId }),
       skillIndexOf({ db, userId, projectId }),
+      routineRunOf({ db, session }),
     ])
     const settings = mergedSettingsOf(layers)
     const sandbox = sandboxConfigOf({
@@ -105,14 +107,7 @@ export class ConfigReader implements ConfigSource {
     return {
       userId,
       projectId,
-      ...(session.routineId === null
-        ? {}
-        : {
-            routineRun: {
-              routineId: session.routineId,
-              snapshot: `${session.createdAt.toISOString()}-${session.id}`,
-            },
-          }),
+      ...(routineRun === undefined ? {} : { routineRun }),
       model: models.main.config,
       models,
       classifier: classifierConfigOf({
