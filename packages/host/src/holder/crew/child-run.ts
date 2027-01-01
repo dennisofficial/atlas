@@ -437,8 +437,13 @@ export class ChildRun {
       this.pump = undefined
       this.lifecycle.release()
       this.keepWaitingListeners(listeners)
-      if (this.ending !== undefined && this.lifecycle.redirected) this.begin({ restart: true })
+      this.restartIfRedirected()
     }
+  }
+
+  private restartIfRedirected(): void {
+    if (this.pump !== undefined || this.ending === undefined) return
+    if (this.lifecycle.redirected) this.begin({ restart: true })
   }
 
   private keepWaitingListeners(listeners: AbortController): void {
@@ -552,6 +557,7 @@ export class ChildRun {
     } finally {
       this.closing = false
     }
+    this.restartIfRedirected()
   }
 
   private async endOnce(args: EndArgs): Promise<void> {
