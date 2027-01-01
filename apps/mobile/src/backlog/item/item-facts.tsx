@@ -1,7 +1,7 @@
 import { BACKLOG_STATE_WORD, backlogPullRequestUrlOf } from '@dltech/atlas-client/backlog'
 import { pullRequestNameOf } from '@dltech/atlas-core'
 import type { BacklogItemView } from '@dltech/atlas-protocol'
-import { ETextRole, Icon, Text, useTheme } from '@dltech/atlas-ui-native'
+import { ETextRole, ETextTone, Icon, Text, useTheme } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import * as WebBrowser from 'expo-web-browser'
 import { StyleSheet, View } from 'react-native'
@@ -25,16 +25,22 @@ export const ItemFacts = ({ item }: { item: BacklogItemView }) => {
       <FactRow
         label="State"
         trailing={
-          <View style={styles.state}>
-            <Icon
-              icon={STATE_ICON[item.state]}
-              color={stateColorOf({ state: item.state, theme })}
-              size={16}
-            />
-            <Text size={ETextRole.Base}>{BACKLOG_STATE_WORD[item.state]}</Text>
+          <View style={styles.value}>
+            <View style={styles.state}>
+              <Icon
+                icon={STATE_ICON[item.state]}
+                color={stateColorOf({ state: item.state, theme })}
+                size={16}
+              />
+              <Text size={ETextRole.Base}>{BACKLOG_STATE_WORD[item.state]}</Text>
+            </View>
+            {item.reason === null || item.reason === '' ? null : (
+              <Text size={ETextRole.Xs} tone={ETextTone.Muted} style={styles.reason}>
+                {item.reason}
+              </Text>
+            )}
           </View>
         }
-        {...(item.reason === null ? {} : { detail: item.reason })}
       />
       <FactRow label="Holder" value={holderLineOf(item)} />
       <FactRow label="Routine" value={item.routineName ?? 'None'} />
@@ -51,6 +57,13 @@ export const ItemFacts = ({ item }: { item: BacklogItemView }) => {
 }
 
 const styles = StyleSheet.create({
+  value: {
+    alignItems: 'flex-end',
+    gap: space(0.5),
+  },
+  reason: {
+    textAlign: 'right',
+  },
   state: {
     alignItems: 'center',
     flexDirection: 'row',

@@ -10,6 +10,7 @@ import {
 } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { router, Stack } from 'expo-router'
+import { useHeaderHeight } from 'expo-router/build/react-navigation/elements/index'
 import { useRef, useState } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
 import type { SearchBarCommands } from 'react-native-screens'
@@ -34,6 +35,7 @@ export const BacklogScreen = ({
   projectName?: string | undefined
 }) => {
   const barWidth = useContentWidth()
+  const headerHeight = useHeaderHeight()
   const [choice, setChoice] = useState(ALL_ROUTINES)
   const routines = useProjectRoutines(projectId)
   const filter = backlogFilterOf({ choice, routines })
@@ -69,7 +71,12 @@ export const BacklogScreen = ({
     })
 
   return (
-    <TabScroll refreshing={refreshing} onRefresh={handleRefresh} avoidsKeyboard>
+    <TabScroll
+      refreshing={refreshing}
+      onRefresh={handleRefresh}
+      avoidsKeyboard
+      headerSearchTop={headerHeight}
+    >
       <Stack.Screen
         options={{
           ...pushedHeaderOptionsOf({ title: 'Backlog', barWidth, buttons: 3 }),
@@ -78,6 +85,7 @@ export const BacklogScreen = ({
             ref: searchBar,
             placement: 'integratedButton',
             placeholder: 'Search the backlog',
+            hideNavigationBar: false,
             onChangeText: handleSearch,
             onCancelButtonPress: handleCancelSearch,
           },
