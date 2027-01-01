@@ -8,6 +8,7 @@ import {
   NO_RUN_FOR_PUSH_ERROR,
   NO_RUN_REPOSITORY_ERROR,
   UNRECOGNIZED_RUN_ERROR,
+  unlistedRunsError,
 } from '../../core'
 import { resolveRunTarget } from '../resolve-target'
 import {
@@ -65,6 +66,21 @@ describe('resolveRunTarget', () => {
     const { ctx } = rig({ [NAME]: exec('o/r'), [HEAD_SHA]: exec(SHA), [HEAD_RUN]: exec('[]') })
 
     expect(await resolveRunTarget({ ctx, input: '' })).toEqual({ error: NO_RUN_FOR_PUSH_ERROR })
+  })
+
+  it('says what gh answered when the runs cannot be listed', async () => {
+    const denied = 'HTTP 403: Resource not accessible by integration'
+    const { ctx } = rig({
+      [NAME]: exec('o/r'),
+      [HEAD_SHA]: exec(SHA),
+      [HEAD_RUN]: exec(denied, 1),
+    })
+
+    expect(await resolveRunTarget({ ctx, input: '' })).toEqual({
+      error: unlistedRunsError(denied),
+    })
+    expect(unlistedRunsError(denied)).toContain(denied)
+    expect(unlistedRunsError(denied)).toContain('<workflow>@<branch>')
   })
 
   it('falls back to the newest run of the checkout when HEAD cannot be read', async () => {

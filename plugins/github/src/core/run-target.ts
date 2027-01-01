@@ -31,6 +31,9 @@ export const NO_RUN_REPOSITORY_ERROR =
 export const NO_RUN_FOR_PUSH_ERROR =
   'No workflow run exists for this push yet. Subscribe with <workflow>@<branch> to wait for the first run that covers the branch tip'
 
+export const unlistedRunsError = (reason: string): string =>
+  `The workflow runs could not be listed: ${reason}. Pass #<run id>, a run URL, or <workflow>@<branch>`
+
 export const noCommitError = (args: { repo: string; branch: string }): string =>
   `No commit found on ${args.branch} in ${args.repo}. Push it first, or pass #<run id>`
 

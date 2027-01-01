@@ -15,6 +15,7 @@ import {
   targetOfRepo,
   UNRECOGNIZED_ERROR,
   UNRECOGNIZED_RUN_ERROR,
+  unlistedRunsError,
   type PullRequestTarget,
   type RunTarget,
 } from '../core'
@@ -188,7 +189,8 @@ const currentRun = async (args: {
     cwd: args.cwd,
     argv: sha === null ? LATEST_RUN_ARGV : headRunArgv(sha),
   })
-  const runId = listed.ok ? latestRunOf(listed.text) : null
+  if (!listed.ok) return { error: unlistedRunsError(listed.reason) }
+  const runId = latestRunOf(listed.text)
   if (runId === null) return { error: sha === null ? NO_RUN_ERROR : NO_RUN_FOR_PUSH_ERROR }
   return resolvedRun({ kind: 'run', repo, runId })
 }
