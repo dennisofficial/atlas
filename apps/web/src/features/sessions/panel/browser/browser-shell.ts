@@ -32,6 +32,6 @@ export function useShellPane(args: { sessionId: string; tabId: string }): ShellP
     shell: paneMode === EPaneMode.Shell,
     nativeEvents: paneNativeEvents(),
     native,
-    run: (command) => sendPaneCommand({ id, command }),
+    run: (command) => sendPaneCommand({ id, command: { ...command, byOperator: true } }),
   }
 }

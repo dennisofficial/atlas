@@ -10,7 +10,9 @@ export type PaneViewport = { width: number; height: number }
 
 export type PaneHistory = { entries: string[]; index: number }
 
-export type PaneCommand =
+export type PaneCommand = PaneAction & { byOperator?: boolean }
+
+type PaneAction =
   | {
       kind: 'show'
       url: string

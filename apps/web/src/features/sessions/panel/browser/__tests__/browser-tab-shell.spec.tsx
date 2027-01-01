@@ -152,8 +152,8 @@ describe('the browser controls against a native shell', () => {
     await click('Stop loading')
     await click('Close ')
 
-    expect(sent).toContainEqual({ kind: 'reload', id: 'pane:s1:tab-1' })
-    expect(sent).toContainEqual({ kind: 'stop', id: 'pane:s1:tab-1' })
+    expect(sent).toContainEqual({ kind: 'reload', id: 'pane:s1:tab-1', byOperator: true })
+    expect(sent).toContainEqual({ kind: 'stop', id: 'pane:s1:tab-1', byOperator: true })
     expect(sent).toContainEqual({ kind: 'close', id: 'pane:s1:tab-1' })
     await act(async () => root.unmount())
   })

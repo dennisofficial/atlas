@@ -24,14 +24,10 @@ import { attachContextMenu, denyWindow, sendToBrowser } from './window-chrome.js
 import { createHostLauncher } from './host-launch.js'
 import { swapHost } from './host-swap.js'
 import { createHostTrust } from './host-trust.js'
-import {
-  FOCUS_WINDOW_CHANNEL,
-  createClickWatcher,
-  createFocusHandler,
-  createSessionOpener,
-  revealWindow,
-} from './notification-clicks.js'
+import { createClickWatcher, createSessionOpener, revealWindow } from './notification-clicks.js'
 import { createWindowLayers } from './window-layers.js'
+import { bindWindowChannels, reportFullscreen } from './window-channels.js'
+import { createOperatorActivity } from './operator-activity.js'
 import { createPageNavigation } from './page-navigation.js'
 import { presentAsChrome } from './pane-user-agent.js'
 import { createBinaryUpdater, createDesktopUpdates } from './updates.js'
@@ -44,8 +40,6 @@ import {
   webRootFor,
 } from './web-payload.js'
 
-const FULLSCREEN_STATE = 'atlas-desktop:fullscreen'
-const FULLSCREEN_QUERY = 'atlas-desktop:is-fullscreen'
 const WINDOW_WIDTH = 1280
 const WINDOW_HEIGHT = 820
 
@@ -56,6 +50,7 @@ const { autoUpdater } = electronUpdater
 const desktopSecret = process.env.ATLAS_SECRET ?? crypto.randomUUID()
 
 const hostTrust = createHostTrust({ sessionOf: () => electronSession.defaultSession })
+const operator = createOperatorActivity({ secret: desktopSecret, powerMonitor })
 
 let profiles
 const browser = createBrowserRuntime({
@@ -65,6 +60,7 @@ const browser = createBrowserRuntime({
   windowOf: (contents) => windowOf(contents),
   reveal: (win) => revealWindow({ app, win }),
   shortcut: (args) => controls.handleInput(args),
+  onCommand: operator.command,
 })
 browser.bind(ipcMain)
 
@@ -74,14 +70,7 @@ const apns = createApnsBridge({
   pushes: pushNotifications,
 })
 
-ipcMain.on(FULLSCREEN_QUERY, (event) => {
-  event.returnValue = windowOf(event.sender)?.isFullScreen() ?? false
-})
-
-ipcMain.on(
-  FOCUS_WINDOW_CHANNEL,
-  createFocusHandler({ app, windowOf: (contents) => windowOf(contents) ?? null }),
-)
+bindWindowChannels({ app, ipcMain, windowOf })
 
 async function createWindow({ sessionId, path } = {}) {
   const win = createAppWindow({
@@ -95,8 +84,8 @@ async function createWindow({ sessionId, path } = {}) {
 
   hostTrust.install()
 
-  win.on('enter-full-screen', () => win.webContents.send(FULLSCREEN_STATE, true))
-  win.on('leave-full-screen', () => win.webContents.send(FULLSCREEN_STATE, false))
+  reportFullscreen(win)
+  operator.watch(win)
   win.webContents.setWindowOpenHandler(({ url }) => denyWindow(url))
   win.webContents.on('will-navigate', (event) => {
     const plan = windowNavigationOf({ url: event.url, pageUrl: win.webContents.getURL() })
@@ -110,7 +99,12 @@ async function createWindow({ sessionId, path } = {}) {
   })
   attachContextMenu({ win, contents: win.webContents })
 
-  const layers = createWindowLayers({ win, View, onShortcut: browser.onShortcut })
+  const layers = createWindowLayers({
+    win,
+    View,
+    onShortcut: browser.onShortcut,
+    onOperatorInput: operator.input,
+  })
   browser.attachWindow(win)
   browser.panes.attach({ win, layers })
   controls.attachWindow({ win, layers })
@@ -140,6 +134,7 @@ async function createWindow({ sessionId, path } = {}) {
   const startSession = createHostLauncher({
     trust: (fingerprint) => hostTrust.trust(fingerprint),
     apns,
+    activity: operator,
     script,
     bun,
     environmentOf: (webRoot) =>

@@ -22,7 +22,10 @@ const UNAUTHORIZED = 'HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n'
 
 const BEARER = /^Bearer (.+)$/i
 
-type SocketRegistry = Pick<MacLinkRegistry, 'attach' | 'detach' | 'handleSocketFrame' | 'touch'>
+type SocketRegistry = Pick<
+  MacLinkRegistry,
+  'activity' | 'attach' | 'detach' | 'handleSocketFrame' | 'touch'
+>
 
 type Timers = {
   setInterval: typeof setInterval
@@ -91,6 +94,7 @@ export const attachMacLinkSocket = (args: {
     let macSocket: MacSocket | undefined
     let lastPongAt = now()
     let keepalive: ReturnType<typeof setInterval> | undefined
+    let closed = false
 
     const helloDeadline = timers.setTimeout(() => {
       if (userId === undefined) ws.close(4401, 'unauthorized')
@@ -126,6 +130,10 @@ export const attachMacLinkSocket = (args: {
         close: (code: number, reason: string) => ws.close(code, reason),
       }
       await args.registry.attach({ userId, deviceId, socket: macSocket })
+      if (closed) {
+        await args.registry.detach({ userId, socket: macSocket })
+        return false
+      }
       startKeepalive()
       return true
     }
@@ -137,17 +145,21 @@ export const attachMacLinkSocket = (args: {
         return
       }
       const frame = parsed.data
-      if (userId === undefined) {
+      if (userId === undefined || deviceId === undefined) {
         await hello(frame)
         return
       }
       if (frame.type === 'hello') return
       if (frame.type === 'pong') {
         lastPongAt = now()
-        await args.registry.touch(userId)
+        await args.registry.touch({ userId, deviceId })
         return
       }
-      await args.registry.handleSocketFrame(userId, frame)
+      if (frame.type === 'activity') {
+        await args.registry.activity({ userId, deviceId, sessionId: frame.sessionId })
+        return
+      }
+      await args.registry.handleSocketFrame({ userId, deviceId, frame })
     }
 
     ws.on('message', (raw: RawData) => {
@@ -167,10 +179,11 @@ export const attachMacLinkSocket = (args: {
       })
     })
     ws.on('close', () => {
+      closed = true
       stopTimers()
       live.delete(ws)
       if (userId !== undefined && macSocket !== undefined) {
-        args.registry.detach(userId, macSocket).catch(() => undefined)
+        args.registry.detach({ userId, socket: macSocket }).catch(() => undefined)
       }
     })
   }

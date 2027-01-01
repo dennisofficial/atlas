@@ -11,6 +11,7 @@ import { createApnsRoutes } from './apns-routes'
 import { createAuthService, type IAuthConfig } from './auth/auth-service'
 import { createAuthHandler } from './auth/routes'
 import { createDesktopRouter } from './desktop-routes'
+import { createActivityRoutes } from './mac-link/activity-routes'
 import { createMacLinkClient, type MacFrameSink } from './mac-link/client'
 import { createDeviceId } from './mac-link/device-id'
 import type { IPanePort } from './pane-routes'
@@ -150,6 +151,7 @@ export async function createDesktopHost({
     apns: apns.handler,
     providerSignIn: providerSignIn.handler,
     browserReturn: browserReturn.handler,
+    activity: createActivityRoutes({ report: (report) => link.activity(report) }),
   })
 
   const handle = createHostHandler({

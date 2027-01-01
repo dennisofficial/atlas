@@ -13,8 +13,10 @@ export type BrowserRunArgs = {
   onStarted: (activity: BrowserActivity) => void
 }
 
+export type BrowserRunResult = BrowserResult & { notice?: string | undefined }
+
 export type BrowserActor = {
-  run(args: BrowserRunArgs): Promise<BrowserResult>
+  run(args: BrowserRunArgs): Promise<BrowserRunResult>
 }
 
 export type BrowserControl = {

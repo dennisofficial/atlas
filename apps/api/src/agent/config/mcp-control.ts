@@ -11,6 +11,7 @@ import {
 import { z } from 'zod'
 
 import {
+  EMacRoute,
   MacOfflineError as MacLinkOfflineError,
   type MacChannel,
   type MacLink,
@@ -73,6 +74,8 @@ const serverUrlIn = (args: { cipher: SecretCipher; row: ServerUrlRow }): string 
 
 export const offlineMacLink: MacLink = {
   online: async () => false,
+  route: async () => ({ kind: EMacRoute.Offline }),
+  bind: async () => false,
   open: async () => {
     throw new MacLinkOfflineError(0)
   },
@@ -223,6 +226,7 @@ export const mcpControlOf = (args: {
       if (!(await args.macLink.online(owner.userId))) throw new MacOfflineError()
       const channel = await openMacLink({
         userId: owner.userId,
+        sessionId,
         name: request.name,
         transport: request.transport,
         waitMs: request.waitMs,
@@ -238,6 +242,7 @@ export const mcpControlOf = (args: {
 
   const openMacLink = async (request: {
     userId: string
+    sessionId: string
     name: string
     transport: PodMcpProxyTransport
     waitMs: number
@@ -245,6 +250,7 @@ export const mcpControlOf = (args: {
     try {
       return await args.macLink.open({
         userId: request.userId,
+        sessionId: request.sessionId,
         server: { name: request.name, transport: request.transport },
         waitMs: request.waitMs,
       })
