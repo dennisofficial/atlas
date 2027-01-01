@@ -18,7 +18,7 @@ export const FactorySetupForm = ({
   setup: TFactorySetup
 }) => {
   const theme = useTheme()
-  const { draft, timezone, blocker, edit } = setup
+  const { draft, timezone, blocker, turningOn, edit } = setup
   return (
     <>
       <View style={styles.jobs}>
@@ -51,7 +51,12 @@ export const FactorySetupForm = ({
         </CardList>
         <FactoryCustomJob draft={draft} onAdd={edit} />
       </View>
-      <FactorySetupShared projectId={projectId} draft={draft} onChange={edit} />
+      <FactorySetupShared
+        projectId={projectId}
+        draft={draft}
+        turningOn={turningOn}
+        onChange={edit}
+      />
       {blocker === null ? null : <FormMessage text={blocker} />}
     </>
   )

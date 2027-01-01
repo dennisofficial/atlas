@@ -22,16 +22,18 @@ import { FieldRow } from '../../settings/field-row'
 import { NoteRow } from '../../settings/note-row'
 import { NavRow } from '../../settings/settings-parts'
 
-export const NO_REPOSITORY_NOTE =
-  'This project has no repository. Jobs need one to open pull requests.'
+export const NO_REPOSITORY_NOTE = 'Without a repository the jobs have nothing to maintain.'
+export const CONNECT_TO_TURN_ON = 'Connect one to turn the factory on.'
 
 export const FactorySetupShared = ({
   projectId,
   draft,
+  turningOn,
   onChange,
 }: {
   projectId: string
   draft: FactorySetupDraft
+  turningOn: boolean
   onChange: (draft: FactorySetupDraft) => void
 }) => {
   const theme = useTheme()
@@ -56,7 +58,11 @@ export const FactorySetupShared = ({
             onChange={(next) => onChange(withRepositoryPolicy({ draft, repo, policy: next }))}
           />
         ))}
-        {draft.repositories.length > 0 ? null : <NoteRow text={NO_REPOSITORY_NOTE} />}
+        {draft.repositories.length > 0 ? null : (
+          <NoteRow
+            text={turningOn ? `${NO_REPOSITORY_NOTE} ${CONNECT_TO_TURN_ON}` : NO_REPOSITORY_NOTE}
+          />
+        )}
         {draft.repositories.length > 0 ? null : (
           <NavRow
             label="Connect a repository"

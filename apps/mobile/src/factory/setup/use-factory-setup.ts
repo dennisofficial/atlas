@@ -23,6 +23,7 @@ export type TFactorySetup = {
   draft: FactorySetupDraft
   timezone: string
   blocker: string | null
+  turningOn: boolean
   saving: boolean
   edit: (draft: FactorySetupDraft) => void
   turnOn: () => Promise<boolean>
@@ -43,7 +44,8 @@ export const useFactorySetup = (view: FactoryView): TFactorySetup => {
     device: DEVICE_TIME_ZONE,
   })
   const { projectId } = view
-  const blocker = factorySetupBlockerOf({ draft, turningOn: view.factory?.enabled !== true })
+  const turningOn = view.factory?.enabled !== true
+  const blocker = factorySetupBlockerOf({ draft, turningOn })
 
   const turnOn = async (): Promise<boolean> => {
     if (client === null || blocker !== null) return false
@@ -62,5 +64,5 @@ export const useFactorySetup = (view: FactoryView): TFactorySetup => {
     }
   }
 
-  return { draft, timezone, blocker, saving, edit, turnOn }
+  return { draft, timezone, blocker, turningOn, saving, edit, turnOn }
 }
