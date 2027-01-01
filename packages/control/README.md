@@ -16,6 +16,7 @@ a thread's event log.
   and its ending.
 - The terminals, the worktree changes and the change-blob garbage collection.
 - The routines: the rows, the runs and the due check.
+- The project backlog: the items, their history, the claims, and the claims that end with a session.
 - The sandbox run rows and the compute sum.
 - Two store adapters: `PostgresControlStore`, and `InMemoryControlStore` for a spec.
 
@@ -143,6 +144,37 @@ a thread's event log.
 - `startMcpTask({ sessionId, threadId, toolCallId, server, serverUrl, tool, serverTaskId, discover, pollIntervalMs })` opens one row under the session lock, reusing the open row for the same server and task id, and announces the session view. `claimMcpTasks({ owner, leaseMs, limit })` hands due rows to one owner with a `SKIP LOCKED` claim, cancel rows included once their `nextPollAt` is due; `updateMcpTask(update)` writes fenced on the lease owner; `nextMcpTaskPollAt()` names the earliest upcoming check.
 - `finishMcpTask({ taskId, leaseOwner, outcome, text, reason? })` ends the row and posts the `mcp-task-ended` inbox event in the same transaction. `text` is server-supplied only. `stopMcpTask({ sessionId, taskId })` ends it at once with outcome `stopped` and leaves a best-effort `tasks/cancel` for the poller, given up 10 minutes after the ending. Archiving a session ends its open tasks without posting a wake.
 - `listMcpTasks({ sessionId })` is the session view's `mcpTasks`: the open rows only, each with the `links` that the operator can still answer. `answerMcpTaskLink({ sessionId, taskId, key, action })` saves the operator's answer for the poller to send; `{ answered: false }` means that link no longer waits, and a decline after an `accept` stops the task. `releaseMcpTasks({ owner })` frees the leases of a host that stops claiming. `McpTaskRow` is a claimed row, and `McpTaskUpdate` is a fenced write.
+
+### Keep the project backlog
+
+`plane.backlog` is a `Backlog`. Every call takes the `BacklogScope` (`userId`, `projectId`) and
+throws `BacklogNotFoundError` when that user does not own the project. The rules are in
+`@dltech/atlas-core`, and `docs/slices/project-backlog.md` is the design.
+- `list({ states?, routineId?, query?, limit? })`: summaries without `problem` and `evidence`, in
+  rank order, and the last closed first when every state is a closed one. The open states are the
+  default. `routineId: null` reads the items without a routine. `query` matches every word in the
+  title, the problem, the evidence or the drop reason. `total` counts past `BACKLOG_LIST_LIMIT`.
+- `read({ number })`: one item with its history, or `undefined`.
+- `add({ draft, place?, by })`: a `BacklogDraft` at the end of the list or at `place`.
+- `change({ number, changes, place?, pullRequest?, by })`: applies every `BacklogChange` or none of
+  them. `pullRequest` links one with the state it has now.
+- `followPullRequestIn({ tx, pullRequest, previousState, at })`: moves the items of a pull request in
+  the transaction that stores its state, and links a new one to the item its session works on.
+- `claim({ number, sessionId, area?, by })`: one session wins, also when many ask at once.
+- `start({ scope, by, request })`: creates a session, gives it the claim and posts the item as its
+  first message. A refusal creates no session. `talk` opens a session with the item as context and
+  claims nothing. Both return the `outcome` and the `modelRef` of the new session.
+- `answer({ scope, by, request })`: stores the answer, gives the item back to the session that asked
+  and posts the answer to it, in one transaction. An archived session is restored first. When the
+  session is gone, a new one of the same routine gets the item and the answer. The same answer sent
+  twice is posted once, and an answer to an older question throws `BacklogInvalidError`.
+- `decisions({ userId })`: the open questions of every project of the user, oldest first.
+- `backlogChangesOf(update)`: the `BacklogChange` list of a wire update.
+- Each write that changes something announces the project on `PG_BACKLOG_CHANGED_CHANNEL`.
+- `change` and `claim` return a `BacklogOutcome`. A refusal carries its kind, a `message` to show and
+  the `holder`. An unknown item throws `BacklogItemNotFoundError`, and a wrong routine, place or
+  session throws `BacklogInvalidError`. A `receipt` makes a write happen once for a retried call.
+- Archiving a session and recording its failure end its claims in the same transaction.
 
 ### Track the worktree changes and the context mirror
 

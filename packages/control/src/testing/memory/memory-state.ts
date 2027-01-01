@@ -1,4 +1,4 @@
-import type { InboxEntry, JsonValue, Lease } from '@dltech/atlas-core'
+import type { BacklogEntry, BacklogItem, InboxEntry, JsonValue, Lease } from '@dltech/atlas-core'
 
 import { subscriptionSubjectKey } from '../../port'
 import type { McpTaskRow } from '../../mcp-task-port'
@@ -41,7 +41,11 @@ export const sessionRowOf = (row: SessionRow): ControlSessionRow => {
 
 export type EffectReceiptEntry = { result: JsonValue } | 'claimed'
 
-export type MemoryProject = { name: string; ownerUserId: string }
+export type MemoryProject = {
+  name: string
+  ownerUserId: string
+  backlogLimit?: number | undefined
+}
 
 export type State = {
   sessions: Map<string, SessionRow>
@@ -66,6 +70,9 @@ export type State = {
   subscriptionLeases: Map<string, SubscriptionLease & { expiresAt: string }>
   subscriptions: Map<string, SubscriptionRow>
   mcpTasks: Map<string, McpTaskRow>
+  backlog: Map<string, BacklogItem>
+  backlogEntries: Map<string, BacklogEntry[]>
+  backlogChanges: string[]
   trackingTargets: Map<string, TrackingTarget>
   routines: Map<string, RoutineRow>
   routineRuns: InsertRoutineRunParams[]
@@ -105,6 +112,9 @@ export const emptyState = (): State => ({
   subscriptionLeases: new Map(),
   subscriptions: new Map(),
   mcpTasks: new Map(),
+  backlog: new Map(),
+  backlogEntries: new Map(),
+  backlogChanges: [],
   trackingTargets: new Map(),
   routines: new Map(),
   routineRuns: [],
@@ -147,6 +157,9 @@ export const cloneState = (state: State): State => ({
     [...state.subscriptions].map(([key, value]) => [key, { ...value, events: [...value.events] }]),
   ),
   mcpTasks: new Map([...state.mcpTasks].map(([key, value]) => [key, { ...value }])),
+  backlog: new Map(state.backlog),
+  backlogEntries: new Map(state.backlogEntries),
+  backlogChanges: [...state.backlogChanges],
   trackingTargets: new Map([...state.trackingTargets].map(([key, value]) => [key, { ...value }])),
   routines: new Map([...state.routines].map(([key, value]) => [key, { ...value }])),
   routineRuns: state.routineRuns.map((run) => ({ ...run })),

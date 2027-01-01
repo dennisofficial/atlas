@@ -1,6 +1,6 @@
 import type { StreamSessionRow } from '@dltech/atlas-protocol'
 
-import type { FollowedSessionList } from './sessions-list'
+import type { BacklogListener, FollowedSessionList } from './sessions-list'
 
 export type SessionsFeed = { retain(): () => void }
 
@@ -8,6 +8,7 @@ export const createSessionsFeed = (args: {
   follow: () => FollowedSessionList
   write: (rows: readonly StreamSessionRow[]) => void
   onProjectsChanged?: (() => void) | undefined
+  onBacklogChanged?: BacklogListener | undefined
 }): SessionsFeed => {
   let holders = 0
   let stop: (() => void) | undefined
@@ -20,9 +21,13 @@ export const createSessionsFeed = (args: {
     }
     const unsubscribe = list.subscribe(handleChange)
     const unsubscribeProjects = list.subscribeProjectsChanged?.(() => args.onProjectsChanged?.())
+    const unsubscribeBacklog = list.subscribeBacklogChanged?.((projectId) =>
+      args.onBacklogChanged?.(projectId),
+    )
     handleChange()
     return () => {
       unsubscribeProjects?.()
+      unsubscribeBacklog?.()
       unsubscribe()
       list.close()
     }

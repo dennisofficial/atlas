@@ -5,6 +5,34 @@ export class UnknownThreadError extends Error {
   }
 }
 
+export class BacklogNotFoundError extends Error {
+  constructor(projectId: string) {
+    super(`unknown project ${projectId}`)
+    this.name = 'BacklogNotFoundError'
+  }
+}
+
+export class BacklogItemNotFoundError extends Error {
+  constructor(number: number) {
+    super(`this backlog has no item #${number}`)
+    this.name = 'BacklogItemNotFoundError'
+  }
+}
+
+export class BacklogInvalidError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'BacklogInvalidError'
+  }
+}
+
+export class BacklogAnswerOvertakenError extends Error {
+  constructor(number: number) {
+    super(`the question of #${number} changed while its session was being restored`)
+    this.name = 'BacklogAnswerOvertakenError'
+  }
+}
+
 export class LeaseConflictError extends Error {
   constructor(sessionId: string) {
     super(`lease for ${sessionId} changed concurrently`)

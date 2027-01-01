@@ -105,6 +105,10 @@ const GITHUB_METHODS = [
   'readTrackedPullRequests',
   'upsertTrackingTarget',
   'releasePullRequestTracking',
+  'lockPullRequests',
+  'lockPullRequestHeads',
+  'readPullRequestState',
+  'openPullRequestsOfBranches',
   'upsertSubscriptionLease',
   'deleteSubscriptionLease',
   'lockSubscriptionKey',
@@ -130,6 +134,25 @@ const MCP_TASK_METHODS = [
   'requestMcpTaskCancel',
   'answerMcpTaskLink',
   'nextMcpTaskPollAt',
+] as const
+
+const BACKLOG_METHODS = [
+  'lockBacklog',
+  'nextBacklogNumber',
+  'readBacklogItem',
+  'listBacklogItems',
+  'countBacklogItems',
+  'backlogItemsHeldBy',
+  'insertBacklogItem',
+  'writeBacklogItem',
+  'writeBacklogSeats',
+  'insertBacklogEntries',
+  'readBacklogEntries',
+  'readBacklogNames',
+  'readBacklogLimit',
+  'announceBacklog',
+  'openBacklogDecisions',
+  'backlogItemsOfPullRequest',
 ] as const
 
 const COORDINATION_METHODS = [
@@ -189,6 +212,7 @@ type ControlTxMethod =
   | (typeof CHECKPOINT_METHODS)[number]
   | (typeof GITHUB_METHODS)[number]
   | (typeof MCP_TASK_METHODS)[number]
+  | (typeof BACKLOG_METHODS)[number]
   | (typeof COORDINATION_METHODS)[number]
 
 describe('control port surface', () => {
@@ -222,6 +246,7 @@ describe('control port surface', () => {
       ...CHECKPOINT_METHODS,
       ...GITHUB_METHODS,
       ...MCP_TASK_METHODS,
+      ...BACKLOG_METHODS,
       ...COORDINATION_METHODS,
     ]
     expect(new Set(all).size).toBe(all.length)

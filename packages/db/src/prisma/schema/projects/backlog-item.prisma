@@ -1,0 +1,33 @@
+// use prisma-8
+model BacklogItem {
+  projectId  String
+  number     Int
+  routineId  String?
+  title      String
+  problem    String
+  evidence   String                @default("")
+  position   Float
+  state      String
+  reason     String?
+  sessionId  String?
+  claimedAt  TimestamptzJsDate(3)?
+  foundBySessionId String?
+  lastSessionId    String?
+  area       Jsonb                 @default(json`[]`)
+  prRepo     String?
+  prNumber   Int?
+  prState    String?
+  decision   Jsonb?
+  createdAt  TimestamptzJsDate(3)
+  updatedAt  TimestamptzJsDate(3)
+  closedAt   TimestamptzJsDate(3)?
+  project    Project               @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "BacklogItem_projectId_state_position_idx")
+  routine    Routine?              @relation(fields: [routineId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  entries    BacklogEntry[]
+
+  @@id([projectId, number])
+  @@index([projectId, state, position], map: "BacklogItem_projectId_state_position_idx")
+  @@index([routineId])
+  @@index([sessionId])
+  @@index([prRepo, prNumber])
+}

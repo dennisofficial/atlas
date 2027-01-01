@@ -26,6 +26,8 @@ import { composedPlugins, registeredPlugins } from '@dltech/atlas-pods'
 import { DbMediaRegistry, MediaRegistry } from './media-registry'
 import { mediaStoreProvider } from './media-store.provider'
 import { ChangesService } from './changes.service'
+import { BacklogRouter } from './backlog.router'
+import { BacklogService } from './backlog.service'
 import { MediaRouter } from './media.router'
 import { MediaService } from './media.service'
 import { DbProjectAccess, ProjectAccess } from './project-access'
@@ -119,6 +121,8 @@ export const controlPlaneProvider: Provider = {
     MediaRouter,
     RoutinesService,
     RoutinesRouter,
+    BacklogService,
+    BacklogRouter,
     TerminalService,
     TerminalRouter,
     PresenceRegistry,

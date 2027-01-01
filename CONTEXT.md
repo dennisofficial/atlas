@@ -31,6 +31,20 @@ to the thread that started it.
 A full session nested under another session. It has its own worktree, its own main thread and its
 own sub-agents. The operator can talk to it directly.
 
+## Backlog
+
+The ordered list of work items of one project. Agents and the operator share it. An item can belong
+to a routine, and the items of one routine are the backlog of that routine.
+
+_Avoid_: queue, todo list, task list (that is the checklist of one thread).
+
+## Claim
+
+The hold of one session on one backlog item, with the files it will change. It ends when the session
+releases it, asks a question, closes the item, is archived or fails.
+
+_Avoid_: assignment, lock, lease (that is the hold of a host on a session).
+
 ## Transcript
 
 The rendered rows a client shows for a thread. A transcript is a view of a thread, not the thread.

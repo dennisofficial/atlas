@@ -1,4 +1,4 @@
-import { normalizedPrRepo } from '@dltech/atlas-core'
+import { EPrState, normalizedPrRepo } from '@dltech/atlas-core'
 import type {
   PrHead,
   PrRef,
@@ -143,6 +143,20 @@ export const readTrackedPullRequestsIn = (params: {
       }),
     ],
   })
+}
+
+export const openPullRequestsOfBranchesIn = (params: {
+  state: State
+  sessionId: string
+  since: string
+}): PrRef[] => {
+  const { state, sessionId, since } = params
+  const heads = sessionBranchesIn({ state, sessionIds: [sessionId] }).filter(
+    (branch) => branch.firstSeenAt !== null && Date.parse(branch.firstSeenAt) >= Date.parse(since),
+  )
+  return prStatesForHeadsIn({ state, heads })
+    .filter((row) => row.state === EPrState.Open || row.state === EPrState.Draft)
+    .map(({ repo, number }) => ({ repo, number }))
 }
 
 export const prStateOf = (params: { state: State; key: { repo: string; number: number } }) =>

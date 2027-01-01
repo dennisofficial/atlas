@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'86f6aa76316330b2d0dde7ec45e775327b80227f903dc4de113b19120b12fd33'>;
+  StorageHashBase<'45ef006989808010d22eced878df02e85254081ad1088e42421b1fdeba8efaad'>;
 export type ExecutionHash =
   ExecutionHashBase<'1124237bcf45298eece68dafe258a92a511a43333fd13b5b31c1bbd762b8ee25'>;
 export type ProfileHash =
@@ -389,6 +389,45 @@ export namespace Models {
     userId: FieldOutputTypes['public']['AuthSession']['userId'];
     user: public_User;
     readonly [RelationKeys]?: 'user';
+  };
+  export type public_BacklogEntry = {
+    actor: FieldOutputTypes['public']['BacklogEntry']['actor'];
+    at: FieldOutputTypes['public']['BacklogEntry']['at'];
+    id: FieldOutputTypes['public']['BacklogEntry']['id'];
+    kind: FieldOutputTypes['public']['BacklogEntry']['kind'];
+    note: FieldOutputTypes['public']['BacklogEntry']['note'];
+    number: FieldOutputTypes['public']['BacklogEntry']['number'];
+    projectId: FieldOutputTypes['public']['BacklogEntry']['projectId'];
+    sessionId: FieldOutputTypes['public']['BacklogEntry']['sessionId'];
+    item: public_BacklogItem;
+    readonly [RelationKeys]?: 'item';
+  };
+  export type public_BacklogItem = {
+    area: FieldOutputTypes['public']['BacklogItem']['area'];
+    claimedAt: FieldOutputTypes['public']['BacklogItem']['claimedAt'];
+    closedAt: FieldOutputTypes['public']['BacklogItem']['closedAt'];
+    createdAt: FieldOutputTypes['public']['BacklogItem']['createdAt'];
+    decision: FieldOutputTypes['public']['BacklogItem']['decision'];
+    evidence: FieldOutputTypes['public']['BacklogItem']['evidence'];
+    foundBySessionId: FieldOutputTypes['public']['BacklogItem']['foundBySessionId'];
+    lastSessionId: FieldOutputTypes['public']['BacklogItem']['lastSessionId'];
+    number: FieldOutputTypes['public']['BacklogItem']['number'];
+    position: FieldOutputTypes['public']['BacklogItem']['position'];
+    prNumber: FieldOutputTypes['public']['BacklogItem']['prNumber'];
+    prRepo: FieldOutputTypes['public']['BacklogItem']['prRepo'];
+    prState: FieldOutputTypes['public']['BacklogItem']['prState'];
+    problem: FieldOutputTypes['public']['BacklogItem']['problem'];
+    projectId: FieldOutputTypes['public']['BacklogItem']['projectId'];
+    reason: FieldOutputTypes['public']['BacklogItem']['reason'];
+    routineId: FieldOutputTypes['public']['BacklogItem']['routineId'];
+    sessionId: FieldOutputTypes['public']['BacklogItem']['sessionId'];
+    state: FieldOutputTypes['public']['BacklogItem']['state'];
+    title: FieldOutputTypes['public']['BacklogItem']['title'];
+    updatedAt: FieldOutputTypes['public']['BacklogItem']['updatedAt'];
+    entries: public_BacklogEntry[];
+    project: public_Project;
+    routine: public_Routine | null;
+    readonly [RelationKeys]?: 'entries' | 'project' | 'routine';
   };
   export type public_Blob = {
     bytes: FieldOutputTypes['public']['Blob']['bytes'];
@@ -948,6 +987,7 @@ export namespace Models {
   };
   export type public_Project = {
     additionalRepos: FieldOutputTypes['public']['Project']['additionalRepos'];
+    backlogLimit: FieldOutputTypes['public']['Project']['backlogLimit'];
     baseBranch: FieldOutputTypes['public']['Project']['baseBranch'];
     createdAt: FieldOutputTypes['public']['Project']['createdAt'];
     createdById: FieldOutputTypes['public']['Project']['createdById'];
@@ -965,6 +1005,7 @@ export namespace Models {
     sidebarPosition: FieldOutputTypes['public']['Project']['sidebarPosition'];
     updatedAt: FieldOutputTypes['public']['Project']['updatedAt'];
     accessGrants: public_ProjectAccessGrant[];
+    backlog: public_BacklogItem[];
     createdBy: public_User | null;
     fileMounts: public_ProjectFileMount[];
     group: public_ProjectGroup | null;
@@ -976,6 +1017,7 @@ export namespace Models {
     skills: public_Skill[];
     readonly [RelationKeys]?:
       | 'accessGrants'
+      | 'backlog'
       | 'createdBy'
       | 'fileMounts'
       | 'group'
@@ -1112,7 +1154,8 @@ export namespace Models {
     timezone: FieldOutputTypes['public']['Routine']['timezone'];
     updatedAt: FieldOutputTypes['public']['Routine']['updatedAt'];
     userId: FieldOutputTypes['public']['Routine']['userId'];
-    readonly [RelationKeys]?: never;
+    backlog: public_BacklogItem[];
+    readonly [RelationKeys]?: 'backlog';
   };
   export type public_RoutineRun = {
     at: FieldOutputTypes['public']['RoutineRun']['at'];
@@ -1524,6 +1567,8 @@ export declare const models: {
     Artifact: Models.public_Artifact;
     ArtifactVersion: Models.public_ArtifactVersion;
     AuthSession: Models.public_AuthSession;
+    BacklogEntry: Models.public_BacklogEntry;
+    BacklogItem: Models.public_BacklogItem;
     Blob: Models.public_Blob;
     BlobRef: Models.public_BlobRef;
     BrowserReturnPending: Models.public_BrowserReturnPending;
@@ -2203,6 +2248,281 @@ type ContractBase = Omit<
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly BacklogEntry: {
+              columns: {
+                readonly actor: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly kind: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly note: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly number: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly projectId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly sessionId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'BacklogEntry_projectId_number_id_idx';
+                  readonly columns: readonly ['projectId', 'number', 'id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'BacklogEntry';
+                    readonly columns: readonly ['projectId', 'number'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'BacklogItem';
+                    readonly columns: readonly ['projectId', 'number'];
+                  };
+                },
+              ];
+            };
+            readonly BacklogItem: {
+              columns: {
+                readonly area: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/jsonb@1', readonly []>;
+                  };
+                  readonly many: false;
+                };
+                readonly claimedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly closedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly decision: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly evidence: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', ''>;
+                  };
+                  readonly many: false;
+                };
+                readonly foundBySessionId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly lastSessionId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly number: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly position: {
+                  readonly dataType: 'pg/float8';
+                  readonly codecId: 'pg/float8@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly prNumber: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly prRepo: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly prState: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly problem: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly projectId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly reason: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly routineId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly sessionId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly state: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly title: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['projectId', 'number'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'BacklogItem_prRepo_prNumber_idx_e8d3e88c';
+                  readonly prefix: 'BacklogItem_prRepo_prNumber_idx';
+                  readonly columns: readonly ['prRepo', 'prNumber'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'BacklogItem_projectId_state_position_idx';
+                  readonly columns: readonly ['projectId', 'state', 'position'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'BacklogItem_routineId_idx_fa038a10';
+                  readonly prefix: 'BacklogItem_routineId_idx';
+                  readonly columns: readonly ['routineId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'BacklogItem_sessionId_idx_29f415d4';
+                  readonly prefix: 'BacklogItem_sessionId_idx';
+                  readonly columns: readonly ['sessionId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'BacklogItem';
+                    readonly columns: readonly ['projectId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Project';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'BacklogItem';
+                    readonly columns: readonly ['routineId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Routine';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -6103,6 +6423,12 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
+                readonly backlogLimit: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly baseBranch: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -9074,6 +9400,14 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'AuthSession';
     };
+    readonly BacklogEntry: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'BacklogEntry';
+    };
+    readonly BacklogItem: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'BacklogItem';
+    };
     readonly Blob: { readonly namespace: 'public' & NamespaceId; readonly model: 'Blob' };
     readonly BlobRef: { readonly namespace: 'public' & NamespaceId; readonly model: 'BlobRef' };
     readonly BrowserReturnPending: {
@@ -9847,6 +10181,242 @@ type ContractBase = Omit<
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly userAgent: { readonly column: 'userAgent' };
                 readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
+          readonly BacklogEntry: {
+            readonly fields: {
+              readonly actor: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly at: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly kind: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly note: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly number: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly projectId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly sessionId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly item: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'BacklogItem';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['projectId', 'number'];
+                  readonly targetFields: readonly ['projectId', 'number'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'BacklogEntry';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly actor: { readonly column: 'actor' };
+                readonly at: { readonly column: 'at' };
+                readonly id: { readonly column: 'id' };
+                readonly kind: { readonly column: 'kind' };
+                readonly note: { readonly column: 'note' };
+                readonly number: { readonly column: 'number' };
+                readonly projectId: { readonly column: 'projectId' };
+                readonly sessionId: { readonly column: 'sessionId' };
+              };
+            };
+          };
+          readonly BacklogItem: {
+            readonly fields: {
+              readonly area: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
+              readonly claimedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly closedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly decision: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
+              readonly evidence: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly foundBySessionId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly lastSessionId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly number: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly position: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
+              };
+              readonly prNumber: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly prRepo: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly prState: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly problem: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly projectId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly reason: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly routineId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly sessionId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly state: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly title: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly entries: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'BacklogEntry';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['projectId', 'number'];
+                  readonly targetFields: readonly ['projectId', 'number'];
+                };
+              };
+              readonly project: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Project';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['projectId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly routine: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Routine';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['routineId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'BacklogItem';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly area: { readonly column: 'area' };
+                readonly claimedAt: { readonly column: 'claimedAt' };
+                readonly closedAt: { readonly column: 'closedAt' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly decision: { readonly column: 'decision' };
+                readonly evidence: { readonly column: 'evidence' };
+                readonly foundBySessionId: { readonly column: 'foundBySessionId' };
+                readonly lastSessionId: { readonly column: 'lastSessionId' };
+                readonly number: { readonly column: 'number' };
+                readonly position: { readonly column: 'position' };
+                readonly prNumber: { readonly column: 'prNumber' };
+                readonly prRepo: { readonly column: 'prRepo' };
+                readonly prState: { readonly column: 'prState' };
+                readonly problem: { readonly column: 'problem' };
+                readonly projectId: { readonly column: 'projectId' };
+                readonly reason: { readonly column: 'reason' };
+                readonly routineId: { readonly column: 'routineId' };
+                readonly sessionId: { readonly column: 'sessionId' };
+                readonly state: { readonly column: 'state' };
+                readonly title: { readonly column: 'title' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };
           };
@@ -13141,6 +13711,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
               };
+              readonly backlogLimit: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
               readonly baseBranch: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -13219,6 +13793,17 @@ type ContractBase = Omit<
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
                   readonly model: 'ProjectAccessGrant';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['projectId'];
+                };
+              };
+              readonly backlog: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'BacklogItem';
                 };
                 readonly cardinality: '1:N';
                 readonly on: {
@@ -13329,6 +13914,7 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly additionalRepos: { readonly column: 'additionalRepos' };
+                readonly backlogLimit: { readonly column: 'backlogLimit' };
                 readonly baseBranch: { readonly column: 'baseBranch' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly createdById: { readonly column: 'createdById' };
@@ -14087,7 +14673,19 @@ type ContractBase = Omit<
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
             };
-            readonly relations: Record<string, never>;
+            readonly relations: {
+              readonly backlog: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'BacklogItem';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['routineId'];
+                };
+              };
+            };
             readonly storage: {
               readonly table: 'Routine';
               readonly namespaceId: 'public';

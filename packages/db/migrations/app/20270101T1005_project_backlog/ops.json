@@ -1,0 +1,500 @@
+[
+  {
+    "id": "table.BacklogEntry",
+    "label": "Create table \"BacklogEntry\"",
+    "summary": "Creates table \"BacklogEntry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "BacklogEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"BacklogEntry\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BacklogEntry\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"BacklogEntry\"",
+        "sql": "CREATE TABLE \"public\".\"BacklogEntry\" (\n  \"actor\" text NOT NULL,\n  \"at\" timestamptz(3) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"kind\" text NOT NULL,\n  \"note\" text,\n  \"number\" int4 NOT NULL,\n  \"projectId\" text NOT NULL,\n  \"sessionId\" text,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"BacklogEntry\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"BacklogEntry\"",
+          "r",
+          "p"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.BacklogItem",
+    "label": "Create table \"BacklogItem\"",
+    "summary": "Creates table \"BacklogItem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "BacklogItem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"BacklogItem\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BacklogItem\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"BacklogItem\"",
+        "sql": "CREATE TABLE \"public\".\"BacklogItem\" (\n  \"area\" jsonb DEFAULT '[]'::jsonb NOT NULL,\n  \"claimedAt\" timestamptz(3),\n  \"closedAt\" timestamptz(3),\n  \"createdAt\" timestamptz(3) NOT NULL,\n  \"decision\" jsonb,\n  \"evidence\" text DEFAULT '' NOT NULL,\n  \"number\" int4 NOT NULL,\n  \"position\" float8 NOT NULL,\n  \"prNumber\" int4,\n  \"prRepo\" text,\n  \"prState\" text,\n  \"problem\" text NOT NULL,\n  \"projectId\" text NOT NULL,\n  \"reason\" text,\n  \"routineId\" text,\n  \"sessionId\" text,\n  \"state\" text NOT NULL,\n  \"title\" text NOT NULL,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  PRIMARY KEY (\"projectId\", \"number\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"BacklogItem\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"BacklogItem\"",
+          "r",
+          "p"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Project.backlogLimit",
+    "label": "Add column \"backlogLimit\" to \"Project\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "backlogLimit",
+        "table": "Project"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"backlogLimit\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Project",
+          "backlogLimit"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"backlogLimit\"",
+        "sql": "ALTER TABLE \"public\".\"Project\" ADD COLUMN \"backlogLimit\" int4"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"backlogLimit\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Project",
+          "backlogLimit"
+        ]
+      },
+      {
+        "description": "verify column \"backlogLimit\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Project",
+          "backlogLimit",
+          "integer"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.BacklogEntry.BacklogEntry_projectId_number_id_idx",
+    "label": "Create index \"BacklogEntry_projectId_number_id_idx\" on \"BacklogEntry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "BacklogEntry_projectId_number_id_idx",
+        "table": "BacklogEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"BacklogEntry_projectId_number_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BacklogEntry_projectId_number_id_idx\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"BacklogEntry_projectId_number_id_idx\"",
+        "sql": "CREATE INDEX \"BacklogEntry_projectId_number_id_idx\" ON \"public\".\"BacklogEntry\" (\"projectId\", \"number\", \"id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"BacklogEntry_projectId_number_id_idx\" exists on \"BacklogEntry\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"BacklogEntry_projectId_number_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"BacklogEntry\"",
+          "btree",
+          "[\"projectId\",\"number\",\"id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.BacklogItem.BacklogItem_prRepo_prNumber_idx_e8d3e88c",
+    "label": "Create index \"BacklogItem_prRepo_prNumber_idx_e8d3e88c\" on \"BacklogItem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "BacklogItem_prRepo_prNumber_idx_e8d3e88c",
+        "table": "BacklogItem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"BacklogItem_prRepo_prNumber_idx_e8d3e88c\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BacklogItem_prRepo_prNumber_idx_e8d3e88c\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"BacklogItem_prRepo_prNumber_idx_e8d3e88c\"",
+        "sql": "CREATE INDEX \"BacklogItem_prRepo_prNumber_idx_e8d3e88c\" ON \"public\".\"BacklogItem\" (\"prRepo\", \"prNumber\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"BacklogItem_prRepo_prNumber_idx_e8d3e88c\" exists on \"BacklogItem\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"BacklogItem_prRepo_prNumber_idx_e8d3e88c\"",
+          "i",
+          "I",
+          "\"public\".\"BacklogItem\"",
+          "btree",
+          "[\"prRepo\",\"prNumber\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.BacklogItem.BacklogItem_projectId_state_position_idx",
+    "label": "Create index \"BacklogItem_projectId_state_position_idx\" on \"BacklogItem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "BacklogItem_projectId_state_position_idx",
+        "table": "BacklogItem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"BacklogItem_projectId_state_position_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BacklogItem_projectId_state_position_idx\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"BacklogItem_projectId_state_position_idx\"",
+        "sql": "CREATE INDEX \"BacklogItem_projectId_state_position_idx\" ON \"public\".\"BacklogItem\" (\"projectId\", \"state\", \"position\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"BacklogItem_projectId_state_position_idx\" exists on \"BacklogItem\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"BacklogItem_projectId_state_position_idx\"",
+          "i",
+          "I",
+          "\"public\".\"BacklogItem\"",
+          "btree",
+          "[\"projectId\",\"state\",\"position\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.BacklogItem.BacklogItem_routineId_idx_fa038a10",
+    "label": "Create index \"BacklogItem_routineId_idx_fa038a10\" on \"BacklogItem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "BacklogItem_routineId_idx_fa038a10",
+        "table": "BacklogItem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"BacklogItem_routineId_idx_fa038a10\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BacklogItem_routineId_idx_fa038a10\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"BacklogItem_routineId_idx_fa038a10\"",
+        "sql": "CREATE INDEX \"BacklogItem_routineId_idx_fa038a10\" ON \"public\".\"BacklogItem\" (\"routineId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"BacklogItem_routineId_idx_fa038a10\" exists on \"BacklogItem\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"BacklogItem_routineId_idx_fa038a10\"",
+          "i",
+          "I",
+          "\"public\".\"BacklogItem\"",
+          "btree",
+          "[\"routineId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.BacklogItem.BacklogItem_sessionId_idx_29f415d4",
+    "label": "Create index \"BacklogItem_sessionId_idx_29f415d4\" on \"BacklogItem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "BacklogItem_sessionId_idx_29f415d4",
+        "table": "BacklogItem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"BacklogItem_sessionId_idx_29f415d4\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BacklogItem_sessionId_idx_29f415d4\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"BacklogItem_sessionId_idx_29f415d4\"",
+        "sql": "CREATE INDEX \"BacklogItem_sessionId_idx_29f415d4\" ON \"public\".\"BacklogItem\" (\"sessionId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"BacklogItem_sessionId_idx_29f415d4\" exists on \"BacklogItem\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"BacklogItem_sessionId_idx_29f415d4\"",
+          "i",
+          "I",
+          "\"public\".\"BacklogItem\"",
+          "btree",
+          "[\"sessionId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.BacklogEntry.BacklogEntry_projectId_number_fkey",
+    "label": "Add foreign key \"BacklogEntry_projectId_number_fkey\" on \"BacklogEntry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "BacklogEntry_projectId_number_fkey",
+        "table": "BacklogEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"BacklogEntry_projectId_number_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BacklogEntry_projectId_number_fkey",
+          "public",
+          "\"public\".\"BacklogEntry\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"BacklogEntry_projectId_number_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"BacklogEntry\"\nADD CONSTRAINT \"BacklogEntry_projectId_number_fkey\"\nFOREIGN KEY (\"projectId\", \"number\")\nREFERENCES \"public\".\"BacklogItem\" (\"projectId\", \"number\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"BacklogEntry_projectId_number_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "BacklogEntry_projectId_number_fkey",
+          "public",
+          "\"public\".\"BacklogEntry\"",
+          "f",
+          "[\"projectId\",\"number\"]",
+          "\"public\".\"BacklogItem\"",
+          "[\"projectId\",\"number\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.BacklogItem.BacklogItem_projectId_fkey",
+    "label": "Add foreign key \"BacklogItem_projectId_fkey\" on \"BacklogItem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "BacklogItem_projectId_fkey",
+        "table": "BacklogItem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"BacklogItem_projectId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BacklogItem_projectId_fkey",
+          "public",
+          "\"public\".\"BacklogItem\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"BacklogItem_projectId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"BacklogItem\"\nADD CONSTRAINT \"BacklogItem_projectId_fkey\"\nFOREIGN KEY (\"projectId\")\nREFERENCES \"public\".\"Project\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"BacklogItem_projectId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "BacklogItem_projectId_fkey",
+          "public",
+          "\"public\".\"BacklogItem\"",
+          "f",
+          "[\"projectId\"]",
+          "\"public\".\"Project\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.BacklogItem.BacklogItem_routineId_fkey",
+    "label": "Add foreign key \"BacklogItem_routineId_fkey\" on \"BacklogItem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "BacklogItem_routineId_fkey",
+        "table": "BacklogItem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"BacklogItem_routineId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BacklogItem_routineId_fkey",
+          "public",
+          "\"public\".\"BacklogItem\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"BacklogItem_routineId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"BacklogItem\"\nADD CONSTRAINT \"BacklogItem_routineId_fkey\"\nFOREIGN KEY (\"routineId\")\nREFERENCES \"public\".\"Routine\" (\"id\")\nON DELETE SET NULL\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"BacklogItem_routineId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "BacklogItem_routineId_fkey",
+          "public",
+          "\"public\".\"BacklogItem\"",
+          "f",
+          "[\"routineId\"]",
+          "\"public\".\"Routine\"",
+          "[\"id\"]",
+          "n",
+          "c"
+        ]
+      }
+    ]
+  }
+]
