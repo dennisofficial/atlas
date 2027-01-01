@@ -6,6 +6,7 @@ import { AnalyticsIdentity } from '@/features/auth/analytics-identity'
 import { BrowserReturnReader } from '@/features/auth/browser-return'
 import { InAppNotices } from '@/features/notifications/in-app-notices'
 import { SessionGate } from '@/features/auth/session-gate'
+import { KpiMarkdownProvider } from '@/features/kpi/kpi-markdown-provider'
 import { SettingsFileIconsProvider } from '@/features/settings/file-icons-provider'
 import { BrowserOpenOffScreen } from '@/features/threads/panel/preview/desktop/browser-open-off-screen'
 import { PaneReports } from '@/features/threads/panel/preview/desktop/pane-reports'
@@ -18,11 +19,13 @@ export default function PrivateLayout({ children }: { children: ReactNode }) {
       <BrowserReturnReader />
       <SettingsFileIconsProvider>
         <SessionGate>
-          <AnalyticsIdentity />
-          {children}
-          <PreviewFrameLayer />
-          <PaneReports />
-          <BrowserOpenOffScreen />
+          <KpiMarkdownProvider>
+            <AnalyticsIdentity />
+            {children}
+            <PreviewFrameLayer />
+            <PaneReports />
+            <BrowserOpenOffScreen />
+          </KpiMarkdownProvider>
         </SessionGate>
       </SettingsFileIconsProvider>
       <Toaster />

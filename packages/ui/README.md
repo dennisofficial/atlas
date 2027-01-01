@@ -126,6 +126,12 @@ consume it. The package ships TypeScript source with no build step.
 - `ai/chat` `ref` takes a `ChatHandle`. `centerWithinItem({ itemId, selector })` brings the row with that id into view, then scrolls so the first element under it that matches `selector` sits in the middle of the viewport and takes focus. It retries for up to 10 frames while the row mounts, and returns `false` when no row has that id.
 - `ai/chat` `renderRail` receives `anchor`, `jumpToId(id)`, `offsetsOf(ids)` with one offset per id (`null` when that row is not in the list) and `scrollSizeOf()` for the whole list, so a surface can place its marks on a minimap of the transcript.
 - `ai/transcript-rail` draws the marks of one transcript on its right edge as one slider. A mark holds a `key` (the row to jump to), a `preview` (the slider's name) and the `text` its card shows. `positions` gives each mark its share of the scroll size, and `focus` sets its opacity. Hover or the arrow keys select the nearest mark, and a click or Enter calls `onJump(key)`. The rail hides when the pane has no room for its gutter, and `topInset` starts it below an overlaid header.
+- `ai/kpi-card`: `KpiCard({ kpis })` draws 1 to 3 numbers, each with its label, change, target and
+  a small trend line, from `KpiCardItem` values the caller has already worded (`isGood` picks the
+  change colour, `trend` is scaled 0 to 1). `KpiCardPlaceholder({ count })` holds the same height.
+  `KpiFenceProvider read={…}` makes every `ai/message-response` below it draw a ` ```kpi ` fence:
+  `read({ source, closed })` returns `{ kpis }`, `{ pending }` or `null` for a code block. Without a
+  provider the fence stays code.
 - `ai/diagram-repair`: `DiagramRepairProvider` gives every `ai/message-response` below it a repair
   handler, and each message hands over its own text, so a broken chart repairs wherever it renders.
   `repairDiagrams={false}` opts one message out, as a streaming reply does.
