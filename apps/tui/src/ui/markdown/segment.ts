@@ -1,3 +1,4 @@
+import { isKpiLanguage } from '@dltech/atlas-core'
 import { marked, type Token, type Tokens } from 'marked'
 
 export enum EFenceState {
@@ -248,6 +249,7 @@ export function steadySegments(args: {
 
   const settled = args.segments.slice(0, -1)
   if (last.state === EFenceState.Naming) return settled
+  if (isKpiLanguage(last.language)) return args.segments
 
   const body = last.state === EFenceState.Resting ? last.source : wholeLinesOf(last.source)
   return body.length === 0 ? settled : [...settled, steadiedFence({ last, body })]
