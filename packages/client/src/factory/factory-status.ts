@@ -75,7 +75,7 @@ export const factoryStatusOf = (args: {
       kind: EFactoryStatus.Waiting,
       job: waiting,
       title: `${waiting.routine.name} is waiting for you`,
-      description: 'Its session stopped until you answer. Open it to go on.',
+      description: 'Its session stopped and needs you. Open it to go on.',
     })
   }
   const running = jobs.find(isRunningFactoryJob)

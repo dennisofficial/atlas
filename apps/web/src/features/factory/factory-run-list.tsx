@@ -42,7 +42,7 @@ const ICONS: Record<EFactoryRunState, { Icon: LucideIcon; tone: string }> = {
 
 const DETAIL: Record<EFactoryRunState, string | null> = {
   [EFactoryRunState.Running]: 'The session is working.',
-  [EFactoryRunState.Waiting]: 'The session stopped until you answer.',
+  [EFactoryRunState.Waiting]: 'The session stopped and needs you.',
   [EFactoryRunState.Completed]: 'The run finished. Its transcript has what it did.',
   [EFactoryRunState.Failed]: 'The run stopped before it finished.',
   [EFactoryRunState.Skipped]: 'No session started.',

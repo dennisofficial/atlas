@@ -74,7 +74,7 @@ describe('a factory run that waits for the operator', () => {
     expect(statusOf([running('Docs'), waiting('Dependencies')])).toEqual({
       kind: EFactoryStatus.Waiting,
       title: 'Dependencies is waiting for you',
-      description: 'Its session stopped until you answer. Open it to go on.',
+      description: 'Its session stopped and needs you. Open it to go on.',
       routineId: 'rt-Dependencies',
       sessionId: 's-1',
     })

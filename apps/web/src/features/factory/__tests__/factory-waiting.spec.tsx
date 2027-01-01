@@ -126,6 +126,6 @@ describe('a factory run that waits for the operator', () => {
     if (row === undefined) throw new Error('no run row')
     await press(row)
 
-    expect(host.textContent).toContain('The session stopped until you answer.')
+    expect(host.textContent).toContain('The session stopped and needs you.')
   })
 })
