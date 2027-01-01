@@ -1,6 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import type { BacklogItemSummary } from '@dltech/atlas-protocol'
@@ -8,17 +9,27 @@ import type { BacklogItemSummary } from '@dltech/atlas-protocol'
 import { sessionHref } from '@/features/shell/session-rows'
 import { messageOf } from '@/features/threads/data/message-of'
 
+import { BacklogDecisionButtons } from './backlog-decision-buttons'
 import { type BacklogAnswer, BacklogDecisionCard } from './backlog-decision-card'
 import { useAnswerBacklogItem } from './data/backlog-api'
+
+export enum EDecisionLook {
+  Card = 'card',
+  Buttons = 'buttons',
+}
 
 export function BacklogDecision({
   item,
   context,
   onOpenItem,
+  look = EDecisionLook.Card,
+  trailing,
 }: {
   item: BacklogItemSummary
   context?: string | undefined
   onOpenItem?: (() => void) | undefined
+  look?: EDecisionLook
+  trailing?: ReactNode
 }) {
   const router = useRouter()
   const send = useAnswerBacklogItem()
@@ -39,6 +50,18 @@ export function BacklogDecision({
       .catch((failure: unknown) => toast.error(messageOf(failure)))
   }
 
+  if (look === EDecisionLook.Buttons) {
+    return (
+      <BacklogDecisionButtons
+        item={item}
+        context={context}
+        trailing={trailing}
+        pending={send.isPending}
+        onAnswer={handleAnswer}
+        onOpenItem={onOpenItem}
+      />
+    )
+  }
   return (
     <BacklogDecisionCard
       item={item}
