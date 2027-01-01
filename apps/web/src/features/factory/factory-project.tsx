@@ -5,10 +5,12 @@ import Link from 'next/link'
 import { useState } from 'react'
 
 import {
-  decisionsWaitingWordsOf,
+  factoryDecisionsOf,
+  factoryShippedPartialOf,
   factoryStatusOf,
   factoryTimeWordsOf,
   listedFactoryJobsOf,
+  liveSessionStatesOf,
   nextFactoryRunOf,
   withLiveRunStates,
 } from '@dltech/atlas-client/factory'
@@ -23,8 +25,8 @@ import { useSessions } from '@/features/shell/use-sessions'
 import { type CloudQuery, EQueryState } from '@/lib/use-cloud-query'
 
 import { useOpenedItem, useRunJobNow } from './factory-actions'
-import { DecisionsHeading, FactoryDecisionList } from './factory-decision-list'
 import { FactoryDecisionsPending } from './factory-decisions-pending'
+import { FactoryDecisionsSection } from './factory-decisions-section'
 import { factorySettingsHref } from './factory-href'
 import { FactoryJobs } from './factory-jobs'
 import { FactoryRunsSheet } from './factory-runs-sheet'
@@ -90,20 +92,16 @@ export function FactoryProject({
   const item = useOpenedItem()
   const { runNow, starting } = useRunJobNow()
   const [job, setJob] = useState(ALL_JOBS)
-  const states = new Map(
-    sessions.flatMap((session) =>
-      session.status === undefined ? [] : [[session.sessionId, session.status.state] as const],
-    ),
-  )
-  const jobs = withLiveRunStates({ jobs: view.jobs, states })
+  const jobs = withLiveRunStates({ jobs: view.jobs, states: liveSessionStatesOf(sessions) })
   const off = view.factory?.enabled === false
-  const decisions = (list.data?.decisions ?? []).filter((entry) => entry.projectId === projectId)
+  const decisions =
+    list.state === EQueryState.Ready ? factoryDecisionsOf({ list: list.data, projectId }) : null
   const status = off
     ? null
     : factoryStatusOf({
         jobs,
-        decisionCount: list.state === EQueryState.Ready ? decisions.length : null,
-        shippedCount: view.shipped.length,
+        decisionCount: decisions?.total ?? null,
+        shippedCount: view.shippedTotal,
         now,
         timeZone,
       })
@@ -114,22 +112,12 @@ export function FactoryProject({
   return (
     <>
       <FactoryDecisionsPending list={list} />
-      {decisions.length === 0 ? null : (
-        <section aria-label="Decisions" className="flex flex-col gap-3">
-          <DecisionsHeading
-            count={decisions.length}
-            title={decisionsWaitingWordsOf(decisions.length)}
-          />
-          <FactoryDecisionList
-            startsOpen
-            onOpenItem={(entry) => item.open(entry.number)}
-            entries={decisions.map((entry) => ({
-              item: entry,
-              eyebrow: undefined,
-              label: entry.routineName ?? undefined,
-            }))}
-          />
-        </section>
+      {decisions === null ? null : (
+        <FactoryDecisionsSection
+          decisions={decisions}
+          labelOf={(entry) => entry.routineName ?? undefined}
+          onOpenItem={(entry) => item.open(entry.number)}
+        />
       )}
       {off ? <FactoryOffStatus onTurnOn={factorySettingsHref(projectId)} /> : null}
       {status === null ? null : (
@@ -143,7 +131,10 @@ export function FactoryProject({
       )}
       <FactoryShipped
         items={view.shipped}
-        total={view.shipped.length}
+        partial={factoryShippedPartialOf({
+          shown: view.shipped.length,
+          total: view.shippedTotal,
+        })}
         sinceVisit={sinceVisit}
         onOpenItem={(entry) => item.open(entry.number)}
       />

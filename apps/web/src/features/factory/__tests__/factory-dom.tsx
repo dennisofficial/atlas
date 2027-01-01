@@ -41,7 +41,7 @@ export const unmountFactory = async (): Promise<void> => {
 }
 
 const EMPTY: Record<string, unknown> = {
-  'factory.list': { projects: [], decisions: [] },
+  'factory.list': { projects: [], decisions: [], decisionsTotal: 0 },
   'settings.list': { settings: [] },
   'sessions.list': { sessions: [] },
   'backlog.list': { items: [], total: 0 },

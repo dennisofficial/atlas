@@ -115,6 +115,7 @@ export const factoryViewFixture = (over: Partial<FactoryView> = {}): FactoryView
     factoryJobFixture({ kind: EJobKind.Dependencies, name: 'Dependencies', cron: '0 8 * * *' }),
   ],
   shipped: [factoryShippedFixture],
+  shippedTotal: over.shipped?.length ?? 1,
   missingSources: [EDataSource.Posthog],
   ...over,
 })

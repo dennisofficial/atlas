@@ -13,7 +13,7 @@ export type StoryInput = { routineId?: string; projectId?: string; states?: stri
 const VISIT_KEY = 'atlas:factory-visit'
 
 const DEFAULTS: StoryReplies = {
-  'factory.list': () => ({ projects: [], decisions: [] }),
+  'factory.list': () => ({ projects: [], decisions: [], decisionsTotal: 0 }),
   'sessions.list': () => ({ sessions: [] }),
   'settings.list': () => ({ settings: [] }),
   'backlog.list': () => ({ items: [], total: 0 }),

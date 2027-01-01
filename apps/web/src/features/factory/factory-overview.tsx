@@ -6,31 +6,34 @@ import { useState } from 'react'
 
 import {
   EFactoryProjectState,
+  factoryOldestDecisionsWordsOf,
   factoryProjectLineOf,
   factoryProjectStateOf,
   factoryTimeWordsOf,
   hasFactoryRunOf,
   orderedFactoryProjectsOf,
+  withLiveProjectRuns,
 } from '@dltech/atlas-client/factory'
 import type { BacklogItemSummary, FactoryListOutput, Routine } from '@dltech/atlas-protocol'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
 import { BacklogItemSheet } from '@/features/backlog/backlog-item-sheet'
+import { useSessions } from '@/features/shell/use-sessions'
 
 import { decisionKeyOf, FactoryDecisionList } from './factory-decision-list'
 import { factoryProjectHref } from './factory-href'
+import { FactoryPartialNote } from './factory-partial-note'
 
 type Decision = FactoryListOutput['decisions'][number]
 
-function Waiting({ decisions }: { decisions: readonly Decision[] }) {
+function Waiting({ decisions, total }: { decisions: readonly Decision[]; total: number }) {
   const [opened, setOpened] = useState<BacklogItemSummary | null>(null)
-  const count = decisions.length
-  const Icon = count > 0 ? MessageCircleQuestion : CircleCheck
+  const Icon = total > 0 ? MessageCircleQuestion : CircleCheck
   return (
     <section aria-label="Decisions" className="flex flex-col gap-3">
       <h2 className="flex items-center gap-2 text-lg font-medium tracking-tight">
-        <Icon aria-hidden className={cn('size-5', count > 0 ? 'text-warning' : 'text-success')} />
-        {count > 0 ? `Waiting for you · ${count}` : 'No decisions waiting'}
+        <Icon aria-hidden className={cn('size-5', total > 0 ? 'text-warning' : 'text-success')} />
+        {total > 0 ? `Waiting for you · ${total}` : 'No decisions waiting'}
       </h2>
       <FactoryDecisionList
         startsOpen={false}
@@ -39,6 +42,9 @@ function Waiting({ decisions }: { decisions: readonly Decision[] }) {
           const label = [item.projectName, item.routineName].filter(Boolean).join(' · ')
           return { item, eyebrow: label, label }
         })}
+      />
+      <FactoryPartialNote
+        words={factoryOldestDecisionsWordsOf({ shown: decisions.length, total })}
       />
       <BacklogItemSheet
         key={opened === null ? 'closed' : decisionKeyOf(opened)}
@@ -61,10 +67,13 @@ export function FactoryOverview({
   now: number
   timeZone: string
 }) {
-  const projects = orderedFactoryProjectsOf(list.projects)
+  const sessions = useSessions()
+  const projects = orderedFactoryProjectsOf(
+    withLiveProjectRuns({ projects: list.projects, sessions }),
+  )
   return (
     <>
-      <Waiting decisions={list.decisions} />
+      <Waiting decisions={list.decisions} total={list.decisionsTotal} />
       <section aria-label="All projects" className="flex flex-col gap-2">
         <h2 className="text-base font-medium tracking-tight">All projects</h2>
         {projects.length === 0 ? (

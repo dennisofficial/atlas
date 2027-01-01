@@ -8,6 +8,7 @@ import {
   EFactoryBadge,
   factoryProjectBadgesOf,
   orderedFactoryProjectsOf,
+  withLiveProjectRuns,
 } from '@dltech/atlas-client/factory'
 import type { FactoryProjectSummary } from '@dltech/atlas-protocol'
 import { Button } from '@dltech/atlas-ui/components/button'
@@ -20,6 +21,7 @@ import {
 import { Skeleton } from '@dltech/atlas-ui/components/skeleton'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
+import { useSessions } from '@/features/shell/use-sessions'
 import type { CloudApiError } from '@/lib/cloud-api'
 import { EQueryState } from '@/lib/use-cloud-query'
 
@@ -147,6 +149,7 @@ function SidebarFailure({ error, onRetry }: { error: CloudApiError; onRetry: () 
 export function FactorySidebarList({ activeProjectId }: { activeProjectId: string | null }) {
   const since = useFactorySince()
   const query = useFactoryList(since)
+  const sessions = useSessions()
   return (
     <div className="flex flex-col gap-3 p-2 text-sm">
       {query.state === EQueryState.Loading ? (
@@ -160,7 +163,10 @@ export function FactorySidebarList({ activeProjectId }: { activeProjectId: strin
         <SidebarFailure error={query.error} onRetry={query.reload} />
       ) : null}
       {query.state === EQueryState.Ready ? (
-        <FactoryProjectNav projects={query.data.projects} activeProjectId={activeProjectId} />
+        <FactoryProjectNav
+          projects={withLiveProjectRuns({ projects: query.data.projects, sessions })}
+          activeProjectId={activeProjectId}
+        />
       ) : null}
     </div>
   )

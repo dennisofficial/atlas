@@ -4,10 +4,12 @@ import { CalendarClock, Play } from 'lucide-react'
 import { useState } from 'react'
 
 import {
-  decisionsWaitingWordsOf,
   EFactoryStatus,
+  factoryDecisionsOf,
+  factoryJobShippedPartialOf,
   factoryStatusOf,
   isRunningFactoryJob,
+  liveSessionStatesOf,
   timezoneCityOf,
   withLiveRunStates,
 } from '@dltech/atlas-client/factory'
@@ -21,11 +23,11 @@ import { BacklogRankedList } from '@/features/backlog/backlog-ranked'
 import { useRoutineRuns } from '@/features/routines/data/routines-api'
 import { QueryGate } from '@/features/settings/data/shared/query-gate'
 import { useSessions } from '@/features/shell/use-sessions'
-import type { CloudQuery } from '@/lib/use-cloud-query'
+import { type CloudQuery, EQueryState } from '@/lib/use-cloud-query'
 
 import { useOpenedItem, useRunJobNow } from './factory-actions'
-import { DecisionsHeading, FactoryDecisionList } from './factory-decision-list'
 import { FactoryDecisionsPending } from './factory-decisions-pending'
+import { FactoryDecisionsSection } from './factory-decisions-section'
 import { FactoryJobEditSheet } from './factory-job-edit-sheet'
 import { FactoryJobKpis } from './factory-job-kpis'
 import { FactoryRunList } from './factory-run-list'
@@ -83,20 +85,16 @@ export function FactoryJobDetail({
   const item = useOpenedItem()
   const { runNow, starting } = useRunJobNow()
   const [editing, setEditing] = useState(false)
-  const states = new Map(
-    sessions.flatMap((session) =>
-      session.status === undefined ? [] : [[session.sessionId, session.status.state] as const],
-    ),
-  )
-  const job = withLiveRunStates({ jobs: view.jobs, states }).find(
+  const job = withLiveRunStates({ jobs: view.jobs, states: liveSessionStatesOf(sessions) }).find(
     (entry) => entry.routine.routineId === routineId,
   )
   if (job === undefined) return null
 
   const { routine } = job
-  const decisions = (list.data?.decisions ?? []).filter(
-    (entry) => entry.projectId === projectId && entry.routineId === routineId,
-  )
+  const decisions =
+    list.state === EQueryState.Ready
+      ? factoryDecisionsOf({ list: list.data, projectId, routineId })
+      : null
   const shipped = view.shipped.filter((entry) => entry.routineId === routineId)
   const status = factoryStatusOf({
     jobs: [job],
@@ -139,22 +137,12 @@ export function FactoryJobDetail({
         </div>
       </section>
       <FactoryDecisionsPending list={list} />
-      {decisions.length === 0 ? null : (
-        <section aria-label="Decisions" className="flex flex-col gap-3">
-          <DecisionsHeading
-            count={decisions.length}
-            title={decisionsWaitingWordsOf(decisions.length)}
-          />
-          <FactoryDecisionList
-            startsOpen
-            onOpenItem={(entry) => item.open(entry.number)}
-            entries={decisions.map((entry) => ({
-              item: entry,
-              eyebrow: undefined,
-              label: routine.name,
-            }))}
-          />
-        </section>
+      {decisions === null ? null : (
+        <FactoryDecisionsSection
+          decisions={decisions}
+          labelOf={() => routine.name}
+          onOpenItem={(entry) => item.open(entry.number)}
+        />
       )}
       {status !== null && alerting ? (
         <FactoryStatusCard
@@ -166,7 +154,10 @@ export function FactoryJobDetail({
       ) : null}
       <FactoryShipped
         items={shipped}
-        total={shipped.length}
+        partial={factoryJobShippedPartialOf({
+          loaded: view.shipped.length,
+          total: view.shippedTotal,
+        })}
         sinceVisit={sinceVisit}
         onOpenItem={(entry) => item.open(entry.number)}
       />

@@ -36,6 +36,7 @@ const summaryOf = (over: Partial<FactoryProjectSummary>): FactoryProjectSummary 
   decisions: 0,
   nextRunAt: '2027-01-02T07:00:00.000Z',
   failedJobs: [],
+  lastRuns: [],
   ...over,
 })
 
@@ -63,7 +64,11 @@ const mountRoute = async (): Promise<HTMLElement> => {
 describe('FactoryOverviewRoute', () => {
   it('answers a decision without opening its project', async () => {
     const calls = serveFactory({
-      'factory.list': () => ({ projects: [summaryOf({ decisions: 1 })], decisions: [asking] }),
+      'factory.list': () => ({
+        projects: [summaryOf({ decisions: 1 })],
+        decisions: [asking],
+        decisionsTotal: 1,
+      }),
       'routines.list': () => ({ routines: [] }),
       'backlog.answer': () => ({ ok: true, item: asking, sessionId: 's-1' }),
     })
@@ -103,6 +108,7 @@ describe('FactoryOverviewRoute', () => {
           }),
         ],
         decisions: [],
+        decisionsTotal: 0,
       }),
       'routines.list': () => ({ routines: [] }),
     })

@@ -53,12 +53,18 @@ const decisionOf = (args: {
   question: string
   options: readonly string[]
   why: string
+  askedIn?: string
 }): BacklogItemSummary =>
   ranked({
     ...simplify,
     number: args.number,
     title: args.title,
     state: EBacklogState.NeedsDecision,
+    sessions: {
+      found: null,
+      asked: args.askedIn === undefined ? null : { sessionId: 's-ask', title: args.askedIn },
+      worked: null,
+    },
     decision: {
       question: args.question,
       options: [...args.options],
@@ -77,6 +83,7 @@ export const STORY_DECISIONS: readonly BacklogItemSummary[] = [
     question: 'Two pages round prices differently. Which one is right?',
     options: ['Use checkout · $19.99', 'Use invoice · $20.00'],
     why: 'Use checkout. It matches the amount customers actually pay.',
+    askedIn: 'Renewal pricing',
   }),
   decisionOf({
     number: 32,
@@ -151,23 +158,32 @@ const summaryOf = (
   decisions: 0,
   nextRunAt: storyDayAt({ days: 1, hour: 7 }),
   failedJobs: [],
+  lastRuns: [],
   ...over,
 })
 
-const FAILED_SUMMARY: ProjectSummary['failedJobs'] = [
-  {
-    routineId: dependenciesJob.routine.routineId,
-    name: 'Dependencies',
-    at: storyDayAt({ days: 0, hour: 8 }),
-    reason: 'The package registry timed out.',
-    sessionId: 's-failed',
-  },
-]
+const failedRun = (): ProjectSummary['lastRuns'][number] => ({
+  routineId: dependenciesJob.routine.routineId,
+  name: 'Dependencies',
+  runId: 'run-failed',
+  at: storyDayAt({ days: 0, hour: 8 }),
+  outcome: 'failed',
+  reason: 'The package registry timed out.',
+  sessionId: 's-failed',
+  state: null,
+})
 
 export const storyList = (
-  args: { decisions?: readonly BacklogItemSummary[]; failed?: boolean; unset?: boolean } = {},
+  args: {
+    decisions?: readonly BacklogItemSummary[]
+    waiting?: number
+    failed?: boolean
+    unset?: boolean
+  } = {},
 ): FactoryListOutput => {
   const decisions = args.decisions ?? STORY_DECISIONS.slice(0, 1)
+  const waiting = args.waiting ?? decisions.length
+  const runs = args.failed === true ? [failedRun()] : []
   const meridian = decisionOf({
     number: 12,
     title: 'Old sign-in command',
@@ -183,8 +199,15 @@ export const storyList = (
         factory: args.unset === true ? null : { enabled: true },
         shipped: 2,
         inReview: 1,
-        decisions: decisions.length,
-        failedJobs: args.failed === true ? FAILED_SUMMARY : [],
+        decisions: waiting,
+        lastRuns: runs,
+        failedJobs: runs.map(({ routineId, name, at, reason, sessionId }) => ({
+          routineId,
+          name,
+          at,
+          reason,
+          sessionId,
+        })),
       }),
       summaryOf({
         projectId: 'meridian',
@@ -205,5 +228,6 @@ export const storyList = (
       ...decisions.map((item) => ({ ...item, projectName: 'Harbor Hosting' })),
       { ...meridian, projectId: 'meridian', projectName: 'Meridian Labs' },
     ],
+    decisionsTotal: waiting + 1,
   }
 }
