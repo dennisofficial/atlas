@@ -1,6 +1,4 @@
-import type { Event, RecordEvent } from '@dltech/atlas-core'
-
-import { INBOX_KIND_OPERATOR_ANSWER } from '../core/request'
+import { EInputKind, type Event, type RecordEvent } from '@dltech/atlas-core'
 
 export const OPERATOR_ANSWER_POST_TIMEOUT_MS = 20_000
 
@@ -17,7 +15,7 @@ export const answerReceiptOf = (args: {
       continue
     }
     if (event.type !== 'input-posted') continue
-    if (event.kind !== INBOX_KIND_OPERATOR_ANSWER || event.callId !== args.callId) continue
+    if (event.kind !== EInputKind.OperatorAnswer || event.callId !== args.callId) continue
     receipt ??= { inboxId: event.inboxId, postedAt: event.postedAt }
   }
   return receipt

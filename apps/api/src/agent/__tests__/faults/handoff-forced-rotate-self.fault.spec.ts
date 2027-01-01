@@ -5,7 +5,11 @@ import { join } from 'node:path'
 import { expect } from 'bun:test'
 
 import type { HostKnobs, HostProcess } from '../../testing/fault-rig'
-import { describeHandoff, waitUntil } from '../../testing/handoff-suite'
+import {
+  describeHandoff,
+  UNSETTLED_DRAIN_ABORT_CAP_MS,
+  waitUntil,
+} from '../../testing/handoff-suite'
 import { recordedRequestsOf } from '../../testing/model-requests'
 import {
   FRESH_USAGE,
@@ -34,6 +38,7 @@ const KNOBS: HostKnobs = {
   modelRequestsFile: REQUESTS,
   scriptedContextWindow: WINDOW,
   rotation: teammateRotationOf(0),
+  drainAbortCapMs: UNSETTLED_DRAIN_ABORT_CAP_MS,
 }
 
 describeHandoff({

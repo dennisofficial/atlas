@@ -3,7 +3,7 @@
 ## Backlog (ranked)
 
 1. Dead v1 wire schemas inside live modules (import scan 2026-12-31: no import outside wire): `thread-live` frames and `ESessionBucket` (web needs only `SessionBucketCounts`), `thread-message` request and reply (web needs only `MAX_MESSAGE_IMAGES`), `attachment-wire`, `memory-wire` `memoryHost*`, `oauth-connection-wire` drafts and token requests, `github-wire` subscription, ack and wake-frame schemas, `account-routes-wire` `oauth*`/`secretInputSchema`. Name greps overcount: parse the import lists.
-2. Web decides "awaiting access" by `failure.message === AWAITING_ACCESS` (`apps/web/src/lib/auth-api.ts:150`) and keeps its own copy of the string. `session.middleware.ts:36` sends no `details.code`; add it there first, deploy, then read the code.
+2. Web decides "awaiting access" by `failure.message === AWAITING_ACCESS` (`apps/web/src/lib/auth-api.ts:150`), but only for `account.me`, which allows awaiting access (`account.router.ts:14`) and answers `active: false`. So the arm looks unreachable: confirm, then delete it with its copy of the string. No API change is needed.
 3. Client v1 channel leftovers: `TurnOutcome` (`channel/turn-outcome.ts`) has no consumer (README line held by #3887 on 2026-12-23). `DeltaChannel`/`ThreadPublisher` are used by TUI specs only. No production code emits `events-appended`, `retry-cleared`, `session-files-changed` or `pending-changed`; check, then drop them with TUI `store/inert-signal.ts`. TUI `rotating` prop and `rotating-line.tsx`: no caller passes it. `transcript/events-from-wire.ts` takes the v1 `WireEvent`.
 4. `core/src/attachments/legacy-send-fields.ts`: `legacySaidFieldsOf` has no caller. Delete with its export.
 5. Web `threads/panel/details/details-model.ts` and `table-parts.tsx`: no production caller found for the labels (spec only). Confirm and delete.
@@ -16,6 +16,9 @@
 12. Test-only deep relative imports across package roots: `apps/api` specs → `packages/api-router/src/generated/server`, `apps/tui/scripts`, `apps/mac/scripts/pack-host.ts:4`. Add `exports` subpaths.
 13. `POD_PARKED_MESSAGE` (`protocol/src/live-op.ts:41`) is the API's own text now that no client reads it. Move it to `apps/api`; check the daemon bundle hash first, as in item 9.
 14. Bug, so not a behaviour-preserving fix: the TUI service log (`use-service-log.ts:43`) reads a sleeping pod from HTTP 503, but the API answers 412 with `details.code` `pod-not-ready`, so it says "The log is unavailable." Its spec fakes the 503. TUI and web `unavailableOf` in `use-changes` also wait for a 503; check what `changes.service.ts` can answer.
+
+15. `packages/github` and `packages/pods` are foundations that depend on native plugins: github reads the subscription target parsers and `TRACKING_TARGET_TTL_MS` from `plugins/github`; `pods/src/pods/pod-busy.ts:12` reads the shell and service rosters; `pods/src/control/registered-plugins.ts` composes the plugins of the jobs control plane, which is an app's job. Start with `TRACKING_TARGET_TTL_MS`. `packages/session-details` only joins plugin client views for the apps.
+16. `packages/host` calls two native commands from its source (`rotation-relief.ts:18` `rotateNow`, `summary-write.ts:14`), so the host depends on the command implementations, not only on the contract in `packages/commands`. Check whether the rotation and summary writers belong in the host or in `agent`.
 
 ## Ruled out
 
@@ -35,6 +38,14 @@
 - `startShell`/`killShell`/`stopService`/`restartService`/`listSubscriptions`/`subscribeTo` outside `packages/client`: own implementations, not client imports (2026-12-04).
 
 ## Log
+
+### 2027-01-01
+
+- `packages/host` depended on the native operator plugin for the contract of a parked operator request, which the host and the API read too. Core now owns it in `core/src/record/operator-request.ts`: tool names, request, answer payload and outcome schemas. The host owns the delivered and refusal texts that only it writes. The plugin keeps its tools, the legacy events and the folds.
+- `INBOX_KIND_OPERATOR_ANSWER` and its two aliases are gone; everyone reads core's `EInputKind.OperatorAnswer`.
+- The daemon bundle is byte-identical to one built from main, so no daemon restarts.
+- Pinned in new `host/operator-answer-record.spec.ts` (literal outcomes and texts; passed on main's code first), new `core/operator-request.spec.ts` and the host `boundary.spec.ts`, which now allows only `plugin-sdk`. The PR lists the mutations.
+- The full host suite takes over a minute: start it in the background.
 
 ### 2026-12-31
 

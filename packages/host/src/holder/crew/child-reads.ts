@@ -11,6 +11,7 @@ import {
 import type { ControlPlane, ThreadSummaryRow } from '@dltech/atlas-control'
 
 import { logPendingInputIdsOf, readThreadInbox } from '../held-inbox'
+import type { InputCount } from './child-inputs'
 import type { OpenChild } from './open-children'
 import { pooledMap } from './pooled-map'
 
@@ -69,13 +70,20 @@ export const childFactsOf = async (args: {
   return { summaries: new Map(summaries.map((row) => [row.threadId, row])), queued }
 }
 
-const freshCheckpointOf = (summary: ThreadSummaryRow | undefined) => {
-  const checkpoint = summary?.checkpoint
-  if (summary === undefined || checkpoint === undefined) return undefined
-  return checkpoint.atSeq === summary.headSeq && checkpoint.headHash === summary.headHash
-    ? checkpoint
-    : undefined
+const atHeadOf = <T extends { atSeq: number; headHash: string }>(args: {
+  summary: ThreadSummaryRow | undefined
+  row: T | undefined
+}): T | undefined => {
+  const { summary, row } = args
+  if (summary === undefined || row === undefined) return undefined
+  return row.atSeq === summary.headSeq && row.headHash === summary.headHash ? row : undefined
 }
+
+const freshCheckpointOf = (summary: ThreadSummaryRow | undefined) =>
+  atHeadOf({ summary, row: summary?.checkpoint })
+
+const knownInputsOf = (summary: ThreadSummaryRow | undefined): number | undefined =>
+  (freshCheckpointOf(summary) ?? atHeadOf({ summary, row: summary?.inputs }))?.pendingInputs
 
 export const threadHasEvents = async (args: {
   plane: ControlPlane
@@ -117,21 +125,25 @@ export const childWaitsOnInput = async (args: {
   sessionId: string
   child: OpenChild
   facts: ChildFacts
+  onCounted?: ((count: InputCount) => void) | undefined
 }): Promise<boolean> => {
   const summary = args.facts.summaries.get(args.child.agentId)
   if (summary?.headSeq === 0) return false
-  const checkpoint = freshCheckpointOf(summary)
-  if (checkpoint !== undefined) {
-    return checkpoint.pendingInputs > 0 || (await childHasQueued(args))
-  }
+  const known = knownInputsOf(summary)
+  if (known !== undefined) return known > 0 || (await childHasQueued(args))
   try {
     const inputs = await threadEventsOf({
       plane: args.plane,
       threadId: args.child.agentId,
-      visible: true,
+      visible: false,
       onlyTypes: PENDING_INPUT_TYPES,
     })
-    if (logPendingInputIdsOf(inputs).length > 0) return true
+    const pendingInputs = logPendingInputIdsOf(inputs).length
+    if (summary !== undefined) {
+      const { threadId, headSeq: atSeq, headHash } = summary
+      args.onCounted?.({ threadId, atSeq, headHash, pendingInputs })
+    }
+    if (pendingInputs > 0) return true
     const started = await threadHasEvents({
       plane: args.plane,
       threadId: args.child.agentId,

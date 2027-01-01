@@ -2,6 +2,8 @@ import { describe, expect, it } from 'bun:test'
 import { Glob } from 'bun'
 import { join } from 'node:path'
 
+import manifest from '../package.json'
+
 const SRC = join(import.meta.dir, '..', 'src')
 
 const importsOf = async (pattern: RegExp): Promise<string[]> => {
@@ -13,7 +15,17 @@ const importsOf = async (pattern: RegExp): Promise<string[]> => {
   return hits
 }
 
+const PLUGIN_CONTRACT = '@dltech/atlas-plugin-sdk'
+
 describe('host package boundaries', () => {
+  it('runs plugins through their contract, never depending on a native one', () => {
+    const plugins = Object.keys(manifest.dependencies).filter((name) =>
+      name.startsWith('@dltech/atlas-plugin-'),
+    )
+
+    expect(plugins).toEqual([PLUGIN_CONTRACT])
+  })
+
   it('imports no harness, Nest, tRPC or app code from src', async () => {
     expect(
       await importsOf(/from ['"](@dltech\/atlas-harness|@dltech\/atlas-ui|@nestjs|@trpc)/),

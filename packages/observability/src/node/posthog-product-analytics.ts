@@ -74,8 +74,9 @@ export type ServerObservability = {
 export function serverObservability(args: {
   version: string
   env?: Record<string, string | undefined>
+  deployed?: boolean | undefined
 }): ServerObservability {
-  if (!telemetryEnabled(args.env ?? process.env)) {
+  if (!telemetryEnabled({ env: args.env ?? process.env, deployed: args.deployed })) {
     return {
       analytics: new NullProductAnalytics(),
       errors: new NullErrorReporter(),

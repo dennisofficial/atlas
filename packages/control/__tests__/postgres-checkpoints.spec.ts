@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { chainHash, digestOf, toThreadId } from '@dltech/atlas-core'
+import { chainHash, digestOf, PENDING_INPUTS_FOLD, toThreadId } from '@dltech/atlas-core'
 import { countQueries, useTestDatabase } from '@dltech/atlas-db/testing'
 
 import { ControlPlane } from '../src/control-plane'
@@ -167,6 +167,29 @@ describe('thread checkpoints (postgres)', () => {
     expect(await rowsOf({ plane, threadId: child.threadId, foldVersion: 'b'.repeat(64) })).toEqual([
       1,
     ])
+  })
+
+  const ageRowsOf = (args: { threadId: string }) =>
+    testDb().pool.query(
+      `UPDATE "public"."ThreadCheckpoint" SET "createdAt" = now() - interval '2 hours'
+        WHERE "threadId" = $1`,
+      [args.threadId],
+    )
+
+  it('never sweeps an aged input count, and never sweeps checkpoints while it writes one', async () => {
+    const { plane, epoch, events } = await sealed()
+    const child = await childWithEvents({ plane, epoch })
+    const childRow = { events: child.events, epoch, atSeq: 1, threadId: child.threadId }
+    await plane.writeCheckpoint(rowOf({ ...childRow, foldVersion: PENDING_INPUTS_FOLD }))
+    await ageRowsOf({ threadId: child.threadId })
+    await plane.writeCheckpoint(rowOf({ events, epoch, atSeq: 6 }))
+    await ageRowsOf({ threadId: THREAD })
+    await plane.writeCheckpoint(rowOf({ ...childRow, foldVersion: PENDING_INPUTS_FOLD }))
+
+    expect(
+      await rowsOf({ plane, threadId: child.threadId, foldVersion: PENDING_INPUTS_FOLD }),
+    ).toEqual([1])
+    expect(await rowsOf({ plane, threadId: THREAD, foldVersion: '1' })).toEqual([6])
   })
 
   it('keeps a stale-version row younger than the sweep age', async () => {

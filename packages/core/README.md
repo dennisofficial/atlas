@@ -41,6 +41,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 - `eventsOfType({events, type})`: the events of one type, narrowed.
 - `openParkedCallsOf(events)`: the calls that still wait for a result.
+- `OPERATOR_INPUT_TOOL`, `OPERATOR_SHELL_INPUT_TOOL`, `OPERATOR_TOOL_NAMES`, `operatorRequestSchema`, `operatorAnswerPayloadSchema`, `operatorOutcomeSchema`, `EOperatorRequestKind`, `EOperatorRequestOutcome`: the parked calls that wait for the operator. They name the two tools, the request that a parked call carries (a prompt, and a `shellId` for the `shell` kind), the payload of the `operator-answer` inbox entry (`{ callId, sealedValue }` or `{ callId, cancel: true }`) and the outcome that the result records.
 - `latestResourceOf({events, resource})`: the newest value of a loaded resource.
 - `repeatsResourceIn({state, resource, fingerprint, value})`, `resourceScopeOf(fingerprint)`: whether a loaded value repeats the newest recorded one under the same cloud version and directory (the daemon instance and watch sequence do not count), so the host records a resource only when it changed. A `resource-loaded` value above `RESOURCE_SPILL_BYTES` (8 KiB) is stored as a blob reference by `spillBody`, whatever threshold the caller passes.
 - `repeatsLatestOf({events, draft})`: whether a draft repeats the body of the newest event of its type, so an announcement is not appended again.
@@ -149,7 +150,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `UsageReport`: a reading and the time it was fetched, so a surface can show its age.
 - `usageProviderOf(choice)`: the plan provider a session's model bills. `planUsageReadingsOf(usage)` returns one reading for each shown window: `kind`, `short`, `utilization` and `band`. `planUsageLabelOf(usage)` returns the text "Plan usage: 5-hour 68%, 7-day 41%". `WINDOW_SHORT` (`5h`, `7d`) and `WINDOW_LONG` name the windows.
 - `parseAnthropicUsage(body)`, `parseCodexUsage({ body, nowMs })`: the 5-hour and 7-day windows of a provider's plan usage body. A window the body does not state is `null`.
-- `maskTypedSecret(value)`, `maskStoredSecret(value)`: a secret with its core hidden. `looksSecretShaped({path})`, `namesASecretLiteral({text})`: whether a path is a secret file (`.env`, a key, `.ssh`) or a text holds a key literal.
+- `maskTypedSecret(value)`, `maskStoredSecret(value)`: a secret with its core hidden.
 
 ### Name an artifact's AI credential
 

@@ -22,6 +22,7 @@ import type { WorktreeEntryInfo } from '@dltech/atlas-plugin-sdk'
 
 import { readInboxPages } from '../held-inbox'
 import type { SessionRecord } from '../record/record-adapter'
+import type { InputCount } from './child-inputs'
 import {
   CHILD_READ_CONCURRENCY,
   childFactsOf,
@@ -139,6 +140,7 @@ export const openChildren = async (args: {
   plane: ControlPlane
   sessionId: string
   threadId: ThreadId
+  onCounted?: ((count: InputCount) => void) | undefined
 }): Promise<readonly OpenChild[]> => {
   const state = args.record.eventCache().hostState()
   const crew = crewChildrenOf(state)
@@ -167,6 +169,7 @@ export const openChildren = async (args: {
         child,
         facts,
         awaited: pending.get(child.agentId),
+        onCounted: args.onCounted,
       }),
   })
   return checked.filter((child): child is OpenChild => child !== undefined)
@@ -178,6 +181,7 @@ const driveableOf = async (args: {
   child: OpenChild
   facts: ChildFacts
   awaited: ChildSettlement | undefined
+  onCounted: ((count: InputCount) => void) | undefined
 }): Promise<OpenChild | undefined> => {
   const { child, awaited } = args
   if (child.settled === undefined && awaited === undefined) return child

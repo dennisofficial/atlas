@@ -63,10 +63,11 @@ export const ReorderProjectsScreen = () => {
       )}
       <StatusRows state={state} onRetry={reload} failure="Projects could not be loaded." />
       <View style={{ height: projects.length * REORDER_ROW_HEIGHT }}>
-        {projects.map((project) => (
+        {projects.map((project, index) => (
           <ReorderRow
             key={project.id}
             project={project}
+            index={index}
             count={projects.length}
             drag={{ positions, activeId, top }}
             onLift={handleLift}

@@ -3,6 +3,7 @@ import {
   EConfigLayer,
   type AccessGrant,
   type AccessGrantLayeredList,
+  type AccessScope,
   type ConfigLayerOwner,
 } from '@dltech/atlas-wire'
 import { Injectable } from '@nestjs/common'
@@ -11,9 +12,7 @@ import { PERSONAL_LAYER_OWNER } from '../../../_lib/config-layers/layer-owner'
 import { overrideIndexOf, overrideOf } from '../../../_lib/config-layers/override-index'
 import { GroupsService } from '../project-groups/project-groups.service'
 import { ProjectsService } from '../projects/projects.service'
-import { GroupAccessGrantsService } from './group-access-grants.service'
-import { PersonalAccessGrantsService } from './personal-access-grants.service'
-import { ProjectAccessGrantsService } from './project-access-grants.service'
+import { AccessGrantsService } from './access-grants.service'
 
 type GrantLayer = {
   layer: EConfigLayer
@@ -24,20 +23,12 @@ type GrantLayer = {
 @Injectable()
 export class LayeredAccessGrantsService {
   constructor(
-    private readonly personal: PersonalAccessGrantsService,
-    private readonly groupGrants: GroupAccessGrantsService,
-    private readonly projectGrants: ProjectAccessGrantsService,
+    private readonly grants: AccessGrantsService,
     private readonly groups: GroupsService,
     private readonly projects: ProjectsService,
   ) {}
 
-  async layered(args: {
-    userId: string
-    scope:
-      | { kind: EAccessScope.Personal }
-      | { kind: EAccessScope.Group; groupId: string }
-      | { kind: EAccessScope.Project; projectId: string }
-  }): Promise<AccessGrantLayeredList> {
+  async layered(args: { userId: string; scope: AccessScope }): Promise<AccessGrantLayeredList> {
     const layers = await this.layersOf(args)
     const secretIndex = overrideIndexOf({
       layers: layers.map((entry) => ({
@@ -74,15 +65,15 @@ export class LayeredAccessGrantsService {
 
   private async layersOf(args: {
     userId: string
-    scope:
-      | { kind: EAccessScope.Personal }
-      | { kind: EAccessScope.Group; groupId: string }
-      | { kind: EAccessScope.Project; projectId: string }
+    scope: AccessScope
   }): Promise<readonly GrantLayer[]> {
     const personal: GrantLayer = {
       layer: EConfigLayer.Personal,
       owner: PERSONAL_LAYER_OWNER,
-      grants: await this.personal.list(args.userId),
+      grants: await this.grants.list({
+        userId: args.userId,
+        scope: { kind: EAccessScope.Personal },
+      }),
     }
     if (args.scope.kind === EAccessScope.Personal) return [personal]
     if (args.scope.kind === EAccessScope.Group) {
@@ -105,10 +96,7 @@ export class LayeredAccessGrantsService {
       {
         layer: EConfigLayer.Project,
         owner: { id: project.id, name: project.name },
-        grants: await this.projectGrants.list({
-          userId: args.userId,
-          projectId: project.id,
-        }),
+        grants: await this.grants.list({ userId: args.userId, scope: args.scope }),
       },
     ]
   }
@@ -118,7 +106,10 @@ export class LayeredAccessGrantsService {
     return {
       layer: EConfigLayer.Group,
       owner: { id: group.id, name: group.name },
-      grants: await this.groupGrants.list(args),
+      grants: await this.grants.list({
+        userId: args.userId,
+        scope: { kind: EAccessScope.Group, groupId: args.groupId },
+      }),
     }
   }
 }

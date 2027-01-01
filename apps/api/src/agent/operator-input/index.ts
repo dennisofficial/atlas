@@ -1,5 +1,4 @@
 export {
-  OPERATOR_ANSWER_KIND,
   type OperatorRequestOutcome as RegistryOutcome,
   OperatorRequestRegistry,
   type OperatorRefusal,

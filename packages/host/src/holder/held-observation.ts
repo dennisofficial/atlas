@@ -166,6 +166,11 @@ export class HeldObservation {
     return this.context?.rescanNow() ?? Promise.resolve()
   }
 
+  private rescanContextInFull(): Promise<void> {
+    if (!this.contextOpen) return Promise.resolve()
+    return this.context?.rescanInFull() ?? Promise.resolve()
+  }
+
   turnStarted(): Promise<void> {
     this.invalidateRelease()
     return this.podSamples?.turnStarted() ?? Promise.resolve()
@@ -261,7 +266,7 @@ export class HeldObservation {
           await laps.time({
             name: 'contextRescan',
             work: async () => {
-              await this.rescanContext().catch((error: unknown) => this.faulted(error))
+              await this.rescanContextInFull().catch((error: unknown) => this.faulted(error))
             },
           })
           await laps.time({

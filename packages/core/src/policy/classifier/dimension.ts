@@ -7,9 +7,3 @@ export enum ERiskDimension {
   Provenance = 'provenance',
   Blast = 'blast',
 }
-
-export enum ESeverity {
-  Note = 'note',
-  Serious = 'serious',
-  Grave = 'grave',
-}

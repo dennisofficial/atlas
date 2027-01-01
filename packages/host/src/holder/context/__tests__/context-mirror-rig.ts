@@ -234,6 +234,7 @@ export const rig = async (args: {
   content?: ContextContentStore | undefined
   trace?: TracePort | undefined
   commitMs?: number | undefined
+  now?: (() => number) | undefined
 }): Promise<ContextRig> => {
   const fs = args.fs ?? fakeFs()
   const store = new InMemoryControlStore({ clock: () => new Date(0).toISOString() })
@@ -265,7 +266,7 @@ export const rig = async (args: {
     },
     log: new RigLog(errors),
     trace: args.trace,
-    now: () => NOW,
+    now: args.now ?? (() => NOW),
   })
   return {
     fs,

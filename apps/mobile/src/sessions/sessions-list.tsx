@@ -7,6 +7,7 @@ import { SectionList, StyleSheet, View } from 'react-native'
 import { LayoutAnimationConfig } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { backlogRouteOf } from '../backlog/backlog-routes'
 import { AnimatedListCell, AnimatedListItem, useFreshKeys } from './animated-list-cell'
 import { archivedHrefOf } from './archive-route'
 import { ArchiveUndoBar } from './archive-undo-bar'
@@ -48,6 +49,9 @@ const handleOpenDetails = (sessionId: string) =>
 
 const handleOpenArchive = (project: { projectId: string; projectName: string }) =>
   router.push(archivedHrefOf(project))
+
+const handleOpenBacklog = (project: { projectId: string; projectName: string }) =>
+  router.push(backlogRouteOf(project))
 
 const ListStatusView = ({ status, onRetry }: { status: EListStatus; onRetry: () => void }) => {
   const theme = useTheme()
@@ -237,6 +241,7 @@ export const SessionsList = ({
                 onReorder={handleReorderProjects}
                 onChangePhoto={(projectId) => void handleChangePhoto(projectId)}
                 onOpenArchive={handleOpenArchive}
+                onOpenBacklog={handleOpenBacklog}
               />
             )}
             renderItem={({ item, index, section }) => (

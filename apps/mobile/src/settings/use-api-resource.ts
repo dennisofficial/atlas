@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useState } from 'react'
 
 import {
+  type TResourceAction,
   apiResourceReducer,
   EResourceAction,
   EResourceState,
@@ -13,20 +14,23 @@ export const useApiResource = <T>({
 }: {
   load: () => Promise<T>
   deps: readonly unknown[]
-}): { state: EResourceState; data: T | null; reload: () => void } => {
+}): { state: EResourceState; data: T | null; settled: number; reload: () => void } => {
   const [state, dispatch] = useReducer(apiResourceReducer<T>, undefined, initialApiResourceState<T>)
   const [attempt, setAttempt] = useState(0)
+  const [settled, setSettled] = useState(0)
 
   useEffect(() => {
     let cancelled = false
+    const settle = (action: TResourceAction<T>) => {
+      if (cancelled) return
+      dispatch(action)
+      setSettled((current) => current + 1)
+    }
     dispatch({ type: EResourceAction.Started })
-    load()
-      .then((data) => {
-        if (!cancelled) dispatch({ type: EResourceAction.Loaded, data })
-      })
-      .catch(() => {
-        if (!cancelled) dispatch({ type: EResourceAction.Failed })
-      })
+    load().then(
+      (data) => settle({ type: EResourceAction.Loaded, data }),
+      () => settle({ type: EResourceAction.Failed }),
+    )
     return () => {
       cancelled = true
     }
@@ -34,5 +38,5 @@ export const useApiResource = <T>({
 
   const reload = useCallback(() => setAttempt((current) => current + 1), [])
 
-  return { state: state.state, data: state.data, reload }
+  return { state: state.state, data: state.data, settled, reload }
 }

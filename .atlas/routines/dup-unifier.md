@@ -5,8 +5,8 @@
 1. Bug, needs a behavior change (report it, do not fold it in silently): whether a skill file `isText` depends on who wrote it. API `skills.service` uses wire `SKILL_TEXT_EXTENSIONS`; agent `config/skill-writes` has its own list. `rb go rs mjs cjs xml svg` are text only by API, `markdown csv sql` only by agent; web and mobile open the editor from `isText`. The agent's `pathProblem` also accepts a segment with surrounding whitespace, which the API refuses. The plugin's `generate-skills` holds a third list.
 2. Bug, needs a behavior change (report it): SDK `isPathInside` refuses every child of a root that ends in `/`. `fileTools({ root: '/etc/' })` refuses each absolute path (`AgentFileSystemAdapter` does not normalize its root), and root `/` refuses them in `LocalFileSystemPort` too. `sandbox/files-adapter` `insideOf` accepts such a root, so it stays separate until this is fixed.
 3. `mergeWithdrawnIntoDraft`: web `sessions/data/queued-messages`, tui `use-pending-take-back` and mobile `thread/session/staged-send` (`mergeIntoDraft`) are the same expression → `client/session`.
-4. Access grants: api `access-grants/{group,personal,project}-access-grants.service` `list` maps rows to one wire shape three times (identical bodies; pure mapper is safe). `access-grant-membership` and `_lib/access-grants/grant-of-one` repeat assert, resolve and create per scope; only table, scope column and id prefix differ.
-   - Same write path, larger: the six secret and file-mount CRUD services (personal, project, group). `McpServersService` already serves three scopes from one class. Compile a generic version against Prisma's typed delegates first.
+4. Agent `config/cloud-config-{personal,group,project}`: the same 250-line client three times. Only tables, owner column, id prefixes, the personal path rule and the lazy group lookup differ (personal secrets get `usec_` here and `sec_` in the API). Build it on the API's `access-grant-tables`, moved to `_lib`; `src/agent` must not import `src/api`. Also needs rows by name and by path, and settings.
+   - The six secret and file-mount CRUD services (personal, project, group) next, on the same tables: they add `reveal`, sorted lists and `upsert`.
 5. Dialog copy (replace pod, pod restart, `No project`) repeated in web, mobile and tui; client already holds `NO_PROJECT_NAME`.
 6. Operator-answer refusal adapter (`answerRefusalOf` over `httpStatusOf` and `detailsOf`) in web, mobile and tui. Needs an owner: neither client nor the plugin depends on api-router.
 7. Use core `messageOf` for remaining exact copies: api (about 20), sdk, tools, sandbox, pods, protocol, classifier, web (`threads/data/message-of` and 5 more), mobile, commands, models, github, trigger, model-runtime, observability, client `device-login`, mac `src/host`. All depend on core. `previews`, `ui` and `bun-test-incremental` do not. `apps/artifacts-host` depends on core now, so recheck its `ai-env` copy and its `isRecord` in `route-object.ts`.
@@ -72,6 +72,7 @@
 - SDK `path-inside` `isPathInside`: skills, instructions, `AgentFileSystemAdapter`, `LocalFileSystemPort`.
 - Core `sandboxStatusIsAsleep` (`sleeping`, `stopped`, never `deleted`): core, pods and api. Pods `agent37EnteredStatusAtMsOf` is the one reader of `slept_at` as an entry time.
 - Pods `applySandboxStatus`: stores a reported status, then closes or reopens the sandbox run. Api webhook and status refresh.
+- Api `access-grants/access-grant-tables`: the one place that names the grant, secret and file tables of a scope. List, save, remove, move a member, move a grant and pick a member's grant each exist once on top of it.
 
 ## Runs
 
@@ -315,3 +316,11 @@
 - Mutation-checked 39 ways; none survived and every new case fails at least once. Restored by SHA-256.
 - An explore pass extended items 3 and 4 and added items 25–29.
 - Web `service-log-refusal.spec` (2 cases) fails in a full local web run, also on clean main; it passes alone and in CI. Another spec file probably leaks state into it.
+
+### 2027-01-01
+
+- Open PRs #4040, #4043, #4046–#4049 touch none of these files. #4050 is this run.
+- Backlog item 4: the personal, group and project access grant services, the relocation layers and `grant-of-one` were one job written three times → one `AccessGrantsService` over `access-grant-tables`. Truth table: same output for every input; only tables, owner column, id prefixes and the personal path rule differ, and they stay data.
+- Pinned with two specs that run the same cases in each scope through the router on Postgres; the final specs pass on the old code too.
+- Mutation-checked 74 ways on the new code. The first round left 10 survivors, 9 of them in moving a grant between scopes; new cases cover them. Now none survives and all 72 tests fail at least once. Restored by SHA-256.
+- Found the same triple in agent `cloud-config-*` (new item 4).

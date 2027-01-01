@@ -48,6 +48,9 @@ export const hostEnv = (args: {
     ...(args.setupScript === undefined ? {} : { SETUP_SCRIPT: args.setupScript }),
     APPEND_RETRY_MS: String(knobs?.appendRetryMs ?? 2_500),
     ...(knobs?.drainCapMs === undefined ? {} : { DRAIN_CAP_MS: String(knobs.drainCapMs) }),
+    ...(knobs?.drainAbortCapMs === undefined
+      ? {}
+      : { DRAIN_ABORT_CAP_MS: String(knobs.drainAbortCapMs) }),
     PING_MS: String(knobs?.pingMs ?? 10_000),
     ...(daemonUrls === undefined ? {} : { DAEMON_URLS: JSON.stringify(daemonUrls) }),
     ...(args.daemonUrlFile === undefined ? {} : { DAEMON_URL_FILE: args.daemonUrlFile }),

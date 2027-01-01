@@ -19,6 +19,9 @@ export type PendingInputsState = { pending: readonly PendingInput[] }
 
 export const EMPTY_PENDING: PendingInputsState = { pending: [] }
 
+/** The fold version of a stored count of `pendingInputIdsOf`; bump it when that function changes. */
+export const PENDING_INPUTS_FOLD = 'pending-inputs:1'
+
 export const PENDING_INPUT_TYPES = [
   'input-posted',
   'input-withdrawn',

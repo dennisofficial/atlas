@@ -24,7 +24,7 @@ export const backlogGroupsOf = (items: readonly BacklogItemSummary[]): readonly 
   return [
     {
       group: EBacklogGroup.Decisions,
-      items: inGroup(EBacklogGroup.Decisions).toSorted((left, right) =>
+      items: [...inGroup(EBacklogGroup.Decisions)].sort((left, right) =>
         askedAtOf(left).localeCompare(askedAtOf(right)),
       ),
     },

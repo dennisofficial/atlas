@@ -5,6 +5,7 @@ export type TProjectHeaderMenuProps = {
   onReorder: () => void
   onChangePhoto: () => void
   onOpenArchive: () => void
+  onOpenBacklog: () => void
   children: ReactElement
 }
 
@@ -14,3 +15,5 @@ export const CHANGE_PHOTO_LABEL = 'Change photo'
 export const CHANGE_PHOTO_SYMBOL = 'photo'
 export const PROJECT_ARCHIVE_LABEL = 'Archived'
 export const PROJECT_ARCHIVE_SYMBOL = 'archivebox'
+export const BACKLOG_LABEL = 'Backlog'
+export const BACKLOG_SYMBOL = 'checklist'

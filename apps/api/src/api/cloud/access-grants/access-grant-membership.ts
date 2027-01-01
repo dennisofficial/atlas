@@ -1,13 +1,12 @@
+import { randomUUID } from 'node:crypto'
+
+import { isUniqueViolation } from '@dltech/atlas-db'
+import { ACCESS_GRANT_NAME_MAX } from '@dltech/atlas-wire'
 import { ConflictException, NotFoundException } from '@nestjs/common'
-import { isUniqueViolation, type Tx } from '@dltech/atlas-db'
 
-import {
-  createGroupGrant,
-  createPersonalGrant,
-  createProjectGrant,
-} from '../../../_lib/access-grants/grant-of-one'
+import type { AccessGrantTables } from './access-grant-tables'
 
-const GRANT_NOT_FOUND = 'access grant not found'
+export const GRANT_NOT_FOUND = 'access grant not found'
 const GRANT_NAME_TAKEN = 'a grant with that name already exists'
 
 export const withGrantNameConflict = async <T>(run: () => Promise<T>): Promise<T> => {
@@ -19,91 +18,53 @@ export const withGrantNameConflict = async <T>(run: () => Promise<T>): Promise<T
   }
 }
 
-export const assertPersonalGrant = async (args: {
-  tx: Tx
-  userId: string
+export const assertGrant = async (args: {
+  tables: AccessGrantTables
   grantId: string
 }): Promise<void> => {
-  const row = await args.tx.orm.public.UserAccessGrant.where({
-    id: args.grantId,
-    userId: args.userId,
-  }).first()
+  const row = await args.tables.grants({ id: args.grantId }).first()
   if (row === null) throw new NotFoundException(GRANT_NOT_FOUND)
 }
 
-export const assertProjectGrant = async (args: {
-  tx: Tx
-  projectId: string
-  grantId: string
-}): Promise<void> => {
-  const row = await args.tx.orm.public.ProjectAccessGrant.where({
-    id: args.grantId,
-    projectId: args.projectId,
-  }).first()
-  if (row === null) throw new NotFoundException(GRANT_NOT_FOUND)
+const suffixedName = (args: { base: string; counter: number }): string => {
+  if (args.counter === 1) return args.base
+  const suffix = ` ${args.counter}`
+  return `${args.base.slice(0, ACCESS_GRANT_NAME_MAX - suffix.length)}${suffix}`
 }
 
-export const resolvePersonalGrantId = async (args: {
-  tx: Tx
-  userId: string
+const grantNameOf = (args: { taken: readonly string[]; label: string }): string => {
+  const taken = new Set(args.taken)
+  const base = args.label.trim().slice(0, ACCESS_GRANT_NAME_MAX) || 'grant'
+  let counter = 1
+  while (taken.has(suffixedName({ base, counter }))) counter += 1
+  return suffixedName({ base, counter })
+}
+
+const createGrantNamedAfter = async (args: {
+  tables: AccessGrantTables
+  label: string
+}): Promise<string> => {
+  const { tables, label } = args
+  const taken = (await tables.grantNames()).map((row) => row.name)
+  const row = await tables.ensureGrant({
+    id: `${tables.idPrefix.grant}_${randomUUID()}`,
+    name: grantNameOf({ taken, label }),
+    instruction: '',
+  })
+  return row.id
+}
+
+export const resolveGrantId = async (args: {
+  tables: AccessGrantTables
   requestedGrantId: string | undefined
   existingGrantId: string | null
   label: string
 }): Promise<string> => {
-  if (args.requestedGrantId !== undefined) {
-    await assertPersonalGrant({
-      tx: args.tx,
-      userId: args.userId,
-      grantId: args.requestedGrantId,
-    })
-    return args.requestedGrantId
+  const { tables, requestedGrantId, existingGrantId, label } = args
+  if (requestedGrantId !== undefined) {
+    await assertGrant({ tables, grantId: requestedGrantId })
+    return requestedGrantId
   }
-  if (args.existingGrantId !== null) return args.existingGrantId
-  return createPersonalGrant({ tx: args.tx, userId: args.userId, label: args.label })
-}
-
-export const resolveProjectGrantId = async (args: {
-  tx: Tx
-  projectId: string
-  requestedGrantId: string | undefined
-  existingGrantId: string | null
-  label: string
-}): Promise<string> => {
-  if (args.requestedGrantId !== undefined) {
-    await assertProjectGrant({
-      tx: args.tx,
-      projectId: args.projectId,
-      grantId: args.requestedGrantId,
-    })
-    return args.requestedGrantId
-  }
-  if (args.existingGrantId !== null) return args.existingGrantId
-  return createProjectGrant({ tx: args.tx, projectId: args.projectId, label: args.label })
-}
-
-export const assertGroupGrant = async (args: {
-  tx: Tx
-  groupId: string
-  grantId: string
-}): Promise<void> => {
-  const row = await args.tx.orm.public.GroupAccessGrant.where({
-    id: args.grantId,
-    groupId: args.groupId,
-  }).first()
-  if (row === null) throw new NotFoundException(GRANT_NOT_FOUND)
-}
-
-export const resolveGroupGrantId = async (args: {
-  tx: Tx
-  groupId: string
-  requestedGrantId: string | undefined
-  existingGrantId: string | null
-  label: string
-}): Promise<string> => {
-  if (args.requestedGrantId !== undefined) {
-    await assertGroupGrant({ tx: args.tx, groupId: args.groupId, grantId: args.requestedGrantId })
-    return args.requestedGrantId
-  }
-  if (args.existingGrantId !== null) return args.existingGrantId
-  return createGroupGrant({ tx: args.tx, groupId: args.groupId, label: args.label })
+  if (existingGrantId !== null) return existingGrantId
+  return createGrantNamedAfter({ tables, label })
 }

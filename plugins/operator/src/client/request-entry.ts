@@ -1,12 +1,3 @@
-import type { Event, RecordEvent } from '@dltech/atlas-core'
-import {
-  EAuthor,
-  EEntryKind,
-  type OperatorRequestEntry,
-  type OperatorRequestState,
-  type TranscriptEntryFold,
-} from '@dltech/atlas-client/transcript'
-
 import {
   EOperatorRequestKind,
   EOperatorRequestOutcome,
@@ -14,9 +5,18 @@ import {
   OPERATOR_SHELL_INPUT_TOOL,
   operatorOutcomeSchema,
   operatorRequestSchema,
+  type Event,
   type OperatorOutcome,
   type OperatorRequest,
-} from '../core/request'
+  type RecordEvent,
+} from '@dltech/atlas-core'
+import {
+  EAuthor,
+  EEntryKind,
+  type OperatorRequestEntry,
+  type OperatorRequestState,
+  type TranscriptEntryFold,
+} from '@dltech/atlas-client/transcript'
 
 type Parked = {
   eventId: string

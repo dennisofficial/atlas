@@ -104,6 +104,7 @@ describe.skipIf(REDIS_URL === undefined)(
       expect(detectedMs).toBeLessThan(DETECT_WINDOW_MS)
 
       await new Promise((resolve) => setTimeout(resolve, Math.max(0, OUTAGE_MS - detectedMs)))
+      daemon.proxy.drop()
       daemon.proxy.clear()
       await releaseFifo({ path: gateFifo })
 

@@ -3,30 +3,27 @@ import { join } from 'node:path'
 
 import { ECallFailure, ECallStatus, type CallOp, type CallResult } from '@dltech/atlas-protocol'
 import {
+  EInputKind,
   EOperatorRequestKind,
   EOperatorRequestOutcome,
-  INBOX_KIND_OPERATOR_ANSWER,
-  OPERATOR_TOOL_NAMES,
-  deliveredTextOf,
-  operatorAnswerPayloadSchema,
-  operatorRequestSchema,
-  refusalTextOf,
-  type OperatorAnswerPayload,
-  type OperatorRequest,
-} from '@dltech/atlas-plugin-operator/core'
-import {
   messageOf,
   openParkedCallsOf,
+  OPERATOR_TOOL_NAMES,
+  operatorAnswerPayloadSchema,
+  operatorRequestSchema,
   parkedResultDraft,
   type CallId,
   type EventDraft,
   type InboxEntry,
   type JsonValue,
+  type OperatorAnswerPayload,
+  type OperatorRequest,
   type RunId,
   type ThreadId,
 } from '@dltech/atlas-core'
 
 import type { RemoteCalls } from '../calls/remote-calls'
+import { deliveredTextOf, refusalTextOf } from './operator-answer-text'
 import type { AppendBody, SessionRecord } from './record/record-adapter'
 
 const REQUESTS_DIRECTORY = 'requests'
@@ -34,8 +31,6 @@ const REQUESTS_FILE_MODE = 0o600
 const CALL_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/
 const CANCELLED_REASON = 'the operator cancelled the request'
 const UNDECRYPTABLE_REASON = 'the stored answer could not be decrypted'
-
-export const OPERATOR_ANSWER_KIND = INBOX_KIND_OPERATOR_ANSWER
 
 export type OperatorAnswerOutcome = { wakesTurn: boolean; pending?: boolean }
 
@@ -82,7 +77,7 @@ const payloadOf = (payload: string): OperatorAnswerPayload | undefined => {
 }
 
 export const isCancelAnswer = (entry: InboxEntry): boolean => {
-  if (entry.kind !== OPERATOR_ANSWER_KIND) return false
+  if (entry.kind !== EInputKind.OperatorAnswer) return false
   const payload = payloadOf(entry.payload)
   return payload !== undefined && 'cancel' in payload
 }

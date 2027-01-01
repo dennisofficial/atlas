@@ -21,11 +21,17 @@ import {
 import { Ctx, Input, Mutation, Query, Router, UseMiddlewares } from 'nestjs-trpc'
 import { z } from 'zod'
 import { SessionMiddleware, type SessionTrpcCtx } from '../../../_module/session/session.middleware'
+import { RelocateAccessGrantsService } from './access-grant-relocation'
 import { AccessGrantsService } from './access-grants.service'
+import { LayeredAccessGrantsService } from './layered-access-grants.service'
 
 @Router({ alias: 'accessGrants' })
 export class AccessGrantsRouter {
-  constructor(private readonly grants: AccessGrantsService) {}
+  constructor(
+    private readonly grants: AccessGrantsService,
+    private readonly layers: LayeredAccessGrantsService,
+    private readonly relocation: RelocateAccessGrantsService,
+  ) {}
 
   @Query({ input: accessGrantListInputSchema, output: accessGrantListSchema })
   @UseMiddlewares(SessionMiddleware)
@@ -42,7 +48,7 @@ export class AccessGrantsRouter {
     @Input() input: AccessGrantLayeredInput,
     @Ctx() ctx: SessionTrpcCtx,
   ): Promise<AccessGrantLayeredList> {
-    return this.grants.layers({ userId: ctx.auth.userId, scope: input.scope })
+    return this.layers.layered({ userId: ctx.auth.userId, scope: input.scope })
   }
 
   @Mutation({ input: accessGrantSaveSchema, output: accessGrantSavedSchema })
@@ -66,7 +72,7 @@ export class AccessGrantsRouter {
     @Input() input: AccessGrantRelocate,
     @Ctx() ctx: SessionTrpcCtx,
   ): Promise<AccessGrantSaved> {
-    return this.grants.moveGrant({ userId: ctx.auth.userId, input })
+    return this.relocation.move({ userId: ctx.auth.userId, input })
   }
 
   @Mutation({ input: accessGrantKeySchema, output: z.void() })

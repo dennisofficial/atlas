@@ -16,12 +16,14 @@ export const ProjectRow = ({
   onNewSession,
   onSettings,
   onOpenArchive,
+  onOpenBacklog,
 }: {
   project: Project
   now: number
   onNewSession: () => void
   onSettings: () => void
   onOpenArchive: () => void
+  onOpenBacklog: () => void
 }) => {
   const theme = useTheme()
   return (
@@ -29,6 +31,7 @@ export const ProjectRow = ({
       onNewSession={onNewSession}
       onSettings={onSettings}
       onOpenArchive={onOpenArchive}
+      onOpenBacklog={onOpenBacklog}
     >
       <View style={styles.row}>
         <Pressable

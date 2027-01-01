@@ -125,6 +125,8 @@ describe('SessionHolder take-over', () => {
       configMs: runtimeDelay,
       recordMs: recordDelay,
       settleMs: expect.any(Number),
+      childrenMs: expect.any(Number),
+      adoptMs: expect.any(Number),
       commandsMs: expect.any(Number),
       decideMs: expect.any(Number),
     })

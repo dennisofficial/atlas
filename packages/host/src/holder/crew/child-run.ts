@@ -26,6 +26,7 @@ import type { PodCrew, SubagentSaid, SubagentSnapshot } from '@dltech/atlas-plug
 import type { RoleModelChoice } from '../ports'
 import type { LeaseLostError, SessionRecord } from '../record/record-adapter'
 import { ChildFiles } from './child-files'
+import { inputCountsOf, rememberInputCounts } from './child-inputs'
 import { ChildLifecycle } from './child-lifecycle'
 import { childInboxOf, type ChildInbox } from './child-inbox'
 import { inboxInputOf, type CrewSender } from './child-message'
@@ -579,6 +580,11 @@ export class ChildRun {
     const checkpoint = this.record.checkpoint()
     checkpoint.request(ECheckpointReason.ChildEnd)
     await checkpoint.flush({ capMs: CHECKPOINT_FLUSH_CAP_MS })
+    void rememberInputCounts({
+      ...this.args.deps,
+      epoch: this.args.epoch,
+      counts: inputCountsOf({ threadId: this.agentId, cache: this.record.eventCache() }),
+    })
   }
 
   private async report(args: {

@@ -29,6 +29,7 @@ import { isCommandEntry } from './held-inbox'
 import { InboxIntake } from './inbox-intake'
 import { EIntakeScope } from './intake-scope'
 import { openChildren, type OpenChild } from './crew/open-children'
+import { rememberInputCounts, type InputCount } from './crew/child-inputs'
 import { modelWaitObserverOf } from './model-wait-observer'
 import { heldOperatorAnswersOf } from './held-operator-answers'
 import type { PodCrew } from '@dltech/atlas-plugin-sdk'
@@ -93,17 +94,24 @@ export const settleCrashedOf = async (args: {
   })
 }
 
-export const adoptChildrenOf = (args: {
+export const adoptChildrenOf = async (args: {
   deps: HeldSessionDeps
   record: SessionRecord
   threadId: ThreadId
-}): Promise<readonly OpenChild[]> =>
-  openChildren({
+  epoch: number
+}): Promise<readonly OpenChild[]> => {
+  const { plane, sessionId, log } = args.deps
+  const counts: InputCount[] = []
+  const children = await openChildren({
     record: args.record,
-    plane: args.deps.plane,
-    sessionId: args.deps.sessionId,
+    plane,
+    sessionId,
     threadId: args.threadId,
+    onCounted: (count) => counts.push(count),
   })
+  void rememberInputCounts({ plane, epoch: args.epoch, counts, log })
+  return children
+}
 
 export const createBranchObserver = (args: {
   deps: HeldSessionDeps
