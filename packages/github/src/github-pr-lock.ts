@@ -1,13 +1,9 @@
-import { lockAdvisoryXact, type Tx } from '@dltech/atlas-db'
-
-import { normalizedPrRepo } from '@dltech/atlas-core'
-
-const LOCK_NAMESPACE = 'gh-pr:'
+import { lockPullRequestsIn } from '@dltech/atlas-control/postgres'
+import type { Tx } from '@dltech/atlas-db'
 
 export type PrScopeTx = Tx & { readonly prScope: unique symbol }
 
 export async function lockPrScope(args: { tx: Tx; repoFullName: string }): Promise<PrScopeTx> {
-  const key = `${LOCK_NAMESPACE}${normalizedPrRepo(args.repoFullName)}`
-  await lockAdvisoryXact({ tx: args.tx, key })
+  await lockPullRequestsIn({ tx: args.tx, repo: args.repoFullName })
   return args.tx as PrScopeTx
 }

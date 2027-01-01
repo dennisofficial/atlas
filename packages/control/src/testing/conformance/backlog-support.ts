@@ -1,6 +1,5 @@
 import {
   type BacklogActor,
-  type BacklogChange,
   type BacklogPlace,
   EBacklogActor,
   toRunId,
@@ -10,6 +9,7 @@ import {
 } from '@dltech/atlas-core'
 import { INBOX_KIND_MESSAGE, inboxMessageSchema } from '@dltech/atlas-protocol'
 
+import type { BacklogEditChange } from '../../backlog-ops'
 import type { ControlPlane } from '../../control-plane'
 import type { RoutineRow } from '../../port'
 import { PROJECT, T0, USER } from './support'
@@ -60,8 +60,16 @@ export const backlogHelpers = (plane: ControlPlane) => ({
     }),
   claim: (number: number, sessionId: string, area: readonly string[] = []) =>
     plane.backlog.claim({ ...SCOPE, by: sessionActor(sessionId), number, sessionId, area }),
-  change: (number: number, change: BacklogChange, by: BacklogActor = OPERATOR) =>
+  change: (number: number, change: BacklogEditChange, by: BacklogActor = OPERATOR) =>
     plane.backlog.change({ ...SCOPE, by, number, changes: [change] }),
+  link: (number: number, by: BacklogActor = OPERATOR) =>
+    plane.backlog.change({
+      ...SCOPE,
+      by,
+      number,
+      changes: [],
+      pullRequest: { repo: 'github.com/Acme/App', number: 7 },
+    }),
   titles: async () => {
     const { items } = await plane.backlog.list(SCOPE)
     return items.map((item) => item.title)

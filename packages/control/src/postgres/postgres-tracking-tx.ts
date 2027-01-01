@@ -3,6 +3,12 @@ import type { Tx } from '@dltech/atlas-db'
 import type { PullRequestTx } from '../pull-request-port'
 import type { SubscriptionTx } from '../subscription-port'
 import {
+  lockPullRequestHeadsIn,
+  lockPullRequestsIn,
+  openPullRequestsOfBranchesIn,
+  pullRequestStateIn,
+} from './postgres-pull-requests'
+import {
   deleteSubscriptionLeaseIn,
   deleteSubscriptionRowIfEndedBeforeIn,
   deleteSubscriptionRowIn,
@@ -44,6 +50,18 @@ export const pullRequestTxOf = (tx: Tx): PullRequestTx => ({
   },
   async releasePullRequestTracking(params) {
     await releasePullRequestTrackingIn({ tx, ...params })
+  },
+  async lockPullRequests(repo) {
+    await lockPullRequestsIn({ tx, repo })
+  },
+  async lockPullRequestHeads(heads) {
+    await lockPullRequestHeadsIn({ tx, heads })
+  },
+  async readPullRequestState(pullRequest) {
+    return pullRequestStateIn({ tx, ...pullRequest })
+  },
+  async openPullRequestsOfBranches(params) {
+    return openPullRequestsOfBranchesIn({ tx, ...params })
   },
 })
 

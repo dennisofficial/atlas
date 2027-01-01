@@ -10,6 +10,7 @@ import {
   type RecordEventBody,
 } from '@dltech/atlas-core'
 
+import { followPullRequestIn } from '../../backlog-pull-request-ops'
 import { BacklogInvalidError } from '../../errors'
 import { backlogHelpers, sessionActor } from './backlog-support'
 import type { ConformanceParams } from './conformance'
@@ -26,12 +27,6 @@ export const FAILED_TURN: readonly RecordEventBody[] = [
     by: ETurnEndedBy.Host,
   },
 ]
-
-const pullRequestIn = (state: EBacklogPullRequestState) => ({
-  repo: 'acme/app',
-  number: 7,
-  state,
-})
 
 export function describeControlPlaneBacklogClaimEnds(params: ConformanceParams): void {
   describe(`ControlPlane backlog claim ends (${params.name})`, () => {
@@ -56,16 +51,6 @@ export function describeControlPlaneBacklogClaimEnds(params: ConformanceParams):
         kind: 'message',
         payload: JSON.stringify({ text, via: 'operator' }),
       })
-
-    const linkAs = (sessionId: string) =>
-      backlog.change(
-        1,
-        {
-          type: EBacklogChange.LinkPullRequest,
-          pullRequest: pullRequestIn(EBacklogPullRequestState.Open),
-        },
-        sessionActor(sessionId),
-      )
 
     it('keeps the claim of a failed turn when a message already waits for the session', async () => {
       await backlog.claim(1, 'a')
@@ -101,20 +86,24 @@ export function describeControlPlaneBacklogClaimEnds(params: ConformanceParams):
 
     it('does not let an archived session take an item by linking its pull request', async () => {
       await plane.setSessionArchived({ sessionId: 'a', archivedAt: T0 })
-      await expect(linkAs('a')).rejects.toThrow(BacklogInvalidError)
+      await expect(backlog.link(1, sessionActor('a'))).rejects.toThrow(BacklogInvalidError)
       expect(await holderOf(1)).toBeNull()
     })
 
     it('stores the last state of a pull request on a dropped item', async () => {
-      await linkAs('a')
+      await backlog.link(1, sessionActor('a'))
       await backlog.change(1, { type: EBacklogChange.Drop, reason: 'by design' })
-      await backlog.change(1, {
-        type: EBacklogChange.PullRequestMoved,
-        state: EBacklogPullRequestState.Closed,
-      })
+      await params.makeStore().transact((tx) =>
+        followPullRequestIn({
+          tx,
+          pullRequest: { repo: 'acme/app', number: 7, state: 'closed', head: null },
+          previousState: 'open',
+          at: T0,
+        }),
+      )
       expect((await backlog.read(1)).item).toMatchObject({
         state: EBacklogState.Dropped,
-        pullRequest: pullRequestIn(EBacklogPullRequestState.Closed),
+        pullRequest: { repo: 'acme/app', number: 7, state: EBacklogPullRequestState.Closed },
       })
       await backlog.change(1, { type: EBacklogChange.Reopen })
       expect((await backlog.read(1)).item.state).toBe(EBacklogState.Found)
