@@ -9,7 +9,7 @@ import {
   useTheme,
 } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
-import { Check, ChevronRight, CircleAlert, CircleSlash } from 'lucide-react-native'
+import { Check, ChevronRight, CircleAlert, CircleDot, CircleSlash } from 'lucide-react-native'
 import { Pressable, StyleSheet, View } from 'react-native'
 
 import { DEVICE_TIME_ZONE } from '../factory-device-zone'
@@ -31,6 +31,9 @@ const RunMark = ({ state }: { state: EFactoryRunState }) => {
   }
   if (state === EFactoryRunState.Skipped) {
     return <Icon icon={CircleSlash} color={theme.mutedForeground} size={16} />
+  }
+  if (state === EFactoryRunState.Started) {
+    return <Icon icon={CircleDot} color={theme.mutedForeground} size={16} />
   }
   return <Icon icon={Check} color={theme.success} size={16} />
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { Check, ChevronDown, CircleAlert, CircleSlash, Play } from 'lucide-react'
+import { Check, ChevronDown, CircleAlert, CircleDot, CircleSlash, Play } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
@@ -9,33 +9,39 @@ import {
   EFactoryRunState,
   FACTORY_RUN_WORD,
   factoryDayTimeOf,
-  factoryRunStateOf,
+  factoryRunDetailOf,
 } from '@dltech/atlas-client/factory'
-import { pushedSessionStateOf } from '@dltech/atlas-client/routines'
-import type { RoutineRunRow } from '@dltech/atlas-protocol'
+import type { FactoryRun, RoutineRunRow } from '@dltech/atlas-protocol'
 
 import { sessionHref } from '@/features/shell/session-rows'
 import { useSessions } from '@/features/shell/use-sessions'
 
-export type FactoryRunLine = { run: RoutineRunRow; jobName?: string | undefined }
+export type FactoryRunLine = {
+  run: RoutineRunRow
+  lastRun: FactoryRun | null
+  jobName?: string | undefined
+}
 
 const ICONS: Record<EFactoryRunState, { Icon: LucideIcon; tone: string }> = {
   [EFactoryRunState.Running]: { Icon: Play, tone: 'text-foreground' },
   [EFactoryRunState.Completed]: { Icon: Check, tone: 'text-success' },
   [EFactoryRunState.Failed]: { Icon: CircleAlert, tone: 'text-warning' },
   [EFactoryRunState.Skipped]: { Icon: CircleSlash, tone: 'text-foreground/70' },
+  [EFactoryRunState.Started]: { Icon: CircleDot, tone: 'text-foreground/70' },
 }
 
-const DETAIL: Record<EFactoryRunState, string> = {
+const DETAIL: Record<EFactoryRunState, string | null> = {
   [EFactoryRunState.Running]: 'The session is working.',
   [EFactoryRunState.Completed]: 'The run finished. Its transcript has what it did.',
   [EFactoryRunState.Failed]: 'The run stopped before it finished.',
   [EFactoryRunState.Skipped]: 'No session started.',
+  [EFactoryRunState.Started]: null,
 }
 
 function RunRow({
   line,
   state,
+  reason,
   open,
   now,
   timeZone,
@@ -43,6 +49,7 @@ function RunRow({
 }: {
   line: FactoryRunLine
   state: EFactoryRunState
+  reason: string | null
   open: boolean
   now: number
   timeZone: string
@@ -50,6 +57,7 @@ function RunRow({
 }) {
   const { run, jobName } = line
   const { Icon, tone } = ICONS[state]
+  const detail = reason ?? DETAIL[state]
   return (
     <li>
       <button
@@ -73,7 +81,7 @@ function RunRow({
       </button>
       {open ? (
         <div className="ms-7 flex flex-col items-start gap-1.5 pb-3">
-          <p className="text-foreground/75 wrap-anywhere">{run.reason ?? DETAIL[state]}</p>
+          {detail === null ? null : <p className="text-foreground/75 wrap-anywhere">{detail}</p>}
           {run.sessionId === null ? null : (
             <Link
               href={sessionHref(run.sessionId)}
@@ -105,13 +113,18 @@ export function FactoryRunList({
   return (
     <ul className="divide-y divide-border/80">
       {lines.map((line) => {
-        const { runId, sessionId, outcome } = line.run
-        const pushed = pushedSessionStateOf({ sessionId, sessions })
+        const { runId } = line.run
+        const { state, reason } = factoryRunDetailOf({
+          run: line.run,
+          lastRun: line.lastRun,
+          sessions,
+        })
         return (
           <RunRow
             key={runId}
             line={line}
-            state={factoryRunStateOf({ outcome, state: pushed ?? null })}
+            state={state}
+            reason={reason}
             open={opened === runId}
             now={now}
             timeZone={timeZone}

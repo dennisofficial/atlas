@@ -46,11 +46,20 @@ describe('the state and reason of a listed run', () => {
     expect(detail.state).toBe(EFactoryRunState.Running)
   })
 
-  it('is completed once nothing says otherwise', () => {
+  it('says only that it started once nothing says how it ended', () => {
     expect(factoryRunDetailOf({ run: row(), lastRun: null, sessions: [] })).toEqual({
-      state: EFactoryRunState.Completed,
+      state: EFactoryRunState.Started,
       reason: null,
     })
+  })
+
+  it('believes the live session over the state the view was read with', () => {
+    const detail = factoryRunDetailOf({
+      run: row(),
+      lastRun: latest({ state: ESessionStatus.RunningTool }),
+      sessions: live(ESessionStatus.Idle),
+    })
+    expect(detail.state).toBe(EFactoryRunState.Completed)
   })
 
   it('keeps the reason of a run that was skipped', () => {

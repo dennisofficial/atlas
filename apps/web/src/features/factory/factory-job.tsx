@@ -13,7 +13,7 @@ import {
 } from '@dltech/atlas-client/factory'
 import { ROUTINE_RECENT_RUN_LIMIT, scheduleSummaryOf } from '@dltech/atlas-client/routines'
 import { missingSourceOf } from '@dltech/atlas-core'
-import type { FactoryListOutput, FactoryView } from '@dltech/atlas-protocol'
+import type { FactoryJob, FactoryListOutput, FactoryView } from '@dltech/atlas-protocol'
 import { Button } from '@dltech/atlas-ui/components/button'
 
 import { BacklogAddSheet, BacklogItemSheet } from '@/features/backlog/backlog-item-sheet'
@@ -35,10 +35,12 @@ import { FactoryStatusCard } from './factory-status'
 
 function RecentRuns({
   routineId,
+  lastRun,
   now,
   timeZone,
 }: {
   routineId: string
+  lastRun: FactoryJob['lastRun']
   now: number
   timeZone: string
 }) {
@@ -49,7 +51,7 @@ function RecentRuns({
       <QueryGate query={query} label="the runs" skeleton={<FactorySkeleton />}>
         {(runs) => (
           <FactoryRunList
-            lines={runs.slice(0, ROUTINE_RECENT_RUN_LIMIT).map((run) => ({ run }))}
+            lines={runs.slice(0, ROUTINE_RECENT_RUN_LIMIT).map((run) => ({ run, lastRun }))}
             now={now}
             timeZone={timeZone}
           />
@@ -177,7 +179,7 @@ export function FactoryJobDetail({
         onOpen={item.open}
         onAdd={item.add}
       />
-      <RecentRuns routineId={routineId} now={now} timeZone={timeZone} />
+      <RecentRuns routineId={routineId} lastRun={job.lastRun} now={now} timeZone={timeZone} />
       <BacklogItemSheet projectId={projectId} number={item.opened} onClose={item.close} />
       <BacklogAddSheet
         projectId={projectId}
