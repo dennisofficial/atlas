@@ -1,10 +1,10 @@
 import { radius, space, typeScale } from '@dltech/atlas-ui/tokens'
 import { Fragment, type ReactNode } from 'react'
 import { StyleSheet, useWindowDimensions, View } from 'react-native'
-import Svg, { Polyline } from 'react-native-svg'
 
 import { Card } from './card'
-import { trendPointsOf } from './kpi-trend'
+import { KpiRows, type TKpiRowAction } from './kpi-rows'
+import { KpiTrendLine } from './kpi-trend-line'
 import type { IKpiCardItem } from './markdown/kpi-reading'
 import { Separator } from './separator'
 import { Text, TextSpan } from './text'
@@ -13,32 +13,9 @@ import { useTheme } from './use-theme'
 
 const TREND_WIDTH = space(16)
 const TREND_HEIGHT = space(6)
-const TREND_INSET = 2
 const CARD_MAX_WIDTH = space(96)
 
-const KpiTrend = ({ trend }: { trend: readonly number[] }) => {
-  const theme = useTheme()
-  if (trend.length < 2) return null
-  return (
-    <Svg width={TREND_WIDTH} height={TREND_HEIGHT} accessibilityElementsHidden>
-      <Polyline
-        points={trendPointsOf({
-          trend,
-          width: TREND_WIDTH,
-          height: TREND_HEIGHT,
-          inset: TREND_INSET,
-        })}
-        fill="none"
-        stroke={theme.mutedForeground}
-        strokeWidth={1.5}
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-    </Svg>
-  )
-}
-
-const KpiRow = ({ kpi }: { kpi: IKpiCardItem }) => {
+const KpiTile = ({ kpi }: { kpi: IKpiCardItem }) => {
   const theme = useTheme()
   const verdict = kpi.isGood === null ? theme.mutedForeground : undefined
   const changeColor = verdict ?? (kpi.isGood === true ? theme.success : theme.destructive)
@@ -60,7 +37,12 @@ const KpiRow = ({ kpi }: { kpi: IKpiCardItem }) => {
           </TextSpan>
         </Text>
         <View style={styles.trend}>
-          <KpiTrend trend={kpi.trend} />
+          <KpiTrendLine
+            trend={kpi.trend}
+            width={TREND_WIDTH}
+            height={TREND_HEIGHT}
+            color={theme.mutedForeground}
+          />
         </View>
       </View>
       <Text size={ETextRole.Xs} numberOfLines={1} style={styles.figures}>
@@ -84,9 +66,18 @@ const KpiFrame = ({ rows }: { rows: readonly ReactNode[] }) => (
   </Card>
 )
 
-export const KpiCard = ({ kpis }: { kpis: readonly IKpiCardItem[] }) => (
-  <KpiFrame rows={kpis.map((kpi, index) => <KpiRow key={index} kpi={kpi} />)} />
-)
+export const KpiCard = ({
+  kpis,
+  variant = 'tiles',
+  actionOf,
+}: {
+  kpis: readonly IKpiCardItem[]
+  variant?: 'tiles' | 'rows'
+  actionOf?: TKpiRowAction
+}) => {
+  if (variant === 'rows') return <KpiRows kpis={kpis} actionOf={actionOf} />
+  return <KpiFrame rows={kpis.map((kpi, index) => <KpiTile key={index} kpi={kpi} />)} />
+}
 
 const PlaceholderLine = ({ role, width, bar }: { role: ETextRole; width: number; bar: number }) => {
   const theme = useTheme()
