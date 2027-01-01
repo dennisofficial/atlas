@@ -4,6 +4,7 @@ import { attachRecordedCall, decideCall } from './call-decide'
 import { abandonCall, attachCallSignal } from './call-signal'
 import { scopeDetachOnHandoff } from './call-scope'
 import { callLostAcrossBoot, type DaemonAnswer } from './errors'
+import { unansweredErrorOf } from './host-deadline'
 import type { ReadyReply } from './ready-gate'
 import { cancelledResult, type Pending, type Waiter } from './remote-calls-frames'
 import type { RemoteHello } from './remote-calls'
@@ -112,16 +113,20 @@ const driveCall = async (args: {
   dispatchedBootId: string | undefined
 }): Promise<void> => {
   const { lane, call, request } = args
+  call.dispatchBootId = args.dispatchedBootId
+  lane.watchDeadline(call)
   try {
     await lane.ready(call.controller.signal)
   } catch (error) {
-    abandonCall({ call, pending: lane.pending, error: error as Error })
+    abandonCall({
+      call,
+      pending: lane.pending,
+      error: unansweredErrorOf({ call, error: error as Error }),
+    })
     return
   }
   if (call.done) return
   call.ready = true
-  lane.watchDeadline(call)
-  call.dispatchBootId = args.dispatchedBootId
   if (request.attachOnly === true) {
     await attachRecordedCall({ lane, call })
     return

@@ -98,9 +98,6 @@ export class DaemonProcessPort extends ProcessPort {
     const controller = new AbortController()
     const key = nextKey()
     const foreground = args.foreground
-    const ownsForegroundDeadline =
-      foreground !== undefined &&
-      (this.args.capabilities?.() ?? []).includes(EDaemonCapability.ExecDeadline)
     const outputLimit = args.outputLimitBytes
     const daemonLimitsOutput =
       outputLimit !== undefined &&
@@ -131,7 +128,7 @@ export class DaemonProcessPort extends ProcessPort {
           ...(daemonLimitsOutput && outputLimit !== undefined
             ? { outputLimitBytes: outputLimit }
             : {}),
-          ...(ownsForegroundDeadline && foreground !== undefined
+          ...(foreground !== undefined
             ? { deadlineMs: foreground.timeoutMs, shellId: foreground.shellId }
             : {}),
         },
@@ -172,7 +169,7 @@ export class DaemonProcessPort extends ProcessPort {
       exited,
       outcome,
       terminate: () => controller.abort(),
-      foregroundDeadlineOwned: ownsForegroundDeadline,
+      foregroundDeadlineOwned: foreground !== undefined,
       moveToBackground: ({ shellId }) => this.adopt({ key, shellId }),
     }
   }

@@ -5,6 +5,7 @@ import { EDaemonCapability, EExecOutcome, type HostFrame } from '@dltech/atlas-p
 
 import { DaemonProcessPort, RemoteCalls, type DaemonLinkHandlers } from '../..'
 import { fakeTimers } from '../../testing'
+import { markDispatched, runInCallScope } from '../call-scope'
 import { HOST_DEADLINE_GRACE_MS } from '../host-deadline'
 
 const WINDOW_MS = 60_000
@@ -14,11 +15,11 @@ const settle = async (): Promise<void> => {
   for (let turn = 0; turn < 20; turn += 1) await Promise.resolve()
 }
 
-const rigOf = async () => {
+const rigOf = async (args: { takenOver?: boolean } = {}) => {
   const timers = fakeTimers()
   const sent: HostFrame[] = []
   let link: DaemonLinkHandlers | undefined
-  let reachable = true
+  let reachable = args.takenOver !== true
   const say = (frame: Record<string, unknown>): void => link?.onText(JSON.stringify(frame))
   const calls = new RemoteCalls({
     sessionId: 's-deadline',
@@ -46,16 +47,22 @@ const rigOf = async () => {
     },
   })
   calls.open({ epoch: 1 })
-  await calls.ready()
+  if (args.takenOver !== true) await calls.ready()
 
   const settled: ProcessOutcome[] = []
-  const handle = new DaemonProcessPort({
-    calls,
-    capabilities: () => calls.daemonCapabilities(),
-  }).spawn({
-    cmd: ['bash', '-c', 'true'],
-    cwd: '/',
-    foreground: { timeoutMs: WINDOW_MS, shellId: SHELL_ID },
+  const handle = runInCallScope({
+    scopeKey: 'call-1',
+    body: () => {
+      if (args.takenOver === true) markDispatched({ bootId: 'boot-1' })
+      return new DaemonProcessPort({
+        calls,
+        capabilities: () => calls.daemonCapabilities(),
+      }).spawn({
+        cmd: ['bash', '-c', 'true'],
+        cwd: '/',
+        foreground: { timeoutMs: WINDOW_MS, shellId: SHELL_ID },
+      })
+    },
   })
   void handle.outcome?.then((outcome) => settled.push(outcome))
   await settle()
@@ -183,6 +190,44 @@ describe('a foreground command whose result never comes back', () => {
     expect(rig.settled).toEqual([{ kind: EProcessOutcome.Backgrounded, shellId: SHELL_ID }])
     await rig.passMs(2 * WINDOW_MS)
     expect(rig.settled).toHaveLength(1)
+    rig.calls.close()
+  })
+
+  it('waits no longer for a command that printed only at the start', async () => {
+    const rig = await rigOf()
+    rig.say({ kind: 'run-reply', key: rig.keyOf(), state: 'running' })
+    rig.say({
+      kind: 'output',
+      key: rig.keyOf(),
+      offset: 0,
+      bytes: Buffer.from('starting').toString('base64'),
+    })
+
+    await rig.passMs(WINDOW_MS + HOST_DEADLINE_GRACE_MS)
+
+    expect(rig.settled).toEqual([lostOf(rig.keyOf())])
+    rig.calls.close()
+  })
+
+  it('keeps track of a command that a host took over while the link was down', async () => {
+    const rig = await rigOf({ takenOver: true })
+
+    await rig.passMs(WINDOW_MS + HOST_DEADLINE_GRACE_MS)
+
+    expect(rig.settled).toEqual([lostOf('call-1.0')])
+    rig.calls.close()
+  })
+
+  it('bounds a taken-over command whose link comes up late and keeps dropping', async () => {
+    const rig = await rigOf({ takenOver: true })
+    await rig.passMs(5_000)
+    rig.heal()
+    for (let second = 0; second < (2 * (WINDOW_MS + HOST_DEADLINE_GRACE_MS)) / 1_000; second += 1) {
+      await rig.passMs(1_000)
+      await rig.drop()
+    }
+
+    expect(rig.settled).toEqual([lostOf('call-1.0')])
     rig.calls.close()
   })
 
