@@ -227,11 +227,14 @@ throws `BacklogNotFoundError` when that user does not own the project. The rules
 `plane.factory` is a `Factory`. A job is a routine with a `jobKind`. The design is in
 `docs/slices/software-factory.md`.
 - `read({ userId, projectId, since? })`: the settings, the jobs with their KPIs, next and last run,
-  what shipped since `since` (7 days by default) and the missing data sources.
-- `overview({ userId, since? })`: the same in numbers for every project of the user, with the open
-  decisions of the projects that have a factory.
-- `turnOn`, `turnOff`, `change` and `addJob`: the writes. `turnOn` takes the jobs to create or resume,
-  and a repeat leaves one set of jobs. `addJob` accepts a `receipt`.
+  the missing data sources, and what shipped since `since` (7 days by default): at most 200 items,
+  with the true count in `shippedTotal`.
+- `overview({ userId, since? })`: one line for every project of the user, and the 50 oldest open
+  decisions with their true count in `decisionsTotal`. It reads jobs and backlog only for projects
+  that have a factory, in a fixed number of queries.
+- `turnOn`, `turnOff`, `change` and `addJob`: the writes. Each accepts a `receipt`, and a replayed
+  call writes nothing. `turnOn` takes the jobs to create or change. Without them, a project that
+  never had a factory gets the templates that start on.
 - `runPrompt({ userId, routineId })`: what a run of the routine is told.
 - A scheduled run of a job whose factory is off answers `skipped` with `factory-off` and starts no
   session.

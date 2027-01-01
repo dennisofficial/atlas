@@ -53,6 +53,9 @@ in the operator's Cloud skills replaces it.
 
 - `factory.list`, `read`, `turnOn`, `turnOff`, `update` and `addJob`. A job is changed and removed
   through `routines.update` and `routines.remove`. The combined backlog is `backlog.list`.
+- `factory.list` reads jobs and backlog only for projects that have a factory, in a fixed number of
+  queries. It holds the 50 oldest open decisions and `decisionsTotal`, and no KPI history.
+- `factory.read` lists at most 200 shipped items and gives the true count in `shippedTotal`.
 - Every change announces `routines-changed`, so a screen reads again without polling.
 - The agent has the `factory` tool for the factory of its project, and `routine` for one job.
 

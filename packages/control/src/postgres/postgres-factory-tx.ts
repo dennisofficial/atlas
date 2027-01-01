@@ -1,9 +1,10 @@
 import { factorySettingsOf } from '@dltech/atlas-core'
-import { and, type Row, type Tx } from '@dltech/atlas-db'
+import { type Row, type Tx } from '@dltech/atlas-db'
 import { z } from 'zod'
 
 import type { FactoryProjectRow, FactoryTx } from '../factory-port'
-import { toRoutineRow, toRoutineRunRow } from './postgres-rows'
+import { factoryReadsOf } from './postgres-factory-reads'
+import { toRoutineRow } from './postgres-rows'
 
 const additionalReposSchema = z.array(z.object({ repo: z.string() })).catch([])
 
@@ -47,9 +48,14 @@ const accessNamesIn = async (params: {
 }
 
 export const factoryTxOf = (tx: Tx): FactoryTx => ({
+  ...factoryReadsOf(tx),
   async readFactoryProject(projectId) {
     const row = await tx.orm.public.Project.first({ id: projectId })
     return row === null ? undefined : projectRowOf(row)
+  },
+  async readOwnedFactoryProjects(userId) {
+    const rows = await tx.orm.public.Project.where({ ownerUserId: userId }).all()
+    return rows.map(projectRowOf).toSorted((left, right) => left.name.localeCompare(right.name))
   },
   async lockFactoryProject(projectId) {
     const row = await tx.orm.public.Project.where({ id: projectId }).forNoKeyUpdate().first()
@@ -63,14 +69,6 @@ export const factoryTxOf = (tx: Tx): FactoryTx => ({
       .orderBy([(routine) => routine.createdAt.asc(), (routine) => routine.name.asc()])
       .all()
     return rows.map(toRoutineRow)
-  },
-  async latestRoutineRun(routineId) {
-    const row = await tx.orm.public.RoutineRun.where((run) =>
-      and(run.routineId.eq(routineId), run.outcome.in(['started', 'failed'])),
-    )
-      .orderBy([(run) => run.at.desc(), (run) => run.id.desc()])
-      .first()
-    return row === null ? undefined : toRoutineRunRow(row)
   },
   async readAccessNames({ userId, projectId }) {
     return accessNamesIn({ tx, userId, projectId })

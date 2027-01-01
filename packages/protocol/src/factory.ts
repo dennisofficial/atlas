@@ -62,6 +62,7 @@ export const factoryProjectSummarySchema = z.strictObject({
 export const factoryListOutputSchema = z.strictObject({
   projects: z.array(factoryProjectSummarySchema),
   decisions: backlogDecisionsOutputSchema.shape.items,
+  decisionsTotal: z.number().int().min(0),
 })
 
 const sinceSchema = z.iso.datetime({ offset: true }).optional()

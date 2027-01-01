@@ -217,9 +217,8 @@ export class ControlPlane {
     this.routineKpis = new RoutineKpis({ store: params.store, nowIn: (tx) => this.nowIn(tx) })
     this.factory = new Factory({
       store: params.store,
-      leases: this.leases,
       nowIn: (tx) => this.nowIn(tx),
-      eventSchema: params.eventSchema,
+      catchUp: (stale) => this.viewCatchUp.enqueue(stale),
       pluginViews: this.pluginViews,
     })
     this.viewCatchUp = new ViewCatchUpQueue({

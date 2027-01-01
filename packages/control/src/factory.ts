@@ -1,12 +1,10 @@
-import type { JsonValue, PluginViewFold, RecordEvent } from '@dltech/atlas-core'
+import type { JsonValue, PluginViewFold } from '@dltech/atlas-core'
 import {
-  type FactoryJob,
   type FactoryListOutput,
   type FactoryView,
   type Routine,
   type RoutinePromptOutput,
 } from '@dltech/atlas-protocol'
-import type { z } from 'zod'
 
 import { onceInReceipt } from './effect-receipts'
 import {
@@ -18,15 +16,14 @@ import {
   turnFactoryOffIn,
   turnFactoryOnIn,
 } from './factory-ops'
-import { factoryOverviewIn, factorySummaryOf } from './factory-overview'
+import { factoryOverviewIn } from './factory-overview'
 import { type FactoryScope, readOwnedFactoryProjectIn } from './factory-project'
 import { runPromptIn } from './factory-run'
 import { factoryViewIn, SHIPPED_WINDOW_MS } from './factory-views'
-import type { LeaseOps } from './lease-ops'
 import type { ControlStorePort, ControlTx, EffectReceiptKey } from './port'
 import { replayedRoutineOf, storedRoutineOf } from './routine-receipts'
 import { RoutineNotFoundError, routineOf } from './routine-service'
-import { mainThreadLiveViewIn } from './session-liveness'
+import type { StaleDigestView } from './session-digest-view'
 
 type Receipted = { receipt?: EffectReceiptKey | undefined }
 
@@ -34,35 +31,36 @@ export class Factory {
   constructor(
     private readonly deps: {
       store: ControlStorePort
-      leases: LeaseOps
       nowIn: (tx: ControlTx) => Promise<string>
-      eventSchema?: z.ZodType<RecordEvent> | undefined
+      catchUp: (stale: readonly StaleDigestView[]) => void
       pluginViews?: readonly PluginViewFold[] | undefined
     },
   ) {}
 
   async read(request: FactoryScope & { since?: string | undefined }): Promise<FactoryView> {
-    const view = await this.deps.store.transact(async (tx) => {
+    const { view, stale } = await this.deps.store.transact(async (tx) => {
       const project = await readOwnedFactoryProjectIn({ tx, scope: request })
-      const since = await this.sinceIn(tx, request.since)
-      return factoryViewIn({ tx, userId: request.userId, project, since })
+      const now = await this.deps.nowIn(tx)
+      const since = sinceOf({ now, since: request.since })
+      const { pluginViews } = this.deps
+      return factoryViewIn({ tx, userId: request.userId, project, since, now, pluginViews })
     })
-    return { ...view, jobs: await this.withStates(view.jobs) }
+    this.deps.catchUp(stale)
+    return view
   }
 
   async overview(request: {
     userId: string
     since?: string | undefined
   }): Promise<FactoryListOutput> {
-    const draft = await this.deps.store.transact(async (tx) => {
-      const since = await this.sinceIn(tx, request.since)
-      return factoryOverviewIn({ tx, userId: request.userId, since })
+    const { output, stale } = await this.deps.store.transact(async (tx) => {
+      const now = await this.deps.nowIn(tx)
+      const since = sinceOf({ now, since: request.since })
+      const { pluginViews } = this.deps
+      return factoryOverviewIn({ tx, userId: request.userId, since, now, pluginViews })
     })
-    const projects = []
-    for (const { summary, jobs } of draft.projects) {
-      projects.push(factorySummaryOf({ summary, jobs: await this.withStates(jobs) }))
-    }
-    return { projects, decisions: draft.decisions }
+    this.deps.catchUp(stale)
+    return output
   }
 
   async turnOn(request: FactoryTurnOnRequest & Receipted): Promise<FactoryView> {
@@ -123,32 +121,7 @@ export class Factory {
       }),
     )
   }
-
-  private async sinceIn(tx: ControlTx, since: string | undefined): Promise<string> {
-    if (since !== undefined) return since
-    return new Date(Date.parse(await this.deps.nowIn(tx)) - SHIPPED_WINDOW_MS).toISOString()
-  }
-
-  private async withStates(jobs: readonly FactoryJob[]): Promise<FactoryJob[]> {
-    const read: FactoryJob[] = []
-    for (const job of jobs) read.push(await this.withState(job))
-    return read
-  }
-
-  private async withState(job: FactoryJob): Promise<FactoryJob> {
-    const { lastRun } = job
-    const sessionId = lastRun?.sessionId ?? null
-    if (lastRun === null || sessionId === null) return job
-    const live = await this.deps.store.transact(async (tx) =>
-      mainThreadLiveViewIn({
-        tx,
-        leases: this.deps.leases,
-        sessionId,
-        now: await this.deps.nowIn(tx),
-        eventSchema: this.deps.eventSchema,
-        pluginViews: this.deps.pluginViews,
-      }),
-    )
-    return { ...job, lastRun: { ...lastRun, state: live?.value.status.state ?? null } }
-  }
 }
+
+const sinceOf = (args: { now: string; since: string | undefined }): string =>
+  args.since ?? new Date(Date.parse(args.now) - SHIPPED_WINDOW_MS).toISOString()

@@ -134,6 +134,7 @@ describe('FactoryRouter', () => {
     expect(factoryListOutputSchema.parse(dataOf(theirs.body))).toEqual({
       projects: [],
       decisions: [],
+      decisionsTotal: 0,
     })
   })
 

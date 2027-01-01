@@ -1,4 +1,5 @@
 import type { FactoryProjectRow, FactoryTx } from '../../factory-port'
+import { factoryReadsOf } from './memory-factory-reads'
 import { userRoutinesIn } from './memory-routines'
 import type { State } from './memory-state'
 
@@ -19,8 +20,15 @@ const projectRowIn = (state: State, projectId: string): FactoryProjectRow | unde
 }
 
 export const factoryTxOf = ({ state }: { state: State }): FactoryTx => ({
+  ...factoryReadsOf(state),
   async readFactoryProject(projectId) {
     return projectRowIn(state, projectId)
+  },
+  async readOwnedFactoryProjects(userId) {
+    return [...state.projects.keys()]
+      .flatMap((projectId) => projectRowIn(state, projectId) ?? [])
+      .filter((project) => project.ownerUserId === userId)
+      .toSorted((left, right) => left.name.localeCompare(right.name))
   },
   async lockFactoryProject(projectId) {
     return projectRowIn(state, projectId)
@@ -38,17 +46,6 @@ export const factoryTxOf = ({ state }: { state: State }): FactoryTx => ({
     const owner = state.projects.get(projectId)?.ownerUserId
     if (owner === undefined) return []
     return userRoutinesIn({ state, userId: owner, projectId })
-  },
-  async latestRoutineRun(routineId) {
-    const runs = state.routineRuns
-      .filter(
-        (run) =>
-          run.routineId === routineId && (run.outcome === 'started' || run.outcome === 'failed'),
-      )
-      .toSorted((left, right) => right.at.localeCompare(left.at) || right.id.localeCompare(left.id))
-    const [run] = runs
-    if (run === undefined) return undefined
-    return { ...run, reason: run.reason ?? null, sessionId: run.sessionId ?? null }
   },
   async readAccessNames({ projectId }) {
     return [...(state.accessNames.get(projectId) ?? [])]
