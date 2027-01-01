@@ -4,7 +4,7 @@ import {
   factoryJobDraftOf,
   factoryJobUpdateOf,
 } from '@dltech/atlas-client/factory'
-import { EJobKind, missingSourceOf } from '@dltech/atlas-core'
+import { DATA_SOURCE_NAMES, EJobKind, missingSourceOf } from '@dltech/atlas-core'
 import type { FactoryJob, FactoryView } from '@dltech/atlas-protocol'
 import { CardList, Spinner, useTheme } from '@dltech/atlas-ui-native'
 import { router, Stack } from 'expo-router'
@@ -29,18 +29,21 @@ import { useFactoryClient } from '../use-factory-client'
 const JobForm = ({ view, job }: { view: FactoryView; job: FactoryJob }) => {
   const theme = useTheme()
   const client = useFactoryClient()
-  const [edited, setEdited] = useState<FactoryJobDraft | null>(null)
+  const [began] = useState(() => job)
+  const [draft, setDraft] = useState(() => factoryJobDraftOf(job))
   const [saving, setSaving] = useState(false)
   useModalDismissLock(saving)
-  const draft = edited ?? factoryJobDraftOf(job)
-  const kind = job.routine.jobKind ?? EJobKind.Custom
+  const kind = began.routine.jobKind ?? EJobKind.Custom
   const missing = missingSourceOf({ kind, missing: view.missingSources })
-  const blocker = factoryJobBlockerOf({ draft, kind, missing })
+  const savedEnabled = began.routine.enabled
+  const blocker = factoryJobBlockerOf({ draft, kind, missing, savedEnabled })
+  const locked = missing !== null && !draft.enabled && !savedEnabled
   const custom = kind === EJobKind.Custom
-  const handleChange = (patch: Partial<FactoryJobDraft>) => setEdited({ ...draft, ...patch })
+  const handleChange = (patch: Partial<FactoryJobDraft>) =>
+    setDraft((held) => ({ ...held, ...patch }))
 
   const handleSave = async () => {
-    const update = factoryJobUpdateOf({ job, draft })
+    const update = factoryJobUpdateOf({ job: began, draft })
     if (update === null) return router.back()
     if (client === null) return
     setSaving(true)
@@ -74,9 +77,11 @@ const JobForm = ({ view, job }: { view: FactoryView; job: FactoryJob }) => {
       <CardList>
         <SwitchRow
           label="Enabled"
-          detail="Runs on its schedule."
+          detail={
+            missing === null ? 'Runs on its schedule.' : `Needs ${DATA_SOURCE_NAMES[missing]}`
+          }
           value={draft.enabled}
-          disabled={missing !== null && !draft.enabled}
+          disabled={locked}
           onValueChange={(enabled) => handleChange({ enabled })}
         />
         <JobScheduleRows cron={draft.cron} onChange={(cron) => handleChange({ cron })} />

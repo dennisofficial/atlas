@@ -90,7 +90,8 @@ palette and one type scale. `apps/mobile` is the only consumer.
 
 - `Button` with `IButtonProps`, `EButtonVariant`, `EButtonSize`: a pressable button, which can show
   an icon, a leading node and a loading state. `hitSlop` widens the touch area past the
-  44 pt minimum, and `onPressIn` / `onPressOut` drive press feedback such as a bounce.
+  44 pt minimum, and `onPressIn` / `onPressOut` drive press feedback such as a bounce. `wraps` lets
+  a long label break onto more lines, and `hint` is read out after the label.
 - `Input` with `IInputProps`, `InputRef`: a text field.
 - `Avatar` with `EAvatarSize`, `Icon`: an avatar, and a lucide icon.
 - `FileTypeIcon`: a file or folder icon matched by `name`. Pass `folder` and `open` for folder

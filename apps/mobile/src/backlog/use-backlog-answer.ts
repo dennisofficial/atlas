@@ -38,6 +38,7 @@ export const useBacklogAnswer = ({
     setSending(new Set(inFlight.current))
     setNotice(null)
     const title = `Could not answer #${item.number}`
+    let accepted = false
     try {
       const result = await sendBacklogAnswer({ client, item, choice })
       if (result === undefined) return
@@ -45,13 +46,16 @@ export const useBacklogAnswer = ({
         alertBacklogRefusal({ title, message: result.message })
         return
       }
+      accepted = true
       clearAnswerDraft(key)
       setNotice(result.notice)
     } catch (error) {
       alertBacklogFailure({ title, error })
     } finally {
-      inFlight.current.delete(key)
-      setSending(new Set(inFlight.current))
+      if (!accepted) {
+        inFlight.current.delete(key)
+        setSending(new Set(inFlight.current))
+      }
       reload()
     }
   }

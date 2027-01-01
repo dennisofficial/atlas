@@ -20,7 +20,7 @@ const ROLE_WORD: Record<EBacklogSessionRole, string> = {
 export const sessionRolesLineOf = (roles: readonly EBacklogSessionRole[]): string =>
   roles.map((role) => ROLE_WORD[role]).join(' · ')
 
-export const talkLabelOf = (item: Pick<BacklogItemView, 'sessions'>): string =>
+export const talkLabelOf = (item: Pick<BacklogItemView, 'sessions' | 'decision'>): string =>
   sessionToOpenOf(item) === undefined ? TALK_LABEL : TALK_IN_SESSION_LABEL
 
 export const holderLineOf = (item: Pick<BacklogItemView, 'sessionId' | 'holderTitle'>): string => {

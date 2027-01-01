@@ -1,4 +1,9 @@
-import { type FactorySetupJob, jobScheduleShortOf } from '@dltech/atlas-client/factory'
+import {
+  factoryJobSwitchLockedOf,
+  factoryOtherZoneOf,
+  type FactorySetupJob,
+  jobScheduleShortOf,
+} from '@dltech/atlas-client/factory'
 import { DATA_SOURCE_NAMES, missingSourceText } from '@dltech/atlas-core'
 import { ETextRole, ETextTone, Icon, Switch, Text, useTheme } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
@@ -7,14 +12,19 @@ import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
 import { useStackedText } from '../factory-stacked-text'
+import { FactoryConflictNote } from './factory-conflict-note'
 import { JobScheduleRows } from './factory-job-schedule-rows'
 
 export const FactorySetupJobRow = ({
   job,
+  heading,
+  conflict,
   onToggle,
   onSchedule,
 }: {
   job: FactorySetupJob
+  heading: string
+  conflict: boolean
   onToggle: (enabled: boolean) => void
   onSchedule: (cron: string) => void
 }) => {
@@ -22,6 +32,7 @@ export const FactorySetupJobRow = ({
   const stacked = useStackedText()
   const [open, setOpen] = useState(false)
   const expanded = open && job.enabled
+  const otherZone = factoryOtherZoneOf({ zone: job.timezone, heading })
 
   return (
     <View>
@@ -30,7 +41,7 @@ export const FactorySetupJobRow = ({
           accessibilityLabel={job.name}
           accessibilityHint={job.description}
           value={job.enabled}
-          disabled={job.missing !== null}
+          disabled={factoryJobSwitchLockedOf(job)}
           onValueChange={onToggle}
         />
         <View style={stacked ? styles.stackedCopy : styles.inlineCopy}>
@@ -72,6 +83,12 @@ export const FactorySetupJobRow = ({
           ) : null}
         </View>
       </View>
+      {otherZone === null ? null : (
+        <Text size={ETextRole.Xs} tone={ETextTone.Muted} style={styles.note}>
+          {`Runs on ${otherZone}`}
+        </Text>
+      )}
+      {conflict ? <FactoryConflictNote /> : null}
       {expanded ? <JobScheduleRows cron={job.cron} onChange={onSchedule} /> : null}
     </View>
   )
@@ -110,5 +127,9 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     gap: space(1),
     minHeight: 32,
+  },
+  note: {
+    paddingBottom: space(2),
+    paddingHorizontal: space(4),
   },
 })

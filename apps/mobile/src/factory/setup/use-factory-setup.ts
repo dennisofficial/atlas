@@ -1,4 +1,6 @@
 import {
+  factoryConflictsOf,
+  type FactorySetupConflicts,
   type FactorySetupDraft,
   factorySetupBlockerOf,
   factorySetupDraftOf,
@@ -6,6 +8,7 @@ import {
   factoryTimezoneOf,
   factoryTurnOnInputOf,
   heldFactoryEditOf,
+  NO_FACTORY_CONFLICTS,
   rebasedFactoryDraftOf,
 } from '@dltech/atlas-client/factory'
 import { routineSettingsFrom } from '@dltech/atlas-client/settings'
@@ -23,6 +26,8 @@ export type TFactorySetup = {
   draft: FactorySetupDraft
   timezone: string
   blocker: string | null
+  turningOn: boolean
+  conflicts: FactorySetupConflicts
   saving: boolean
   edit: (draft: FactorySetupDraft) => void
   turnOn: () => Promise<boolean>
@@ -43,7 +48,9 @@ export const useFactorySetup = (view: FactoryView): TFactorySetup => {
     device: DEVICE_TIME_ZONE,
   })
   const { projectId } = view
-  const blocker = factorySetupBlockerOf({ draft, turningOn: view.factory?.enabled !== true })
+  const turningOn = view.factory?.enabled !== true
+  const blocker = factorySetupBlockerOf({ draft, turningOn })
+  const conflicts = saving ? NO_FACTORY_CONFLICTS : factoryConflictsOf({ fresh, held })
 
   const turnOn = async (): Promise<boolean> => {
     if (client === null || blocker !== null) return false
@@ -62,5 +69,5 @@ export const useFactorySetup = (view: FactoryView): TFactorySetup => {
     }
   }
 
-  return { draft, timezone, blocker, saving, edit, turnOn }
+  return { draft, timezone, blocker, turningOn, conflicts, saving, edit, turnOn }
 }

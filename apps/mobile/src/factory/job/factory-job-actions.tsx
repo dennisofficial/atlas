@@ -8,6 +8,7 @@ export const FactoryJobActions = ({
   factoryOn,
   starting,
   switching,
+  locked,
   onEdit,
   onRunNow,
   onToggle,
@@ -16,6 +17,7 @@ export const FactoryJobActions = ({
   factoryOn: boolean
   starting: boolean
   switching: boolean
+  locked: boolean
   onEdit: () => void
   onRunNow: () => void
   onToggle: () => void
@@ -34,6 +36,7 @@ export const FactoryJobActions = ({
         label={enabled ? 'Pause' : 'Resume'}
         variant={EButtonVariant.Ghost}
         loading={switching}
+        disabled={locked}
         onPress={onToggle}
       />
     ) : null}

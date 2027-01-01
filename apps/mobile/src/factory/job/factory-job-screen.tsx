@@ -1,4 +1,8 @@
-import { factoryJobScheduleLineOf, factoryStatusOf } from '@dltech/atlas-client/factory'
+import {
+  factoryJobScheduleLineOf,
+  factoryJobSwitchLockedOf,
+  factoryStatusOf,
+} from '@dltech/atlas-client/factory'
 import { ROUTINE_RECENT_RUN_LIMIT } from '@dltech/atlas-client/routines'
 import { missingSourceOf, missingSourceText } from '@dltech/atlas-core'
 import type { FactoryJob, FactoryView } from '@dltech/atlas-protocol'
@@ -22,6 +26,7 @@ import { TabScroll } from '../../layout/tab-scroll'
 import { useContentWidth } from '../../layout/use-content-width'
 import { pushedHeaderOptionsOf } from '../../navigation/header-options'
 import { RoutineKpiSection } from '../../routines/routine-kpi-section'
+import { EResourceState } from '../../settings/api-resource-state'
 import { ActionRow, EActionTone, NavRow } from '../../settings/settings-parts'
 import { FactoryDecisions } from '../factory-decisions'
 import { DEVICE_TIME_ZONE } from '../factory-device-zone'
@@ -85,7 +90,7 @@ export const FactoryJobScreen = ({
     const missing = kind ? missingSourceOf({ kind, missing: shown.missingSources }) : null
     const status = factoryStatusOf({
       jobs: [held],
-      decisionCount: 1,
+      decisionCount: null,
       shippedCount: 0,
       now: Date.now(),
       timeZone: DEVICE_TIME_ZONE,
@@ -109,6 +114,11 @@ export const FactoryJobScreen = ({
           factoryOn={factoryOn}
           starting={starting}
           switching={changes.switching}
+          locked={factoryJobSwitchLockedOf({
+            missing,
+            enabled: routine.enabled,
+            savedEnabled: routine.enabled,
+          })}
           onEdit={handleEdit}
           onRunNow={runName}
           onToggle={() => void changes.toggle(held)}
@@ -155,7 +165,11 @@ export const FactoryJobScreen = ({
             </Text>
           </View>
         )}
-        <RoutineBacklog projectId={projectId} routineId={routineId} hidesDecisions />
+        <RoutineBacklog
+          projectId={projectId}
+          routineId={routineId}
+          hidesDecisions={decisions.items !== null}
+        />
         <View style={styles.runs}>
           <Text size={ETextRole.Base} weight={EFontWeight.Semibold} accessibilityRole="header">
             Recent runs
@@ -191,7 +205,10 @@ export const FactoryJobScreen = ({
   return (
     <TabScroll refreshing={factory.refreshing} onRefresh={handleRefresh} avoidsKeyboard>
       <Stack.Screen options={pushedHeaderOptionsOf({ title: 'Job', barWidth })} />
-      <StaleNotice stale={factory.stale} onRetry={handleReload} />
+      <StaleNotice
+        stale={factory.stale || decisions.state === EResourceState.Failed}
+        onRetry={handleReload}
+      />
       {renderBody()}
     </TabScroll>
   )

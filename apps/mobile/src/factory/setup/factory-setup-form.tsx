@@ -18,7 +18,7 @@ export const FactorySetupForm = ({
   setup: TFactorySetup
 }) => {
   const theme = useTheme()
-  const { draft, timezone, blocker, edit } = setup
+  const { draft, timezone, blocker, turningOn, conflicts, edit } = setup
   return (
     <>
       <View style={styles.jobs}>
@@ -42,6 +42,8 @@ export const FactorySetupForm = ({
             <FactorySetupJobRow
               key={job.key}
               job={job}
+              heading={timezone}
+              conflict={conflicts.jobs.has(job.key)}
               onToggle={(enabled) =>
                 edit(withJobChanged({ draft, key: job.key, patch: { enabled } }))
               }
@@ -51,7 +53,13 @@ export const FactorySetupForm = ({
         </CardList>
         <FactoryCustomJob draft={draft} onAdd={edit} />
       </View>
-      <FactorySetupShared projectId={projectId} draft={draft} onChange={edit} />
+      <FactorySetupShared
+        projectId={projectId}
+        draft={draft}
+        turningOn={turningOn}
+        conflicts={conflicts}
+        onChange={edit}
+      />
       {blocker === null ? null : <FormMessage text={blocker} />}
     </>
   )
