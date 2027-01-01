@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { attachmentsOf } from '@dltech/atlas-core'
 import { postInputOf } from '@dltech/atlas-client/session'
 import { ESendState, placementOf } from '@dltech/atlas-client/stream'
+import type { SessionPostInput } from '@dltech/atlas-protocol'
 
 import { useComposerAttachments } from '@/features/threads/data/use-composer-attachments'
 import { messageOf } from '@/features/threads/data/message-of'
@@ -22,7 +23,7 @@ type Submission = {
 export function useSessionComposer(args: {
   sessionId: string
   working: boolean
-  api?: Pick<typeof sessionsApi, 'post'>
+  api?: { post(input: SessionPostInput): Promise<unknown> }
 }) {
   const { sessionId, working } = args
   const [draft, setDraft] = useState('')
@@ -30,7 +31,9 @@ export function useSessionComposer(args: {
   const files = useComposerAttachments()
   const attachments = useSessionAttachments({ files })
   const deliveries = useRef<Promise<void>>(Promise.resolve())
-  const apiRef = useRef(args.api ?? sessionsApi)
+  const apiRef = useRef<{ post(input: SessionPostInput): Promise<unknown> }>(
+    args.api ?? sessionsApi,
+  )
   apiRef.current = args.api ?? sessionsApi
 
   const deliver = (entry: StagedDraft): Promise<void> => {

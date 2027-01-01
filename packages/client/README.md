@@ -635,6 +635,12 @@ The headless client library that web, the TUI and the mobile app share.
   session or one sub-agent, and whether one is still queued. `ResumeApi`: the type.
 - `STOPPED_LABEL`, `RESUME_LABEL`, `RESUMING_LABEL`: the words of the stopped line and its button.
 
+### Message or stop a sub-agent
+
+- `requestAgentSay(args)`, `requestAgentStop(args)`, `AGENT_COMMAND`: the queued `agent` command for one
+  sub-agent. Pass the `clientId` of an optimistic send, and the sub-agent's log records the message
+  under it. `AgentCommandApi`: the type.
+
 ### Start a session and upload a composer image
 
 - `sha256Hex(bytes)`, `supportedMediaTypeOf(mediaType)`, `storeImage(args)` (optional `hashOf`

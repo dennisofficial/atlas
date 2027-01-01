@@ -76,7 +76,14 @@ const render = async (props: Partial<Parameters<typeof AgentComposer>[0]> = {}) 
   const mounted = root
   await act(async () =>
     mounted.render(
-      <AgentComposer sessionId="s1" agentId="a1" model={RECORDED} context={CONTEXT} {...props} />,
+      <AgentComposer
+        sessionId="s1"
+        agentId="a1"
+        model={RECORDED}
+        context={CONTEXT}
+        steering={null}
+        {...props}
+      />,
     ),
   )
 }
@@ -86,7 +93,7 @@ const pick = async (selection: ModelSelection) => {
 }
 
 describe('the bar under a sub-agent transcript', () => {
-  it('shows the model and the context, and nothing to type into', async () => {
+  it('shows the model and the context, and nothing to type into, for a nested sub-agent', async () => {
     await render()
     expect(shown?.selection.id).toBe(RECORDED.ref)
     expect(document.querySelector('[data-context]')?.textContent).toBe('412000')

@@ -211,7 +211,10 @@ export class ChildRun {
       ...inboxInputOf(args),
       ...(args.clientId === undefined ? {} : { receipt: args.clientId }),
     })
-    if (this.pump !== undefined) return { queued: true, snapshot: this.snapshot() }
+    if (this.pump !== undefined) {
+      this.lifecycle.messaged()
+      return { queued: true, snapshot: this.snapshot() }
+    }
     if (!(await this.inbox.intake.hasQueued())) return { queued: false, snapshot: this.snapshot() }
     this.begin({ restart: this.ending !== undefined })
     return { queued: false, snapshot: this.snapshot() }
@@ -434,6 +437,7 @@ export class ChildRun {
       this.pump = undefined
       this.lifecycle.release()
       this.keepWaitingListeners(listeners)
+      if (this.ending !== undefined && this.lifecycle.redirected) this.begin({ restart: true })
     }
   }
 

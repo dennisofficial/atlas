@@ -61,8 +61,9 @@ export async function runTrackedTurn(
   const position = openPosition()
   const preparedAssembly = stepPrepareDepsOf({ deps, placements })
 
-  const interrupted = () => interruptedOutcomeOf({ deps, threadId, runId })
-  const { turnStartSeq, projectDirectory } = await openTrackedTurn({ deps, threadId, runId })
+  const turn = { deps, threadId, runId }
+  const interrupted = () => interruptedOutcomeOf(turn)
+  const { turnStartSeq, projectDirectory } = await openTrackedTurn(turn)
 
   for (;;) {
     if (pause?.paused === true) return { status: ETurnStatus.HandoffPaused, runId }
@@ -149,7 +150,7 @@ export async function runTrackedTurn(
       })
     }
 
-    const watched = await watchTurnStep({ deps, position, threadId, runId, signal: abortSignal })
+    const watched = await watchTurnStep({ ...turn, position, signal: abortSignal })
     if (watched.kind === 'stop') return { status: ETurnStatus.Idle, runId }
     if (watched.kind === 'rewind') {
       position.resetAssembly()
@@ -223,7 +224,8 @@ export async function runTrackedTurn(
 
     const releaseStep = pause?.beginStepSettle()
     try {
-      const stepped = await takeTurnStep({ deps, threadId, runId, position, spend, stepOnce })
+      const step = { ...turn, position, spend, stepOnce, signal: abortSignal }
+      const stepped = await takeTurnStep(step)
       if ('status' in stepped) return stepped
 
       position.settleAttempted = undefined
@@ -257,14 +259,14 @@ export async function runTrackedTurn(
         return interrupted()
       }
 
-      const step = {
+      const taken = {
         result: stepped.result,
         model: deps.model,
         sizes: requestSizeOf({ assembled: stepped.assembled ?? assembled, tools }),
         cwd: directory,
         ...(deps.preferBilledUsd === undefined ? {} : { preferBilledUsd: deps.preferBilledUsd }),
       }
-      const drafts = dedupeCallIds({ drafts: draftsFor(step), taken: callIdsIn(events) })
+      const drafts = dedupeCallIds({ drafts: draftsFor(taken), taken: callIdsIn(events) })
       if (drafts.length > 0) await record.append({ threadId, runId, drafts })
 
       for (const draft of drafts) {

@@ -82,20 +82,16 @@ const stagedRowOf = (entry: {
   staged: true,
 })
 
-const stagedSplitOf = (args: {
-  snapshot: Pick<SessionSnapshot, 'events' | 'status'>
-  staged: readonly { clientId: string; text: string; attachments: readonly Attachment[] }[]
-}) =>
-  stagedPlacementOf({
-    staged: args.staged,
-    events: args.snapshot.events,
-    working: isSessionWorking(args.snapshot.status),
-  })
-
 export const stagedRowsOf = (args: {
   snapshot: Pick<SessionSnapshot, 'events' | 'status'>
   staged: readonly { clientId: string; text: string; attachments: readonly Attachment[] }[]
-}): ThreadRow[] => stagedSplitOf(args).transcript.map(stagedRowOf)
+  working?: boolean | undefined
+}): ThreadRow[] =>
+  stagedPlacementOf({
+    staged: args.staged,
+    events: args.snapshot.events,
+    working: args.working ?? isSessionWorking(args.snapshot.status),
+  }).transcript.map(stagedRowOf)
 
 export type ThreadLog = Pick<SessionSnapshot, 'events' | 'foldable' | 'pending'>
 

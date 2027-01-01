@@ -27,6 +27,10 @@ describe('the agent command', () => {
     expect(agent.inboxKind).toBe('command:agent')
   })
 
+  it('runs between two steps of a running main turn, not after the turn', () => {
+    expect(agent.spec.atStepBoundary).toBe(true)
+  })
+
   it('reads say with an id and the text that follows', () => {
     expect(argsOf('say a1 take the parser')).toEqual({
       ok: true,

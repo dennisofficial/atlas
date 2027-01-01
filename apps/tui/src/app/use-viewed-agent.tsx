@@ -50,7 +50,7 @@ export function useViewedAgent(args: {
         width={props.width}
         cwd={props.cwd}
         now={props.now}
-        backLabel={crew.backLabel}
+        hint={crew.hint}
         message={message.message}
         onBack={props.onBack}
         onOpenAgent={crew.handleSelect}

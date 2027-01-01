@@ -59,6 +59,7 @@ function SendHarness({ post }: { post: () => Promise<void> }) {
         onValueChange={setDraft}
         onSubmit={() => void handleSubmit()}
         sending={sending}
+        onAttachFiles={() => undefined}
       />
     </>
   )

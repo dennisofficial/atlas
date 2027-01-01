@@ -3,6 +3,8 @@ import { describe, expect, it } from 'bun:test'
 import { ControlPlane } from '@dltech/atlas-control'
 import { InMemoryControlStore } from '@dltech/atlas-control/testing'
 import {
+  EAgentStatus,
+  EKilledBy,
   EMPTY_PROMPT,
   EProviderFailureKind,
   EProviderFailureScope,
@@ -10,6 +12,7 @@ import {
   EToolEffect,
   ToolDefinition,
   defaultPipeline,
+  inboxEventOf,
   refKey,
   toRunId,
   toThreadId,
@@ -34,6 +37,7 @@ const PARENT = toThreadId('thread-stop-parent')
 const AT = '2026-11-26T12:00:00.000Z'
 const CALL_A = 'call-a'
 const HANG_A = 'stop_debt_hang_a'
+const REDIRECT = 'skip the log and run the stage spec'
 
 const timers: HostTimers = {
   now: () => Date.now(),
@@ -198,7 +202,10 @@ const rigOf = async () => {
     nowIso: () => AT,
   })
   const gate = dispatchGateOf(new Set([HANG_A]))
-  const model = new ScriptedModel([{ calls: [{ callId: CALL_A, name: HANG_A, input: {} }] }])
+  const model = new ScriptedModel([
+    { calls: [{ callId: CALL_A, name: HANG_A, input: {} }] },
+    { text: 'redirected' },
+  ])
   const room = new CrewRoom({
     deps: depsOf(gatedPlane({ plane, gate })),
     runtime: runtimeOf({ model, tools: [new HangTool(HANG_A)] }),
@@ -208,7 +215,7 @@ const rigOf = async () => {
     signal: new AbortController().signal,
     onLeaseLost: () => undefined,
   })
-  return { plane, parent, room, gate }
+  return { plane, parent, room, gate, model }
 }
 
 describe('the stop of a sub-agent', () => {
@@ -252,4 +259,48 @@ describe('the stop of a sub-agent', () => {
       .map((event) => event.seq)
     expect(result[0]?.seq).toBeGreaterThan(Math.max(...owedSeqs))
   })
+
+  it('ends a child whose tool never answers, and says the operator stopped it', async () => {
+    const { plane, room, gate } = await rigOf()
+    const spawned = await room.spawn({
+      agentType: 'general-purpose',
+      intent: 'hold one call',
+      prompt: 'run the call',
+    })
+    await waitUntil(() => gate.reached())
+    gate.release()
+
+    await room.port().stop({ agentId: spawned.agentId, by: EKilledBy.User })
+    await waitUntil(() => room.list()[0]?.status === EAgentStatus.Stopped, 10_000)
+
+    expect(room.hasRunning()).toBe(false)
+    const inbox = await plane.readInbox({
+      sessionId: SESSION,
+      afterId: 0,
+      limit: 50,
+      forThread: null,
+    })
+    const endings = inbox.flatMap((entry) => {
+      const read = inboxEventOf(entry.payload)
+      return read.ok && read.event.type === 'agent-ended' ? [read.event] : []
+    })
+    expect(endings).toMatchObject([{ status: EAgentStatus.Stopped, killedBy: EKilledBy.User }])
+  }, 15_000)
+
+  it('starts again on a message sent while the stop still settles', async () => {
+    const { room, gate, model } = await rigOf()
+    const spawned = await room.spawn({
+      agentType: 'general-purpose',
+      intent: 'hold one call',
+      prompt: 'run the call',
+    })
+    await waitUntil(() => gate.reached())
+    gate.release()
+
+    await room.port().stop({ agentId: spawned.agentId, by: EKilledBy.User })
+    await room.say({ agentId: spawned.agentId, text: REDIRECT })
+    await waitUntil(() => room.list()[0]?.status === EAgentStatus.Finished, 10_000)
+
+    expect(JSON.stringify(model.requests.at(-1))).toContain(REDIRECT)
+  }, 15_000)
 })

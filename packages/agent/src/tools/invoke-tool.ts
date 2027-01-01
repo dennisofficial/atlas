@@ -14,6 +14,7 @@ import {
 import { errorClassOf, logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
 import { HandoffAborted } from '../loop/retry-ledger'
+import { settledOrStopped, STOP_GRACE_MS } from './stop-grace'
 
 export async function invokeTool(args: {
   definition: ToolDefinition
@@ -28,9 +29,10 @@ export async function invokeTool(args: {
   threadRequest?: ThreadRequestPort | undefined
   sandbox?: ToolSandboxPort | undefined
   logPort: LogPort | undefined
+  stopGraceMs?: number | undefined
 }): Promise<ToolOutcome> {
   try {
-    return await args.definition.invoke({
+    const invoked = args.definition.invoke({
       input: args.call.input,
       signal: args.signal,
       idempotencyKey: args.idempotencyKey,
@@ -42,6 +44,12 @@ export async function invokeTool(args: {
       onOutput: args.onOutput,
       ...(args.threadRequest === undefined ? {} : { threadRequest: args.threadRequest }),
       ...(args.sandbox === undefined ? {} : { sandbox: args.sandbox }),
+    })
+    return await settledOrStopped({
+      name: args.call.name,
+      invoked,
+      signal: args.signal,
+      graceMs: args.stopGraceMs ?? STOP_GRACE_MS,
     })
   } catch (error) {
     if (error instanceof CallInterruptedError) throw error
