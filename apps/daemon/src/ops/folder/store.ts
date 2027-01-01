@@ -88,11 +88,12 @@ export class FolderStore {
     const response = await this.send({ method: 'GET', key: this.liveKey(path) })
     if (response.status === 404) return null
     await this.assertOk({ response, action: `reading ${path}` })
-    return {
-      etag: bareEtag(response.headers.get('etag') ?? ''),
-      mode: modeOf(response.headers.get(MODE_HEADER)),
-      bytes: new Uint8Array(await response.arrayBuffer()),
+    const etag = bareEtag(response.headers.get('etag') ?? '')
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    if (new Bun.CryptoHasher('md5').update(bytes).digest('hex') !== etag) {
+      throw new Error(`the download of ${path} was damaged`)
     }
+    return { etag, mode: modeOf(response.headers.get(MODE_HEADER)), bytes }
   }
 
   async etagOf(path: string): Promise<string | null> {

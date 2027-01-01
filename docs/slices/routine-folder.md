@@ -76,8 +76,12 @@ the bytes before it calls anything a conflict.
 These rules protect files from our own faults:
 - Only a baseline entry can cause a delete, and only a complete listing can say that `R` is gone.
 - Before the daemon replaces or deletes a file on disk, it moves the file aside and hashes the moved
-  bytes. Bytes that differ from the baseline are a local change: they go back, and the path goes to the
-  conflict row. A new version is linked into place, which fails when a file is there.
+  bytes. Bytes that differ from the baseline, or that change during the hash, are a local change: they
+  go back, and the path goes to the conflict row. A new version is linked into place, which fails when
+  a file is there.
+- A file that was moved aside keeps its path in `.atlas-aside-<hex>/`. Each pass first brings back what
+  a crash left there, so a missing file is never taken for a deletion. If the name is in use by then,
+  the file is kept as a conflict copy.
 - The stored stat is taken before the file is read and checked after. A write in between leaves the
   path dirty.
 - A root directory with another inode is a new directory. The baseline is dropped, the two sides are
@@ -93,11 +97,11 @@ The agent is told which name is blocked, and renames one of them.
 ## Conflicts
 
 The other version is saved as `NOTES.other-run-<first 8 of its ETag>.md` beside `NOTES.md`. The order
-is: write the copy, record `R` as the baseline, upload the copy, upload `L` with `If-Match` on the
-version just copied. The name comes from the ETag, so each step can run again after a crash. If the
-copy cannot be uploaded, `L` waits. A copy that was saved before is saved again, because the other run
-can have merged and deleted it. A copy never replaces an existing file with other bytes; the name
-takes more of the ETag instead.
+is: upload the copy, write it on disk, record `R` as the baseline, upload `L` with `If-Match` on `R`.
+`R` becomes the baseline only after R2 confirms an object that holds its bytes, so `L` cannot replace
+the last copy of `R`. Each conflict checks this again, because the other run can have merged and deleted
+an earlier copy. The name comes from the ETag, so each step can run again after a crash. A copy never
+replaces an existing file with other bytes; the name takes more of the ETag instead.
 
 That name is the whole conflict state: a conflict is open while the file exists. The agent merges and
 deletes it. Each sync returns the open conflicts, and the host lists them in the folder's context

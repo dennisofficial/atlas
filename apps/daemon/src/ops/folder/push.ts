@@ -1,6 +1,5 @@
 import type { FolderProblem } from '@dltech/atlas-protocol'
 
-import { conflictOf } from './conflict-name'
 import { hashFile, scanFolder, type HashedFile } from './disk'
 import { bodyOf, eachPath, keepBoth, type PassContext } from './pull'
 import { EWrite, type PutCondition } from './store'
@@ -15,7 +14,7 @@ const agreesWith = (args: {
 const settleRefusal = async (
   args: PassContext & { path: string; local: HashedFile },
 ): Promise<void> => {
-  const { root, store, baseline, path, local } = args
+  const { store, baseline, path, local } = args
   const remote = await store.get(path)
   if (remote === null) {
     baseline.drop(path)
@@ -31,11 +30,7 @@ const settleRefusal = async (
     })
     return
   }
-  const copy = await keepBoth({ ...args, remote })
-  await pushOne({ root, store, baseline, path: copy })
-  if (baseline.get(copy) === undefined) {
-    throw new Error('the version of the other run is not saved yet')
-  }
+  await keepBoth({ ...args, remote })
 }
 
 const pushOne = async (args: PassContext & { path: string }): Promise<void> => {
@@ -81,26 +76,24 @@ export const pushFolder = async (args: PassContext): Promise<PushOutcome> => {
   const { files } = await scanFolder(args.root)
   const known = new Set(baseline.paths())
   const added = [...files.keys()].filter((path) => !known.has(path))
-  const changed = [...files].filter(
-    ([path, file]) => known.has(path) && baseline.get(path)?.stamp !== file.stamp,
-  )
+  const changed = [...files]
+    .filter(([path, file]) => known.has(path) && baseline.get(path)?.stamp !== file.stamp)
+    .map(([path]) => path)
   const gone = [...known].filter((path) => !files.has(path))
-  if (added.length + changed.length + gone.length === 0) return { problems: [], unsettled: false }
+  const written = [...added, ...changed]
+  if (written.length + gone.length === 0) return { problems: [], unsettled: false }
 
-  const push = (path: string): Promise<void> => pushOne({ ...args, path })
-  const addedProblems = await eachPath({ paths: added, run: push })
-  const waitForCopy = new Set(addedProblems.map(({ path }) => conflictOf(path)?.path))
-  const changedProblems = await eachPath({
-    paths: changed.map(([path]) => path).filter((path) => !waitForCopy.has(path)),
-    run: push,
+  const writeProblems = await eachPath({
+    paths: written,
+    run: (path) => pushOne({ ...args, path }),
   })
   const goneProblems = await eachPath({
     paths: gone,
     run: (path) => deleteOne({ ...args, path }),
   })
   await baseline.save()
-  const unsettled = [...added, ...changed.map(([path]) => path)].some(
-    (path) => baseline.get(path)?.stamp === null,
-  )
-  return { problems: [...addedProblems, ...changedProblems, ...goneProblems], unsettled }
+  return {
+    problems: [...writeProblems, ...goneProblems],
+    unsettled: written.some((path) => baseline.get(path)?.stamp === null),
+  }
 }

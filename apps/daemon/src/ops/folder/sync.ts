@@ -8,6 +8,7 @@ import {
 } from '@dltech/atlas-protocol'
 
 import { TreeWatch } from '../watch/tree'
+import { recoverAsides } from './aside'
 import { Baseline } from './baseline'
 import { conflictOf } from './conflict-name'
 import { ensureRoot, hashFile, removeStaged, scanFolder } from './disk'
@@ -120,9 +121,10 @@ export class FolderSync {
     for (let attempt = 1; ; attempt += 1) {
       try {
         const context = await this.context()
+        const stuck = await recoverAsides(context)
         await removeStaged(context.root)
         const remote = await context.store.listLive()
-        this.pullProblems = await pullFolder({ ...context, remote })
+        this.pullProblems = [...stuck, ...(await pullFolder({ ...context, remote }))]
         const first = this.pullProblems[0]
         if (first !== undefined && attempt < PULL_ATTEMPTS) throw new Error(first.reason)
         this.pullOwed = false
@@ -178,13 +180,16 @@ export class FolderSync {
 
   private async push(): Promise<boolean> {
     const startedAt = performance.now()
-    const { problems, unsettled } = await pushFolder(await this.context())
+    const context = await this.context()
+    const stuck = await recoverAsides(context)
+    const pushed = await pushFolder(context)
+    const problems = [...stuck, ...pushed.problems]
     this.pushProblems = problems
     this.lastPassMs = performance.now() - startedAt
     const first = problems[0]
     if (first !== undefined) throw new Error(`${first.path}: ${first.reason}`)
     this.retries = 0
-    return unsettled
+    return pushed.unsettled
   }
 
   private async pushUntilSettled(): Promise<void> {

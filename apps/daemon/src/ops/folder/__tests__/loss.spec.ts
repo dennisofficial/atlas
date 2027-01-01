@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 
 import { FakeS3 } from '../../../testing/fake-s3'
 import { quiet, waitUntil } from '../../watch/__tests__/watch-rig'
-import { placeFile, removeFile } from '../disk'
+import { placeFile, removeFile } from '../place'
 import { folderRun, LIVE, PREFIX, type FolderRun } from './folder-rig'
 
 let s3: FakeS3
@@ -90,6 +90,7 @@ describe('a file that changes at the last moment', () => {
 
   it('is put back when it changed between the check and the delete', async () => {
     const run = await open('run-1')
+    await run.stop()
     const accepts = secondAnswer({ run, text: 'typed just now' })
     await removeFile({ root: run.root, path: 'NOTES.md', accepts })
     expect(await run.read('NOTES.md')).toBe('typed just now')
@@ -97,6 +98,7 @@ describe('a file that changes at the last moment', () => {
 
   it('is put back when it changed between the check and the replacement', async () => {
     const run = await open('run-1')
+    await run.stop()
     const placed = await placeFile({
       root: run.root,
       path: 'NOTES.md',

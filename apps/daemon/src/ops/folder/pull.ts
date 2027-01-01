@@ -5,8 +5,9 @@ import type { FolderProblem } from '@dltech/atlas-protocol'
 
 import type { Baseline } from './baseline'
 import { otherRunPathOf } from './conflict-name'
-import { hashFile, isSafePath, placeFile, removeFile } from './disk'
-import type { FolderStore, RemoteFile } from './store'
+import { hashFile, isSafePath } from './disk'
+import { placeFile, removeFile } from './place'
+import { EWrite, type FolderStore, type RemoteFile } from './store'
 
 const TRANSFERS_AT_ONCE = 16
 
@@ -31,50 +32,55 @@ export const eachPath = async (args: {
   return problems
 }
 
+const savedAs = async (args: {
+  store: FolderStore
+  other: string
+  remote: RemoteFile
+}): Promise<boolean> => {
+  const { store, other, remote } = args
+  const answer = await store.put({
+    path: other,
+    body: new Blob([remote.bytes.slice()]),
+    md5: remote.etag,
+    mode: remote.mode,
+    when: { ifAbsent: true },
+  })
+  return answer === EWrite.Done || (await store.etagOf(other)) === remote.etag
+}
+
 export const keepBoth = async (
   args: PassContext & { path: string; remote: RemoteFile },
-): Promise<string> => {
-  const { root, baseline, path, remote } = args
-  for (let length = 8; length <= remote.etag.length; length += 8) {
-    const other = otherRunPathOf({ path, etag: remote.etag, length })
+): Promise<void> => {
+  const { root, store, baseline, path, remote } = args
+  const { etag, mode } = remote
+  for (let length = 8; length <= etag.length; length += 8) {
+    const other = otherRunPathOf({ path, etag, length })
     const existing = await hashFile({ root, path: other })
-    if (existing !== null && existing.md5 !== remote.etag) continue
+    if (existing !== null && existing.md5 !== etag) continue
+    if (!(await savedAs({ store, other, remote }))) continue
     if (existing === null) {
       const placed = await placeFile({
         root,
         path: other,
         bytes: remote.bytes,
-        mode: remote.mode,
+        mode,
         accepts: (md5) => md5 === null,
       })
       if (!placed) continue
     }
-    baseline.drop(other)
-    baseline.set({
-      path,
-      etag: remote.etag,
-      mode: remote.mode,
-      stamp: null,
-      fromElsewhere: false,
-    })
+    baseline.set({ path: other, etag, mode, stamp: null, fromElsewhere: false })
+    baseline.set({ path, etag, mode, stamp: null, fromElsewhere: false })
     await baseline.save()
-    return other
+    return
   }
   throw new Error('no free name is left for the version of the other run')
-}
-
-const verified = (args: { path: string; etag: string; remote: RemoteFile }): RemoteFile => {
-  const md5 = new Bun.CryptoHasher('md5').update(args.remote.bytes).digest('hex')
-  if (md5 !== args.remote.etag) throw new Error(`the download of ${args.path} was damaged`)
-  return args.remote
 }
 
 const download = async (args: PassContext & { path: string }): Promise<void> => {
   const { root, store, baseline, path } = args
   if (!isSafePath(path)) throw new Error('the saved name cannot be a path on this disk')
-  const answer = await store.get(path)
-  if (answer === null) return
-  const remote = verified({ path, etag: answer.etag, remote: answer })
+  const remote = await store.get(path)
+  if (remote === null) return
   const agreed = baseline.get(path)?.etag
   const placed = await placeFile({
     root,
