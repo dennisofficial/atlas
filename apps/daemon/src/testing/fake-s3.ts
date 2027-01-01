@@ -145,7 +145,7 @@ export class FakeS3 {
     const next = start + this.pageSize
     const blocks = page.map(
       (key) =>
-        `<Contents><Key>${encoded(key)}</Key><ETag>&quot;${this.objects.get(key)?.etag}&quot;</ETag></Contents>`,
+        `<Contents><Key>${encoded(key)}</Key><ETag>&quot;${this.objects.get(key)?.etag}&quot;</ETag><Size>${this.objects.get(key)?.bytes.length}</Size></Contents>`,
     )
     const more =
       next < keys.length

@@ -1,5 +1,10 @@
+import { rm } from 'node:fs/promises'
+
 import type { FolderAccess } from '@dltech/atlas-protocol'
 import { AwsClient } from 'aws4fetch'
+
+import { bareEtag, blocksOf, decodedKey, tagOf } from './listing'
+import { streamToFile } from './receive'
 
 const LIVE = 'live/'
 const SNAPSHOTS = 'snapshots/'
@@ -8,6 +13,8 @@ const REQUEST_TIMEOUT_MS = 30_000
 const BYTES_PER_TIMEOUT_MS = 500
 
 export type RemoteFile = { etag: string; mode: number; bytes: Uint8Array }
+
+export type ListedFile = { etag: string; size: number }
 
 export type PutCondition = { ifMatch: string } | { ifAbsent: true }
 
@@ -22,30 +29,6 @@ export class FolderStoreError extends Error {
     this.name = 'FolderStoreError'
   }
 }
-
-const ENTITIES: Readonly<Record<string, string>> = {
-  '&quot;': '"',
-  '&apos;': "'",
-  '&#39;': "'",
-  '&lt;': '<',
-  '&gt;': '>',
-  '&amp;': '&',
-}
-
-const unescaped = (text: string): string =>
-  text.replaceAll(/&(?:quot|apos|#39|lt|gt|amp);/g, (entity) => ENTITIES[entity] ?? entity)
-
-const bareEtag = (etag: string): string => unescaped(etag).replaceAll('"', '')
-
-const decodedKey = (key: string): string => decodeURIComponent(unescaped(key).replaceAll('+', ' '))
-
-const tagOf = (args: { xml: string; tag: string }): string | undefined =>
-  new RegExp(`<${args.tag}>([^<]*)</${args.tag}>`).exec(args.xml)?.[1]
-
-const blocksOf = (args: { xml: string; tag: string }): readonly string[] =>
-  [...args.xml.matchAll(new RegExp(`<${args.tag}>(.*?)</${args.tag}>`, 'gs'))].map(
-    (match) => match[1] ?? '',
-  )
 
 const pathOfKey = (key: string): string => key.split('/').map(encodeURIComponent).join('/')
 
@@ -71,17 +54,51 @@ export class FolderStore {
   }
 
   async listLive(): Promise<ReadonlyMap<string, string>> {
+    const files = await this.listLiveFiles()
+    return new Map([...files].map(([path, file]) => [path, file.etag]))
+  }
+
+  async listLiveFiles(signal?: AbortSignal): Promise<ReadonlyMap<string, ListedFile>> {
     const prefix = `${this.access.prefix}${LIVE}`
-    const files = new Map<string, string>()
-    for await (const xml of this.pages({ prefix })) {
+    const files = new Map<string, ListedFile>()
+    for await (const xml of this.pages({ prefix, signal })) {
       for (const block of blocksOf({ xml, tag: 'Contents' })) {
         const key = tagOf({ xml: block, tag: 'Key' })
         const etag = tagOf({ xml: block, tag: 'ETag' })
-        if (key === undefined || etag === undefined) throw new Error('unreadable folder listing')
-        files.set(decodedKey(key).slice(prefix.length), bareEtag(etag))
+        const size = tagOf({ xml: block, tag: 'Size' })
+        if (key === undefined || etag === undefined || size === undefined) {
+          throw new Error('unreadable folder listing')
+        }
+        files.set(decodedKey(key).slice(prefix.length), {
+          etag: bareEtag(etag),
+          size: Number(size),
+        })
       }
     }
     return files
+  }
+
+  async download(args: {
+    path: string
+    to: string
+    size: number
+    signal: AbortSignal
+  }): Promise<boolean> {
+    const response = await this.send({
+      method: 'GET',
+      key: this.liveKey(args.path),
+      expectedBytes: args.size,
+      signal: args.signal,
+    })
+    if (response.status === 404) return false
+    await this.assertOk({ response, action: `reading ${args.path}` })
+    const mode = modeOf(response.headers.get(MODE_HEADER))
+    const md5 = await streamToFile({ response, to: args.to, mode })
+    if (md5 !== bareEtag(response.headers.get('etag') ?? '')) {
+      await rm(args.to, { force: true })
+      throw new Error(`the download of ${args.path} was damaged`)
+    }
+    return true
   }
 
   async get(path: string): Promise<RemoteFile | null> {
@@ -180,6 +197,7 @@ export class FolderStore {
   private async *pages(args: {
     prefix: string
     delimiter?: string | undefined
+    signal?: AbortSignal | undefined
   }): AsyncGenerator<string> {
     let token: string | undefined
     do {
@@ -190,7 +208,7 @@ export class FolderStore {
         ...(args.delimiter === undefined ? {} : { delimiter: args.delimiter }),
         ...(token === undefined ? {} : { 'continuation-token': token }),
       })
-      const response = await this.send({ method: 'GET', key: '', query })
+      const response = await this.send({ method: 'GET', key: '', query, signal: args.signal })
       await this.assertOk({ response, action: 'listing the folder' })
       const xml = await response.text()
       const truncation = tagOf({ xml, tag: 'IsTruncated' })
@@ -210,6 +228,8 @@ export class FolderStore {
     query?: URLSearchParams | undefined
     headers?: Record<string, string> | undefined
     body?: Blob | undefined
+    expectedBytes?: number | undefined
+    signal?: AbortSignal | undefined
   }): Promise<Response> {
     const url = new URL(`${this.access.endpoint}/${this.access.bucket}/${pathOfKey(args.key)}`)
     if (args.query !== undefined) url.search = args.query.toString().replaceAll('+', '%20')
@@ -217,12 +237,13 @@ export class FolderStore {
       method: args.method,
       headers: { ...args.headers, 'x-amz-content-sha256': 'UNSIGNED-PAYLOAD' },
     })
-    const size = args.body?.size ?? 0
+    const size = args.expectedBytes ?? args.body?.size ?? 0
+    const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS + size / BYTES_PER_TIMEOUT_MS)
     return await fetch(signed.url, {
       method: args.method,
       headers: signed.headers,
       ...(args.body === undefined ? {} : { body: args.body }),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS + size / BYTES_PER_TIMEOUT_MS),
+      signal: args.signal === undefined ? timeout : AbortSignal.any([args.signal, timeout]),
     })
   }
 
