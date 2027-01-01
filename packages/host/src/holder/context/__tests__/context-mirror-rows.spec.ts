@@ -108,6 +108,17 @@ describe('ContextMirror remembering its rows', () => {
     expect(await stored()).toContainEqual(['notes.md', 3])
   })
 
+  it('corrects a row another mirror wrote when asked for a scan in full', async () => {
+    const { mirror, plane, calls, stored } = await observed()
+    await mirror.rescanNow()
+    await plane.removeContextFiles({ sessionId: SESSION, paths: ['notes.md'] })
+
+    await mirror.rescanInFull()
+
+    expect(calls.reads).toBe(2)
+    expect(await stored()).toContainEqual(['notes.md', 3])
+  })
+
   it('reads in full and retries after a commit that throws', async () => {
     const { mirror, plane, fs, calls, stored, errors } = await observed()
     await mirror.rescanNow()

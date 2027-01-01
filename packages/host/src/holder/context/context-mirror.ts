@@ -101,6 +101,11 @@ export class ContextMirror {
     return this.turning
   }
 
+  rescanInFull(): Promise<void> {
+    this.rows.forget()
+    return this.rescanNow()
+  }
+
   private async turn(): Promise<void> {
     try {
       while (this.queued && !this.stopped) {
