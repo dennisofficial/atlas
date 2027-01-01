@@ -25,6 +25,7 @@ import { sessionOpenOf } from '../navigation/root-navigation'
 import { useSettings } from '../settings/settings-provider'
 import { dismissPresentedRead } from '../push/notification-handler'
 import { reportInAppShown } from '../push/notification-track'
+import { notifyRoutinesChanged } from '../routines/routine-changes'
 import { sessionStream } from '../thread/session/session-stream'
 import { InAppBanner } from './in-app-banner'
 import { openSessionOf } from './open-session-of'
@@ -51,6 +52,7 @@ export const InAppNoticesProvider = ({ children }: { children: ReactNode }) => {
       follow: () => sessionStream(api).followSessions(),
       write: setLive,
       onBacklogChanged: notifyBacklogChanged,
+      onRoutinesChanged: notifyRoutinesChanged,
     }).retain()
   }, [api])
 

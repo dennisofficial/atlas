@@ -98,6 +98,9 @@ export const createFollowSubscriptions = (
   const offBacklogChanged = args.projects?.onBacklogChanged((change) => {
     sessions.handleBacklogChanged(change)
   })
+  const offRoutinesChanged = args.projects?.onRoutinesChanged((change) => {
+    sessions.handleRoutinesChanged(change)
+  })
   const deps: FollowDeps = {
     plane,
     timers,
@@ -113,6 +116,7 @@ export const createFollowSubscriptions = (
       offGap()
       offProjectsChanged?.()
       offBacklogChanged?.()
+      offRoutinesChanged?.()
       sessions.close()
       overlay?.close()
       await sessionViews.close()

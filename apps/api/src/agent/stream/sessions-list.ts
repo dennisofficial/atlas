@@ -1,6 +1,11 @@
 import { emptyDigestTimings } from '@dltech/atlas-control'
 import { logFieldsOf } from '@dltech/atlas-observability'
-import type { BacklogChanged, SessionChange, SessionSummary } from '@dltech/atlas-protocol'
+import type {
+  BacklogChanged,
+  RoutinesChanged,
+  SessionChange,
+  SessionSummary,
+} from '@dltech/atlas-protocol'
 
 import { digestTimingProperties } from '../analytics/digest-timings'
 import { EChangeScope, scopeOfChange, widerScope } from './change-scope'
@@ -92,6 +97,13 @@ export class SessionsListIndex {
     for (const subscription of [...this.subscriptions]) {
       if (subscription.userId !== userId || !subscription.matches(projectId)) continue
       subscription.backlogChanged(projectId)
+    }
+  }
+
+  handleRoutinesChanged({ userId, projectId }: RoutinesChanged): void {
+    for (const subscription of [...this.subscriptions]) {
+      if (subscription.userId !== userId || !subscription.matches(projectId)) continue
+      subscription.routinesChanged(projectId)
     }
   }
 

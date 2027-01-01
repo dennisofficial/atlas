@@ -4,6 +4,7 @@ import type { LogPort, ProductAnalytics } from '@dltech/atlas-observability'
 import type {
   BacklogChanged,
   EStreamSurface,
+  RoutinesChanged,
   SessionChange,
   SessionViewOutput,
   StreamServerMessage,
@@ -42,6 +43,7 @@ export type SessionComputeReader = (args: {
 export type ProjectsChangedWatch = {
   onProjectsChanged(listener: (userId: string) => void): () => void
   onBacklogChanged(listener: (change: BacklogChanged) => void): () => void
+  onRoutinesChanged(listener: (change: RoutinesChanged) => void): () => void
 }
 
 export type SurfaceRecord = {

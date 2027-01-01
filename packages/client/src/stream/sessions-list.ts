@@ -4,17 +4,28 @@ import type { ListRetry } from './list-retry'
 
 export type BacklogListener = (projectId: string | undefined) => void
 
+export type RoutinesListener = (projectId: string | undefined) => void
+
 export type FollowedSessionList = {
   getSnapshot(): readonly StreamSessionRow[] | undefined
   subscribe(listener: () => void): () => void
   subscribeProjectsChanged?(listener: () => void): () => void
   subscribeBacklogChanged?(listener: BacklogListener): () => void
+  subscribeRoutinesChanged?(listener: RoutinesListener): () => void
   close(): void
 }
 
 export type SessionsListMessage = Extract<
   StreamServerMessage,
-  { type: 'snapshot' | 'upsert' | 'remove' | 'projects-changed' | 'backlog-changed' }
+  {
+    type:
+      | 'snapshot'
+      | 'upsert'
+      | 'remove'
+      | 'projects-changed'
+      | 'backlog-changed'
+      | 'routines-changed'
+  }
 >
 
 export type SessionsList = {
@@ -33,7 +44,8 @@ const isSessionsListMessage = (frame: StreamServerMessage): frame is SessionsLis
   frame.type === 'upsert' ||
   frame.type === 'remove' ||
   frame.type === 'projects-changed' ||
-  frame.type === 'backlog-changed'
+  frame.type === 'backlog-changed' ||
+  frame.type === 'routines-changed'
 
 export const sessionsListFrameHandler =
   (args: SessionsListFrameArgs) =>
@@ -52,7 +64,12 @@ export const foldSessionsMessage = (args: {
   message: SessionsListMessage
 }): readonly StreamSessionRow[] | undefined => {
   const { rows, message } = args
-  if (message.type === 'projects-changed' || message.type === 'backlog-changed') return rows
+  if (
+    message.type === 'projects-changed' ||
+    message.type === 'backlog-changed' ||
+    message.type === 'routines-changed'
+  )
+    return rows
   if (message.type === 'snapshot') return message.rows
   // A delta before the first snapshot would otherwise replace the whole list with one row.
   if (rows === undefined) return undefined
@@ -67,11 +84,15 @@ export const createSessionsList = (): SessionsList => {
   const listeners = new Set<() => void>()
   const projectsListeners = new Set<() => void>()
   const backlogListeners = new Set<BacklogListener>()
+  const routinesListeners = new Set<RoutinesListener>()
   const notify = (targets: ReadonlySet<() => void>): void => {
     for (const listener of [...targets]) listener()
   }
   const notifyBacklog = (projectId: string | undefined): void => {
     for (const listener of [...backlogListeners]) listener(projectId)
+  }
+  const notifyRoutines = (projectId: string | undefined): void => {
+    for (const listener of [...routinesListeners]) listener(projectId)
   }
   return {
     handleMessage: (message) => {
@@ -82,8 +103,12 @@ export const createSessionsList = (): SessionsList => {
       }
       if (message.type === 'snapshot' || message.type === 'projects-changed')
         notify(projectsListeners)
-      if (message.type === 'snapshot') notifyBacklog(undefined)
+      if (message.type === 'snapshot') {
+        notifyBacklog(undefined)
+        notifyRoutines(undefined)
+      }
       if (message.type === 'backlog-changed') notifyBacklog(message.projectId)
+      if (message.type === 'routines-changed') notifyRoutines(message.projectId)
     },
     view: {
       getSnapshot: () => rows,
@@ -98,6 +123,10 @@ export const createSessionsList = (): SessionsList => {
       subscribeBacklogChanged: (listener) => {
         backlogListeners.add(listener)
         return () => void backlogListeners.delete(listener)
+      },
+      subscribeRoutinesChanged: (listener) => {
+        routinesListeners.add(listener)
+        return () => void routinesListeners.delete(listener)
       },
     },
   }

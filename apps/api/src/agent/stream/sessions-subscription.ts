@@ -97,6 +97,11 @@ export class SessionsSubscription {
     this.args.connection.send({ type: 'backlog-changed', id: this.id, projectId })
   }
 
+  routinesChanged(projectId: string): void {
+    if (this.stopped) return
+    this.args.connection.send({ type: 'routines-changed', id: this.id, projectId })
+  }
+
   fail(): void {
     if (this.stopped) return
     this.args.connection.send({ type: 'error', id: this.id, code: EStreamErrorCode.Internal })

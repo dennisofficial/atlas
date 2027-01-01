@@ -145,6 +145,21 @@ describe('sessions feed', () => {
     expect(heard).toEqual(['p1'])
   })
 
+  it('passes a routines change on, and stops when the feed is released', () => {
+    const list = createSessionsList()
+    const heard: (string | undefined)[] = []
+    const feed = createSessionsFeed({
+      follow: () => ({ ...list.view, close: () => undefined }),
+      write: () => undefined,
+      onRoutinesChanged: (projectId) => void heard.push(projectId),
+    })
+    const release = feed.retain()
+    list.handleMessage({ type: 'routines-changed', id: 's', projectId: 'p1' })
+    release()
+    list.handleMessage({ type: 'routines-changed', id: 's', projectId: 'p1' })
+    expect(heard).toEqual(['p1'])
+  })
+
   it('announces projects again on the snapshot of a re-opened connection', () => {
     const fake = fakeList()
     let projects = 0
