@@ -1,4 +1,4 @@
-import { type BacklogItem, EMessageOrigin } from '@dltech/atlas-core'
+import { type BacklogItem, EMessageOrigin, type EPublisher } from '@dltech/atlas-core'
 import type { SessionModelAsk } from '@dltech/atlas-models'
 import { INBOX_KIND_MESSAGE } from '@dltech/atlas-protocol'
 
@@ -32,9 +32,10 @@ export const openItemSessionIn = async (args: {
   text: string
   model?: SessionModelAsk | undefined
   routineId?: string | undefined
+  publisher?: EPublisher | undefined
   at: string
 }): Promise<string> => {
-  const { tx, scope, session, item, text, model, routineId, at } = args
+  const { tx, scope, session, item, text, model, routineId, publisher, at } = args
   const { modelRef } = await createSessionIn({
     tx,
     ...scope,
@@ -42,6 +43,7 @@ export const openItemSessionIn = async (args: {
     title: item.title,
     model,
     routineId,
+    publisher,
     at,
   })
   await postOperatorTextIn({ tx, sessionId: session.sessionId, text, at })
