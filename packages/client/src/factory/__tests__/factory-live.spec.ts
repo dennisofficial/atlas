@@ -2,7 +2,12 @@ import { EBacklogState, ESessionStatus } from '@dltech/atlas-core'
 import type { FactoryJobRun, FactoryListOutput, SessionSummary } from '@dltech/atlas-protocol'
 import { describe, expect, it } from 'bun:test'
 
-import { factoryDecisionsOf, factoryShippedPartialOf, withLiveProjectRuns } from '..'
+import {
+  factoryDecisionsOf,
+  factoryJobShippedPartialOf,
+  factoryShippedPartialOf,
+  withLiveProjectRuns,
+} from '..'
 import { AT, runOf, summaryOf } from './fixtures'
 
 const jobRun = (over: Partial<FactoryJobRun> = {}): FactoryJobRun => ({
@@ -116,5 +121,12 @@ describe('the shipped work a factory page shows', () => {
   it('says so only when the list is shorter than the total', () => {
     expect(factoryShippedPartialOf({ shown: 50, total: 72 })).toBe('These are the latest 50 of 72.')
     expect(factoryShippedPartialOf({ shown: 2, total: 2 })).toBeNull()
+  })
+
+  it('does not claim that the total of the project is the total of one job', () => {
+    expect(factoryJobShippedPartialOf({ loaded: 50, total: 72 })).toBe(
+      'Only the latest 50 of the 72 shipped items of this project are loaded.',
+    )
+    expect(factoryJobShippedPartialOf({ loaded: 2, total: 2 })).toBeNull()
   })
 })

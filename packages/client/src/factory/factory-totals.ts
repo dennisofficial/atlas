@@ -51,3 +51,11 @@ export const factoryDecisionsOf = ({
 
 export const factoryShippedPartialOf = (args: { shown: number; total: number }): string | null =>
   args.shown < args.total ? `These are the latest ${args.shown} of ${args.total}.` : null
+
+export const factoryJobShippedPartialOf = (args: {
+  loaded: number
+  total: number
+}): string | null =>
+  args.loaded < args.total
+    ? `Only the latest ${args.loaded} of the ${args.total} shipped items of this project are loaded.`
+    : null
