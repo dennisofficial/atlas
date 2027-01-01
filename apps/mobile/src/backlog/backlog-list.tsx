@@ -41,6 +41,7 @@ export const BacklogList = ({
   onShowAll,
   onReorder,
   onClearSearch,
+  hidesDecisions = false,
 }: {
   backlog: IBacklogList
   scope: EBacklogScope
@@ -49,6 +50,7 @@ export const BacklogList = ({
   onShowAll?: (() => void) | undefined
   onReorder?: (() => void) | undefined
   onClearSearch?: (() => void) | undefined
+  hidesDecisions?: boolean
 }) => {
   const theme = useTheme()
   const answering = useBacklogAnswer({ client: backlog.client, reload: backlog.reload })
@@ -112,7 +114,7 @@ export const BacklogList = ({
           onDismiss={answering.dismiss}
         />
       )}
-      {decisions.length === 0 ? null : (
+      {decisions.length === 0 || hidesDecisions ? null : (
         <View style={styles.decisions}>
           <Text size={ETextRole.Sm} tone={ETextTone.Muted} style={styles.title}>
             {`Needs your decision · ${decisions.length}`}
