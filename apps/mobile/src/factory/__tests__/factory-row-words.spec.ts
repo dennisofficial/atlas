@@ -13,6 +13,7 @@ const summary = {
   decisions: 0,
   nextRunAt: '2027-01-02T07:00:00.000Z',
   failedJobs: [],
+  lastRuns: [],
 }
 
 const at = (over: Partial<typeof summary> | { factory: null }) =>

@@ -1,11 +1,5 @@
-import {
-  EFactoryProjectState,
-  factoryProjectLineOf,
-  factoryProjectStateOf,
-  hasFactoryRunOf,
-  orderedFactoryProjectsOf,
-} from '@dltech/atlas-client/factory'
-import type { FactoryListOutput, Routine } from '@dltech/atlas-protocol'
+import { factoryOldestDecisionsWordsOf } from '@dltech/atlas-client/factory'
+import type { FactoryListOutput, Routine, SessionSummary } from '@dltech/atlas-protocol'
 import {
   Card,
   EFontWeight,
@@ -21,8 +15,10 @@ import { CircleCheck, Factory, FolderPlus } from 'lucide-react-native'
 import { useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 
+import { useAuth } from '../../auth/auth-provider'
 import { BacklogEmptyState } from '../../backlog/backlog-empty-state'
 import { TabScroll } from '../../layout/tab-scroll'
+import { useRoutineRunWatch } from '../../routines/use-routine-run-watch'
 import { DEVICE_TIME_ZONE } from '../factory-device-zone'
 import { EFactoryPage } from '../factory-page-state'
 import { FactoryPageStatus, StaleNotice } from '../factory-page-status'
@@ -31,30 +27,12 @@ import { factoryProjectRouteOf } from '../factory-routes'
 import { useFactoryClient } from '../use-factory-client'
 import { useFactoryResource } from '../use-factory-resource'
 import { useFactoryVisit } from '../use-factory-visit'
-import { FactoryProjectRows, type TFactoryProjectRow } from './factory-project-rows'
-import { factoryRowLabelOf, factoryRowTrailingOf } from './factory-row-words'
+import { factoryProjectRowsOf } from './factory-list-rows'
+import { FactoryProjectRows } from './factory-project-rows'
 
 type TLoad = FactoryListOutput & { routines: readonly Routine[] }
 
-const rowsOf = ({ projects, routines }: TLoad): TFactoryProjectRow[] => {
-  const now = Date.now()
-  return orderedFactoryProjectsOf(projects).map((summary) => {
-    const line = factoryProjectLineOf({
-      summary,
-      hasRun: hasFactoryRunOf({ routines, projectId: summary.projectId }),
-    })
-    const trailing = factoryRowTrailingOf({ summary, now, timeZone: DEVICE_TIME_ZONE })
-    return {
-      projectId: summary.projectId,
-      name: summary.projectName,
-      line,
-      trailing,
-      label: factoryRowLabelOf({ summary, line, trailing }),
-      failed:
-        factoryProjectStateOf(summary) === EFactoryProjectState.On && summary.failedJobs.length > 0,
-    }
-  })
-}
+const NO_SESSIONS: readonly SessionSummary[] = []
 
 const handleOpen = (projectId: string) => router.push(factoryProjectRouteOf({ projectId }))
 
@@ -97,6 +75,8 @@ export const FactoryListScreen = () => {
   }, [client, visit])
   const factory = useFactoryResource(load)
   const { data, page, reload } = factory
+  const { api } = useAuth()
+  const live = useRoutineRunWatch({ api, routines: data?.routines ?? null })
 
   const renderBody = () => {
     if (page !== EFactoryPage.Ready || data === null) {
@@ -114,10 +94,24 @@ export const FactoryListScreen = () => {
       )
     }
     const untouched = data.projects.every(({ factory: held }) => held === null)
+    const partial = factoryOldestDecisionsWordsOf({
+      shown: data.decisions.length,
+      total: data.decisionsTotal,
+    })
     return (
       <>
         {untouched ? <Intro /> : null}
-        <FactoryDecisions items={data.decisions} showsProject reload={reload} />
+        <FactoryDecisions
+          items={data.decisions}
+          total={data.decisionsTotal}
+          showsProject
+          reload={reload}
+        />
+        {partial === null ? null : (
+          <Text size={ETextRole.Xs} tone={ETextTone.Muted} style={styles.title}>
+            {partial}
+          </Text>
+        )}
         {untouched || data.decisions.length > 0 ? null : (
           <View style={styles.heading} accessible accessibilityRole="header">
             <Icon icon={CircleCheck} color={theme.success} size={20} />
@@ -135,7 +129,16 @@ export const FactoryListScreen = () => {
           >
             All projects
           </Text>
-          <FactoryProjectRows rows={rowsOf(data)} onOpen={handleOpen} />
+          <FactoryProjectRows
+            rows={factoryProjectRowsOf({
+              projects: data.projects,
+              routines: data.routines,
+              sessions: live ?? NO_SESSIONS,
+              now: Date.now(),
+              timeZone: DEVICE_TIME_ZONE,
+            })}
+            onOpen={handleOpen}
+          />
         </View>
       </>
     )
