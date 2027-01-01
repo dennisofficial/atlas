@@ -17,6 +17,7 @@ import {
 } from '@dltech/atlas-protocol'
 
 import { nextKey, scopeAttachOnly } from '../call-scope'
+import { DaemonUnreachableError } from '../errors'
 import type { RemoteCalls } from '../remote-calls'
 
 export const DEFAULT_SANDBOX_COMMANDS: Readonly<Record<string, string>> = {
@@ -68,6 +69,9 @@ const exitCodeOf = (outcome: ProcessOutcome): number => {
       ...(outcome.message === undefined ? {} : { modelMessage: outcome.message }),
     })
   }
+  if (outcome.kind === EProcessOutcome.Unreachable) {
+    throw new DaemonUnreachableError({ mayHaveStarted: outcome.mayHaveStarted })
+  }
   throw new Error(outcome.message)
 }
 
@@ -115,7 +119,7 @@ export class DaemonProcessPort extends ProcessPort {
       Uint8Array
     >()
     const writer = output.writable.getWriter()
-    const outcome: Promise<ProcessOutcome> = this.args.calls
+    const outcome = this.args.calls
       .invoke({
         key,
         op: {
@@ -143,7 +147,17 @@ export class DaemonProcessPort extends ProcessPort {
           ? failedOutcomeOf(result.error)
           : exitedOutcomeOf(result.value as ExecResult),
       )
-      .catch((error: unknown) => failedOutcomeOf(callFailureOf(error)))
+      .catch(
+        (error: unknown): ProcessOutcome =>
+          error instanceof DaemonUnreachableError && foreground !== undefined
+            ? {
+                kind: EProcessOutcome.Unreachable,
+                shellId: foreground.shellId,
+                execKey: key,
+                mayHaveStarted: error.mayHaveStarted,
+              }
+            : failedOutcomeOf(callFailureOf(error)),
+      )
       .finally(() => {
         void writer.close().catch(() => undefined)
         output = null

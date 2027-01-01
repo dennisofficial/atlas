@@ -89,3 +89,17 @@ export const listShells = async (args: {
   if (answer.value.op !== 'shells.list') return { ok: false, reason: WRONG_ANSWER }
   return { ok: true, value: answer.value.value }
 }
+
+export const claimExec = async (args: {
+  ctx: Ctx
+  execKey: string
+  shellId: string
+}): Promise<DaemonCall<{ adopted: boolean }>> => {
+  const answer = await run({
+    ctx: args.ctx,
+    op: { op: 'exec.background', execKey: args.execKey, shellId: args.shellId },
+  })
+  if (!answer.ok) return answer
+  if (answer.value.op !== 'exec.background') return { ok: false, reason: WRONG_ANSWER }
+  return { ok: true, value: { adopted: answer.value.value.adopted } }
+}

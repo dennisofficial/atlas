@@ -11,6 +11,8 @@ export type ShellPodState = {
   endings: Set<string>
   inputs: Set<string>
   unclaimed: Map<string, DaemonEventFrame>
+  relist: { running: boolean; again: boolean }
+  relinked: boolean
 }
 
 const states = new WeakMap<PluginPodContext, ShellPodState>()
@@ -25,6 +27,8 @@ export const stateFor = (ctx: PluginPodContext): ShellPodState => {
     endings: new Set(),
     inputs: new Set(),
     unclaimed: new Map(),
+    relist: { running: false, again: false },
+    relinked: false,
   }
   states.set(ctx, state)
   return state

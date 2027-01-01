@@ -18,6 +18,7 @@ export const shellEventSchemas = [
     cwd: z.string().optional(),
     bootId: z.string().optional(),
     outputPath: z.string().optional(),
+    execKey: z.string().optional(),
   }),
   z.object({
     type: z.literal('background-shell-ended'),

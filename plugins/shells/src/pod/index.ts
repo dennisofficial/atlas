@@ -9,7 +9,7 @@ import { ShellInputTool } from './input-tool'
 import { ShellKillTool } from './kill-tool'
 import { ShellListTool } from './list-tool'
 import { ShellOutputTool } from './output-tool'
-import { reconcileShells } from './reconcile'
+import { reconcileAfterLinkLoss, reconcileShells } from './reconcile'
 import { stateFor } from './state'
 
 export { BackgroundShellsFragment } from './fragment'
@@ -43,6 +43,11 @@ export const shellsPod: PodSlot = {
     reconcileShells({ ctx, state: stateFor(ctx) }).catch((error: unknown) =>
       ctx.log(`shells: restart reconcile failed: ${String(error)}`),
     )
+  },
+  onDaemonRelinked: ({ ctx }) => {
+    const state = stateFor(ctx)
+    state.relinked = true
+    void reconcileAfterLinkLoss({ ctx, state })
   },
   prompts: [new BackgroundShellsFragment()],
   commands: (ctx) => new Map([[shellKill.inboxKind, shellKillHandlerOf(ctx)]]),

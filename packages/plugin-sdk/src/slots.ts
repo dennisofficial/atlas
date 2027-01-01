@@ -5,6 +5,7 @@ import type {
   ClassifierOutcome,
   ClassifierPort,
   ClassifierStatus,
+  EDaemonAnswer,
   EventBody,
   EventDraft,
   HookRegistrations,
@@ -234,6 +235,7 @@ export type PluginPodContext = {
   live(frame: LiveFrame): void
   onDaemonEvent(listener: (frame: DaemonEventFrame) => void): () => void
   daemonCapabilities?(): readonly string[]
+  callAnswer?(key: string): Promise<EDaemonAnswer | undefined>
   log(message: string): void
   env?(): Promise<Record<string, string>>
 }
@@ -263,6 +265,7 @@ export type PodSlot = {
   slash?: ((ctx: PluginPodContext) => PodSlash) | undefined
   onDaemonEvent?(frame: DaemonEventFrame): void
   onDaemonReady?(args: { ctx: PluginPodContext; hello: DaemonReady }): void
+  onDaemonRelinked?(args: { ctx: PluginPodContext }): void
 }
 
 export type ControlHook = AppendHook

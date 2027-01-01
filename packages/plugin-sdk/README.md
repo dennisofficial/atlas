@@ -73,12 +73,12 @@ A `PodSlot` declares:
 - `resources`: the `PodResource` values the plugin loads, such as a skill directory.
 - `slash(ctx)`: the `PodSlash` source (`names()`, `load({name, argumentText})`); at most one plugin.
 - `childDeny`: tool names a sub-agent may not call.
-- `onDaemonEvent(frame)` handles a daemon event; `onDaemonReady({ctx, hello})` runs once per daemon boot, and `hello` holds `bootId` and `restart`.
+- `onDaemonEvent(frame)` handles a daemon event; `onDaemonReady({ctx, hello})` runs once per daemon boot, and `hello` holds `bootId` and `restart`. `onDaemonRelinked({ctx})` runs each time the link to the same daemon boot comes back; the daemon drops its events while the link is down, so read again what an event would have told you.
 
 `ctx` is a `PluginPodContext`. It gives `sessionId`, `workspaceDirectory`, `additionalRepoDirectories` (the clones of the project's additional repositories), `env()`, `append(drafts)`,
 `notify(event, {key})`, `view(name)`, `history()`, `events()`, `call(op)`, `live(frame)`, `onDaemonEvent(listener)`,
 `daemonCapabilities()`, `log`, and the capabilities `control`, `crew`, `messages`, `classifier`,
-`analytics`, `sessions`, `worktrees`, `resources`. `ctx.daemonCapabilities()` names the op groups the
+`analytics`, `sessions`, `worktrees`, `resources`. `ctx.callAnswer(key)` asks the daemon whether it still runs a call, finished it or never saw it, and is `undefined` when the daemon did not answer. `ctx.daemonCapabilities()` names the op groups the
 daemon of this pod advertises, such as `mcp.request`; read it at call time, because the link says
 hello after the first call. `ctx.analytics.capture({event, properties, links})` sends one product event for the
 session's user. The host adds `session_id` and `thread_id`, or with `links: EAnalyticsLinks.Hashed`

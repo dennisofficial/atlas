@@ -86,6 +86,27 @@ export function renderBackgroundedText(args: {
   }
 }
 
+export const NEVER_SENT_REASON =
+  'the sandbox could not be reached, so the command was never sent and nothing ran. Try it again.'
+
+export function renderLostContactText(args: {
+  command: string
+  shellId: string
+  merged: string
+}): LaneText {
+  const sections: string[] = []
+  if (args.merged.length > 0) sections.push(args.merged)
+  sections.push(
+    `The sandbox stopped answering, so the result of \`${args.command}\` is unknown. It may still be running, it may have finished, or it may never have started. Check its effects before you run it again. It is tracked as background shell ${args.shellId}: when the sandbox answers again, you are told how it ended, or that its ending was lost. Do not wait on it: take other work, or end the turn and be woken.`,
+  )
+  return {
+    text: sections.join('\n\n'),
+    ...(args.merged.length > 0
+      ? { envelope: { lane: ELane.Untrusted, source: 'bash', body: args.merged } }
+      : {}),
+  }
+}
+
 export function renderStartedText(args: {
   shellId: string
   timeoutMs: number | undefined

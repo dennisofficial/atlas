@@ -7,6 +7,7 @@ export enum EBashExecOutcome {
   Timeout = 'timeout',
   Cancelled = 'cancelled',
   Backgrounded = 'backgrounded',
+  Unreachable = 'unreachable',
 }
 
 export const bashExecOutcomeOf = (args: {

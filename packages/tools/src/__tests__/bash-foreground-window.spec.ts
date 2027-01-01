@@ -24,10 +24,11 @@ class RecordingPort extends ProcessPort {
   }
 }
 
-const windowOf = async (args: {
+const foregroundOf = async (args: {
   timeoutMs?: number
   foregroundOnly?: boolean
-}): Promise<number | undefined> => {
+  idempotencyKey?: string
+}): Promise<SpawnCommand['foreground']> => {
   const processes = new RecordingPort()
   await new BashTool({
     launcher,
@@ -41,12 +42,15 @@ const windowOf = async (args: {
       ...(args.timeoutMs === undefined ? {} : { timeoutMs: args.timeoutMs }),
     },
     signal: new AbortController().signal,
-    idempotencyKey: 'bash-1',
+    idempotencyKey: args.idempotencyKey ?? 'bash-1',
     projectDirectory: '/tmp',
     threadId: toThreadId('thread-1'),
   })
-  return processes.spawned[0]?.foreground?.timeoutMs
+  return processes.spawned[0]?.foreground
 }
+
+const windowOf = async (args: Parameters<typeof foregroundOf>[0]): Promise<number | undefined> =>
+  (await foregroundOf(args))?.timeoutMs
 
 describe('how long a bash call holds the turn', () => {
   it('moves to the background after a minute', async () => {
@@ -65,6 +69,16 @@ describe('how long a bash call holds the turn', () => {
     expect(await windowOf({ foregroundOnly: true })).toBe(120_000)
     expect(await windowOf({ foregroundOnly: true, timeoutMs: 300_000 })).toBe(300_000)
     expect(await windowOf({ foregroundOnly: true, timeoutMs: 900_000 })).toBe(600_000)
+  })
+
+  it('names the same shell when another host replays the call, and a different one for another call', async () => {
+    const first = await foregroundOf({ idempotencyKey: 'run-1:c1' })
+    const replayed = await foregroundOf({ idempotencyKey: 'run-1:c1' })
+    const other = await foregroundOf({ idempotencyKey: 'run-1:c2' })
+
+    expect(first?.shellId).toMatch(/^shell-[0-9a-f]{8}$/)
+    expect(replayed?.shellId).toBe(first?.shellId)
+    expect(other?.shellId).not.toBe(first?.shellId)
   })
 
   it('tells the model that timeoutMs cannot lengthen the wait', () => {

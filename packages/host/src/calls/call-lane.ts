@@ -2,16 +2,19 @@ import type { CallResult } from '@dltech/atlas-protocol'
 
 import type { Answers } from './answers'
 import type { CallLane } from './call-open'
+import { watchForegroundDeadline } from './host-deadline'
+import type { DaemonLink } from './link'
 import type { Pending } from './remote-calls-frames'
 import type { ReadyReply } from './ready-gate'
-import type { RemoteHello } from './remote-calls'
+import type { CallTimers, RemoteHello } from './remote-calls'
 
 export type CallLaneArgs = {
   pending: Map<string, Pending>
   answers: Answers
   detached(): boolean
   gone(): boolean
-  linkReady(): boolean
+  link: Pick<DaemonLink, 'ready' | 'schedulePing'>
+  timers: CallTimers
   bootId(): string | undefined
   ready(signal?: AbortSignal | undefined): Promise<ReadyReply | undefined>
   arrived(frame: {
@@ -30,7 +33,6 @@ export type CallLaneArgs = {
   sendRun(call: Pending): void
   resizeReason(): string | undefined
   settle(call: Pending, result: CallResult): void
-  schedulePing(): void
 }
 
 export const callLaneOf = (args: CallLaneArgs): CallLane => ({
@@ -38,7 +40,7 @@ export const callLaneOf = (args: CallLaneArgs): CallLane => ({
   answers: args.answers,
   detached: () => args.detached(),
   gone: () => args.gone(),
-  linkReady: () => args.linkReady(),
+  linkReady: () => args.link.ready,
   bootId: () => args.bootId(),
   ready: (signal) => args.ready(signal),
   arrived: (frame) => args.arrived(frame),
@@ -51,5 +53,12 @@ export const callLaneOf = (args: CallLaneArgs): CallLane => ({
   sendRun: (call) => args.sendRun(call),
   resizeReason: () => args.resizeReason(),
   settle: (call, result) => args.settle(call, result),
-  schedulePing: () => args.schedulePing(),
+  schedulePing: () => args.link.schedulePing(),
+  watchDeadline: (call) =>
+    watchForegroundDeadline({
+      call,
+      pending: args.pending,
+      timers: args.timers,
+      isDetached: () => args.detached(),
+    }),
 })

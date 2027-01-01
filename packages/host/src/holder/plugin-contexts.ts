@@ -196,6 +196,10 @@ export const pluginPodContextsOf = (args: PluginPodContextsArgs): PluginPodConte
       return off
     },
     daemonCapabilities: () => runtime.remoteCalls.daemonCapabilities(),
+    callAnswer: async (key) => {
+      const answer = await runtime.remoteCalls.answerOf({ key })
+      return answer === 'unavailable' ? undefined : answer
+    },
     log: (message) => deps.log?.info({ source: 'holder.plugin', message }),
     resources: podResourcesOf({ runtime, record, threadId, ctx: () => resources ?? base }),
     ...(runtime.env === undefined ? {} : { env: runtime.env }),

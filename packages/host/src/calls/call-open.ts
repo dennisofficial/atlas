@@ -48,6 +48,7 @@ export type CallLane = {
   resizeReason(): string | undefined
   settle(call: Pending, result: CallResult): void
   schedulePing(): void
+  watchDeadline(call: Pending): void
 }
 
 export const openCall = (args: {
@@ -119,6 +120,7 @@ const driveCall = async (args: {
   }
   if (call.done) return
   call.ready = true
+  lane.watchDeadline(call)
   call.dispatchBootId = args.dispatchedBootId
   if (request.attachOnly === true) {
     await attachRecordedCall({ lane, call })
