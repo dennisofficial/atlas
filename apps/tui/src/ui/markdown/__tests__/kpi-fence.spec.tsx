@@ -2,6 +2,7 @@ import { testRender } from '@opentui/react/test-utils'
 import { kpiViewOf, EKpiBetter } from '@dltech/atlas-core'
 import { describe, expect, it } from 'bun:test'
 
+import { frameShowing } from '../../__tests__/waiting'
 import { kpiRowsOf, trendBlocksOf } from '../kpi-rows'
 import { MarkdownView } from '../markdown-view'
 import { grammarsReady, teardown } from './harness'
@@ -37,8 +38,14 @@ const widthOf = (row: ReturnType<typeof kpiRowsOf>[number]): number =>
 
 const fenced = (body: string): string => ['```kpi', body, '```'].join('\n')
 
-const frameOf = async (args: { source: string; streaming?: boolean; width?: number }) => {
+const frameOf = async (args: {
+  source: string
+  streaming?: boolean
+  width?: number
+  showing?: string
+}) => {
   const width = args.width ?? 80
+  const showing = args.showing
   const setup = await testRender(
     <box flexDirection="column" width={width} height={12}>
       <MarkdownView source={args.source} width={width} streaming={args.streaming === true} />
@@ -47,7 +54,8 @@ const frameOf = async (args: { source: string; streaming?: boolean; width?: numb
   )
   try {
     await setup.flush()
-    return setup.captureCharFrame()
+    if (showing === undefined) return setup.captureCharFrame()
+    return await frameShowing({ setup, text: showing })
   } finally {
     await teardown(setup)
   }
@@ -130,10 +138,11 @@ describe('a kpi fence in the TUI', () => {
   }, 30_000)
 
   it('shows an unreadable body as an ordinary code block', async () => {
-    const frame = await frameOf({ source: fenced('{"label": "x"}') })
+    const body = '{"label": "x"}'
+    const frame = await frameOf({ source: fenced(body), showing: body })
 
     expect(frame).toContain('kpi')
-    expect(frame).toContain('{"label": "x"}')
+    expect(frame).toContain(body)
   }, 30_000)
 
   it.each([
@@ -142,9 +151,9 @@ describe('a kpi fence in the TUI', () => {
   ])(
     'shows a closed unreadable fence inside %s as code while the message streams',
     async (_name, source) => {
-      const frame = await frameOf({ source, streaming: true })
+      const frame = await frameOf({ source, streaming: true, showing: '[1,' })
 
-      expect(frame).toContain('[1,')
+      expect(frame).not.toContain('▁')
     },
     30_000,
   )

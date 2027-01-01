@@ -185,6 +185,7 @@ describe('an MCP task that asks the operator to open a page', () => {
       what: 'both links',
       check: async () => (await allShown())?.length === 2,
     })
+    await waitFor({ what: 'both notices', check: async () => notices.length >= 2 })
     expect(notices.map((notice) => notice.key)).toEqual([APPROVAL_KEY, 'sign-in'])
 
     await answer(EMcpTaskLinkAction.Accept)
