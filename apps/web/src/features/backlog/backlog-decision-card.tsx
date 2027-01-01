@@ -53,10 +53,7 @@ export function BacklogDecisionCard({
   const talkTo = asker?.sessionId ?? sessionToOpenOf(item)
 
   const handlePick = (value: unknown) => setPicked(String(value))
-  const handleText = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setText(event.target.value)
-    if (picked === null) setPicked(OWN_WORDS)
-  }
+  const handleText = (event: React.ChangeEvent<HTMLTextAreaElement>) => setText(event.target.value)
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (answer !== undefined) onAnswer(answer)
@@ -108,14 +105,20 @@ export function BacklogDecisionCard({
             Something else
           </Label>
         </RadioGroup>
-        <Textarea
-          aria-label="Your own words"
-          placeholder={option === null ? 'Answer in your own words' : 'Add a note, if you want'}
-          value={text}
-          onChange={handleText}
-          disabled={pending}
-          maxLength={BACKLOG_NOTE_MAX}
-        />
+        {picked === null ? null : (
+          <Textarea
+            key={picked === OWN_WORDS ? OWN_WORDS : 'note'}
+            aria-label={picked === OWN_WORDS ? 'Your answer' : 'Your note'}
+            placeholder={
+              picked === OWN_WORDS ? 'Answer in your own words' : 'Add a note, if you want'
+            }
+            value={text}
+            onChange={handleText}
+            disabled={pending}
+            maxLength={BACKLOG_NOTE_MAX}
+            autoFocus={picked === OWN_WORDS}
+          />
+        )}
         <footer className="flex flex-wrap items-center justify-between gap-2">
           <p className="min-w-0 truncate text-xs text-muted-foreground">
             {asker === null ? 'Asked' : `${asker.title ?? 'A session'} asked`}{' '}

@@ -20,7 +20,7 @@ const ENTRY_WORD: Record<EBacklogEntryKind, string> = {
   [EBacklogEntryKind.Added]: 'added the item',
   [EBacklogEntryKind.Edited]: 'edited',
   [EBacklogEntryKind.Moved]: 'moved it',
-  [EBacklogEntryKind.Claimed]: 'took the item',
+  [EBacklogEntryKind.Claimed]: 'took the item:',
   [EBacklogEntryKind.Released]: 'gave the item back',
   [EBacklogEntryKind.ClaimEnded]: 'ended the claim: session',
   [EBacklogEntryKind.PullRequestLinked]: 'linked',
