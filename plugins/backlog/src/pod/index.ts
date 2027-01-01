@@ -3,8 +3,6 @@ import { EMPTY_POD, type PodSlot } from '@dltech/atlas-plugin-sdk'
 
 import { BacklogTool } from './tool'
 
-export const BACKLOG_TOOLS = ['backlog'] as const
-
 class BacklogFragment extends PromptFragment {
   readonly id = 'backlog.work'
 

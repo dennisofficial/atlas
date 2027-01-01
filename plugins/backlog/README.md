@@ -28,7 +28,6 @@ of this session's project. The API composes it as the `backlog` plugin.
 
 ## Capabilities
 
-- `BACKLOG_TOOLS`: the list that holds `backlog`.
 - `backlogPod`: the tool, with the `PodBacklog` port of the pod context.
 
 ## Plugin contributions
