@@ -217,8 +217,9 @@ describe('publish_branch', () => {
       expect(await rig.git('rev-parse', 'HEAD')).toBe(await rig.remote('rev-parse', branch))
     })
 
-    it('adds nothing twice after the ref update failed once', async () => {
-      const { branch, head } = await oneCommitBranch()
+    it('keeps the reachable history free of duplicates after the ref update failed once', async () => {
+      const { branch } = await oneCommitBranch()
+      const head = await addB()
       rig.faults.failNextRefUpdate = 'Server Error (HTTP 502)'
 
       const failed = await rig.publish()
@@ -227,7 +228,13 @@ describe('publish_branch', () => {
       expect(await rig.temporaryRefs()).toBe('')
 
       await rig.published()
-      expect(await subjects(rig.remote, `main..${branch}`)).toBe('add a')
+
+      const main = await rig.remote('rev-parse', 'main')
+      const history = await rig.remote('log', '--format=%H %P %s', `main..${branch}`)
+      const [second = [], first = []] = history.split('\n').map((line) => line.split(' '))
+      expect(await rig.remote('rev-list', '--count', `main..${branch}`)).toBe('2')
+      expect(first.slice(1)).toEqual([main, 'add', 'a'])
+      expect(second.slice(1)).toEqual([first[0] ?? '', 'add', 'b'])
     })
   })
 })
