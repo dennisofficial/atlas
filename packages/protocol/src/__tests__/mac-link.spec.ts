@@ -149,7 +149,7 @@ describe('macRelayFrameSchema', () => {
 describe('macDeviceMessageSchema', () => {
   test('accepts a relayed frame and the notice that a Mac connected again', () => {
     const relayed = { origin: 'i1', target: 'i2', frame: { type: 'close', channelId: 'c1' } }
-    const replaced = { origin: 'i1', replacedBefore: 12 }
+    const replaced = { origin: 'i1', supersededBy: 12 }
 
     expect(macDeviceMessageSchema.parse(relayed)).toEqual(relayed as never)
     expect(macDeviceMessageSchema.parse(replaced)).toEqual(replaced)

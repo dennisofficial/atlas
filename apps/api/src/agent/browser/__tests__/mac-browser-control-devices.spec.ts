@@ -7,8 +7,8 @@ import {
 
 import {
   EMacRoute,
+  type MacBindArgs,
   type MacOpenArgs,
-  type MacPinArgs,
   type MacRoute,
   type MacRouteArgs,
 } from '../../mac-link/port'
@@ -38,7 +38,7 @@ const ran = async ({
 }) => {
   const opened: MacOpenArgs[] = []
   const routed: MacRouteArgs[] = []
-  const pinned: MacPinArgs[] = []
+  const pinned: MacBindArgs[] = []
   const link = macLinkOf({
     channel,
     opened,
@@ -58,12 +58,14 @@ const OPEN: BrowserInput = { action: EBrowserAction.Open, url: 'https://example.
 describe('choosing the Mac for a browser call', () => {
   it('asks for the Mac of this session and opens the pane on that Mac', async () => {
     const { routed, opened, pinned } = await ran({
-      route: { kind: EMacRoute.Ready, deviceId: 'mac-2', moved: false },
+      route: { kind: EMacRoute.Ready, deviceId: 'mac-2', moved: false, seen: undefined },
     })
 
     expect(routed[0]).toMatchObject({ userId: 'user-1', sessionId: 'session-1' })
     expect(opened[0]?.deviceId).toBe('mac-2')
-    expect(pinned).toEqual([{ userId: 'user-1', sessionId: 'session-1', deviceId: 'mac-2' }])
+    expect(pinned).toEqual([
+      { userId: 'user-1', sessionId: 'session-1', deviceId: 'mac-2', seen: undefined },
+    ])
   })
 
   it('lets only an open with a url start fresh on another Mac', async () => {
@@ -89,7 +91,7 @@ describe('choosing the Mac for a browser call', () => {
   it('says so when a call moved to a different Mac', async () => {
     const { result } = await ran({
       input: OPEN,
-      route: { kind: EMacRoute.Ready, deviceId: 'mac-2', moved: true },
+      route: { kind: EMacRoute.Ready, deviceId: 'mac-2', moved: true, seen: undefined },
     })
 
     expect(result).toEqual({ ok: true, message: 'Done', notice: BROWSER_MOVED_NOTICE })
@@ -98,7 +100,7 @@ describe('choosing the Mac for a browser call', () => {
   it('says so when the call that moved failed in the pane', async () => {
     const { result } = await ran({
       input: OPEN,
-      route: { kind: EMacRoute.Ready, deviceId: 'mac-2', moved: true },
+      route: { kind: EMacRoute.Ready, deviceId: 'mac-2', moved: true, seen: undefined },
       channel: answering({ ok: false, message: 'The page could not be loaded' }),
     })
 
@@ -107,7 +109,7 @@ describe('choosing the Mac for a browser call', () => {
 
   it('does not keep a Mac that could not open the pane', async () => {
     const opened: MacOpenArgs[] = []
-    const pinned: MacPinArgs[] = []
+    const pinned: MacBindArgs[] = []
     const actor = macBrowserControlOf({ macLink: macLinkOf({ opened, pinned }) }).of({
       sessionId: 'session-1',
       userId: 'user-1',

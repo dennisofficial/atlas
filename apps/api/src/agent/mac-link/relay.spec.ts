@@ -3,6 +3,7 @@ import type { MacRelayFrame } from '@dltech/atlas-protocol/mac-link'
 
 import { createMacLinkRelay } from './relay'
 import type { MacRelayRedis } from './redis-port'
+import { runFakeScript, type FakeKeys } from './__tests__/fake-redis-scripts.fixture'
 
 type Handler = (...args: never[]) => void
 
@@ -23,19 +24,32 @@ const fakeRedis = (): {
       ;(handler as (...inner: unknown[]) => void)(...args)
     }
   }
-  const client: MacRelayRedis = {
-    get: async (key) => store.get(key)?.value ?? null,
-    set: async (key, value, _mode, ttlSeconds) => {
+  const keys: FakeKeys = {
+    read: (key) => store.get(key)?.value ?? null,
+    write: (key, value, ttlSeconds) => {
       store.set(key, { value, ttlSeconds })
+    },
+    remove: (key) => {
+      store.delete(key)
+    },
+    addMember: (key, value) => {
+      sets.set(key, (sets.get(key) ?? new Set()).add(value))
+    },
+  }
+  const client: MacRelayRedis = {
+    get: async (key) => keys.read(key),
+    set: async (key, value, _mode, ttlSeconds) => {
+      keys.write(key, value, ttlSeconds)
       return 'OK'
     },
-    del: async (key) => (store.delete(key) ? 1 : 0),
-    sadd: async (key, value) => {
-      sets.set(key, (sets.get(key) ?? new Set()).add(value))
-      return 1
-    },
+    eval: async (script, numKeys, ...keysThenArgs) =>
+      runFakeScript({
+        redis: keys,
+        script,
+        keys: keysThenArgs.slice(0, numKeys).map(String),
+        argv: keysThenArgs.slice(numKeys).map(String),
+      }),
     smembers: async (key) => [...(sets.get(key) ?? [])],
-    expire: async () => 1,
     publish: async (channel, message) => {
       published.push({ channel, message })
       return 0
@@ -75,12 +89,11 @@ const openFrame = (channelId: string): MacRelayFrame => ({
   },
 })
 
-const claimOf = (instanceId: string, takeover = true) => ({
+const claimOf = (instanceId: string) => ({
   userId: 'u1',
   deviceId: 'mac-1',
   instanceId,
   connectedAt: 5,
-  takeover,
 })
 
 const held = async (relay: ReturnType<typeof relayOf>) =>
@@ -91,10 +104,10 @@ describe('createMacLinkRelay', () => {
     const redis = fakeRedis()
     const relay = relayOf(redis.client, 'i1')
 
-    await relay.claim(claimOf('i1'))
+    const epoch = await relay.claim(claimOf('i1'))
 
     expect(redis.store.get('atlas:mac-link:presence:u1')).toEqual({
-      value: JSON.stringify({ instanceId: 'i1', deviceId: 'mac-1' }),
+      value: JSON.stringify({ instanceId: 'i1', deviceId: 'mac-1', epoch }),
       ttlSeconds: 60,
     })
     expect(await relay.devices('u1')).toEqual([
@@ -112,15 +125,16 @@ describe('createMacLinkRelay', () => {
     expect(await relay.devices('u1')).toEqual([])
   })
 
-  test('releases a device only for the instance that claimed it', async () => {
+  test('releases a device only for the connection that claimed it', async () => {
     const redis = fakeRedis()
     const relay = relayOf(redis.client, 'i1')
-    await relay.claim(claimOf('i1'))
+    const epoch = await relay.claim(claimOf('i1'))
 
-    await relay.release({ userId: 'u1', deviceId: 'mac-1', instanceId: 'i2' })
+    await relay.release({ userId: 'u1', deviceId: 'mac-1', instanceId: 'i2', epoch })
+    await relay.release({ userId: 'u1', deviceId: 'mac-1', instanceId: 'i1', epoch: epoch - 1 })
     expect(await held(relay)).toEqual(['i1'])
 
-    await relay.release({ userId: 'u1', deviceId: 'mac-1', instanceId: 'i1' })
+    await relay.release({ userId: 'u1', deviceId: 'mac-1', instanceId: 'i1', epoch })
     expect(await held(relay)).toEqual([])
   })
 

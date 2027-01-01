@@ -7,7 +7,7 @@ export type MacSocket = {
 
 export type DeviceOfUser = { userId: string; deviceId: string }
 
-export type Holder = DeviceOfUser & { socket: MacSocket; connectedAt: number }
+export type Holder = DeviceOfUser & { socket: MacSocket; connectedAt: number; epoch: number }
 
 export class Holders {
   private readonly held = new Map<string, Map<string, Holder>>()

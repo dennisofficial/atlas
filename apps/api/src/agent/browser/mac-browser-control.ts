@@ -6,7 +6,13 @@ import {
   type JsonRpcMessage,
 } from '@dltech/atlas-protocol/mac-link'
 
-import { EMacRoute, MacOfflineError, type MacChannel, type MacLink } from '../mac-link/port'
+import {
+  EMacRoute,
+  MacOfflineError,
+  type MacChannel,
+  type MacLink,
+  type MacRoute,
+} from '../mac-link/port'
 import type { BrowserActor, BrowserControl, BrowserRunArgs } from './browser-port'
 
 export const BROWSER_SERVER_NAME = 'atlas-browser'
@@ -21,11 +27,19 @@ export const BROWSER_RECONNECT_WAIT_MS = 15_000
 
 export const BROWSER_ACTION_TIMEOUT_MS = 60_000
 
+export const BROWSER_ROUTE_ATTEMPTS = 3
+
 export const BROWSER_OFFLINE_MESSAGE =
   'the Atlas Mac app is not connected, so the Browser pane is unavailable. If the app is open, it may be reconnecting after sleep or a network change: try once more. If that fails too, ask the operator to open the Mac app, or to quit it with Cmd+Q and open it again if it is already open.'
 
 export const BROWSER_ELSEWHERE_MESSAGE =
   "the Atlas Mac app is not connected on the Mac that holds this session's browser tabs, although another of the operator's Macs is connected. Nothing ran there. Try once more, or ask the operator to open the Mac app on that Mac. To start fresh on the connected Mac instead, use open with a url: the earlier tabs stay on the other Mac, and sign-ins may differ."
+
+export const BROWSER_UNROUTED_MESSAGE =
+  "Atlas could not read or record which Mac holds this session's browser tabs, so nothing was sent to a Mac. Try once more."
+
+export const BROWSER_UNSETTLED_MESSAGE =
+  'the operator kept moving this session between Macs while the call was starting, so nothing was sent. Try once more.'
 
 export const BROWSER_MOVED_NOTICE =
   "Note: this ran on a different Mac than this session's earlier browser calls, because that Mac is not connected. Sign-ins may differ here, and earlier tabIds do not apply. Later browser calls of this session stay on this Mac."
@@ -114,6 +128,64 @@ const openFailed = (error: unknown): string =>
 const startsFresh = (input: BrowserRunArgs['input']): boolean =>
   input.action === EBrowserAction.Open && input.url !== undefined
 
+type Claimed = { channel: MacChannel; moved: boolean } | { refused: BrowserResult }
+
+const refusal = (message: string): Claimed => ({ refused: failure(message) })
+
+const claimChannel = async ({
+  macLink,
+  target,
+  run,
+}: {
+  macLink: MacLink
+  target: { sessionId: string; userId: string }
+  run: BrowserRunArgs
+}): Promise<Claimed> => {
+  const { userId, sessionId } = target
+  for (let attempt = 0; attempt < BROWSER_ROUTE_ATTEMPTS; attempt += 1) {
+    let route: MacRoute
+    try {
+      route = await macLink.route({
+        userId,
+        sessionId,
+        wait: { waitMs: BROWSER_RECONNECT_WAIT_MS, signal: run.signal },
+        mayMove: startsFresh(run.input),
+      })
+    } catch {
+      return refusal(BROWSER_UNROUTED_MESSAGE)
+    }
+    if (run.signal.aborted) return refusal(BROWSER_INTERRUPTED_MESSAGE)
+    if (route.kind === EMacRoute.Offline) return refusal(BROWSER_OFFLINE_MESSAGE)
+    if (route.kind === EMacRoute.Elsewhere) return refusal(BROWSER_ELSEWHERE_MESSAGE)
+    const { deviceId, moved, seen } = route
+
+    let channel: MacChannel
+    try {
+      channel = await macLink.open({
+        userId,
+        deviceId,
+        server: { name: BROWSER_SERVER_NAME, transport: { kind: 'browser', sessionId } },
+        waitMs: BROWSER_OPEN_WAIT_MS,
+      })
+    } catch (error) {
+      return refusal(openFailed(error))
+    }
+    if (run.signal.aborted) {
+      channel.close()
+      return refusal(BROWSER_INTERRUPTED_MESSAGE)
+    }
+
+    try {
+      if (await macLink.bind({ userId, sessionId, deviceId, seen })) return { channel, moved }
+    } catch {
+      channel.close()
+      return refusal(BROWSER_UNROUTED_MESSAGE)
+    }
+    channel.close()
+  }
+  return refusal(BROWSER_UNSETTLED_MESSAGE)
+}
+
 export const macBrowserControlOf = (args: {
   macLink: MacLink
   timeoutMs?: number | undefined
@@ -124,39 +196,11 @@ export const macBrowserControlOf = (args: {
     async run(run) {
       if (run.signal.aborted) return failure(BROWSER_INTERRUPTED_MESSAGE)
 
-      const route = await args.macLink.route({
-        userId: target.userId,
-        sessionId: target.sessionId,
-        wait: { waitMs: BROWSER_RECONNECT_WAIT_MS, signal: run.signal },
-        mayMove: startsFresh(run.input),
-      })
-      if (run.signal.aborted) return failure(BROWSER_INTERRUPTED_MESSAGE)
-      if (route.kind === EMacRoute.Offline) return failure(BROWSER_OFFLINE_MESSAGE)
-      if (route.kind === EMacRoute.Elsewhere) return failure(BROWSER_ELSEWHERE_MESSAGE)
-
-      let channel: MacChannel
-      try {
-        channel = await args.macLink.open({
-          userId: target.userId,
-          deviceId: route.deviceId,
-          server: {
-            name: BROWSER_SERVER_NAME,
-            transport: { kind: 'browser', sessionId: target.sessionId },
-          },
-          waitMs: BROWSER_OPEN_WAIT_MS,
-        })
-      } catch (error) {
-        return failure(openFailed(error))
-      }
-
-      await args.macLink.pin({
-        userId: target.userId,
-        sessionId: target.sessionId,
-        deviceId: route.deviceId,
-      })
+      const claimed = await claimChannel({ macLink: args.macLink, target, run })
+      if ('refused' in claimed) return claimed.refused
 
       const result = await exchange({
-        channel,
+        channel: claimed.channel,
         request: {
           sessionId: target.sessionId,
           callId: run.callId,
@@ -167,7 +211,7 @@ export const macBrowserControlOf = (args: {
         signal: run.signal,
         onStarted: run.onStarted,
       })
-      return route.moved ? { ...result, notice: BROWSER_MOVED_NOTICE } : result
+      return claimed.moved ? { ...result, notice: BROWSER_MOVED_NOTICE } : result
     },
   })
 

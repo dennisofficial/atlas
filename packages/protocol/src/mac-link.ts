@@ -21,6 +21,9 @@ export const macLinkDevicesKey = (userId: string): string => `atlas:mac-link:dev
 export const macLinkDeviceKey = ({ userId, deviceId }: DeviceOfUser): string =>
   `atlas:mac-link:device:${userId}:${deviceId}`
 
+export const macLinkEpochKey = ({ userId, deviceId }: DeviceOfUser): string =>
+  `atlas:mac-link:epoch:${userId}:${deviceId}`
+
 export const macLinkDeviceSeenKey = ({ userId, deviceId }: DeviceOfUser): string =>
   `atlas:mac-link:device-seen:${userId}:${deviceId}`
 
@@ -164,7 +167,7 @@ export const macRelayFrameSchema = z.strictObject({
 
 export const macDeviceMessageSchema = z.union([
   macRelayFrameSchema,
-  z.strictObject({ origin: z.string().min(1), replacedBefore: z.number() }),
+  z.strictObject({ origin: z.string().min(1), supersededBy: z.number().int() }),
 ])
 
 export type MacDeviceMessage = z.infer<typeof macDeviceMessageSchema>

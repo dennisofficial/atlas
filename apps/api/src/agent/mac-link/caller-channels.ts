@@ -102,9 +102,10 @@ export class CallerChannels {
   private async deviceFor({ userId, sessionId, deviceId, waitMs }: MacOpenArgs): Promise<string> {
     if (deviceId !== undefined) return deviceId
     const devices = await this.awaitDevices({ userId, waitMs })
-    const pinned =
-      sessionId === undefined ? undefined : await this.args.relay.pinned({ userId, sessionId })
-    const chosen = devices.find((device) => device.deviceId === pinned) ?? preferredDevice(devices)
+    const bound =
+      sessionId === undefined ? undefined : await this.args.relay.binding({ userId, sessionId })
+    const chosen =
+      devices.find((device) => device.deviceId === bound?.deviceId) ?? preferredDevice(devices)
     if (chosen === undefined) throw new MacOfflineError(waitMs)
     return chosen.deviceId
   }

@@ -11,25 +11,27 @@ import {
 import { Redis } from 'ioredis'
 import type { z } from 'zod'
 
+import { createMacAffinityStore, type MacAffinityStore } from './affinity-store'
 import { createMacDeviceStore, type MacDeviceStore } from './device-store'
 import type { MacRelayRedis } from './redis-port'
 
-export type MacLinkRelay = MacDeviceStore & {
-  publish(userId: string, frame: MacRelayFrame): Promise<void>
-  publishToDevice(args: {
-    userId: string
-    deviceId: string
-    message: MacDeviceMessage
-  }): Promise<void>
-  listen(userId: string, listener: (frame: MacRelayFrame) => void): Promise<() => Promise<void>>
-  listenDevice(
-    args: { userId: string; deviceId: string },
-    listener: (message: MacDeviceMessage) => void,
-  ): Promise<() => Promise<void>>
-  announce(userId: string): Promise<void>
-  onReturn(userId: string, listener: () => void): Promise<() => Promise<void>>
-  close(): Promise<void>
-}
+export type MacLinkRelay = MacDeviceStore &
+  MacAffinityStore & {
+    publish(userId: string, frame: MacRelayFrame): Promise<void>
+    publishToDevice(args: {
+      userId: string
+      deviceId: string
+      message: MacDeviceMessage
+    }): Promise<void>
+    listen(userId: string, listener: (frame: MacRelayFrame) => void): Promise<() => Promise<void>>
+    listenDevice(
+      args: { userId: string; deviceId: string },
+      listener: (message: MacDeviceMessage) => void,
+    ): Promise<() => Promise<void>>
+    announce(userId: string): Promise<void>
+    onReturn(userId: string, listener: () => void): Promise<() => Promise<void>>
+    close(): Promise<void>
+  }
 
 export const createMacLinkRelay = (args: {
   url: string
@@ -105,6 +107,7 @@ export const createMacLinkRelay = (args: {
 
   return {
     ...createMacDeviceStore({ redis: publisher, logError }),
+    ...createMacAffinityStore({ redis: publisher, logError }),
     async publish(userId, frame) {
       await publisher.publish(macLinkChannel(userId), JSON.stringify(frame))
     },

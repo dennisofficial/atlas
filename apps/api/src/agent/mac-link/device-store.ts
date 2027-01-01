@@ -3,16 +3,18 @@ import {
   MAC_LINK_PRESENCE_TTL_SECONDS,
   MAC_LINK_RECENT_TTL_SECONDS,
   macLinkActiveKey,
-  macLinkAffinityKey,
   macLinkDeviceKey,
   macLinkDeviceSeenKey,
   macLinkDevicesKey,
+  macLinkEpochKey,
   macLinkPresenceKey,
   macLinkSeenKey,
 } from '@dltech/atlas-protocol/mac-link'
 import { z } from 'zod'
 
 import type { MacRelayRedis } from './redis-port'
+import { CLAIM_DEVICE_SCRIPT, RELEASE_DEVICE_SCRIPT, RENEW_DEVICE_SCRIPT } from './redis-scripts'
+import { parsedJson } from './stored-json'
 
 export type MacPresence = { instanceId: string; deviceId: string }
 
@@ -24,32 +26,22 @@ export type MacDevice = MacPresence & {
 
 type DeviceOfUser = { userId: string; deviceId: string }
 
+type Connection = MacPresence & { userId: string; connectedAt: number }
+
 export type MacDeviceStore = {
   devices(userId: string): Promise<readonly MacDevice[]>
   device(args: DeviceOfUser): Promise<MacDevice | undefined>
   legacyDeviceId(userId: string): Promise<string | undefined>
-  claim(
-    args: MacPresence & { userId: string; connectedAt: number; takeover: boolean },
-  ): Promise<void>
-  release(args: MacPresence & { userId: string }): Promise<void>
+  claim(args: Connection): Promise<number>
+  renew(args: Connection & { epoch: number }): Promise<boolean>
+  release(args: MacPresence & { userId: string; epoch: number }): Promise<void>
   markActive(args: DeviceOfUser & { at: number }): Promise<void>
-  pinned(args: { userId: string; sessionId: string }): Promise<string | undefined>
-  pin(args: { userId: string; sessionId: string; deviceId: string }): Promise<void>
   seenRecently(args: { userId: string; deviceId: string | undefined }): Promise<boolean>
 }
 
 const presenceSchema = z.object({ instanceId: z.string(), deviceId: z.string() })
 
 const recordSchema = z.object({ instanceId: z.string(), connectedAt: z.number() })
-
-const parsedOf = <T>(schema: z.ZodType<T>, raw: string | null): T | undefined => {
-  if (raw === null) return undefined
-  try {
-    return schema.safeParse(JSON.parse(raw)).data
-  } catch {
-    return undefined
-  }
-}
 
 export const createMacDeviceStore = (args: {
   redis: MacRelayRedis
@@ -67,7 +59,7 @@ export const createMacDeviceStore = (args: {
   }
 
   const legacyOf = async (userId: string): Promise<MacPresence | undefined> =>
-    parsedOf(presenceSchema, await redis.get(macLinkPresenceKey(userId)))
+    parsedJson(presenceSchema, await redis.get(macLinkPresenceKey(userId)))
 
   const activeAtOf = async (of: DeviceOfUser): Promise<number | undefined> => {
     const raw = await redis.get(macLinkActiveKey(of))
@@ -75,7 +67,7 @@ export const createMacDeviceStore = (args: {
   }
 
   const recordOf = async (of: DeviceOfUser): Promise<MacDevice | undefined> => {
-    const record = parsedOf(recordSchema, await redis.get(macLinkDeviceKey(of)))
+    const record = parsedJson(recordSchema, await redis.get(macLinkDeviceKey(of)))
     if (record === undefined) return undefined
     return { ...record, deviceId: of.deviceId, activeAt: await activeAtOf(of), legacy: false }
   }
@@ -97,6 +89,34 @@ export const createMacDeviceStore = (args: {
     return [...live, await heldByOldInstance(userId, legacy)]
   }
 
+  const writeOwner = (
+    script: string,
+    { userId, deviceId, instanceId, connectedAt }: Connection,
+    ...rest: number[]
+  ): Promise<unknown> => {
+    const of = { userId, deviceId }
+    const keys = [
+      macLinkEpochKey(of),
+      macLinkDeviceKey(of),
+      macLinkDevicesKey(userId),
+      macLinkDeviceSeenKey(of),
+      macLinkSeenKey(userId),
+      macLinkPresenceKey(userId),
+    ]
+    return redis.eval(
+      script,
+      keys.length,
+      ...keys,
+      instanceId,
+      deviceId,
+      connectedAt,
+      MAC_LINK_PRESENCE_TTL_SECONDS,
+      MAC_LINK_RECENT_TTL_SECONDS,
+      MAC_LINK_MEMORY_TTL_SECONDS,
+      ...rest,
+    )
+  }
+
   return {
     devices: (userId) => readingOr([], () => devicesOf(userId)),
     device: (of) =>
@@ -109,50 +129,24 @@ export const createMacDeviceStore = (args: {
       }),
     legacyDeviceId: (userId) =>
       readingOr(undefined, async () => (await legacyOf(userId))?.deviceId),
-    async claim({ userId, deviceId, instanceId, connectedAt, takeover }) {
-      const of = { userId, deviceId }
-      await redis.set(
-        macLinkDeviceKey(of),
-        JSON.stringify({ instanceId, connectedAt }),
-        'EX',
-        MAC_LINK_PRESENCE_TTL_SECONDS,
-      )
-      await redis.sadd(macLinkDevicesKey(userId), deviceId)
-      await redis.expire(macLinkDevicesKey(userId), MAC_LINK_MEMORY_TTL_SECONDS)
-      const seen = MAC_LINK_RECENT_TTL_SECONDS
-      await redis.set(macLinkDeviceSeenKey(of), deviceId, 'EX', seen)
-      await redis.set(macLinkSeenKey(userId), deviceId, 'EX', seen)
-      const legacy = takeover ? undefined : await legacyOf(userId)
-      if (legacy !== undefined && legacy.deviceId !== deviceId) return
-      await redis.set(
+    claim: async (connection) => Number(await writeOwner(CLAIM_DEVICE_SCRIPT, connection)),
+    renew: async ({ epoch, ...connection }) =>
+      Number(await writeOwner(RENEW_DEVICE_SCRIPT, connection, epoch)) === 1,
+    async release({ userId, deviceId, instanceId, epoch }) {
+      await redis.eval(
+        RELEASE_DEVICE_SCRIPT,
+        2,
+        macLinkDeviceKey({ userId, deviceId }),
         macLinkPresenceKey(userId),
-        JSON.stringify({ instanceId, deviceId }),
-        'EX',
-        MAC_LINK_PRESENCE_TTL_SECONDS,
+        instanceId,
+        deviceId,
+        epoch,
       )
-    },
-    async release({ userId, deviceId, instanceId }) {
-      const of = { userId, deviceId }
-      const record = parsedOf(recordSchema, await redis.get(macLinkDeviceKey(of)))
-      if (record?.instanceId === instanceId) await redis.del(macLinkDeviceKey(of))
-      const legacy = await legacyOf(userId)
-      if (legacy?.instanceId !== instanceId || legacy.deviceId !== deviceId) return
-      await redis.del(macLinkPresenceKey(userId))
     },
     async markActive({ userId, deviceId, at }) {
       await redis.set(
         macLinkActiveKey({ userId, deviceId }),
         String(at),
-        'EX',
-        MAC_LINK_MEMORY_TTL_SECONDS,
-      )
-    },
-    pinned: (of) =>
-      readingOr(undefined, async () => (await redis.get(macLinkAffinityKey(of))) ?? undefined),
-    async pin({ userId, sessionId, deviceId }) {
-      await redis.set(
-        macLinkAffinityKey({ userId, sessionId }),
-        deviceId,
         'EX',
         MAC_LINK_MEMORY_TTL_SECONDS,
       )

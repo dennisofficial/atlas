@@ -1,10 +1,8 @@
 export type MacRelayRedis = {
   get(key: string): Promise<string | null>
   set(key: string, value: string, mode: 'EX', ttlSeconds: number): Promise<unknown>
-  del(key: string): Promise<number>
-  sadd(key: string, member: string): Promise<number>
+  eval(script: string, numKeys: number, ...keysThenArgs: (string | number)[]): Promise<unknown>
   smembers(key: string): Promise<string[]>
-  expire(key: string, ttlSeconds: number): Promise<number>
   publish(channel: string, message: string): Promise<number>
   subscribe(...channels: string[]): Promise<unknown>
   unsubscribe(channel: string): Promise<unknown>

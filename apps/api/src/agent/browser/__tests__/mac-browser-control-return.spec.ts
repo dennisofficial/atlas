@@ -24,7 +24,7 @@ const returningLink = (args: { channel: FakeChannel; opened: MacOpenArgs[] }) =>
     route: async (routeArgs): Promise<MacRoute> => {
       routed.push(routeArgs)
       return (await back.promise)
-        ? { kind: EMacRoute.Ready, deviceId: 'mac-1', moved: false }
+        ? { kind: EMacRoute.Ready, deviceId: 'mac-1', moved: false, seen: undefined }
         : { kind: EMacRoute.Offline }
     },
   }

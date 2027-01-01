@@ -75,7 +75,7 @@ const serverUrlIn = (args: { cipher: SecretCipher; row: ServerUrlRow }): string 
 export const offlineMacLink: MacLink = {
   online: async () => false,
   route: async () => ({ kind: EMacRoute.Offline }),
-  pin: async () => undefined,
+  bind: async () => false,
   open: async () => {
     throw new MacLinkOfflineError(0)
   },

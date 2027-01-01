@@ -23,8 +23,10 @@ export enum EMacRoute {
   Offline = 'offline',
 }
 
+export type MacBinding = { deviceId: string; raw: string }
+
 export type MacRoute =
-  | { kind: EMacRoute.Ready; deviceId: string; moved: boolean }
+  | { kind: EMacRoute.Ready; deviceId: string; moved: boolean; seen: MacBinding | undefined }
   | { kind: EMacRoute.Elsewhere }
   | { kind: EMacRoute.Offline }
 
@@ -35,12 +37,17 @@ export type MacRouteArgs = {
   mayMove: boolean
 }
 
-export type MacPinArgs = { userId: string; sessionId: string; deviceId: string }
+export type MacBindArgs = {
+  userId: string
+  sessionId: string
+  deviceId: string
+  seen: MacBinding | undefined
+}
 
 export type MacLink = {
   online(userId: string): Promise<boolean>
   route(args: MacRouteArgs): Promise<MacRoute>
-  pin(args: MacPinArgs): Promise<void>
+  bind(args: MacBindArgs): Promise<boolean>
   open(args: MacOpenArgs): Promise<MacChannel>
 }
 

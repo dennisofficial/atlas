@@ -69,7 +69,7 @@ describe('a Mac held by an old instance', () => {
         'EX',
         MAC_LINK_PRESENCE_TTL_SECONDS,
       )
-    await holder.pin({ userId: USER, sessionId: 's1', deviceId: 'laptop' })
+    await holder.bind({ userId: USER, sessionId: 's1', deviceId: 'laptop', seen: undefined })
 
     const route = await holder.route({
       userId: USER,
@@ -78,7 +78,7 @@ describe('a Mac held by an old instance', () => {
       mayMove: false,
     })
 
-    expect(route).toEqual({ kind: EMacRoute.Ready, deviceId: 'laptop', moved: false })
+    expect(route).toMatchObject({ kind: EMacRoute.Ready, deviceId: 'laptop', moved: false })
   })
 })
 
@@ -94,7 +94,7 @@ describe('the presence key an old instance reads', () => {
     await mini.pong()
     await laptop.pong()
 
-    expect(await legacyPresenceOf(rig)).toEqual({ instanceId: 'new', deviceId: 'mini' })
+    expect(await legacyPresenceOf(rig)).toMatchObject({ instanceId: 'new', deviceId: 'mini' })
   })
 
   test('passes to the remaining Mac after that one leaves', async () => {
@@ -108,7 +108,7 @@ describe('the presence key an old instance reads', () => {
     await mini.drop()
     await laptop.pong()
 
-    expect(await legacyPresenceOf(rig)).toEqual({ instanceId: 'new', deviceId: 'laptop' })
+    expect(await legacyPresenceOf(rig)).toMatchObject({ instanceId: 'new', deviceId: 'laptop' })
   })
 
   test('an open from an old instance reaches the Mac the key names', async () => {

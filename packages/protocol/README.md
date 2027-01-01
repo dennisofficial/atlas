@@ -288,6 +288,8 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   user, the instance that holds one Mac, and the frame channel of that Mac. `macLinkDeviceKey` and
   `macLinkDeviceChannel` take `{ userId, deviceId }`, as do `macLinkDeviceSeenKey` and
   `macLinkActiveKey` (when the operator last used Atlas on that Mac).
+- `macLinkEpochKey({ userId, deviceId })`: the counter that numbers the connections of one Mac. The
+  connection with the highest number owns the Mac.
 - `macLinkAffinityKey({ userId, sessionId })`: the Mac that holds a session's browser tabs.
   `MAC_LINK_MEMORY_TTL_SECONDS` (14 days) is how long affinity and activity last after their last
   use.
@@ -300,7 +302,8 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   frames, and the relay envelope that carries one frame to a peer. The client frame `activity`, with
   an optional `sessionId`, says that the operator used Atlas on this Mac, and in which session.
 - `macDeviceMessageSchema`: what travels on the channel of one Mac. It is a relay envelope, or the
-  notice that the same Mac connected again to another instance.
+  notice that the same Mac connected again to another instance, with the `supersededBy` number of the
+  newer connection.
 
 ### Test against a fake daemon
 

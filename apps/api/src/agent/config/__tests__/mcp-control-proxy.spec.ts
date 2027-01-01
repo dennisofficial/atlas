@@ -36,7 +36,7 @@ const channelOf = () => {
 
 const unused = {
   route: async () => ({ kind: EMacRoute.Offline as const }),
-  pin: async () => undefined,
+  bind: async () => true,
 }
 
 const linkOf = (args: { online: boolean; channel: MacChannel; opens: MacOpenArgs[] }): MacLink => ({

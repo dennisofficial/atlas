@@ -39,8 +39,8 @@ const routeOf = (
 
 const ready = (deviceId: string, moved = false) => ({ kind: EMacRoute.Ready, deviceId, moved })
 
-const pin = (host: ReturnType<typeof setup>['caller'], deviceId: string) =>
-  host.pin({ userId: USER, sessionId: SESSION, deviceId })
+const pin = (host: ReturnType<typeof setup>['caller'], deviceId: string, sessionId = SESSION) =>
+  host.bind({ userId: USER, sessionId, deviceId, seen: undefined })
 
 describe('choosing a Mac for a session with no affinity', () => {
   test('takes the Mac the operator used most recently', async () => {
@@ -50,7 +50,7 @@ describe('choosing a Mac for a session with no affinity', () => {
     await mini.use()
     await laptop.use()
 
-    expect(await routeOf(caller)).toEqual(ready('laptop'))
+    expect(await routeOf(caller)).toMatchObject(ready('laptop'))
   })
 
   test('takes the most recently connected Mac when no app reports activity', async () => {
@@ -59,7 +59,7 @@ describe('choosing a Mac for a session with no affinity', () => {
     await mini.connect()
     await laptop.pong()
 
-    expect(await routeOf(caller)).toEqual(ready('mini'))
+    expect(await routeOf(caller)).toMatchObject(ready('mini'))
   })
 
   test('prefers a Mac that reported activity over a later one that never did', async () => {
@@ -68,7 +68,7 @@ describe('choosing a Mac for a session with no affinity', () => {
     await laptop.use()
     await mini.connect()
 
-    expect(await routeOf(caller)).toEqual(ready('laptop'))
+    expect(await routeOf(caller)).toMatchObject(ready('laptop'))
   })
 
   test('answers offline for a user with no Mac', async () => {
@@ -86,7 +86,7 @@ describe('a session that has run on a Mac', () => {
     await pin(caller, 'laptop')
     await mini.use()
 
-    expect(await routeOf(caller)).toEqual(ready('laptop'))
+    expect(await routeOf(caller)).toMatchObject(ready('laptop'))
   })
 
   test('stays on it after that Mac and the calling instance restart', async () => {
@@ -100,7 +100,7 @@ describe('a session that has run on a Mac', () => {
     await rig.mac(restarted, 'laptop').connect()
     await mini.use()
 
-    expect(await routeOf(rig.instance('caller-2'))).toEqual(ready('laptop'))
+    expect(await routeOf(rig.instance('caller-2'))).toMatchObject(ready('laptop'))
   })
 
   test('keeps the affinity for days and renews it on use', async () => {
@@ -130,7 +130,7 @@ describe('a session that has run on a Mac', () => {
     await mini.pong()
     await laptop.connect()
 
-    expect(await pending).toEqual(ready('laptop'))
+    expect(await pending).toMatchObject(ready('laptop'))
   })
 
   test('does not move to another Mac while its own is away', async () => {
@@ -166,7 +166,7 @@ describe('a session that has run on a Mac', () => {
     await pin(caller, 'laptop')
     await laptop.drop()
 
-    expect(await routeOf(caller, { mayMove: true })).toEqual(ready('mini', true))
+    expect(await routeOf(caller, { mayMove: true })).toMatchObject(ready('mini', true))
   })
 
   test('answers offline when no Mac is left', async () => {
@@ -186,18 +186,18 @@ describe('a session that has run on a Mac', () => {
 
     await mini.use(SESSION)
 
-    expect(await routeOf(caller)).toEqual(ready('mini'))
+    expect(await routeOf(caller)).toMatchObject(ready('mini'))
   })
 
   test('leaves other sessions where they are', async () => {
     const { caller, laptop, mini } = setup()
     await laptop.connect()
     await mini.connect()
-    await caller.pin({ userId: USER, sessionId: 'other', deviceId: 'laptop' })
+    await pin(caller, 'laptop', 'other')
 
     await mini.use(SESSION)
 
-    expect(await routeOf(caller, { sessionId: 'other' })).toEqual(ready('laptop'))
+    expect(await routeOf(caller, { sessionId: 'other' })).toMatchObject(ready('laptop'))
   })
 })
 
@@ -221,7 +221,7 @@ describe('opening an MCP server on the Mac', () => {
 
     expect(laptop.opens()).toBe(1)
     expect(mini.opens()).toBe(0)
-    expect(await routeOf(caller)).toEqual(ready('laptop'))
+    expect(await routeOf(caller)).toMatchObject(ready('laptop'))
   })
 
   test('falls back to the default Mac when the session Mac is away', async () => {

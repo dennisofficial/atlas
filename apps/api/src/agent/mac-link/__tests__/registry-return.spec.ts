@@ -55,7 +55,12 @@ const waitOf = (waitMs: number, signal = new AbortController().signal) => ({ wai
 const routeOf = (host: MacLinkRegistry, wait: MacReturnWait) =>
   host.route({ userId: 'u1', sessionId: 'session', wait, mayMove: false })
 
-const READY: MacRoute = { kind: EMacRoute.Ready, deviceId: 'mac-1', moved: false }
+const READY: MacRoute = {
+  kind: EMacRoute.Ready,
+  deviceId: 'mac-1',
+  moved: false,
+  seen: undefined,
+}
 
 const OFFLINE: MacRoute = { kind: EMacRoute.Offline }
 

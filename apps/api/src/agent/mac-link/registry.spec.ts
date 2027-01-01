@@ -95,7 +95,7 @@ describe('MacLinkRegistry', () => {
 
     await link.registry.attach({ userId: 'u1', deviceId: 'mac-1', socket })
 
-    expect(await link.presence()).toEqual({ instanceId: INSTANCE, deviceId: 'mac-1' })
+    expect(await link.presence()).toMatchObject({ instanceId: INSTANCE, deviceId: 'mac-1' })
     expect(sent).toEqual([{ type: 'ready', deviceId: 'mac-1' }])
     expect(await link.registry.online('u1')).toBe(true)
   })
@@ -156,7 +156,7 @@ describe('MacLinkRegistry', () => {
 
     expect(first.closes).toEqual([{ code: 4409, reason: 'replaced' }])
     expect(second.sent).toEqual([{ type: 'ready', deviceId: 'mac-1' }])
-    expect(await link.presence()).toEqual({ instanceId: INSTANCE, deviceId: 'mac-1' })
+    expect(await link.presence()).toMatchObject({ instanceId: INSTANCE, deviceId: 'mac-1' })
   })
 
   test('detach closes every open channel of that Mac', async () => {

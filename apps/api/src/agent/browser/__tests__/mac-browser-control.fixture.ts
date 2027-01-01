@@ -2,10 +2,10 @@ import { EBrowserAction, type JsonRpcMessage } from '@dltech/atlas-protocol/mac-
 
 import {
   EMacRoute,
+  type MacBindArgs,
   type MacChannel,
   type MacLink,
   type MacOpenArgs,
-  type MacPinArgs,
   type MacRoute,
   type MacRouteArgs,
 } from '../../mac-link/port'
@@ -52,16 +52,17 @@ export const macLinkOf = (args: {
   channel?: FakeChannel
   opened?: MacOpenArgs[]
   routed?: MacRouteArgs[]
-  pinned?: MacPinArgs[]
+  pinned?: MacBindArgs[]
 }): MacLink => ({
   online: async () => args.online ?? true,
   route: async (routeArgs) => {
     args.routed?.push(routeArgs)
     if (args.online === false) return { kind: EMacRoute.Offline }
-    return args.route ?? { kind: EMacRoute.Ready, deviceId: 'mac-1', moved: false }
+    return args.route ?? { kind: EMacRoute.Ready, deviceId: 'mac-1', moved: false, seen: undefined }
   },
-  pin: async (pinArgs) => {
-    args.pinned?.push(pinArgs)
+  bind: async (bindArgs) => {
+    args.pinned?.push(bindArgs)
+    return true
   },
   open: async (openArgs) => {
     args.opened?.push(openArgs)
