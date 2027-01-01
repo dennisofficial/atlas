@@ -115,6 +115,7 @@ describe('ConfigReader', () => {
       cron: '0 5 * * *',
       timezone: 'UTC',
       once: false,
+      publisher: EPublisher.Operator,
       enabled: true,
       modelRef: null,
       modelEffort: null,

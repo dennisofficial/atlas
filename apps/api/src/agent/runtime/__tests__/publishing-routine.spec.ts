@@ -44,7 +44,11 @@ const botRoutineConfig = (): ConfigSource => {
     read: async (args) => ({
       ...(await base.read(args)),
       publisher: EPublisher.AtlasBot,
-      routineRun: { routineId: 'routine-1', snapshot: '2027-01-01T07:00:00.000Z-run-1' },
+      routineRun: {
+        routineId: 'routine-1',
+        snapshot: '2027-01-01T07:00:00.000Z-run-1',
+        hasKpis: false,
+      },
       workspace: {
         remoteUrl: 'https://github.com/acme/widgets.git',
         baseBranch: null,

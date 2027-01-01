@@ -26,6 +26,7 @@ const routine = {
   cron: '0 9 * * *',
   timezone: 'UTC',
   once: false,
+  publisher: 'operator',
   enabled: true,
   model: null,
   effort: null,

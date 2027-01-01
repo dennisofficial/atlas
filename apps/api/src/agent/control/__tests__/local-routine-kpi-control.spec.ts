@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'bun:test'
 
 import { ControlPlane } from '@dltech/atlas-control'
 import { PostgresControlStore } from '@dltech/atlas-control/postgres'
-import { EKpiBetter } from '@dltech/atlas-core'
+import { EKpiBetter, EPublisher } from '@dltech/atlas-core'
 import { seedUser, useTestDatabase } from '@dltech/atlas-db/testing'
 
 import { localRoutineKpisOf } from '../local-routine-kpi-control'
@@ -63,6 +63,7 @@ describe('localRoutineKpisOf', () => {
       cron: '0 5 * * *',
       timezone: 'UTC',
       once: false,
+      publisher: EPublisher.Operator,
       enabled: true,
       modelRef: null,
       modelEffort: null,
