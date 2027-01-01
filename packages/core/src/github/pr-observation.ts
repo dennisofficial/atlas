@@ -37,6 +37,7 @@ export const pullSampleSchema = z.object({
   pullUpdatedAt: timestamp.nullable(),
   closedAt: timestamp.nullable(),
   mergedAt: timestamp.nullable(),
+  readAt: timestamp.nullable().optional(),
 })
 
 export type PullSample = z.infer<typeof pullSampleSchema>

@@ -62,6 +62,7 @@ describe('pull observations', () => {
       pull,
       updatedAt: '2026-01-01T00:00:03Z',
       observedAt: '2026-01-01T00:00:04Z',
+      readAt: '2026-01-01T00:00:03.500Z',
       source: EPrSource.Poll,
     })
 
@@ -70,7 +71,21 @@ describe('pull observations', () => {
       baseBranch: 'main',
       headRepoFullName: 'dennis/api',
       pullUpdatedAt: '2026-01-01T00:00:03Z',
+      readAt: '2026-01-01T00:00:03.500Z',
     })
+  })
+
+  it('keeps the time GitHub closed the pull', () => {
+    const observation = pullObservationOfRest({
+      repoFullName: 'acme/api',
+      pull: { ...pull, state: 'closed', closed_at: '2026-01-01T00:00:02Z' },
+      updatedAt: '2026-01-01T00:00:03Z',
+      observedAt: '2026-01-01T00:00:04Z',
+      readAt: null,
+      source: EPrSource.Poll,
+    })
+
+    expect(observation).toMatchObject({ sample: { closedAt: '2026-01-01T00:00:02Z' } })
   })
 
   it.each<{ name: string; read: Partial<RestPullRequest>; expected: EPrState }>([
@@ -87,6 +102,7 @@ describe('pull observations', () => {
       pull: { ...pull, ...read },
       updatedAt: '2026-01-01T00:00:03Z',
       observedAt: '2026-01-01T00:00:04Z',
+      readAt: null,
       source: EPrSource.Poll,
     })
 
@@ -111,6 +127,7 @@ describe('a pull the state schema cannot hold', () => {
       pull: (args.pull ?? pull) as typeof pull,
       updatedAt: ('updatedAt' in args ? args.updatedAt : pull.updated_at) as string,
       observedAt: '2026-01-01T00:00:04Z',
+      readAt: null,
       source: EPrSource.Poll,
     })
 

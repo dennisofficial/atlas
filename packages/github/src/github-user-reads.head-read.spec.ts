@@ -11,14 +11,20 @@ const target = {
 
 describe('GithubUserReads settle confirmation', () => {
   const paths: string[] = []
+  const pullAnsweredAt: number[] = []
   let restore: () => void
   let branch = 'main'
 
   beforeEach(() => {
     paths.length = 0
+    pullAnsweredAt.length = 0
     const mock = spyOn(globalThis, 'fetch').mockImplementation((async (input: URL | string) => {
       const path = new URL(String(input)).pathname
       paths.push(path)
+      if (path.endsWith('/pulls/1')) {
+        await Bun.sleep(20)
+        pullAnsweredAt.push(Date.now())
+      }
       if (path.endsWith('/check-runs')) return Response.json({ check_runs: [] })
       if (path.endsWith('/status')) return Response.json({ statuses: [] })
       return Response.json({
@@ -30,6 +36,16 @@ describe('GithubUserReads settle confirmation', () => {
     restore = () => mock.mockRestore()
   })
   afterEach(() => restore())
+
+  it('stamps a read with the time its pull request request started', async () => {
+    branch = 'main'
+
+    const read = await new GithubUserReads().readPullRequestObservation({ ...target, number: 1 })
+
+    expect(pullAnsweredAt).toHaveLength(1)
+    expect((pullAnsweredAt[0] ?? 0) - Date.parse(read.readAt)).toBeGreaterThanOrEqual(15)
+    expect(read.mergeability.observedAt).toBe(read.readAt)
+  })
 
   it("reads the pull, its head checks and the base branch's required contexts", async () => {
     branch = 'main'

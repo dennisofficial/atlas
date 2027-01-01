@@ -14,6 +14,7 @@ export async function applyObservedPull(args: {
   checks: readonly CommitCheckInput[]
   protection: BranchProtectionRead
   recipients?: readonly string[]
+  answersDisagreement?: boolean
 }): Promise<PrApplyResult> {
   const repoFullName = normalizedPrRepo(args.repoFullName)
   const write = await db.transaction(async (tx) => {
@@ -32,6 +33,7 @@ export async function applyObservedPull(args: {
       observations: args.observations,
       protection: args.protection,
       ...(args.recipients === undefined ? {} : { recipients: args.recipients }),
+      ...(args.answersDisagreement === true ? { answersDisagreement: true } : {}),
     })
   })
   await args.store.dispatch(write.outboxIds)

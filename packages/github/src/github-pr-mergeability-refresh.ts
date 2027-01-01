@@ -3,6 +3,7 @@ import { normalizedPrRepo, EPrSource } from '@dltech/atlas-core'
 import { EGithubCallSource } from './github-call-log'
 import { mergeabilityObservationOfSample, pullObservationOfRest } from './github-pr-observations'
 import { applyObservedPull } from './github-pr-observed-pull'
+import type { PrPullReadPayload } from './github-pr-outbox'
 import { GithubPrTokenUnavailable } from './github-pr-reconcile'
 import type { GithubPrStore } from './github-pr-store'
 import type { GithubUserReads } from './github-user-reads'
@@ -27,7 +28,7 @@ export class GithubPrMergeabilityRefresh {
     },
   ) {}
 
-  async run(args: { repoFullName: string; prNumber: number }): Promise<void> {
+  async run(args: PrPullReadPayload): Promise<void> {
     const repoFullName = normalizedPrRepo(args.repoFullName)
     const token = await this.deps.fillTokenOf({ repoFullName, installationId: undefined })
     if (token === undefined) throw new GithubPrTokenUnavailable(repoFullName)
@@ -48,6 +49,7 @@ export class GithubPrMergeabilityRefresh {
       pull: read.pull,
       updatedAt: read.pull.updated_at,
       observedAt: read.mergeability.observedAt,
+      readAt: read.readAt,
       source: EPrSource.DeliveryFill,
     })
     if (observation === null) {
@@ -67,6 +69,7 @@ export class GithubPrMergeabilityRefresh {
       headSha: read.headSha,
       checks: read.checks,
       protection: read.protection,
+      ...(args.answersDisagreement === true ? { answersDisagreement: true } : {}),
     })
     if (read.mergeability.mergeable === null) {
       throw new GithubPrMergeabilityPending({ repoFullName, prNumber: args.prNumber })

@@ -49,7 +49,7 @@ export function pullSampleOfRest(args: {
     headRepoFullName: pull.head?.repo?.full_name ?? null,
     baseBranch: pull.base?.ref ?? '',
     pullUpdatedAt: args.updatedAt,
-    closedAt: null,
+    closedAt: pull.closed_at ?? null,
     mergedAt: pull.merged_at ?? null,
   }
 }
@@ -59,10 +59,11 @@ export function pullObservationOfRest(args: {
   pull: RestPullRequest
   updatedAt: string
   observedAt: string
+  readAt: string | null
   source: EPrSource
 }): PrObservation | null {
   if (typeof args.updatedAt !== 'string' || Number.isNaN(Date.parse(args.updatedAt))) return null
-  const sample = pullSampleOfRest(args)
+  const sample = { ...pullSampleOfRest(args), readAt: args.readAt }
   if (!sampleIsComplete(sample)) return null
 
   return {

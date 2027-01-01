@@ -3847,6 +3847,16 @@
                   "kind": "scalar"
                 }
               },
+              "pullReadAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
               "pullUpdatedAt": {
                 "nullable": true,
                 "type": {
@@ -3965,6 +3975,9 @@
                 },
                 "prNumber": {
                   "column": "prNumber"
+                },
+                "pullReadAt": {
+                  "column": "pullReadAt"
                 },
                 "pullUpdatedAt": {
                   "column": "pullUpdatedAt"
@@ -15375,6 +15388,14 @@
                   "dataType": "pg/int4",
                   "nullable": false
                 },
+                "pullReadAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
                 "pullUpdatedAt": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
@@ -21857,7 +21878,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "2e50f729a78a11e1fe81857ba8254dd5e4c018ca08b665879bcf89c5a2e44db6"
+    "storageHash": "70252a51091b14a965f441b170b616dcb332bf2185935c6654270ec04fa45962"
   },
   "execution": {
     "executionHash": "1124237bcf45298eece68dafe258a92a511a43333fd13b5b31c1bbd762b8ee25",

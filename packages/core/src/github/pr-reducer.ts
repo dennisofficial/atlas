@@ -1,51 +1,11 @@
 import type { PrFoldChange, PrFoldResult, PrFoldState, PrUncertainty } from './pr-fold-state'
-import { EPrState, type DerivedChecks, type PrObservation, type PullSample } from './pr-observation'
+import type { DerivedChecks, PrObservation } from './pr-observation'
+import { comparePullSamples, instantOf } from './pull-order'
 
 type PullObservation = Extract<PrObservation, { kind: 'pull' }>
 type MergeabilityObservation = Extract<PrObservation, { kind: 'mergeability' }>
 
 type FieldValues = readonly (number | string | null)[]
-
-type OrderKey = readonly (number | string)[]
-
-const STATE_RANK: Record<EPrState, number> = {
-  [EPrState.Merged]: 3,
-  [EPrState.Closed]: 2,
-  [EPrState.Draft]: 1,
-  [EPrState.Open]: 0,
-}
-
-export function instantOf(iso: string | null): number | null {
-  if (iso === null) return null
-  const ms = Date.parse(iso)
-
-  return Number.isNaN(ms) ? null : ms
-}
-
-function pullOrderKeyOf(sample: PullSample): OrderKey {
-  return [
-    instantOf(sample.pullUpdatedAt) ?? 0,
-    STATE_RANK[sample.state],
-    instantOf(sample.mergedAt) ?? 0,
-    instantOf(sample.closedAt) ?? 0,
-    sample.headSha,
-    sample.baseBranch,
-    sample.title,
-  ]
-}
-
-function compareKeys(left: OrderKey, right: OrderKey): number {
-  for (let index = 0; index < left.length; index += 1) {
-    const a = left[index] ?? ''
-    const b = right[index] ?? ''
-    if (a === b) continue
-    if (typeof a === 'number' && typeof b === 'number') return a < b ? -1 : 1
-
-    return String(a) < String(b) ? -1 : 1
-  }
-
-  return 0
-}
 
 function provenanceOf(state: PrFoldState | null): readonly number[] | null {
   const pull = state?.pull ?? null
@@ -53,6 +13,7 @@ function provenanceOf(state: PrFoldState | null): readonly number[] | null {
 
   return [
     instantOf(pull.pullUpdatedAt) ?? 0,
+    instantOf(pull.readAt) ?? 0,
     instantOf(pull.closedAt) ?? 0,
     instantOf(pull.mergedAt) ?? 0,
     instantOf(state?.mergeability?.observedAt ?? null) ?? 0,
@@ -69,10 +30,6 @@ export function provenanceAdvancedBetween(args: {
   if (from === null) return true
 
   return to.some((value, index) => value > (from[index] ?? 0))
-}
-
-export function comparePullSamples(args: { a: PullSample; b: PullSample }): number {
-  return compareKeys(pullOrderKeyOf(args.a), pullOrderKeyOf(args.b))
 }
 
 function pullFieldsOf(state: PrFoldState | null): FieldValues | null {
@@ -266,6 +223,13 @@ export function withDerivedChecks(args: {
   }
 }
 
+export {
+  comparePullSamples,
+  EPullReadTiming,
+  instantOf,
+  pullReadsDueOf,
+  pullShapeOf,
+} from './pull-order'
 export type { CheckIdentity } from './check-identity'
 export {
   checkReconcileEffectsOf,
