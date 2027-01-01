@@ -59,6 +59,7 @@ export const sources: {
 }[] = []
 
 export const names = new Map<string, string>()
+export const folders = new Set<string>()
 
 const sourceOf = (args: {
   sessionId: string
@@ -70,7 +71,7 @@ const sourceOf = (args: {
     browse: (input) => {
       browsed.push(input.directory)
       const name = names.get(args.checkoutId ?? '') ?? 'src'
-      return Promise.resolve([{ name, isDirectory: false }])
+      return Promise.resolve([{ name, isDirectory: folders.has(name) }])
     },
     search: () => Promise.resolve({ paths: [], truncated: false }),
     read: (input) => {
@@ -238,6 +239,7 @@ export const resetFilesTabState = (): void => {
   opened.length = 0
   sources.length = 0
   names.clear()
+  folders.clear()
   changes.answer = { checkouts: [checkout()] }
 }
 
