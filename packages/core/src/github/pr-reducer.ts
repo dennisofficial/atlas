@@ -1,51 +1,11 @@
 import type { PrFoldChange, PrFoldResult, PrFoldState, PrUncertainty } from './pr-fold-state'
-import { EPrState, type DerivedChecks, type PrObservation, type PullSample } from './pr-observation'
+import type { DerivedChecks, PrObservation } from './pr-observation'
+import { instantOf, joinedPullOf } from './pull-order'
 
 type PullObservation = Extract<PrObservation, { kind: 'pull' }>
 type MergeabilityObservation = Extract<PrObservation, { kind: 'mergeability' }>
 
 type FieldValues = readonly (number | string | null)[]
-
-type OrderKey = readonly (number | string)[]
-
-const STATE_RANK: Record<EPrState, number> = {
-  [EPrState.Merged]: 3,
-  [EPrState.Closed]: 2,
-  [EPrState.Draft]: 1,
-  [EPrState.Open]: 0,
-}
-
-export function instantOf(iso: string | null): number | null {
-  if (iso === null) return null
-  const ms = Date.parse(iso)
-
-  return Number.isNaN(ms) ? null : ms
-}
-
-function pullOrderKeyOf(sample: PullSample): OrderKey {
-  return [
-    instantOf(sample.pullUpdatedAt) ?? 0,
-    STATE_RANK[sample.state],
-    instantOf(sample.mergedAt) ?? 0,
-    instantOf(sample.closedAt) ?? 0,
-    sample.headSha,
-    sample.baseBranch,
-    sample.title,
-  ]
-}
-
-function compareKeys(left: OrderKey, right: OrderKey): number {
-  for (let index = 0; index < left.length; index += 1) {
-    const a = left[index] ?? ''
-    const b = right[index] ?? ''
-    if (a === b) continue
-    if (typeof a === 'number' && typeof b === 'number') return a < b ? -1 : 1
-
-    return String(a) < String(b) ? -1 : 1
-  }
-
-  return 0
-}
 
 function provenanceOf(state: PrFoldState | null): readonly number[] | null {
   const pull = state?.pull ?? null
@@ -69,10 +29,6 @@ export function provenanceAdvancedBetween(args: {
   if (from === null) return true
 
   return to.some((value, index) => value > (from[index] ?? 0))
-}
-
-export function comparePullSamples(args: { a: PullSample; b: PullSample }): number {
-  return compareKeys(pullOrderKeyOf(args.a), pullOrderKeyOf(args.b))
 }
 
 function pullFieldsOf(state: PrFoldState | null): FieldValues | null {
@@ -160,17 +116,18 @@ function applyPull(args: {
   observation: PullObservation
   state: PrFoldState | null
 }): PrFoldState | null {
-  const sample = args.observation.sample
+  const sample = { ...args.observation.sample, source: args.observation.source }
   const previous = args.state?.pull ?? null
-  if (previous !== null && comparePullSamples({ a: sample, b: previous }) <= 0) return args.state
+  const pull = previous === null ? sample : joinedPullOf({ held: previous, incoming: sample })
+  if (pull === previous) return args.state
   const headMoved =
     previous !== null &&
-    (previous.headSha !== sample.headSha || previous.baseBranch !== sample.baseBranch)
+    (previous.headSha !== pull.headSha || previous.baseBranch !== pull.baseBranch)
 
   return {
-    repoFullName: sample.repoFullName,
-    prNumber: sample.prNumber,
-    pull: { ...sample, source: args.observation.source },
+    repoFullName: pull.repoFullName,
+    prNumber: pull.prNumber,
+    pull,
     mergeability: headMoved ? null : (args.state?.mergeability ?? null),
     checks: headMoved ? null : (args.state?.checks ?? null),
     version: args.state?.version ?? 0,
@@ -187,19 +144,13 @@ function applyMergeability(args: {
   if (state === null || pull === null) return state
   if (sample.headSha !== pull.headSha || sample.baseBranch !== pull.baseBranch) return state
   const stored = state.mergeability
-  if (sample.mergeable === null) {
-    return stored === null ? { ...state, mergeability: sample } : state
-  }
-  const observedAt = instantOf(sample.observedAt) ?? 0
-  if (
-    stored !== null &&
-    stored.mergeable !== null &&
-    observedAt <= (instantOf(stored.observedAt) ?? 0)
-  ) {
-    return state
-  }
+  const later =
+    stored === null || (instantOf(sample.observedAt) ?? 0) > (instantOf(stored.observedAt) ?? 0)
+  const known = sample.mergeable !== null
+  const storedKnown = stored !== null && stored.mergeable !== null
+  const accepted = known ? !storedKnown || later : !storedKnown && later
 
-  return { ...state, mergeability: sample }
+  return accepted ? { ...state, mergeability: sample } : state
 }
 
 export function applyPrObservation(args: {
@@ -266,6 +217,7 @@ export function withDerivedChecks(args: {
   }
 }
 
+export { comparePullSamples, HEAD_SETTLED_AFTER_MS, instantOf } from './pull-order'
 export type { CheckIdentity } from './check-identity'
 export {
   checkReconcileEffectsOf,

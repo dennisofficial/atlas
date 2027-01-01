@@ -37,6 +37,7 @@ export const pullSampleSchema = z.object({
   pullUpdatedAt: timestamp.nullable(),
   closedAt: timestamp.nullable(),
   mergedAt: timestamp.nullable(),
+  headAttestedAt: timestamp.nullable().optional(),
 })
 
 export type PullSample = z.infer<typeof pullSampleSchema>
@@ -67,6 +68,28 @@ export const prObservationSchema = z.discriminatedUnion('kind', [
 ])
 
 export type PrObservation = z.infer<typeof prObservationSchema>
+
+export function withHeadAttestation(observation: PrObservation): PrObservation[] {
+  if (observation.kind !== 'pull') return [observation]
+  const { headSha, baseBranch, headAttestedAt } = observation.sample
+  if (headAttestedAt === null || headAttestedAt === undefined) return [observation]
+
+  return [
+    observation,
+    {
+      kind: 'mergeability',
+      source: observation.source,
+      observedAt: headAttestedAt,
+      sample: {
+        headSha,
+        baseBranch,
+        mergeable: null,
+        mergeClean: null,
+        observedAt: headAttestedAt,
+      },
+    },
+  ]
+}
 
 export const checkRunSampleSchema = z.object({
   source: z.literal(ECheckSource.Run),
@@ -131,6 +154,9 @@ export function checkOutcomeOfSample(sample: CheckSample): ECheckOutcome {
 }
 
 const pullPayloadSchema = z.object({
+  action: z.string().optional(),
+  before: z.string().optional(),
+  after: z.string().optional(),
   pull_request: z.object({
     number: z.number().int(),
     title: z.string(),
@@ -181,7 +207,8 @@ const statusPayloadSchema = z.object({
 export function pullSampleOfPayload(payload: unknown): PullSample | null {
   const parsed = pullPayloadSchema.safeParse(payload)
   if (!parsed.success) return null
-  const pull = parsed.data.pull_request
+  const { action, before, after, pull_request: pull } = parsed.data
+  const pushedThisHead = action === 'synchronize' && after === pull.head.sha && before !== after
 
   return {
     repoFullName: pull.base.repo.full_name,
@@ -200,6 +227,7 @@ export function pullSampleOfPayload(payload: unknown): PullSample | null {
     pullUpdatedAt: pull.updated_at,
     closedAt: pull.closed_at,
     mergedAt: pull.merged_at,
+    headAttestedAt: pushedThisHead ? pull.updated_at : null,
   }
 }
 
