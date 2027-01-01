@@ -86,7 +86,7 @@ export const FactoryJobScreen = ({
     const missing = kind ? missingSourceOf({ kind, missing: shown.missingSources }) : null
     const status = factoryStatusOf({
       jobs: [held],
-      decisionCount: 1,
+      decisionCount: null,
       shippedCount: 0,
       now: Date.now(),
       timeZone: DEVICE_TIME_ZONE,

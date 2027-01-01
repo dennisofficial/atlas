@@ -1,7 +1,28 @@
 import { describe, expect, it } from 'bun:test'
 
 import { EResourceState } from '../../settings/api-resource-state'
-import { EFactoryPage, factoryPageOf } from '../factory-page-state'
+import { EFactoryPage, factoryPageOf, knownDecisionCountOf } from '../factory-page-state'
+
+describe('how many decisions a factory knows it has', () => {
+  it('does not know before the first answer', () => {
+    expect(
+      knownDecisionCountOf({ waiting: [], loaded: false, state: EResourceState.Loading }),
+    ).toBe(null)
+  })
+
+  it('does not know after a read failed, even with an old list', () => {
+    expect(knownDecisionCountOf({ waiting: [], loaded: true, state: EResourceState.Failed })).toBe(
+      null,
+    )
+  })
+
+  it('counts the waiting decisions of an answered read', () => {
+    expect(knownDecisionCountOf({ waiting: [], loaded: true, state: EResourceState.Ready })).toBe(0)
+    expect(
+      knownDecisionCountOf({ waiting: [1, 2], loaded: true, state: EResourceState.Loading }),
+    ).toBe(2)
+  })
+})
 
 describe('what a factory page shows', () => {
   it('waits for the first answer', () => {

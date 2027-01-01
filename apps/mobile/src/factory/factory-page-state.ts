@@ -19,3 +19,13 @@ export const factoryPageOf = <T>({
   if (loaded !== null) return loaded.supported ? EFactoryPage.Ready : EFactoryPage.Unsupported
   return state === EResourceState.Failed ? EFactoryPage.Failed : EFactoryPage.Loading
 }
+
+export const knownDecisionCountOf = ({
+  waiting,
+  loaded,
+  state,
+}: {
+  waiting: readonly unknown[]
+  loaded: boolean
+  state: EResourceState
+}): number | null => (loaded && state !== EResourceState.Failed ? waiting.length : null)

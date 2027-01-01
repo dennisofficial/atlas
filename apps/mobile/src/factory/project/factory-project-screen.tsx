@@ -15,7 +15,7 @@ import { EResourceState } from '../../settings/api-resource-state'
 import { FactoryDecisions } from '../factory-decisions'
 import { DEVICE_TIME_ZONE } from '../factory-device-zone'
 import { FactoryJobsSection } from '../factory-jobs-section'
-import { EFactoryPage } from '../factory-page-state'
+import { EFactoryPage, knownDecisionCountOf } from '../factory-page-state'
 import { FactoryPageStatus, StaleNotice } from '../factory-page-status'
 import { factoryJobRouteOf, factoryRunsRouteOf, factorySettingsRouteOf } from '../factory-routes'
 import { FactoryShipped } from '../factory-shipped'
@@ -52,7 +52,11 @@ export const FactoryProjectScreen = ({ projectId }: { projectId: string }) => {
     const now = Date.now()
     const status = factoryStatusOf({
       jobs: shown.jobs,
-      decisionCount: decisions.items === null ? 1 : waiting.length,
+      decisionCount: knownDecisionCountOf({
+        waiting,
+        loaded: decisions.items !== null,
+        state: decisions.state,
+      }),
       shippedCount: shown.shipped.length,
       now,
       timeZone: DEVICE_TIME_ZONE,
