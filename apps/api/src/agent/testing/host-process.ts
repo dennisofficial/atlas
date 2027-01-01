@@ -36,6 +36,7 @@ import { routedModelOf, scriptRoutesOf } from './script-routing'
 import { rigContextMirrorOf, rigOperatorOf, rigRuntimeFactoryOf } from './rig-session-wiring'
 import { diskMediaOf } from './disk-media-store'
 import { rigProjectFilesSourceOf } from './rig-project-files'
+import { rigRoutineFoldersOf } from './rig-routine-folder'
 import { FixedEndpointSandboxProvider } from './fixed-endpoint-sandbox-provider'
 import { faultedPlane, faultSandbox, hostFaultOf } from './host-faults'
 import { podResizeViewHooksOf } from './rig-pod-resize'
@@ -263,6 +264,7 @@ const main = async (): Promise<void> => {
           plugins: rigPluginsOf(composedPlugins),
           ...mediaOf(),
           ...projectFilesOf(),
+          ...rigRoutineFoldersOf(),
           ...(probePort === undefined ? {} : { traceFor: () => new LogTracer(log) }),
           log,
           pingMs: numberEnv('PING_MS', 10_000),

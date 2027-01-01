@@ -14,6 +14,8 @@ keywords:
   - run a prompt daily
   - one time
   - run once
+  - keep notes between runs
+  - routine folder
   - scheduled session
   - monitor
 ---
@@ -79,7 +81,26 @@ The routine page lists recent runs. Each row has an outcome:
 
 If the previous session is still working, Atlas skips the next scheduled run. A one-time routine is never skipped this way. **Run now** can start a second session even while an earlier one is working. Check recent runs first to avoid duplicate work.
 
-Each run starts from the project's base branch, so two runs do not build on each other. If a run must continue work, have it read the state it needs from the repository, a pull request, or memory instead.
+Each run starts from the project's base branch, so the repository of one run does not build on another. What a run must remember goes in the routine's folder.
+
+## Keep notes and tools between runs
+
+Each routine has one folder that lasts. Every run finds the files that the earlier runs left, and Atlas saves changes by itself while the run works. Use it for notes, state and small tools that do not belong in the repository.
+
+- The folder is `$ATLAS_ROUTINE_DIR` in the sandbox. It is an ordinary directory, so commands and file tools work in it.
+- `NOTES.md` in this folder is shown to each new run. Ask the agent to keep it short and current.
+- Executables in its `bin/` directory run by name, as `report-status` instead of a full path.
+- When two runs change the same file, Atlas keeps both versions and tells the agent to merge them. The second file has `other-run` in its name.
+- Atlas keeps a copy of the folder from the start of each of the last 30 runs.
+
+`.git`, `node_modules` and symbolic links are not saved. Do not store secrets in the folder: use an [access grant](/cloud/grants). A session that no routine started has no such folder.
+
+For example, add this to the prompt of a daily check:
+
+```text
+Read NOTES.md first. It lists the findings you already reported, so do not report them again.
+Before you finish, add today's findings to it.
+```
 
 ## Run, pause, resume, edit
 

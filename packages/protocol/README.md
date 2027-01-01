@@ -44,7 +44,7 @@ when it has run that long and `outputLimitBytes` caps the combined stdout and st
 `exec.background`,
 `stat`, `readFile`, `readBytes`, `readLines`, `readLink`, `readDirectory`, `writeFile`,
 `fetchToFile`, `digestFile`, `putFile`, `remove`, `mkdir`, `rename`, `glob`, `searchFiles`, `grep` and the groups
-`changes.*`, `git.*`, `mcp.*`, `metrics.*`, `oom.*`, `previews.*`, `services.*`, `shells.*`, `terminal.*`, `watch.*`.
+`changes.*`, `folder.*`, `git.*`, `mcp.*`, `metrics.*`, `oom.*`, `previews.*`, `services.*`, `shells.*`, `terminal.*`, `watch.*`.
 `metrics.sample` events carry `podSampleSchema`: CPU, memory and OOM counters, plus the `/atlas` disk bytes and the optional inode figures `diskUsedInodes` and `diskInodeLimit`, and `diskFullAt` (epoch ms of the daemon's last ENOSPC write).
 
 `fetchToFile` keeps a file that is already at its path and fetches nothing. Otherwise it writes the
@@ -56,6 +56,12 @@ removes the staged file when the write or the rename fails.
 `readLines` scans the file in the pod and answers with its stat and only the lines asked for, so its
 cost does not grow with the file. `readBytes` and `readFile` send a whole file, and refuse one over
 `MAX_WHOLE_READ_BYTES` (32 MB).
+
+`folder.sync` brings a pod directory in step with a prefix in an S3 store. After the first call the
+daemon uploads each change by itself. `pull: true` also brings in what changed in the store.
+`pull: false` waits for the pending uploads, at most `waitMs`. `access` is a short-lived credential
+(`folderAccessSchema`), and the call journal redacts it. The answer (`FolderSyncResult`) names the open
+conflicts, the unsaved files, and the `FOLDER_NOTES_FILE` text when another run wrote it.
 
 `mcp.request` writes one JSON-RPC request to a stdio MCP server and answers with `response`, `timed-out`
 or `exited`, keyed by the call key so a replay returns the same answer without writing again. A daemon

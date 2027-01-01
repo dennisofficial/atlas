@@ -70,6 +70,29 @@ describe('journalOp', () => {
     })
   })
 
+  it('redacts the folder credential and keeps the folder it belongs to', () => {
+    const access = {
+      endpoint: 'https://r2.test',
+      region: 'auto',
+      bucket: 'files',
+      prefix: 'routine-folders/r1/',
+      accessKeyId: 'key',
+      secretAccessKey: SECRET,
+      sessionToken: SECRET,
+    }
+    const op = {
+      op: 'folder.sync',
+      root: '/atlas/home/routine',
+      snapshot: 'run-1',
+      pull: true,
+      waitMs: 1000,
+    } as const
+    expect(persists({ ...op, access })).toEqual({
+      ...op,
+      access: { ...access, secretAccessKey: REDACTED, sessionToken: REDACTED },
+    })
+  })
+
   it('leaves an op with nothing secret as it is', () => {
     const op = { op: 'services.list' } as const
     expect(journalOp(op)).toBe(op)

@@ -4,6 +4,7 @@ import { z } from 'zod'
 
 import type { ConfigSource } from '../config/agent-host-config'
 import { fakeModelSourceOf } from './model-source'
+import { rigRoutineRunOf } from './rig-routine-folder'
 
 export class JsonLog extends LogPort {
   record(entry: Parameters<LogPort['record']>[0]): void {
@@ -27,11 +28,12 @@ const rotationOf = (raw: string | undefined): RotationSettings =>
   raw === undefined ? { autoRotateAtPercent: 85 } : rotationSchema.parse(JSON.parse(raw))
 
 export const testSource = (): ConfigSource => ({
-  read: async () => {
+  read: async ({ sessionId }) => {
     const model = { configured: false as const, gap: 'scripted model in test' }
     return {
       userId: 'user-1',
       projectId: 'proj-1',
+      ...rigRoutineRunOf(sessionId),
       model,
       models: fakeModelSourceOf(model),
       classifier: { on: false, reason: 'no classifier model is set' },

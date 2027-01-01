@@ -7,6 +7,7 @@ export enum EPrepareWork {
   Check = 'check',
   Files = 'files',
   Toolchain = 'toolchain',
+  RoutineFolder = 'routineFolder',
 }
 
 export class PrepareTimings {

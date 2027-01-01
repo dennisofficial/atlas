@@ -28,12 +28,12 @@ a thread's event log.
 
 ## Entry points
 
-| Import                           | Use it for                                                                                  |
-| -------------------------------- | ------------------------------------------------------------------------------------------- |
-| `@dltech/atlas-control`          | `ControlPlane`, the store port, the refusal kinds and the routine service.                  |
-| `@dltech/atlas-control/postgres` | The Postgres store, `threadOwnerOf`, `NO_EXPIRY_AT` and the session write and view helpers. |
-| `@dltech/atlas-control/testing`  | `InMemoryControlStore`, the conformance suites and the fake content stores.                 |
-| `@dltech/atlas-control/s3`       | The S3 change and context content stores, and the settings of each.                         |
+| Import                           | Use it for                                                                                                                      |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `@dltech/atlas-control`          | `ControlPlane`, the store port, the refusal kinds and the routine service.                                                      |
+| `@dltech/atlas-control/postgres` | The Postgres store, `threadOwnerOf`, `NO_EXPIRY_AT` and the session write and view helpers.                                     |
+| `@dltech/atlas-control/testing`  | `InMemoryControlStore`, the conformance suites and the fake content stores.                                                     |
+| `@dltech/atlas-control/s3`       | The S3 change and context content stores, their settings, and `routineFolderAccessOf`, the credential for one routine's folder. |
 
 ## Capabilities
 

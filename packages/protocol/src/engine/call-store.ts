@@ -31,6 +31,11 @@ export const journalOp = (op: CallOp): CallOp => {
       return op.tunnelToken === undefined ? op : { ...op, tunnelToken: REDACTED }
     case 'writeFile':
       return { ...op, content: REDACTED }
+    case 'folder.sync':
+      return {
+        ...op,
+        access: { ...op.access, secretAccessKey: REDACTED, sessionToken: REDACTED },
+      }
     case 'exec':
       return op.env === undefined ? op : { ...op, env: redactedEnv(op.env) }
     case 'mcp.spawn':

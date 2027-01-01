@@ -96,6 +96,39 @@ describe('prepare of an already prepared workspace', () => {
     expect(types).not.toContain('workspace-step')
   })
 
+  it('tells the agent what the prepare brought in, also when the workspace was reused', async () => {
+    const rig = await makeRig({
+      eagerPrepare: true,
+      prepare: async () => ({
+        ok: true,
+        reused: true,
+        instanceId: 'inst-1',
+        notices: [
+          { slot: 'routine-notes', content: 'use bun' },
+          { slot: 'routine-folder', content: '' },
+        ],
+      }),
+    })
+    await seedSession(rig)
+    await seedLog({ rig, bodies: [{ type: 'workspace-prepared', instanceId: 'inst-1' }] })
+    await rig.post('hello')
+    await rig.holder.start()
+    await rig.wake()
+    expect(await answered(rig)).toBe(true)
+    await flushUntil({ check: async () => (await typesOf(rig)).includes('context-loaded') })
+    const page = await rig.plane.readEvents({
+      threadId: THREAD_ID,
+      afterSeq: 0,
+      limit: 50,
+      visible: true,
+    })
+    const loaded = page.events.filter(
+      (event) => event.type === 'context-loaded' && event.slot.startsWith('routine-'),
+    )
+    expect(loaded).toMatchObject([{ slot: 'routine-notes', content: 'use bun' }])
+    expect(await instancesOf(rig)).toEqual(['inst-1'])
+  })
+
   it('records the instance of a workspace prepared before instances were recorded', async () => {
     const rig = await makeRig({
       eagerPrepare: true,

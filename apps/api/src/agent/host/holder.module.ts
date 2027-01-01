@@ -68,10 +68,13 @@ import {
   POD_CONTROL,
   PRESENCE,
   PROJECT_PHOTOS,
+  ROUTINE_FOLDERS,
   SANDBOX,
   SIGNING_KEYS,
   WAKE_LISTENER,
 } from './tokens'
+import type { RoutineFolderAccess } from '../runtime/routine-folder'
+import { routineFoldersProvider } from './routine-folders.provider'
 
 const hostWatchProvider: Provider = {
   provide: HOST_WATCH,
@@ -125,6 +128,7 @@ const holderProvider: Provider = {
     photos: ProjectPhotoService,
     mcpControl: McpControlPort,
     mcpConfig: ReturnType<typeof mcpServerPort>,
+    routineFolders: RoutineFolderAccess | null,
   ): SessionHolder =>
     composeAgentHost({
       env,
@@ -153,6 +157,7 @@ const holderProvider: Provider = {
       podCallBus,
       icons,
       projectPhotos: projectPhotoPortOf({ db, service: photos }),
+      ...(routineFolders === null ? {} : { routineFolders }),
       notify: notifyDispatchOf({ dispatcher }),
       parkArchived: parkArchivedDispatchOf({ plane, dispatcher, log }),
       podDiskGrow: podDiskGrowOf({ plane, dispatcher }),
@@ -191,6 +196,7 @@ const holderProvider: Provider = {
     PROJECT_PHOTOS,
     MCP_CONTROL,
     MCP_CONFIG,
+    ROUTINE_FOLDERS,
   ],
 }
 
@@ -233,6 +239,7 @@ const podMetricsRelayProvider: Provider = {
     podMetricsRelayProvider,
     terminalDemandProvider,
     contextContentStoreProvider,
+    routineFoldersProvider,
   ],
   exports: [
     ControlModule,
