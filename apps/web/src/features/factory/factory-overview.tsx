@@ -1,0 +1,127 @@
+'use client'
+
+import { CircleCheck, ChevronRight, FolderGit2, MessageCircleQuestion } from 'lucide-react'
+import Link from 'next/link'
+import { useState } from 'react'
+
+import {
+  EFactoryProjectState,
+  factoryProjectLineOf,
+  factoryProjectStateOf,
+  factoryTimeWordsOf,
+  hasFactoryRunOf,
+  orderedFactoryProjectsOf,
+} from '@dltech/atlas-client/factory'
+import type { BacklogItemSummary, FactoryListOutput, Routine } from '@dltech/atlas-protocol'
+import { cn } from '@dltech/atlas-ui/lib/utils'
+
+import { BacklogItemSheet } from '@/features/backlog/backlog-item-sheet'
+
+import { decisionKeyOf, FactoryDecisionList } from './factory-decision-list'
+import { factoryProjectHref } from './factory-href'
+
+type Decision = FactoryListOutput['decisions'][number]
+
+function Waiting({ decisions }: { decisions: readonly Decision[] }) {
+  const [opened, setOpened] = useState<BacklogItemSummary | null>(null)
+  const count = decisions.length
+  const Icon = count > 0 ? MessageCircleQuestion : CircleCheck
+  return (
+    <section aria-label="Decisions" className="flex flex-col gap-3">
+      <h2 className="flex items-center gap-2 text-lg font-medium tracking-tight">
+        <Icon aria-hidden className={cn('size-5', count > 0 ? 'text-warning' : 'text-success')} />
+        {count > 0 ? `Waiting for you · ${count}` : 'No decisions waiting'}
+      </h2>
+      <FactoryDecisionList
+        startsOpen={false}
+        onOpenItem={setOpened}
+        entries={decisions.map((item) => {
+          const label = [item.projectName, item.routineName].filter(Boolean).join(' · ')
+          return { item, eyebrow: label, label }
+        })}
+      />
+      <BacklogItemSheet
+        key={opened === null ? 'closed' : decisionKeyOf(opened)}
+        projectId={opened?.projectId ?? ''}
+        number={opened?.number ?? null}
+        onClose={() => setOpened(null)}
+      />
+    </section>
+  )
+}
+
+export function FactoryOverview({
+  list,
+  routines,
+  now,
+  timeZone,
+}: {
+  list: FactoryListOutput
+  routines: readonly Routine[]
+  now: number
+  timeZone: string
+}) {
+  const projects = orderedFactoryProjectsOf(list.projects)
+  return (
+    <>
+      <Waiting decisions={list.decisions} />
+      <section aria-label="All projects" className="flex flex-col gap-2">
+        <h2 className="text-base font-medium tracking-tight">All projects</h2>
+        {projects.length === 0 ? (
+          <p className="text-foreground/75">
+            A factory keeps a project in shape with scheduled jobs.{' '}
+            <Link href="/projects" className="underline underline-offset-2">
+              Add a project
+            </Link>{' '}
+            to set one up.
+          </p>
+        ) : (
+          <ul className="divide-y divide-border/80">
+            {projects.map((summary) => {
+              const state = factoryProjectStateOf(summary)
+              const hasRun = hasFactoryRunOf({ routines, projectId: summary.projectId })
+              const next = summary.nextRunAt
+              const failed = state === EFactoryProjectState.On && summary.failedJobs.length > 0
+              return (
+                <li key={summary.projectId}>
+                  <Link
+                    href={factoryProjectHref(summary.projectId)}
+                    className="flex min-h-16 w-full items-center gap-3 rounded-md py-3 outline-hidden hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <FolderGit2 aria-hidden className="size-4 shrink-0 text-foreground/70" />
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="truncate font-medium">{summary.projectName}</span>
+                      <span
+                        className={cn(
+                          'text-[13px] wrap-anywhere',
+                          failed ? 'text-warning' : 'text-foreground/70',
+                        )}
+                      >
+                        {factoryProjectLineOf({ summary, hasRun })}
+                      </span>
+                    </span>
+                    {state === EFactoryProjectState.None ? (
+                      <span className="text-[13px]">Set up</span>
+                    ) : state === EFactoryProjectState.On ? (
+                      <span className="text-end text-[13px] text-foreground/70">
+                        {next === null ? (
+                          'Paused'
+                        ) : (
+                          <>
+                            <span className="max-sm:sr-only">Next run · </span>
+                            {factoryTimeWordsOf({ iso: next, now, timeZone })}
+                          </>
+                        )}
+                      </span>
+                    ) : null}
+                    <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
+    </>
+  )
+}
