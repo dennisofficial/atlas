@@ -66,6 +66,10 @@ A routine has at most 3 KPIs, shown on its page. Use `routine_kpi`, with the act
 
 A run of a routine that has KPIs is told to record each one before it finishes. Record a measured value only, and leave out one you could not measure. The first `define` needs an ask, from the operator or from the routine's prompt.
 
+## Software factory
+
+The software factory is a set of routines of a project, one for each maintenance job, such as test health, dependencies or docs. Use `factory` to read it, turn it on or off, set the merge policy of each repository and the limit on open work, and add a job. Change, run or delete one job with `routine`. A job's prompt holds only the operator's extra instructions: each run adds the job, the merge policy and the limit, and follows the built-in `software-factory` skill. Turn the factory on or change it only when the operator asks.
+
 ## Change or stop a routine
 
 - `update` with `enabled: false` pauses. `delete` removes the routine and keeps its past sessions.
