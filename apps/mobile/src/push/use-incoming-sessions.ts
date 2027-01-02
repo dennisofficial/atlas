@@ -20,19 +20,19 @@ export const useIncomingSessions = ({
   const [launchUrl] = useState(() => Linking.getInitialURL())
   const launchRead = useRef(false)
   const replaying = useRef<TDestination | undefined>(undefined)
+  const handled = useRef(new Set<string>())
   const signedIn = state === EAuthState.SignedIn
 
   useEffect(() => {
-    const handled = new Set<string>()
     const route = (tap: TNotificationTap) => {
       void reportNotificationResponse({
         client: api,
         actionIdentifier: tap.actionIdentifier ?? '',
         data: tap.data,
       })
-      const sessionId = claimSessionTap({ handled, tap })
+      const sessionId = claimSessionTap({ handled: handled.current, tap })
       if (sessionId === undefined) return
-      setIncoming((current) => current ?? { pathname: '/sessions/[id]', params: { id: sessionId } })
+      setIncoming({ pathname: '/sessions/[id]', params: { id: sessionId } })
     }
     const subscription = subscribeToNotificationResponses({ onTap: route })
     const launch = lastNotificationTap()
@@ -53,7 +53,6 @@ export const useIncomingSessions = ({
     if (!signedIn || incoming === undefined || replaying.current === incoming) return
     replaying.current = incoming
     setIncoming(undefined)
-    const id = incoming.params.id
-    setTimeout(() => openSessionWhenReady(id), 0)
+    openSessionWhenReady(incoming.params.id)
   }, [incoming, signedIn])
 }

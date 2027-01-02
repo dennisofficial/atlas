@@ -4,6 +4,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act } from 'react'
 
+import type { EAuthState as TAuthState } from '../../auth/auth-reducer'
 import { mockAppShell, moves, PHONE, shellWorld } from '../../sessions/__tests__/app-shell-world'
 import { NOTIFICATION_OPEN_ACTION } from '../action-identifiers'
 
@@ -53,17 +54,25 @@ const settle = async () =>
 
 const mountedRoots: (() => Promise<void>)[] = []
 
-const signedInRoot = async () => {
+type TRootProps = { state: TAuthState; api: ApiClient | undefined }
+
+const mountedRoot = async (first: TRootProps) => {
   const { createRoot } = await import('react-dom/client')
-  const Root = () => {
-    useIncomingSessions({ state: EAuthState.SignedIn, api })
+  const Root = (props: TRootProps) => {
+    useIncomingSessions(props)
     return null
   }
   const root = createRoot(document.createElement('div'))
-  await act(async () => root.render(<Root />))
+  const render = async (props: TRootProps) => {
+    await act(async () => root.render(<Root {...props} />))
+    await settle()
+  }
+  await render(first)
   mountedRoots.push(async () => act(async () => root.unmount()))
-  await settle()
+  return { render }
 }
+
+const signedInRoot = async () => mountedRoot({ state: EAuthState.SignedIn, api })
 
 const shell = async () => {
   const app = await mountShell()
@@ -128,6 +137,31 @@ describe('a tap on a push', () => {
     await shell()
 
     expect(moves).toEqual(['replace /sessions/ses_1'])
+  })
+
+  it('opens the latest of the pushes tapped before the sign-in settled', async () => {
+    await shell()
+    const root = await mountedRoot({ state: EAuthState.Loading, api })
+    await tap({ id: 'n1', sessionId: 'ses_2' })
+    await tap({ id: 'n2', sessionId: 'ses_3' })
+    expect(moves).toEqual([])
+
+    await root.render({ state: EAuthState.SignedIn, api })
+
+    expect(moves).toEqual(['replace /sessions/ses_3'])
+  })
+
+  it('that started the app is not opened again after signing out and in', async () => {
+    launchTap = responseOf({ id: 'n1', sessionId: 'ses_1' })
+    await shell()
+    const root = await signedInRoot()
+    expect(moves).toEqual(['replace /sessions/ses_1'])
+    moves.length = 0
+
+    await root.render({ state: EAuthState.SignedOut, api: undefined })
+    await root.render({ state: EAuthState.SignedIn, api: { ...api } })
+
+    expect(moves).toEqual([])
   })
 
   it('reports every response and opens once for one notification', async () => {
