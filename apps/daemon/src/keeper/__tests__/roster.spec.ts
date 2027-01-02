@@ -22,7 +22,7 @@ afterEach(async () => {
 })
 
 describe('work left behind by a dead keeper', () => {
-  it('is killed as a whole box, detached descendants included', async () => {
+  it('gets cgroup.kill written for its whole box, on a plain directory that stands in for one', async () => {
     const home = mkdtempSync(join(tmpdir(), 'atlasbox'))
     homes.push(home)
     const workGroup = join(home, 'atlaswork')
