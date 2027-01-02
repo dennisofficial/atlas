@@ -85,6 +85,9 @@ export type CallStore = {
   appendOutput(args: { key: string; bytes: Uint8Array }): Promise<void>
   readOutput(args: { key: string; offset: number }): Promise<Uint8Array>
   remove(args: { key: string }): Promise<void>
+  listRunning?(): Promise<readonly { key: string; journal: CallJournal }[]>
+  seal?(args: { key: string }): void
+  outputPath?: ((key: string) => string) | undefined
 }
 
 type MemoryCall = { journal: CallJournal; output: Uint8Array[] }
@@ -102,6 +105,7 @@ const concat = (chunks: readonly Uint8Array[]): Uint8Array => {
 
 export class MemoryCallStore implements CallStore {
   private readonly calls = new Map<string, MemoryCall>()
+  private readonly sealed = new Set<string>()
 
   async prune(): Promise<void> {
     return Promise.resolve()
@@ -112,6 +116,7 @@ export class MemoryCallStore implements CallStore {
   }
 
   async writeState(args: { key: string; journal: CallJournal }): Promise<void> {
+    if (args.journal.state === ECallJournalState.Running && this.sealed.has(args.key)) return
     const existing = this.calls.get(args.key)
     this.calls.set(args.key, { journal: args.journal, output: existing?.output ?? [] })
   }
@@ -130,6 +135,10 @@ export class MemoryCallStore implements CallStore {
 
   async remove(args: { key: string }): Promise<void> {
     this.calls.delete(args.key)
+  }
+
+  seal(args: { key: string }): void {
+    this.sealed.add(args.key)
   }
 
   journalOf(key: string): CallJournal | undefined {

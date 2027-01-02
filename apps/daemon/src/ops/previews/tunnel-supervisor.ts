@@ -1,8 +1,12 @@
 import { messageOf } from '@dltech/atlas-core'
 import { CallFailureError, ECallFailure, type PreviewTunnelRedial } from '@dltech/atlas-protocol'
+import { EffectsUnknownError } from '@dltech/atlas-protocol/engine'
 
-import { ManagedProcess, type ManagedExit } from '../../process/managed'
-import { TunnelClock, type TunnelClockArgs } from './tunnel-clock'
+import type { KeptProcess } from '../../keeper/kept-process'
+import type { ManagedExit } from '../../process/managed'
+import { RestartBackoff } from './tunnel-backoff'
+import { TunnelClock } from './tunnel-clock'
+import { adoptTunnel, markTunnelUp, spawnTunnel } from './tunnel-process'
 import {
   REGISTERED_MARKER,
   exitLabelOf,
@@ -11,47 +15,24 @@ import {
   tailOf,
   waitForRegistration,
 } from './tunnel-readiness'
-import { readStored, type StoredTunnel, writeStored } from './tunnel-token'
+import { TunnelTokenStore } from './tunnel-token'
+import type { TunnelState, TunnelStatus, TunnelSupervisorArgs } from './tunnel-types'
 
 const OUTPUT_TAIL_CHARS = 2_000
-const BACKOFF_START_MS = 1_000
-const BACKOFF_MAX_MS = 30_000
 const HEARTBEAT_MS = 250
 export const REDIAL_RETAINED_MS = 5 * 60_000
 const decoder = new TextDecoder()
 
-export type TunnelState = 'stopped' | 'starting' | 'up' | 'failed'
-
-export type TunnelStatus = {
-  state: TunnelState
-  pid?: number
-  restarts: number
-  upAt?: string
-  lastError?: string
-  tail: string
-  recentRedial?: PreviewTunnelRedial
-}
-
-export type TunnelSupervisorArgs = TunnelClockArgs & {
-  binary: string
-  env: Record<string, string | undefined>
-  file: string
-  readyTimeoutMs: number
-  heartbeatMs?: number | undefined
-  onRedial?: ((result: PreviewTunnelRedial) => void) | undefined
-  log(line: string): void
-}
-
 export class TunnelSupervisor {
   private state: TunnelState = 'stopped'
-  private child: ManagedProcess | undefined
+  private child: KeptProcess | undefined
+  private detached = false
   private registered = false
   private output = ''
   private restarts = 0
   private lastError: string | undefined
-  private token: StoredTunnel | undefined
-  private backoffMs = BACKOFF_START_MS
-  private timer: ReturnType<typeof setTimeout> | undefined
+  private readonly tokens: TunnelTokenStore
+  private readonly backoff = new RestartBackoff()
   private pending: Promise<TunnelStatus> | undefined
   private stopping = false
   private upAt: string | undefined
@@ -62,17 +43,17 @@ export class TunnelSupervisor {
 
   constructor(private readonly args: TunnelSupervisorArgs) {
     this.clock = new TunnelClock(args)
+    this.tokens = new TunnelTokenStore(args.file)
     this.heartbeat = setInterval(() => this.watchForSuspend(), args.heartbeatMs ?? HEARTBEAT_MS)
     this.heartbeat.unref?.()
   }
 
   storedToken(): string | undefined {
-    this.token ??= readStored(this.args.file)
-    return this.token?.tunnelToken
+    return this.tokens.read()
   }
 
   async start(token?: string): Promise<TunnelStatus> {
-    if (token !== undefined) this.remember(token)
+    if (token !== undefined) this.tokens.remember(token)
     if (this.storedToken() === undefined) {
       throw new CallFailureError({
         code: ECallFailure.InvalidInput,
@@ -80,17 +61,10 @@ export class TunnelSupervisor {
       })
     }
     this.stopping = false
-    this.backoffMs = BACKOFF_START_MS
-    this.cancelRestart()
+    this.backoff.reset()
     if (this.redialing) return this.status()
     if (this.child !== undefined) return this.status()
-    this.pending ??= this.launch()
-    let status: TunnelStatus
-    try {
-      status = await this.pending
-    } finally {
-      this.pending = undefined
-    }
+    const status = await this.launch()
     if (status.state === 'failed') {
       throw new CallFailureError({
         code: ECallFailure.SpawnFailed,
@@ -98,6 +72,29 @@ export class TunnelSupervisor {
       })
     }
     return status
+  }
+
+  adopt(): void {
+    const adopted = adoptTunnel(this.args.keeper)
+    if (adopted === undefined) return
+    const { child, meta } = adopted
+    this.follow({ child })
+    if (meta.upAt !== undefined) {
+      this.registered = true
+      this.state = 'up'
+      this.upAt = meta.upAt
+      return
+    }
+    this.state = 'starting'
+    const remainingMs = meta.launchedAt + this.args.readyTimeoutMs - Date.now()
+    void this.track(this.awaitRegistration({ child, timeoutMs: Math.max(1, remainingMs) }))
+  }
+
+  detach(): void {
+    this.detached = true
+    this.stopping = true
+    clearInterval(this.heartbeat)
+    this.backoff.cancel()
   }
 
   status(): TunnelStatus {
@@ -121,7 +118,7 @@ export class TunnelSupervisor {
   async stop(): Promise<void> {
     this.stopping = true
     clearInterval(this.heartbeat)
-    this.cancelRestart()
+    this.backoff.cancel()
     const child = this.child
     this.child = undefined
     this.registered = false
@@ -132,19 +129,33 @@ export class TunnelSupervisor {
     await child.exit().catch(() => undefined)
   }
 
-  private remember(token: string): void {
-    const current = this.storedToken()
-    if (current === token) return
-    const stored: StoredTunnel = {
-      tunnelToken: token,
-      revision: (this.token?.revision ?? 0) + 1,
-      updatedAt: new Date().toISOString(),
-    }
-    this.token = stored
-    writeStored({ file: this.args.file, stored })
+  private launch(args?: { onRegistered(ms: number): void }): Promise<TunnelStatus> {
+    return this.pending ?? this.track(this.spawnAndRegister(args))
   }
 
-  private async launch(args?: { onRegistered(ms: number): void }): Promise<TunnelStatus> {
+  private track(launching: Promise<TunnelStatus>): Promise<TunnelStatus> {
+    this.pending = launching.finally(() => {
+      this.pending = undefined
+    })
+    return this.pending
+  }
+
+  private follow(args: { child: KeptProcess; onOutput?: (() => void) | undefined }): void {
+    const { child } = args
+    this.child = child
+    child.onData(({ bytes }) => {
+      this.output = (this.output + decoder.decode(bytes, { stream: true })).slice(
+        -OUTPUT_TAIL_CHARS,
+      )
+      args.onOutput?.()
+    })
+    void child.exit().then((exit) => {
+      if (!this.detached) this.args.keeper.release(child.id)
+      this.handleExit({ child, exit })
+    })
+  }
+
+  private async spawnAndRegister(args?: { onRegistered(ms: number): void }): Promise<TunnelStatus> {
     const launchingAt = this.clock.now()
     let registeredAt: number | undefined
     const token = this.storedToken()
@@ -158,37 +169,43 @@ export class TunnelSupervisor {
     this.registered = false
     this.lastError = undefined
     this.output = ''
-    const capture = (bytes: Uint8Array): void => {
-      this.output = (this.output + decoder.decode(bytes, { stream: true })).slice(
-        -OUTPUT_TAIL_CHARS,
-      )
-      if (registeredAt === undefined && this.output.includes(REGISTERED_MARKER)) {
-        registeredAt = this.clock.now()
-        args?.onRegistered(Math.max(0, registeredAt - launchingAt))
-      }
+    const handleOutput = (): void => {
+      if (registeredAt !== undefined || !this.output.includes(REGISTERED_MARKER)) return
+      registeredAt = this.clock.now()
+      args?.onRegistered(Math.max(0, registeredAt - launchingAt))
     }
-    let child: ManagedProcess
+    let child: KeptProcess
     try {
-      child = ManagedProcess.spawn({
-        cmd: [this.args.binary, 'tunnel', '--no-autoupdate', 'run'],
-        env: { ...this.args.env, TUNNEL_TOKEN: token },
-        onStdout: capture,
-        onStderr: capture,
-      })
+      const { keeper, binary, env } = this.args
+      child = await spawnTunnel({ keeper, binary, env, token })
     } catch (error) {
-      return this.fail(`cloudflared could not start: ${messageOf(error)}`)
+      const verb = error instanceof EffectsUnknownError ? 'was not confirmed' : 'could not start'
+      return this.fail(`cloudflared ${verb}: ${messageOf(error)}`)
     }
-    this.child = child
-    void child.exit().then((exit) => this.handleExit({ child, exit }))
+    if (this.stopping) {
+      if (!this.detached) this.args.keeper.release(child.id)
+      return this.status()
+    }
+    this.follow({ child, onOutput: handleOutput })
+    return await this.awaitRegistration({ child, timeoutMs: this.args.readyTimeoutMs })
+  }
+
+  private async awaitRegistration(args: {
+    child: KeptProcess
+    timeoutMs: number
+  }): Promise<TunnelStatus> {
+    const { child } = args
     const readiness = await waitForRegistration({
       child,
       output: () => this.output,
-      timeoutMs: this.args.readyTimeoutMs,
+      timeoutMs: args.timeoutMs,
     })
+    if (this.detached) return this.status()
     if (readiness.kind === 'registered') {
       this.registered = true
       this.state = 'up'
       this.upAt = new Date().toISOString()
+      markTunnelUp({ child, upAt: this.upAt })
       return this.status()
     }
     if (this.child === child) {
@@ -203,12 +220,12 @@ export class TunnelSupervisor {
   private fail(error: string): TunnelStatus {
     this.state = 'failed'
     this.lastError = error
-    this.args.log(`previews: ${error}; retrying in ${this.backoffMs} ms`)
+    this.args.log(`previews: ${error}; retrying in ${this.backoff.delayMs} ms`)
     if (!this.stopping) this.scheduleRestart()
     return this.status()
   }
 
-  private handleExit(args: { child: ManagedProcess; exit: ManagedExit }): void {
+  private handleExit(args: { child: KeptProcess; exit: ManagedExit }): void {
     if (this.child !== args.child) return
     this.child = undefined
     const wasRegistered = this.registered
@@ -220,22 +237,18 @@ export class TunnelSupervisor {
     }
     this.restarts += 1
     this.state = 'failed'
-    this.lastError = `cloudflared exited with ${exitLabelOf(args.exit)}; restarting in ${this.backoffMs} ms`
+    this.lastError = `cloudflared exited with ${exitLabelOf(args.exit)}; restarting in ${this.backoff.delayMs} ms`
     this.args.log(`previews: ${this.lastError}`)
     this.scheduleRestart()
   }
 
   private scheduleRestart(): void {
-    this.cancelRestart()
-    const delay = this.backoffMs
-    this.backoffMs = Math.min(this.backoffMs * 2, BACKOFF_MAX_MS)
-    this.timer = setTimeout(() => {
-      this.timer = undefined
+    this.backoff.schedule(() => {
       if (this.stopping || this.child !== undefined) return
       void this.launch().catch((error: unknown) => {
         this.args.log(`previews: restarting cloudflared failed: ${messageOf(error)}`)
       })
-    }, delay)
+    })
   }
 
   private watchForSuspend(): void {
@@ -258,8 +271,7 @@ export class TunnelSupervisor {
       this.upAt = undefined
       this.state = 'starting'
       this.restarts += 1
-      this.cancelRestart()
-      this.backoffMs = BACKOFF_START_MS
+      this.backoff.reset()
       const stopped = killedExitMs({ child: this.child, now: () => this.clock.now() })
       this.child = undefined
       const launchingAt = this.clock.now()
@@ -283,11 +295,5 @@ export class TunnelSupervisor {
     } finally {
       this.redialing = false
     }
-  }
-
-  private cancelRestart(): void {
-    if (this.timer === undefined) return
-    clearTimeout(this.timer)
-    this.timer = undefined
   }
 }

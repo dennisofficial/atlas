@@ -3,7 +3,9 @@ import { sep } from 'node:path'
 
 import type { BranchSet } from '@dltech/atlas-protocol'
 import { type DaemonGroupFactory, type GroupContext, defineOp } from '@dltech/atlas-protocol/engine'
+import { z } from 'zod'
 
+import { carryOf } from '../carry'
 import type { DaemonOpsDeps } from '../deps'
 import {
   REF_FORMAT,
@@ -24,6 +26,8 @@ import { readReflogs } from './reflogs'
 import { guardedWatch } from '../watch/tree'
 
 const DEBOUNCE_MS = 500
+
+const carriedSchema = z.object({ repos: z.array(z.string()), roots: z.array(z.string()) })
 
 type WatchedRepo = {
   repoPath: string
@@ -89,6 +93,11 @@ export const gitGroup =
   (ctx: GroupContext) => {
     const watched = new Map<string, WatchedRepo>()
     const discoveries = new Map<string, RepoDiscovery>()
+    const arming = new Map<string, Promise<BranchSet>>()
+    const carry = carryOf({ deps, name: 'git', schema: carriedSchema })
+
+    const keep = (): void =>
+      carry.write({ repos: [...watched.keys()], roots: [...discoveries.keys()] })
 
     const publishChanged = (repo: WatchedRepo, set: BranchSet): void => {
       if (branchSetsEqual({ a: set, b: repo.lastPublished })) return
@@ -153,7 +162,7 @@ export const gitGroup =
       repo.watchers = []
     }
 
-    const watchRepo = async (repoPath: string): Promise<BranchSet> => {
+    const armRepo = async (repoPath: string): Promise<BranchSet> => {
       const gitDir = await commonGitDirOf({ deps, repoPath })
       const existing = watched.get(repoPath)
       if (existing !== undefined) return existing.lastPublished
@@ -177,6 +186,14 @@ export const gitGroup =
       return set
     }
 
+    const watchRepo = (repoPath: string): Promise<BranchSet> => {
+      const underway = arming.get(repoPath)
+      if (underway !== undefined) return underway
+      const armed = armRepo(repoPath).finally(() => arming.delete(repoPath))
+      arming.set(repoPath, armed)
+      return armed
+    }
+
     const discover = async (root: string): Promise<{ repos: string[] }> => {
       discoveries.get(root)?.stop()
       const discovery = new RepoDiscovery({
@@ -187,20 +204,51 @@ export const gitGroup =
       return { repos: [...(await discovery.start())] }
     }
 
+    const restore = async (): Promise<readonly string[]> => {
+      const carried = carry.read()
+      if (carried === undefined) return []
+      const repos = carried.repos.map(async (repoPath) => {
+        ctx.publish({ type: 'git.branches', set: await watchRepo(repoPath) })
+      })
+      const found = carried.roots.map(async (root) => (await discover(root)).repos)
+      await Promise.allSettled(repos)
+      const settled = await Promise.allSettled(found)
+      return settled.flatMap((one) => (one.status === 'fulfilled' ? one.value : []))
+    }
+    const restored = restore()
+    let unannounced = true
+
+    const announce = async (): Promise<void> => {
+      const first = unannounced
+      unannounced = false
+      const found = await restored
+      for (const repo of watched.values()) {
+        ctx.publish({ type: 'git.branches', set: repo.lastPublished })
+      }
+      if (!first) return
+      for (const repoPath of found) ctx.publish({ type: 'git.repo-found', repoPath })
+    }
+
     return {
       name: 'git',
       ops: [
         defineOp({
           op: 'git.watch',
-          run: async ({ op }) => await watchRepo(op.repoPath),
+          run: async ({ op }) => {
+            const set = await watchRepo(op.repoPath)
+            keep()
+            return set
+          },
         }),
         defineOp({
           op: 'git.unwatch',
           run: async ({ op }) => {
+            await arming.get(op.repoPath)?.catch(() => undefined)
             const repo = watched.get(op.repoPath)
             if (repo !== undefined) {
               unwatchRepo(repo)
               watched.delete(op.repoPath)
+              keep()
             }
             return null
           },
@@ -211,7 +259,11 @@ export const gitGroup =
         }),
         defineOp({
           op: 'git.discover',
-          run: async ({ op }) => await discover(op.root),
+          run: async ({ op }) => {
+            const found = await discover(op.root)
+            keep()
+            return found
+          },
         }),
         defineOp({
           op: 'git.checkpoint.create',
@@ -226,11 +278,7 @@ export const gitGroup =
           run: async ({ op }) => await restoreCheckpoint({ deps, op }),
         }),
       ],
-      onConnect: () => {
-        for (const repo of watched.values()) {
-          ctx.publish({ type: 'git.branches', set: repo.lastPublished })
-        }
-      },
+      onConnect: () => void announce(),
       stop: async () => {
         for (const repo of watched.values()) unwatchRepo(repo)
         watched.clear()

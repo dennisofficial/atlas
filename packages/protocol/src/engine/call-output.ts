@@ -13,6 +13,7 @@ export class CallOutput {
   private assigned: number
   private closed = false
   private lostBytes = false
+  private growing = false
   private ended: CallResult | null = null
   private tail: Promise<void> = Promise.resolve()
   private readonly sinks = new Map<object, CallSink>()
@@ -65,6 +66,15 @@ export class CallOutput {
       }
       for (const [owner, sink] of this.sinks) this.deliver({ owner, sink, offset, bytes: copy })
     })
+  }
+
+  grew(args: { lost?: boolean | undefined } = {}): Promise<number> {
+    if (args.lost === true) this.lostBytes = true
+    if (!this.closed && !this.growing) {
+      this.growing = true
+      this.enqueue(() => this.readGrowth())
+    }
+    return this.tail.then(() => this.assigned)
   }
 
   attach(args: { owner: object; sink: CallSink; fromOffset: number }): void {
@@ -127,6 +137,22 @@ export class CallOutput {
 
   drain(): Promise<void> {
     return this.tail
+  }
+
+  private async readGrowth(): Promise<void> {
+    this.growing = false
+    let bytes: Uint8Array
+    try {
+      bytes = await this.args.store.readOutput({ key: this.args.key, offset: this.assigned })
+    } catch (error) {
+      this.lostBytes = true
+      this.args.onFault({ error })
+      return
+    }
+    if (bytes.length === 0) return
+    const offset = this.assigned
+    this.assigned += bytes.length
+    for (const [owner, sink] of this.sinks) this.deliver({ owner, sink, offset, bytes })
   }
 
   private deliver(args: {

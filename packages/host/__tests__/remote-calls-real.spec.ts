@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { describe } from 'bun:test'
 
-import { daemonTestEnv, spawnDaemon } from '@dltech/atlas-daemon/testing'
+import { daemonTestEnv, shutdownKeeper, spawnDaemon } from '@dltech/atlas-daemon/testing'
 import { daemonToken } from '@dltech/atlas-protocol/engine'
 
 import { webSocketConnector, type DaemonConnector } from '../src'
@@ -20,6 +20,7 @@ const realHandle = async (): Promise<RemoteCallsHandle> => {
   const kill = async (): Promise<void> => {
     running.child.kill('SIGKILL')
     await running.child.exited
+    await shutdownKeeper(join(home, 'daemon'))
   }
   return {
     token: daemonToken({ secret: SECRET, sandboxName: SANDBOX }),

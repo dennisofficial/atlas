@@ -18,6 +18,8 @@ export type RigDaemon = {
   readonly bootId: string
   drain(args?: { deadlineMs?: number }): Promise<void>
   restart(args: { keepHome: boolean }): Promise<void>
+  /** a planned daemon replacement, as `/restart` does it in a pod: the keeper and its processes stay */
+  replace(): Promise<void>
   relocate(args: { keepHome: true }): Promise<void>
   stop(): Promise<void>
 }
@@ -206,6 +208,19 @@ export const startDaemon = async (args: {
         rmSync(home, { recursive: true, force: true })
         mkdirSync(home, { recursive: true })
       }
+      await spawn()
+    },
+    async replace() {
+      if (stopped) throw new Error('cannot replace a stopped daemon')
+      const current = child
+      if (current === undefined) throw new Error('cannot replace a daemon that is not running')
+      const response = await fetch(`http://127.0.0.1:${currentPort}/restart`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}` },
+      })
+      if (response.status !== 202) throw new Error(`restart refused with ${response.status}`)
+      await current.exited
+      if (child === current) child = undefined
       await spawn()
     },
     async relocate({ keepHome }) {

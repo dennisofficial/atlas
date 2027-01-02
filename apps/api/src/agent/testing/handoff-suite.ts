@@ -151,6 +151,7 @@ export const describeHandoff = (scenario: HandoffScenario): void => {
       const { ctx } = args
       await scenario.hostGone?.(args)
       await scenario.wake?.(ctx)
+      const { lease } = await ctx.rig.plane.currentLease({ sessionId: ctx.sessionId })
       const hostB = await ctx.rig.spawnHost({
         label: 'host-b',
         daemonUrl: ctx.daemon.url,
@@ -167,6 +168,7 @@ export const describeHandoff = (scenario: HandoffScenario): void => {
         sessionId: ctx.sessionId,
         label: 'host-b',
         timeoutMs: POD_EFFECT_WAIT_MS,
+        epochBefore: lease.epoch,
       })
       return hostB
     }

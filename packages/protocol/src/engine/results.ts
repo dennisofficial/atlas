@@ -21,11 +21,20 @@ export const failedResult = (args: {
   error: { code: args.code, message: args.message },
 })
 
+export const interruptedByRestartMessageOf = (op: OpName): string => interruptedByRestartMessage(op)
+
 export const interruptedByRestart = (op: OpName): CallResult =>
   failedResult({
     op,
     code: ECallFailure.Interrupted,
-    message: interruptedByRestartMessage(op),
+    message: interruptedByRestartMessageOf(op),
+  })
+
+export const notStartedByRestart = (op: OpName): CallResult =>
+  failedResult({
+    op,
+    code: ECallFailure.Interrupted,
+    message: `${op} was still being recorded when the daemon restarted, so it did not start — it is safe to repeat it`,
   })
 
 export const expiredRecordResult = (args: { key: string; op: OpName }): CallResult =>
@@ -84,6 +93,8 @@ export const invokeOp = async (args: {
   return await runUntilDeadline({ ...args, deadlineMs })
 }
 
+export class EffectsUnknownError extends Error {}
+
 const invokeHandler = async (args: {
   handler: RegisteredOp
   op: CallOp
@@ -100,6 +111,7 @@ const invokeHandler = async (args: {
       message: `${name} returned an invalid value: ${parsed.error.message}`,
     })
   } catch (error) {
+    if (error instanceof EffectsUnknownError) return interruptedByRestart(name)
     const failure = callFailureOf(error)
     return failedResult({ op: name, code: failure.code, message: failure.message })
   }

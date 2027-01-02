@@ -1,4 +1,4 @@
-import { appendFile, mkdir, open, stat } from 'node:fs/promises'
+import { open, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import type { OomMemory } from '@dltech/atlas-core'
@@ -21,22 +21,30 @@ export class ShellRecord {
   pid: number
   readonly shellId: string
   readonly command: string
-  readonly startedAt = new Date().toISOString()
+  readonly startedAt: string
   totalBytes = 0
-  storedBytes = 0
-  limitBytes: number | null = null
   private end: ShellEnd | null = null
   private endAt = ''
   private readonly waiters = new Set<EndHandler>()
 
-  constructor(args: { shellId: string; command: string; pid: number }) {
+  constructor(args: {
+    shellId: string
+    command: string
+    pid: number
+    startedAt?: string | undefined
+  }) {
     this.shellId = args.shellId
     this.command = args.command
     this.pid = args.pid
+    this.startedAt = args.startedAt ?? new Date().toISOString()
   }
 
   get ended(): boolean {
     return this.end !== null
+  }
+
+  get endedAt(): string {
+    return this.endAt
   }
 
   info(): ShellInfo {
@@ -63,10 +71,10 @@ export class ShellRecord {
     this.waiters.add(handler)
   }
 
-  settle(end: ShellEnd): boolean {
+  settle(end: ShellEnd, endedAt = new Date().toISOString()): boolean {
     if (this.end !== null) return false
     this.end = end
-    this.endAt = new Date().toISOString()
+    this.endAt = endedAt
     for (const handler of this.waiters) handler(end)
     this.waiters.clear()
     return true
@@ -75,7 +83,6 @@ export class ShellRecord {
 
 export class ShellStore {
   private readonly shells = new Map<string, ShellRecord>()
-  private readonly chains = new Map<string, Promise<void>>()
   private readonly timers = new Map<string, Timer>()
   private readonly throttles = new Map<string, { last: number; timer: Timer | null }>()
 
@@ -97,53 +104,25 @@ export class ShellStore {
     return join(this.deps.home, 'shells', shellId, 'output.bin')
   }
 
-  async appendOutput(args: { shellId: string; bytes: Uint8Array }): Promise<void> {
-    const previous = this.chains.get(args.shellId) ?? Promise.resolve()
-    const next = previous.then(() => this.appendNow(args))
-    this.chains.set(args.shellId, next)
-    await next
-  }
-
-  private async appendNow(args: { shellId: string; bytes: Uint8Array }): Promise<void> {
-    const shell = this.shells.get(args.shellId)
-    if (shell === undefined) return
-    const accepted = this.acceptedBytes({ shell, bytes: args.bytes })
-    shell.totalBytes += args.bytes.length
-    if (accepted.length === 0) return
-    shell.storedBytes += accepted.length
-    await appendFile(this.outputPath(args.shellId), accepted)
-  }
-
-  private acceptedBytes(args: { shell: ShellRecord; bytes: Uint8Array }): Uint8Array {
-    const limit = args.shell.limitBytes
-    if (limit === null) return args.bytes
-    const room = limit - args.shell.storedBytes
-    if (room <= 0) return new Uint8Array(0)
-    return args.bytes.subarray(0, Math.min(room, args.bytes.length))
-  }
-
   async readOutput(args: {
     shellId: string
     offset: number
     limit: number
   }): Promise<{ offset: number; bytes: Uint8Array; totalBytes: number }> {
-    const chain = this.chains.get(args.shellId) ?? Promise.resolve()
-    await chain
-    const shell = this.shells.get(args.shellId)
-    const counted = shell?.totalBytes ?? 0
     const path = this.outputPath(args.shellId)
     const size = await stat(path)
       .then((info) => info.size)
       .catch(() => 0)
+    const totalBytes = Math.max(this.shells.get(args.shellId)?.totalBytes ?? 0, size)
     if (args.offset >= size) {
-      return { offset: args.offset, bytes: new Uint8Array(0), totalBytes: counted }
+      return { offset: args.offset, bytes: new Uint8Array(0), totalBytes }
     }
     const handle = await open(path, 'r')
     try {
       const length = Math.min(args.limit, size - args.offset)
       const buffer = Buffer.alloc(length)
       await handle.read(buffer, 0, length, args.offset)
-      return { offset: args.offset, bytes: new Uint8Array(buffer), totalBytes: counted }
+      return { offset: args.offset, bytes: new Uint8Array(buffer), totalBytes }
     } finally {
       await handle.close()
     }
@@ -194,9 +173,5 @@ export class ShellStore {
       if (entry.timer !== null) clearTimeout(entry.timer)
     }
     this.throttles.clear()
-  }
-
-  async makeDir(shellId: string): Promise<void> {
-    await mkdir(join(this.deps.home, 'shells', shellId), { recursive: true })
   }
 }

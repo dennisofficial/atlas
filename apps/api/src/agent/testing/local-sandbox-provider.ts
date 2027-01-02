@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { daemonTestEnv, spawnDaemon } from '@dltech/atlas-daemon/testing'
+import { daemonTestEnv, shutdownKeeper, spawnDaemon } from '@dltech/atlas-daemon/testing'
 import { daemonToken } from '@dltech/atlas-protocol/engine'
 
 import {
@@ -59,6 +59,7 @@ export class LocalSandboxProvider extends SandboxProvider {
     this.running.delete(sandboxSessionId)
     running.child.kill('SIGKILL')
     await running.child.exited
+    await shutdownKeeper(join(running.home, 'daemon'))
     rmSync(running.home, { recursive: true, force: true })
   }
 
