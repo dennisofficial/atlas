@@ -35,7 +35,11 @@ describe('pastedFilesOf', () => {
   })
 
   it('keeps the name of a file whose type has no extension', () => {
-    expect(namesOf(pasted({ name: 'Makefile', extensions: [] }))).toEqual(['Makefile'])
+    expect(namesOf(pasted({ name: 'LICENSE', extensions: [] }))).toEqual(['LICENSE'])
+  })
+
+  it('keeps a Makefile a Makefile, although iOS gives its type an extension', () => {
+    expect(namesOf(pasted({ name: 'Makefile', extensions: ['make'] }))).toEqual(['Makefile'])
   })
 
   it('sends a file of an unknown type as plain bytes, because an empty media type stalls the upload', () => {
