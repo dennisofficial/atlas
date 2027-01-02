@@ -12,6 +12,7 @@ import { ackCall } from './ack-call'
 import { abortAllOf, cancelOf, ScopeCancels, type ScopeCancelOutcome } from './cancel-ops'
 import { isReadOnlyOp, type CallResult, type DaemonEvent, type OpName } from '../ops'
 import { type CallRetention } from './call-retention'
+import type { EpochKeep } from './connection'
 import { ECallJournalState, type CallJournal, type CallStore } from './call-store'
 import { CallAges, evictDue } from './evictions'
 import type { RegisteredOp } from './group'
@@ -37,6 +38,7 @@ export type CallLedgerArgs = {
   onRunning(promise: Promise<void>, args: { resumable: boolean }): void
   retention?: CallRetention | undefined
   now?: (() => number) | undefined
+  epochs?: EpochKeep | undefined
 }
 
 export class CallLedger {
@@ -49,13 +51,14 @@ export class CallLedger {
   private readonly arrivals = new RunArrivals()
   private readonly scopes = new ScopeCancels()
   private readonly pending = new Set<string>()
-  private epoch = 0
+  private epoch: number
   private runs = 0
 
   constructor(private readonly args: CallLedgerArgs) {
     this.bootId = args.bootId
     this.store = new RoutedCallStore(args.store)
     this.ages = new CallAges({ retention: args.retention, now: args.now })
+    this.epoch = args.epochs?.held() ?? 0
   }
 
   async open(): Promise<void> {
@@ -75,6 +78,7 @@ export class CallLedger {
   hello(args: { epoch: number }): LedgerOutcome {
     const stepped = stepCalls({ state: this.window(), input: { type: 'hello', epoch: args.epoch } })
     if (stepped.effects.errors.includes(ECallError.StaleEpoch)) return staleEpoch(args.epoch)
+    if (stepped.state.epoch > this.epoch) this.args.epochs?.keep(stepped.state.epoch)
     this.epoch = stepped.state.epoch
     return { ok: true }
   }

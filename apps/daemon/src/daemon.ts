@@ -15,6 +15,7 @@ import {
 } from '@dltech/atlas-protocol'
 import { DaemonEngine } from '@dltech/atlas-protocol/engine'
 import { CGROUP_ROOT } from '@dltech/atlas-sandbox'
+import { z } from 'zod'
 
 import { isAtlasVolumeMounted } from './atlas-volume'
 import { startBoxSweeper } from './box-sweeper'
@@ -23,6 +24,7 @@ import { daemonCpuReadingOf } from './cpu'
 import { DiskCallStore, daemonHomeFromEnv } from './disk-store'
 import { openKeeper } from './keeper/open'
 import { daemonGroups } from './ops'
+import { carryOf } from './ops/carry'
 import { dropUnreadable } from './ops/kept-meta'
 import { TerminalHub } from './ops/terminal/hub'
 import { CGROUP_ROOT_ENV, protectDaemon, workMemory } from './protection'
@@ -81,6 +83,11 @@ void keeperClosed?.then(() => {
 dropUnreadable(keeper)
 const bootId = keeper.generation
 const terminals = new TerminalHub()
+const epoch = carryOf({
+  deps: { env: childEnv, home, keeper },
+  name: 'epoch',
+  schema: z.number().int().min(0),
+})
 const engine = new DaemonEngine({
   bootId,
   version: DAEMON_VERSION,
@@ -89,6 +96,7 @@ const engine = new DaemonEngine({
   token,
   store: new DiskCallStore(home),
   groups: daemonGroups({ env: childEnv, home, terminals, keeper }),
+  epochs: { held: epoch.read, keep: epoch.write },
   capabilities: [
     EDaemonCapability.ExecDeadline,
     EDaemonCapability.ExecOutputLimit,

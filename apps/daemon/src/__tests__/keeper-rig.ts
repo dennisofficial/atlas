@@ -25,6 +25,7 @@ export type Rig = {
   outputOf(key: string): string
   replace(whileAway?: () => Promise<void>): Promise<number>
   crash(whileAway?: () => Promise<void>): Promise<void>
+  crashUnattended(): Promise<number>
   terminate(): Promise<void>
   close(): Promise<void>
 }
@@ -140,6 +141,11 @@ export const startRig = async (args?: { entry?: string }): Promise<Rig> => {
       await stop('SIGKILL')
       await whileAway?.()
       await boot()
+    },
+    crashUnattended: async () => {
+      await stop('SIGKILL')
+      running = await spawnDaemon({ entry, env })
+      return running.port
     },
     terminate: async () => {
       await stop('SIGTERM')

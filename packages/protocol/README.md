@@ -371,6 +371,9 @@ browser can open it.
   that still run, for a daemon that took over the processes of the one before it. `detach({graceMs})`
   leaves without stopping work: a resumable call stays journaled as running, and any other call gets
   `graceMs` to finish before it is answered as interrupted.
+- `epochs?: EpochKeep` (`{held, keep}`) keeps the highest accepted epoch outside the process. The
+  engine reads it when it is built and writes it before it answers a `hello` that raises it, so a
+  replaced daemon still refuses an older host, also when no call ran at the newer epoch.
 - `defineOp({op, deadlineMs?, run, resume?})`, `DaemonGroup`, `DaemonGroupFactory`, `CallContext`:
   one op in one group. With `deadlineMs`, a call that runs longer fails with
   `deadlineMessage({op, deadlineMs})` and its `ctx.signal` aborts, so the op stops its process.

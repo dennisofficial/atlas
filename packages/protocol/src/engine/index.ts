@@ -15,6 +15,7 @@ export {
   type DaemonEngineArgs,
   type EngineConnection,
   type EngineLink,
+  type EpochKeep,
 } from './connection'
 export { DaemonEngine } from './daemon-engine'
 export {

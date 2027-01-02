@@ -41,6 +41,7 @@ export class DaemonEngine {
       publish: (event) => this.publish(event),
       onFault: args.onFault,
       onRunning: (promise, kind) => this.executing.track(promise, kind),
+      epochs: args.epochs,
     })
   }
 
