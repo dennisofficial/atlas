@@ -1,8 +1,9 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { z } from 'zod'
 
+import { readText, startTimeOf } from './identity'
 import { keeperDirOf } from './protocol'
 
 const rosterSchema = z.object({
@@ -12,22 +13,7 @@ const rosterSchema = z.object({
 
 const rosterPathOf = (home: string): string => join(keeperDirOf(home), 'pids.json')
 
-const readText = (path: string): string | undefined => {
-  try {
-    return readFileSync(path, 'utf8')
-  } catch {
-    return undefined
-  }
-}
-
 const kernelBoot = (): string => readText('/proc/sys/kernel/random/boot_id')?.trim() ?? ''
-
-// field 22 of /proc/<pid>/stat is the start time, and the command name before it may hold spaces:
-// https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html
-const startTimeOf = (pid: number): string | undefined => {
-  const stat = readText(`/proc/${pid}/stat`)
-  return stat?.slice(stat.lastIndexOf(')') + 2).split(' ')[19]
-}
 
 export const recordRoster = (args: { home: string; pids: readonly number[] }): void => {
   const processes = args.pids.flatMap((pid) => {

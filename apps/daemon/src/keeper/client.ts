@@ -1,7 +1,7 @@
 import { CallFailureError, ECallFailure } from '@dltech/atlas-protocol'
 
 import { markDiskFull } from '../disk-full-mark'
-import { answeredWithin } from './deadline'
+import { answeredWithin, SHUTDOWN_DEADLINE_MS, SYNC_DEADLINE_MS } from './deadline'
 import { KeptProcess, type KeeperWire } from './kept-process'
 import {
   EKeeperMessage,
@@ -139,13 +139,20 @@ export class Keeper implements KeeperWire {
     kept.release()
   }
 
-  async sync(): Promise<void> {
-    await this.ask((req) => ({ type: EKeeperRequest.Sync, req }))
+  async sync(args?: { deadlineMs?: number | undefined }): Promise<void> {
+    await this.ask((req) => ({ type: EKeeperRequest.Sync, req }), undefined, {
+      deadlineMs: args?.deadlineMs ?? SYNC_DEADLINE_MS,
+    })
   }
 
-  async shutdown(): Promise<void> {
-    await this.ask((req) => ({ type: EKeeperRequest.Shutdown, req })).catch(() => undefined)
-    await this.link.closed
+  async shutdown(args?: { deadlineMs?: number | undefined }): Promise<void> {
+    const left = this.ask((req) => ({ type: EKeeperRequest.Shutdown, req }))
+      .catch(() => undefined)
+      .then(() => this.link.closed)
+    await answeredWithin({
+      answered: left,
+      deadlineMs: args?.deadlineMs ?? SHUTDOWN_DEADLINE_MS,
+    })
   }
 
   close(): void {

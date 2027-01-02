@@ -49,7 +49,11 @@ const captureSchema = z.discriminatedUnion('kind', [
     killWhenFull: z.boolean().optional(),
     reservePath: z.string().optional(),
   }),
-  z.object({ kind: z.literal(ECaptureKind.Stream), windowBytes: z.number() }),
+  z.object({
+    kind: z.literal(ECaptureKind.Stream),
+    windowBytes: z.number(),
+    lossless: z.boolean(),
+  }),
 ])
 
 const countersSchema = z.object({

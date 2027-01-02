@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { chmodSync, rmSync } from 'node:fs'
 
+import { recordKeeperIdentity } from './identity'
 import { LineReader, LineWriter, parsedJson } from './lines'
 import { acquireKeeperLock } from './lock'
 import { Ownership, type Connection } from './ownership'
@@ -25,6 +26,7 @@ export const serveKeeper = async (args: {
   if (lock === null) return false
   const path = keeperSocketPathOf(args.home)
   rmSync(path, { force: true })
+  recordKeeperIdentity(args.home)
   reapOrphans(args.home)
 
   const generation = randomUUID()

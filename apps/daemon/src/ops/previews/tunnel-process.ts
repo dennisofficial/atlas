@@ -20,7 +20,7 @@ export const spawnTunnel = (args: {
     id: `tunnel:${randomUUID()}`,
     cmd: [args.binary, 'tunnel', '--no-autoupdate', 'run'],
     env: { ...args.env, TUNNEL_TOKEN: args.token },
-    capture: { kind: ECaptureKind.Stream, windowBytes: OUTPUT_WINDOW_BYTES },
+    capture: { kind: ECaptureKind.Stream, windowBytes: OUTPUT_WINDOW_BYTES, lossless: false },
     meta,
   })
 }

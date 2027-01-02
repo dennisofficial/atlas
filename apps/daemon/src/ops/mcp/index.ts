@@ -106,7 +106,7 @@ export const mcpGroup =
         cwd: op.cwd,
         env: scrubEnv({ base: deps.env, extra: op.env }),
         input: true,
-        capture: { kind: ECaptureKind.Stream, windowBytes: WINDOW_BYTES },
+        capture: { kind: ECaptureKind.Stream, windowBytes: WINDOW_BYTES, lossless: true },
         meta,
       })
       servers.set(op.serverId, followServer({ child, meta, publish }))
