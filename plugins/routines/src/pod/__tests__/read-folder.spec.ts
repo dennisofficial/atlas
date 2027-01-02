@@ -102,6 +102,19 @@ describe('routine read_folder', () => {
     expect(text).toContain('big.bin: answered 503')
   })
 
+  it('does not say that a folder has no notes when the notes could not be copied', async () => {
+    const { text } = await readFolder({
+      answer: copied({
+        files: [{ path: 'clips/demo.mp4', size: 3 }],
+        problems: [{ path: 'NOTES.md', reason: 'the connection was lost' }],
+        notes: null,
+      }),
+    })
+
+    expect(text).toContain('NOTES.md: the connection was lost')
+    expect(text).not.toContain('It has no NOTES.md')
+  })
+
   it('bounds a long file list and says how much is left out', async () => {
     const files = Array.from({ length: 450 }, (_, index) => ({ path: `f${index}`, size: 1 }))
     const { outcome, text } = await readFolder({
@@ -124,22 +137,6 @@ describe('routine read_folder', () => {
     })
 
     expect(text).toContain('NOTES.md is cut')
-  })
-
-  it('tells a sandbox with an older daemon what to do', async () => {
-    const { outcome, text } = await readFolder({
-      answer: {
-        status: ECallStatus.Failed,
-        op: 'folder.copy',
-        error: {
-          code: ECallFailure.Internal,
-          message: 'invalid-frame: this daemon cannot run folder.copy: Invalid input',
-        },
-      },
-    })
-
-    expect(outcome.ok).toBe(false)
-    expect(text).toContain('older Atlas daemon')
   })
 
   it('passes on why the copy failed', async () => {

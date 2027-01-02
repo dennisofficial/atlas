@@ -17,8 +17,6 @@ import { done, failed, routineRefusal } from './outcome'
 
 const LISTED_FILES = 200
 
-const OLD_DAEMON = 'cannot run folder.copy'
-
 const fileLinesOf = (files: FolderCopyResult['files']): readonly string[] => {
   const shown = files.slice(0, LISTED_FILES).map((file) => `${file.path}  ${file.size} bytes`)
   const left = files.length - shown.length
@@ -26,7 +24,11 @@ const fileLinesOf = (files: FolderCopyResult['files']): readonly string[] => {
 }
 
 const notesLinesOf = (result: FolderCopyResult): readonly string[] => {
-  if (result.notes === null) return [`It has no ${FOLDER_NOTES_FILE}.`]
+  if (result.notes === null) {
+    return result.problems.some((problem) => problem.path === FOLDER_NOTES_FILE)
+      ? []
+      : [`It has no ${FOLDER_NOTES_FILE}.`]
+  }
   const size = result.files.find((file) => file.path === FOLDER_NOTES_FILE)?.size ?? 0
   const cut =
     size > FOLDER_NOTES_MAX_BYTES
@@ -61,13 +63,6 @@ const textOf = (args: { routineId: string; root: string; result: FolderCopyResul
   ].join('\n')
 }
 
-const copyRefusal = (message: string): ToolOutcome =>
-  failed(
-    message.includes(OLD_DAEMON)
-      ? 'This sandbox runs an older Atlas daemon that cannot copy a routine folder. The daemon is replaced when the sandbox next wakes, and a new session has it already.'
-      : message,
-  )
-
 export const readRoutineFolder = async (args: {
   ctx: PluginPodContext
   routineId: string
@@ -85,7 +80,7 @@ export const readRoutineFolder = async (args: {
     const home = (await ctx.env?.())?.[ATLAS_HOME_ENV] ?? SANDBOX_HOME_PATH
     const root = `${home}/${ROUTINE_COPIES_DIRECTORY}/${routineId}`
     const result = await ctx.call({ op: 'folder.copy', root, access: folder.access }, { signal })
-    if (result.status !== ECallStatus.Ok) return copyRefusal(result.error.message)
+    if (result.status !== ECallStatus.Ok) return failed(result.error.message)
     if (result.op !== 'folder.copy') return failed(`the daemon answered ${result.op}`)
     const { files, problems } = result.value
     return done({
