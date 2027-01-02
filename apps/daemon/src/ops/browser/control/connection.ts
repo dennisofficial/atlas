@@ -21,6 +21,11 @@ const SHARED_WITH_BROWSER = 0o2750
 
 export type Popup = { targetId: string; openerId: string }
 
+export type RefNumbers = {
+  firstOf(targetId: string): number | undefined
+  issued(args: { targetId: string; nextRef: number }): void
+}
+
 const uploadDirIn = async (files: string): Promise<string> => {
   const dir = await mkdtemp(join(files, 'upload-'))
   await chmod(dir, SHARED_WITH_BROWSER)
@@ -31,6 +36,7 @@ export const openConnection = async (args: {
   url: string
   filesDir: string
   timeoutMs: number
+  refs: RefNumbers
 }) => {
   const client = await connectCdp(args)
   const targets = new Map<string, z.infer<typeof targetSchema>>()
@@ -98,6 +104,8 @@ export const openConnection = async (args: {
         downloads: downloads.list,
         uploadDir: () => uploadDirIn(args.filesDir),
         attachTimeoutMs: args.timeoutMs,
+        firstRef: args.refs.firstOf(targetId),
+        onRefIssued: (nextRef) => args.refs.issued({ targetId, nextRef }),
       })
       pages.set(targetId, page)
       page.ready().catch(() => {

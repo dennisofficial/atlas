@@ -8,7 +8,7 @@ export const staleRefMessage = (ref) => `Ref ${ref} is no longer on the page. Ta
 const tableOf = (page) => {
   const known = tables.get(page)
   if (known !== undefined) return known
-  const table = { next: 1, byRef: new Map(), byNode: new Map() }
+  const table = { next: page.firstRef ?? 1, byRef: new Map(), byNode: new Map() }
   tables.set(page, table)
   return table
 }
@@ -27,6 +27,7 @@ export const refFor = ({ page, frameId, loaderId, backendNodeId, describe }) => 
   }
   const ref = `e${table.next}`
   table.next += 1
+  page.onRefIssued?.(table.next)
   table.byNode.set(key, ref)
   table.byRef.set(ref, {
     ref,

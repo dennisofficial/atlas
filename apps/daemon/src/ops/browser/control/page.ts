@@ -86,6 +86,8 @@ export const createCdpPage = (args: {
   downloads: () => readonly BrowserPageDownload[]
   uploadDir: () => Promise<string>
   attachTimeoutMs: number
+  firstRef: number | undefined
+  onRefIssued: (nextRef: number) => void
 }): CdpPage => {
   const tracker = trackPage(args)
   const engine = engineSessionOf(args)
@@ -157,5 +159,7 @@ export const createCdpPage = (args: {
     onLoadStop: tracker.onLoadStop,
     downloads: args.downloads,
     uploadDir: args.uploadDir,
+    firstRef: args.firstRef,
+    onRefIssued: args.onRefIssued,
   }
 }

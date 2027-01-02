@@ -74,6 +74,9 @@ A `BrowserPage` must obey these rules:
 - `capture()` returns JPEG bytes with the given width and height.
 - The engine writes upload files to the local disk. The browser must read the same disk. A host whose
   browser cannot read the temporary directory supplies `uploadDir()`, which returns a new directory.
+- A ref is a number that one `BrowserPage` object never reuses. A host that makes a new object for a
+  page that outlives it, such as after a restart, sets `firstRef` to a number above every ref it gave
+  out. `onRefIssued(nextRef)` reports that number each time the engine takes a ref.
 
 ## See also
 

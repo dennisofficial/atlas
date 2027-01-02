@@ -1,10 +1,15 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, rename, writeFile } from 'node:fs/promises'
 
 import { SANDBOX_TAB_PREFIX } from '@dltech/atlas-protocol'
 import { z } from 'zod'
 
-const tabSchema = z.object({ id: z.string(), sessionId: z.string(), targetId: z.string() })
+const tabSchema = z.object({
+  id: z.string(),
+  sessionId: z.string(),
+  targetId: z.string(),
+  nextRef: z.int().positive().optional(),
+})
 const savedSchema = z.object({ browser: z.string(), tabs: z.array(tabSchema) })
 
 export type SandboxTab = z.infer<typeof tabSchema>
@@ -21,6 +26,7 @@ export class SandboxTabs {
   private tabs: SandboxTab[] = []
   private readonly gone = new Set<string>()
   private written: Promise<void> = Promise.resolve()
+  private unsaved = false
 
   constructor(private readonly file: string) {}
 
@@ -33,9 +39,14 @@ export class SandboxTabs {
   }
 
   private save(): Promise<void> {
+    this.unsaved = false
     const saved = JSON.stringify({ browser: this.browser, tabs: this.tabs } satisfies Saved)
+    const draft = `${this.file}.tmp`
     this.written = this.written
-      .then(() => writeFile(this.file, saved, { mode: OWNER_ONLY }))
+      .then(async () => {
+        await writeFile(draft, saved, { mode: OWNER_ONLY })
+        await rename(draft, this.file)
+      })
       .catch((error: unknown) => console.error(`the sandbox tabs were not saved: ${String(error)}`))
     return this.written
   }
@@ -87,7 +98,14 @@ export class SandboxTabs {
     void this.save()
   }
 
-  flush(): Promise<void> {
-    return this.written
+  issued(args: { targetId: string; nextRef: number }): void {
+    const tab = this.byTarget(args.targetId)
+    if (tab === undefined || (tab.nextRef ?? 1) >= args.nextRef) return
+    tab.nextRef = args.nextRef
+    this.unsaved = true
+  }
+
+  commit(): Promise<void> {
+    return this.unsaved ? this.save() : this.written
   }
 }

@@ -77,4 +77,45 @@ describe.skipIf(!chromeInstalled)('browser.act on a daemon process', () => {
 
     expect(next.message).toBe('Eval returned: 2')
   }, 60_000)
+
+  it('never lets a ref from before a daemon restart reach another element', async () => {
+    const refOfCount = (message: string): string => {
+      const line = message.split('\n').find((candidate) => candidate.includes('button "Count"'))
+      const ref = /\be\d+\b/.exec(line ?? '')?.[0]
+      if (ref === undefined) throw new Error(`no ref for the Count button in: ${message}`)
+      return ref
+    }
+
+    const first = await daemon()
+    const opened = await first.act({
+      key: 'open-refs',
+      input: { action: 'open', url: site.url('/') },
+    })
+    const tabId = opened.tabId!
+    const before = await first.act({ key: 'before', input: { action: 'snapshot', tabId } })
+    const oldRef = refOfCount(before.message)
+    await first.kill()
+
+    const second = await daemon()
+    const script =
+      "document.body.insertAdjacentHTML('afterbegin', '<button onclick=\"state.intruder = true\">Intruder</button>')"
+    await second.act({ key: 'intrude', input: { action: 'eval', tabId, script } })
+    const after = await second.act({ key: 'again', input: { action: 'snapshot', tabId } })
+    const clicked = await second.act({
+      key: 'old-ref',
+      input: { action: 'click', tabId, ref: oldRef },
+    })
+    const state = await second.act({
+      key: 'state',
+      input: { action: 'eval', tabId, script: 'JSON.stringify(window.state)' },
+    })
+    await second.kill()
+
+    expect(refOfCount(after.message)).not.toBe(oldRef)
+    expect(clicked).toMatchObject({
+      ok: false,
+      message: `Ref ${oldRef} is no longer on the page. Take a new snapshot.`,
+    })
+    expect(state.message).toBe('Eval returned: "{}"')
+  }, 60_000)
 })

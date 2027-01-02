@@ -90,7 +90,7 @@ export class SandboxBrowser {
   async close(): Promise<void> {
     this.connection?.close()
     this.connection = undefined
-    await this.tabs.flush()
+    await this.tabs.commit()
   }
 
   private async listTabs(sessionId: string): Promise<BrowserActed> {
@@ -113,6 +113,7 @@ export class SandboxBrowser {
       return withPopupNote(outboundOf(result), call.popups)
     } finally {
       if (this.calls.get(sessionId) === call) this.calls.delete(sessionId)
+      await this.tabs.commit()
     }
   }
 
@@ -167,6 +168,10 @@ export class SandboxBrowser {
       url,
       filesDir: this.filesDir,
       timeoutMs: this.args.connectTimeoutMs,
+      refs: {
+        firstOf: (targetId) => this.tabs.byTarget(targetId)?.nextRef,
+        issued: (mark) => this.tabs.issued(mark),
+      },
     })
     await this.tabs.bind(url)
     connection.onPopup((popup) => this.handlePopup({ connection, popup }))

@@ -68,6 +68,8 @@ export interface BrowserPage {
   onLoadStop(handler: () => void): Unsubscribe
   downloads(): readonly BrowserPageDownload[]
   uploadDir?(): Promise<string>
+  firstRef?: number | undefined
+  onRefIssued?(nextRef: number): void
 }
 
 export declare function attachPage(args: { page: BrowserPage }): Promise<void>
