@@ -126,6 +126,7 @@ const settleAfterRelease = async (ctx: HandoffContext): Promise<void> => {
 export const heldEndingScenario = (order: EEndingOrder): HandoffScenario => {
   const knobs: HostKnobs = { plugins: true }
   const beforeIntake = order === EEndingOrder.BeforeIntake
+  let startedOnBoot = ''
   return {
     name: `a held ending arrives ${order} while its sibling still runs`,
     prompt: PROMPT,
@@ -140,6 +141,7 @@ export const heldEndingScenario = (order: EEndingOrder): HandoffScenario => {
     },
 
     async start(ctx): Promise<HostProcess> {
+      startedOnBoot = ctx.daemon.bootId
       knobs.modelRequestsFile = requestsPath(ctx)
       writeFileSync(requestsPath(ctx), '')
       const stepGo = ctx.path('step-go')
@@ -260,7 +262,8 @@ export const heldEndingScenario = (order: EEndingOrder): HandoffScenario => {
     },
 
     async release(ctx) {
-      await ctx.release('gate')
+      const gatedCommandDiedWithThePod = ctx.daemon.bootId !== startedOnBoot
+      if (!gatedCommandDiedWithThePod) await ctx.release('gate')
     },
 
     settled: settleAfterRelease,
