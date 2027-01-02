@@ -1,3 +1,4 @@
+import { renameSync } from 'node:fs'
 import {
   type FileHandle,
   appendFile,
@@ -5,7 +6,6 @@ import {
   open,
   readFile,
   readdir,
-  rename,
   rm,
   stat,
 } from 'node:fs/promises'
@@ -151,6 +151,8 @@ export const doomedOf = (args: {
 }
 
 export class DiskCallStore implements CallStore {
+  private readonly sealed = new Set<string>()
+
   constructor(
     private readonly home: string,
     private readonly limits: { maxAgeMs?: number; maxBytes?: number } = {},
@@ -208,6 +210,10 @@ export class DiskCallStore implements CallStore {
     }
   }
 
+  seal(args: { key: string }): void {
+    this.sealed.add(args.key)
+  }
+
   async writeState(args: { key: string; journal: CallJournal }): Promise<void> {
     await writeWithReserve({ home: this.home, write: () => this.writeStateOnce(args) })
   }
@@ -215,9 +221,13 @@ export class DiskCallStore implements CallStore {
   private async writeStateOnce(args: { key: string; journal: CallJournal }): Promise<void> {
     const dir = this.dirOf(args.key)
     await mkdir(dir, { recursive: true })
-    const staging = join(dir, 'state.json.tmp')
+    const staging = join(dir, `state.json.${args.journal.state}.tmp`)
     await writeSynced({ path: staging, content: JSON.stringify(args.journal) })
-    await rename(staging, join(dir, 'state.json'))
+    if (args.journal.state === ECallJournalState.Running && this.sealed.has(args.key)) {
+      await rm(staging, { force: true })
+      return
+    }
+    renameSync(staging, join(dir, 'state.json'))
     await syncDirectory(dir)
   }
 

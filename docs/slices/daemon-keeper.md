@@ -102,10 +102,12 @@ A journaled call is resumed only before the daemon listens, so a host cannot rac
 daemon that had to start a new keeper resumes nothing: it answers each such call `interrupted` when
 the host asks for it, as before.
 
-A daemon that hands over first stops taking frames, then waits for each call it already took to
-reach its handler, so a process it journaled is also asked of the keeper. A frame that arrives later
-is not journaled, and the host sends it again to the next daemon. A crash has no such step: a call
-that was journaled and not yet spawned is answered `interrupted`.
+A daemon that hands over first stops taking frames, then waits up to 30 s for each call it already
+took to reach its handler, so a process it journaled is also asked of the keeper. A call whose
+journal is still being written after that is ended in the journal as `interrupted`, "did not start",
+and is never started; the late write cannot replace that end. A call not journaled yet, and a frame
+that arrives later, are not journaled, and the host sends them again to the next daemon. A crash has
+no such step: a call that was journaled and not yet spawned is answered `interrupted`.
 
 ## Which exit keeps the work
 

@@ -64,7 +64,7 @@ export class DaemonEngine {
     for (const group of this.groups) await group.stop?.()
   }
 
-  async detach(args: { graceMs: number }): Promise<void> {
+  async detach(args: { graceMs: number; dispatchMs?: number | undefined }): Promise<void> {
     if (this.current !== null) this.disconnect(this.current)
     await detachCalls({ ...args, executing: this.executing, ledger: this.ledger })
     for (const group of this.groups) {

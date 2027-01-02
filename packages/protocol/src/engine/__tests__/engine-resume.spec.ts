@@ -53,8 +53,10 @@ class SlowJournalStore extends MemoryCallStore {
   }
 
   override async writeState(args: { key: string; journal: CallJournal }): Promise<void> {
-    this.entered()
-    await this.released
+    if (args.journal.state === ECallJournalState.Running) {
+      this.entered()
+      await this.released
+    }
     await super.writeState(args)
   }
 }
@@ -228,6 +230,24 @@ describe('detaching the engine', () => {
     await detached
 
     expect(started).toEqual(['k'])
+  })
+
+  it('ends a call whose journal outlasts the wait, and never starts it', async () => {
+    const store = new SlowJournalStore()
+    const { engine, started } = engineOn({ store, exec: { resume: async () => EXITED } })
+    await engine.open()
+    const session = await connect(engine)
+    session.send({ kind: 'run', key: 'k', epoch: 1, op: OP })
+    await store.writing
+
+    await engine.detach({ graceMs: 20, dispatchMs: 20 })
+    const handedOverResult = storedResultOf(store, 'k')
+    store.release()
+    await Bun.sleep(20)
+
+    expect(codeOf(handedOverResult)).toBe(ECallFailure.Interrupted)
+    expect(storedResultOf(store, 'k')).toEqual(handedOverResult)
+    expect(started).toEqual([])
   })
 
   it('answers interrupted for a call that nothing can continue', async () => {

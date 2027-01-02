@@ -30,6 +30,13 @@ export const interruptedByRestart = (op: OpName): CallResult =>
     message: interruptedByRestartMessageOf(op),
   })
 
+export const notStartedByRestart = (op: OpName): CallResult =>
+  failedResult({
+    op,
+    code: ECallFailure.Interrupted,
+    message: `${op} was still being recorded when the daemon restarted, so it did not start — it is safe to repeat it`,
+  })
+
 export const expiredRecordResult = (args: { key: string; op: OpName }): CallResult =>
   failedResult({
     op: args.op,

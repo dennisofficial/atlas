@@ -20,6 +20,10 @@ export class RoutedCallStore implements CallStore {
     return (await this.durable.listRunning?.()) ?? []
   }
 
+  seal(args: { key: string }): void {
+    this.durable.seal?.(args)
+  }
+
   get outputPath(): CallStore['outputPath'] {
     return this.durable.outputPath?.bind(this.durable)
   }

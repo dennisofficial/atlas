@@ -17,10 +17,16 @@ import { ECallJournalState, type CallJournal, type CallStore } from './call-stor
 import { CallAges, evictDue } from './evictions'
 import type { RegisteredOp } from './group'
 import { KeyLock } from './key-lock'
-import { LiveCall, answerFor, discardJournal, readJournal } from './live-call'
+import { ECallWork, LiveCall, answerFor, discardJournal, readJournal } from './live-call'
 import { adoptCall, spawnCall, type CallRunArgs, type LiveCallPort } from './live-calls'
-import { type LedgerOutcome, refused, staleEpoch, unknownKey } from './outcomes'
-import { expiredRecordResult } from './results'
+import {
+  type LedgerOutcome,
+  refused,
+  refuseExpired,
+  restarting,
+  staleEpoch,
+  unknownKey,
+} from './outcomes'
 import { resumeCalls } from './resume-calls'
 import { RoutedCallStore } from './routed-call-store'
 import { RunArrivals } from './run-arrivals'
@@ -35,7 +41,7 @@ export type CallLedgerArgs = {
   ops: ReadonlyMap<OpName, RegisteredOp>
   publish(event: DaemonEvent): void
   onFault(args: { key?: string | undefined; error: unknown }): void
-  onRunning(promise: Promise<void>, args: { resumable: boolean }): void
+  onRunning(promise: Promise<void>, args: { work: ECallWork }): void
   retention?: CallRetention | undefined
   now?: (() => number) | undefined
   epochs?: EpochKeep | undefined
@@ -52,6 +58,7 @@ export class CallLedger {
   private readonly scopes = new ScopeCancels()
   private readonly pending = new Set<string>()
   private epoch: number
+  private halted = false
   private runs = 0
 
   constructor(private readonly args: CallLedgerArgs) {
@@ -94,7 +101,7 @@ export class CallLedger {
       () => undefined,
       () => undefined,
     )
-    this.args.onRunning(launched, { resumable: false })
+    this.args.onRunning(launched, { work: ECallWork.Dispatch })
     return outcome.finally(() => this.arrivals.leave(args.key))
   }
 
@@ -120,6 +127,12 @@ export class CallLedger {
 
   resume(): Promise<void> {
     return resumeCalls(this.liveCalls())
+  }
+
+  async halt(): Promise<void> {
+    this.halted = true
+    const unstarted = [...this.calls.values()].filter((call) => call.unstarted)
+    await Promise.all(unstarted.map((call) => call.endUnstarted()))
   }
 
   interruptFixed(): void {
@@ -171,7 +184,7 @@ export class CallLedger {
     })
     if (stepped.effects.errors.includes(ECallError.StaleEpoch)) return staleEpoch(args.epoch)
     const readOnly = isReadOnlyOp(args.op.op)
-    if (this.ages.isExpired(args.key) && !readOnly) return this.refuseExpired(args)
+    if (this.ages.isExpired(args.key) && !readOnly) return refuseExpired(args)
     const spawns = stepped.effects.spawned.includes(args.key)
     if (spawns) {
       let stored: CallJournal | undefined
@@ -184,6 +197,7 @@ export class CallLedger {
         })
       }
       if (readOnly && stored?.state === ECallJournalState.Running) stored = undefined
+      if (this.halted) return restarting()
       if (this.epoch > args.epoch) return staleEpoch(args.epoch)
       if (stored !== undefined) {
         this.commit(stepped, args.key)
@@ -215,6 +229,7 @@ export class CallLedger {
       ops: this.args.ops,
       arrivals: this.arrivals,
       epoch: () => this.epoch,
+      halted: () => this.halted,
       window: (key) => this.window(key),
       commit: (stepped, key) => this.commit(stepped, key),
       publish: (event) => this.args.publish(event),
@@ -251,12 +266,6 @@ export class CallLedger {
       store: this.store,
       onFault: (args) => this.args.onFault(args),
     })
-  }
-
-  private refuseExpired(args: CallRunArgs): LedgerOutcome {
-    args.onReply(ERunState.Done)
-    args.sink.result({ result: expiredRecordResult({ key: args.key, op: args.op.op }) })
-    return { ok: true }
   }
 
   private isLive(key: string): boolean {

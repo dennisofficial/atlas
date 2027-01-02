@@ -6,7 +6,7 @@ import { CallOutput } from './call-output'
 import type { RegisteredOp } from './group'
 import { journalFailureMessage } from './journal-failure'
 import { type CallOp, type CallResult, type DaemonEvent, ECallFailure } from '../ops'
-import { failedResult, invokeOp } from './results'
+import { failedResult, invokeOp, notStartedByRestart } from './results'
 
 export const readJournal = async (args: {
   store: CallStore
@@ -50,23 +50,29 @@ export const answerFor = async (args: {
   return stored.state === ECallJournalState.Done ? EDaemonAnswer.Done : EDaemonAnswer.Running
 }
 
-export class ExecutingCalls {
-  private readonly promises = new Map<Promise<void>, { resumable: boolean }>()
+export enum ECallWork {
+  Dispatch = 'dispatch',
+  Fixed = 'fixed',
+  Resumable = 'resumable',
+}
 
-  track(promise: Promise<void>, kind: { resumable: boolean }): void {
-    this.promises.set(promise, kind)
+export class ExecutingCalls {
+  private readonly promises = new Map<Promise<void>, ECallWork>()
+
+  track(promise: Promise<void>, kind: { work: ECallWork }): void {
+    this.promises.set(promise, kind.work)
     const forget = (): boolean => this.promises.delete(promise)
     void promise.then(forget, forget)
   }
 
-  async settled(deadlineMs: number, only?: { fixed: boolean }): Promise<boolean> {
+  async settled(deadlineMs: number, only?: { work: ECallWork }): Promise<boolean> {
     let timer: ReturnType<typeof setTimeout> | undefined
     const expired = new Promise<false>((resolve) => {
       timer = setTimeout(() => resolve(false), deadlineMs)
     })
     const waited = (): Promise<void>[] =>
       [...this.promises]
-        .filter(([, kind]) => only?.fixed !== true || !kind.resumable)
+        .filter(([, work]) => only === undefined || work === only.work)
         .map(([promise]) => promise)
     try {
       while (waited().length > 0) {
@@ -84,6 +90,7 @@ export class LiveCall {
   readonly abort: AbortController
   readonly output: CallOutput
   private detaching = false
+  private journaling = false
   private readonly persisted: Array<() => void> = []
 
   constructor(
@@ -119,6 +126,10 @@ export class LiveCall {
     return this.detaching
   }
 
+  get unstarted(): boolean {
+    return this.journaling
+  }
+
   interrupt(): void {
     this.detaching = true
     this.abort.abort()
@@ -129,6 +140,7 @@ export class LiveCall {
   }
 
   async journalRunning(): Promise<{ error: unknown } | undefined> {
+    this.journaling = true
     try {
       await this.args.store.writeState({
         key: this.args.key,
@@ -144,6 +156,27 @@ export class LiveCall {
     } catch (error) {
       this.args.onFault({ key: this.args.key, error })
       return { error }
+    } finally {
+      this.journaling = false
+    }
+  }
+
+  async endUnstarted(): Promise<void> {
+    this.args.store.seal?.({ key: this.args.key })
+    try {
+      await this.args.store.writeState({
+        key: this.args.key,
+        journal: {
+          format: CALL_JOURNAL_FORMAT,
+          state: ECallJournalState.Done,
+          epoch: this.args.epoch,
+          op: journalOp(this.args.op),
+          outputBytes: 0,
+          result: notStartedByRestart(this.args.op.op),
+        },
+      })
+    } catch (error) {
+      this.args.onFault({ key: this.args.key, error })
     }
   }
 
