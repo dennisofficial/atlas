@@ -70,6 +70,7 @@ export const sessionDigestsIn = async (
   const anyLive = params.liveOnly !== true
   const anySearch = params.search === undefined || params.search.length === 0
   const search = likePatternOf(params.search ?? '')
+  const wantsFirstMessageText = !anySearch || params.includeFirstMessageText === true
   const anyAfter = params.after === undefined
   const afterCreatedAt = params.after?.createdAt ?? EPOCH_ISO
   const afterId = params.after?.sessionId ?? ''
@@ -106,7 +107,8 @@ export const sessionDigestsIn = async (
           ORDER BY e."seq" DESC LIMIT 1
       ) last ON true
       LEFT JOIN LATERAL (
-        SELECT left(i."payload"::jsonb ->> 'text', ${FIRST_MESSAGE_CHARS}) AS "text", i."postedAt"
+        SELECT CASE WHEN s."title" IS NULL OR ${wantsFirstMessageText}::boolean
+            THEN left(i."payload"::jsonb ->> 'text', ${FIRST_MESSAGE_CHARS}) END AS "text", i."postedAt"
           FROM "public"."InboxEntry" i
           WHERE i."sessionId" = s."id" AND i."kind" = 'message'
           ORDER BY i."inboxId" ASC LIMIT 1

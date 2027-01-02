@@ -24,6 +24,7 @@ const textOf = (payload: string): string | null => {
 const firstMessageOf = (params: {
   state: State
   sessionId: string
+  withText: boolean
 }): { firstMessageText: string | null; firstMessageAt: string | null } => {
   const first = params.state.inbox
     .get(params.sessionId)
@@ -31,7 +32,7 @@ const firstMessageOf = (params: {
     .sort((a, b) => a.inboxId - b.inboxId)[0]
   if (first === undefined) return { firstMessageText: null, firstMessageAt: null }
   return {
-    firstMessageText: textOf(first.payload),
+    firstMessageText: params.withText ? textOf(first.payload) : null,
     firstMessageAt: first.postedAt,
   }
 }
@@ -54,6 +55,7 @@ const matchesSearch = (params: {
   const { firstMessageText } = firstMessageOf({
     state: params.state,
     sessionId: params.row.sessionId,
+    withText: true,
   })
   return firstMessageText?.toLowerCase().includes(term) === true
 }
@@ -103,6 +105,11 @@ export const lastTurnOf = (params: {
   }
 }
 
+const wantsFirstMessageText = (params: { row: SessionRow } & SessionListParams): boolean =>
+  params.row.title === null ||
+  (params.search !== undefined && params.search.length > 0) ||
+  params.includeFirstMessageText === true
+
 const ownedSessionsOf = (params: { state: State } & SessionListParams): SessionRow[] =>
   [...params.state.sessions.values()]
     .filter((row) => row.userId === params.userId)
@@ -135,7 +142,11 @@ export const sessionDigestsIn = (
       lastAssistantSeq: lastAssistantSeqOf({ state: params.state, threadId: row.mainThreadId }),
       headSeq: headSeqOf({ state: params.state, threadId: row.mainThreadId }),
       lastTurn: lastTurnOf({ state: params.state, threadId: row.mainThreadId }),
-      ...firstMessageOf({ state: params.state, sessionId: row.sessionId }),
+      ...firstMessageOf({
+        state: params.state,
+        sessionId: row.sessionId,
+        withText: wantsFirstMessageText({ ...params, row }),
+      }),
     }))
 
 export const sessionBucketCountsIn = (

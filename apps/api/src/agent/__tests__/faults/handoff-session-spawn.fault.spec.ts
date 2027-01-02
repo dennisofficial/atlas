@@ -93,7 +93,13 @@ describeHandoff({
     const peer = spawned[0]
     const output = (result?.event ?? {}) as { output?: { sessionId?: string } }
     expect(output.output?.sessionId).toBe(peer?.sessionId)
-    expect(peer?.firstMessageText).toBe('read the port')
+    const [briefed] = await ctx.rig.plane.listSessionDigests({
+      userId: peer?.userId ?? '',
+      sessionId: peer?.sessionId ?? '',
+      limit: 1,
+      includeFirstMessageText: true,
+    })
+    expect(briefed?.firstMessageText).toBe('read the port')
     const peerThreadId = peer?.mainThreadId ?? ''
     await waitUntil({
       what: 'the peer to take its brief from the inbox',

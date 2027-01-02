@@ -57,6 +57,7 @@ export type SessionListParams = {
   includeExpiredArchives?: boolean | undefined
   liveOnly?: boolean | undefined
   search?: string | undefined
+  includeFirstMessageText?: boolean | undefined
   after?: SessionPageCursor | undefined
 }
 
