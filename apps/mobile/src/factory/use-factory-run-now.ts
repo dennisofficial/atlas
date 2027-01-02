@@ -2,7 +2,7 @@ import { oneRunAtATime } from '@dltech/atlas-client/routines'
 import { useState } from 'react'
 
 import { alertBacklogFailure } from '../backlog/backlog-alerts'
-import { handleOpenSession } from '../routine-parts/open-session'
+import { openSession } from '../navigation/open-session'
 import { notifyRoutinesChanged } from '../routines/routine-changes'
 import type { RoutinesApi } from '../routines/routines-api'
 
@@ -19,7 +19,7 @@ export const useFactoryRunNow = (client: { routines: Pick<RoutinesApi, 'runNow'>
         try {
           const { sessionId } = await client.routines.runNow({ routineId })
           notifyRoutinesChanged()
-          handleOpenSession(sessionId)
+          openSession(sessionId)
         } catch (error) {
           alertBacklogFailure({ title: `Could not run ${name}`, error })
         } finally {

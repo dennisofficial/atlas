@@ -24,9 +24,9 @@ import { StyleSheet, View } from 'react-native'
 import { RoutineBacklog } from '../../backlog/routine-backlog'
 import { TabScroll } from '../../layout/tab-scroll'
 import { useContentWidth } from '../../layout/use-content-width'
+import { openSession } from '../../navigation/open-session'
 import { pushedHeaderOptionsOf } from '../../navigation/header-options'
 import { DecisionsSection } from '../../routine-parts/decisions-section'
-import { handleOpenSession } from '../../routine-parts/open-session'
 import { PageActions } from '../../routine-parts/page-actions'
 import { PageHeading } from '../../routine-parts/page-heading'
 import { PageKpis } from '../../routine-parts/page-kpis'
@@ -149,7 +149,7 @@ export const FactoryJobScreen = ({
             retrying={starting}
             retryLabel="Retry job"
             onRetry={runName}
-            onOpenSession={handleOpenSession}
+            onOpenSession={openSession}
           />
         )}
         <ShippedList

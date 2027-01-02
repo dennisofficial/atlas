@@ -43,9 +43,15 @@ export const expoFileSystemMock = () => {
 }
 
 export const expoRouterMock = () => ({
-  router: { push: () => undefined, back: () => undefined },
+  router: {
+    push: () => undefined,
+    back: () => undefined,
+    replace: (_href: unknown) => undefined,
+    dismissTo: (_href: unknown) => undefined,
+  },
   Stack: { Screen: () => null },
   useFocusEffect: (_effect: () => void) => undefined,
+  usePathname: () => '/',
 })
 
 export const reactNativeMock = () => ({

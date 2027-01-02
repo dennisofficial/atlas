@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'bun:test'
+import type { Href } from 'expo-router'
 
 import {
   ENavigationAction,
-  sessionOpenOf,
+  sessionArrivalOf,
   sessionsTabHrefOf,
   SETTINGS_HREF,
   tabBarHiddenOf,
+  type TNavigationAction,
 } from '../root-navigation'
 
 describe('sessionsTabHrefOf', () => {
@@ -22,27 +24,58 @@ describe('sessionsTabHrefOf', () => {
   })
 })
 
-describe('sessionOpenOf', () => {
-  it('replaces the current session inside the sessions tab', () => {
-    expect(sessionOpenOf({ pathname: '/sessions', id: 'ses_2' })).toEqual({
-      action: ENavigationAction.Replace,
-      href: '/sessions/ses_2',
-    })
-    expect(sessionOpenOf({ pathname: '/sessions/ses_1', id: 'ses_2' })).toEqual({
-      action: ENavigationAction.Replace,
-      href: '/sessions/ses_2',
-    })
+const replaceWith = (href: Href): TNavigationAction => ({
+  action: ENavigationAction.Replace,
+  href,
+})
+const popTo = (href: Href): TNavigationAction => ({ action: ENavigationAction.PopTo, href })
+
+describe('sessionArrivalOf', () => {
+  it('pops to the transcript inside the sessions tab and then replaces it', () => {
+    for (const pathname of ['/sessions/ses_1', '/sessions/ses_1/file']) {
+      expect(sessionArrivalOf({ pathname, id: 'ses_2', selected: 'ses_1' })).toEqual([
+        popTo('/sessions/ses_1'),
+        replaceWith('/sessions/ses_2'),
+      ])
+    }
   })
 
-  it('resets the stack onto the session from another tab', () => {
-    expect(sessionOpenOf({ pathname: '/routines', id: 'ses_2' })).toEqual({
-      action: ENavigationAction.ResetStack,
-      href: '/sessions/ses_2',
-    })
-    expect(sessionOpenOf({ pathname: SETTINGS_HREF, id: 'ses_2' })).toEqual({
-      action: ENavigationAction.ResetStack,
-      href: '/sessions/ses_2',
-    })
+  it('switches from another tab first, then pops and replaces, so no session screens stack', () => {
+    for (const pathname of ['/routines/rt-1', '/factory', '/factory/p1/job/rt-1', '/projects']) {
+      expect(sessionArrivalOf({ pathname, id: 'ses_2', selected: 'ses_1' })).toEqual([
+        replaceWith('/sessions'),
+        popTo('/sessions/ses_1'),
+        replaceWith('/sessions/ses_2'),
+      ])
+    }
+  })
+
+  it('closes a screen above the tabs instead of pushing a second set of tabs', () => {
+    for (const pathname of ['/backlog/p1/3', '/decisions', '/new', '/session-info/ses_1']) {
+      expect(sessionArrivalOf({ pathname, id: 'ses_2', selected: 'ses_1' })).toEqual([
+        popTo('/sessions'),
+        popTo('/sessions/ses_1'),
+        replaceWith('/sessions/ses_2'),
+      ])
+    }
+  })
+
+  it('only pops to the session that is already selected', () => {
+    expect(
+      sessionArrivalOf({ pathname: '/sessions/ses_1/shell', id: 'ses_1', selected: 'ses_1' }),
+    ).toEqual([popTo('/sessions/ses_1')])
+    expect(sessionArrivalOf({ pathname: '/factory', id: 'ses_1', selected: 'ses_1' })).toEqual([
+      replaceWith('/sessions'),
+      popTo('/sessions/ses_1'),
+    ])
+  })
+
+  it('pops to the asked session when no session was selected yet', () => {
+    expect(sessionArrivalOf({ pathname: '/routines', id: 'ses_2', selected: null })).toEqual([
+      replaceWith('/sessions'),
+      popTo('/sessions/ses_2'),
+      replaceWith('/sessions/ses_2'),
+    ])
   })
 })
 

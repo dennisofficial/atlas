@@ -23,7 +23,13 @@ const pathnameOf = (pathname: string): string => {
   return trimmed === '' ? '/' : trimmed
 }
 
-export const isSessionsPath = (pathname: string): boolean => {
+const isWithin = ({ pathname, href }: { pathname: string; href: string }): boolean => {
   const path = pathnameOf(pathname)
-  return path === SESSIONS_HREF || path.startsWith(`${SESSIONS_HREF}/`)
+  return path === href || path.startsWith(`${href}/`)
 }
+
+export const isSessionsPath = (pathname: string): boolean =>
+  isWithin({ pathname, href: SESSIONS_HREF })
+
+export const isTabPath = (pathname: string): boolean =>
+  Object.values(APP_TAB_ITEMS).some(({ href }) => isWithin({ pathname, href }))

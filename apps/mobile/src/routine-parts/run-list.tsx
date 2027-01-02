@@ -1,8 +1,8 @@
 import { CardList, CardRow, ETextTone, Spinner, useTheme } from '@dltech/atlas-ui-native'
 import { Pressable } from 'react-native'
 
+import { openSession } from '../navigation/open-session'
 import { NoteRow } from '../settings/note-row'
-import { handleOpenSession } from './open-session'
 import { RunRow, type TRunLine } from './run-row'
 
 export const RunList = ({
@@ -40,7 +40,7 @@ export const RunList = ({
           key={run.runId}
           run={showsJob ? run : { ...run, jobName: undefined }}
           timeZone={timeZone}
-          onOpenSession={handleOpenSession}
+          onOpenSession={openSession}
         />
       ))}
     </CardList>

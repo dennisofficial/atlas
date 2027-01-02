@@ -4,7 +4,7 @@ import { router } from 'expo-router'
 import { useState } from 'react'
 import { Alert } from 'react-native'
 
-import { handleOpenSession } from '../routine-parts/open-session'
+import { openSession } from '../navigation/open-session'
 import { confirmDeleteRoutine } from './confirm-delete-routine'
 import type { RoutinesApi } from './routines-api'
 
@@ -33,7 +33,7 @@ export const useRoutineActions = ({
         setStarting(true)
         try {
           const { sessionId } = await client.runNow({ routineId: routine.routineId })
-          handleOpenSession(sessionId)
+          openSession(sessionId)
         } catch (error) {
           alertFailure({ title: `Could not run ${routine.name}`, error })
         } finally {

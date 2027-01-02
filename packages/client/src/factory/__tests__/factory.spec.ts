@@ -176,6 +176,15 @@ describe('what a project page says about its jobs', () => {
     expect(note(jobOf())).toBe('Every day at 07:00')
     expect(note(jobOf({ enabled: false }))).toBe('Paused')
   })
+
+  it('says that a job with a KPI is paused, before the KPI', () => {
+    const note = (job: ReturnType<typeof jobOf>) => factoryJobNoteOf({ job, now: NOW, timeZone })
+
+    expect(note(jobOf({ enabled: false, kpis: [kpi] }))).toBe('Paused · CI time on a PR')
+    expect(note(jobOf({ enabled: false, kpis: [kpi], lastRun: failedRun }))).toBe(
+      'Paused · CI time on a PR · Yesterday',
+    )
+  })
 })
 
 describe('runs', () => {

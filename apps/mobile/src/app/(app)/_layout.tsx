@@ -9,6 +9,7 @@ import { useContentWidth } from '../../layout/use-content-width'
 import { barHeaderOptionsOf, usesGlassHeader } from '../../navigation/glass-header'
 import { pushedHeaderOptionsOf } from '../../navigation/header-options'
 import { InAppNoticesProvider } from '../../notifications/in-app-notices-provider'
+import { SessionArrival } from '../../sessions/session-arrival'
 import { SessionsDrawerProvider } from '../../sessions/sessions-drawer-state'
 import { ScopeDirectoryProvider } from '../../settings/scope-directory-provider'
 import { SETTINGS_STACK_SCREENS } from '../../settings/settings-routes'
@@ -233,6 +234,7 @@ export default function AppLayout() {
   return (
     <PostureProvider>
       <SessionsDrawerProvider>
+        <SessionArrival />
         <InAppNoticesProvider>
           <WindowInsetsProvider>
             <ScopeDirectoryProvider>
