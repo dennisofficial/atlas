@@ -39,6 +39,18 @@ describe('the ref table', () => {
     expect(refFor({ page, frameId: 'F1', loaderId: 'L1', backendNodeId: 5 })).toBe('e1')
   })
 
+  test('starts where the page says and reports every number it takes', () => {
+    const { page } = fakePage()
+    const issued = []
+    page.firstRef = 40
+    page.onRefIssued = (next) => issued.push(next)
+    const first = refFor({ page, frameId: 'F1', loaderId: 'L1', backendNodeId: 5 })
+    const again = refFor({ page, frameId: 'F1', loaderId: 'L1', backendNodeId: 5 })
+    const second = refFor({ page, frameId: 'F1', loaderId: 'L1', backendNodeId: 6 })
+    expect([first, again, second]).toEqual(['e40', 'e40', 'e41'])
+    expect(issued).toEqual([41, 42])
+  })
+
   test('fails a ref whose document was replaced', async () => {
     const { page, state } = fakePage()
     const ref = refFor({ page, frameId: 'F1', loaderId: 'L1', backendNodeId: 5 })

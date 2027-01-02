@@ -27,7 +27,7 @@ describe('the Mac browser control', () => {
 
     const result = await actor.run(runArgs())
 
-    expect(result).toEqual({ ok: false, message: BROWSER_OFFLINE_MESSAGE })
+    expect(result).toEqual({ ok: false, message: BROWSER_OFFLINE_MESSAGE, unreached: true })
     expect(opened).toHaveLength(0)
   })
 

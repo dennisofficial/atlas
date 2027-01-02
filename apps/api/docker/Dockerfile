@@ -21,6 +21,7 @@ RUN bun install --frozen-lockfile --filter @dltech/atlas-daemon \
   && rm -rf /root/.bun/install/cache
 COPY tsconfig.base.json ./
 COPY apps/daemon/ apps/daemon/
+COPY packages/browser-engine/ packages/browser-engine/
 COPY packages/commands/ packages/commands/
 COPY packages/core/ packages/core/
 COPY packages/protocol/ packages/protocol/

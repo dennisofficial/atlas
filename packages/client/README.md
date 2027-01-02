@@ -480,11 +480,14 @@ Import from `@dltech/atlas-client/factory`.
   `BrowserGroup`, `BrowserActionRow`, `BrowserSegment`: the browser work of a run as same-tab cards.
   Each adjacent stretch of `browser` calls on one tab is one group, keyed by its first call and named
   for its tab's host, with one row per call. `browserSegmentsOf` returns those cards in the order they
-  happened beside the ordinary calls, so a renderer draws every browser call exactly once. A call is
-  `running` only when its `liveOutput` carries a confirmed activity for it; pass `active: false` when
-  the turn is no longer live so a call that never settled reads as unfinished rather than waiting, and
-  no spinner outlives it. Labels and titles never carry typed text, a
-  query string or page contents.
+  happened beside the ordinary calls, so a renderer draws every browser call exactly once. Calls on
+  the Mac and calls in the sandbox browser never share a card. A sandbox card is titled
+  `Sandbox · <host>`, or `Sandbox browser` without a host, and an `open` that went to the sandbox
+  because the Mac was away says so in its row. A call is `running` only when its `liveOutput` carries
+  a confirmation for it (an activity from the Mac, or the sandbox start marker); pass `active: false`
+  when the turn is no longer live so a call that never settled reads as unfinished rather than
+  waiting, and no spinner outlives it. Labels and titles never carry typed text, a query string or
+  page contents.
 - `mcpToolOf(name)`, `toolLabelOf(tool)`, `McpTool`: the server and tool in a
   `mcp__<server>__<tool>` name, and a tool name as a sentence.
 - `openTaskCallIdsOf(tasks)`, `isOpenTaskCall`, `McpTaskCall`, `MCP_TASK_RUNNING_NOTE`: the call ids

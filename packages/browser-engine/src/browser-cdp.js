@@ -187,6 +187,10 @@ export const cdpOf = async (page) => {
   return attachOf(page)
 }
 
+export const attachPage = async ({ page }) => {
+  await cdpOf(page)
+}
+
 export const sendCdp = async ({ page, method, params = {}, sessionId }) => {
   const record = await cdpOf(page)
   return record.send(method, params, sessionId)

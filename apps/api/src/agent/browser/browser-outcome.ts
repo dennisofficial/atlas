@@ -1,5 +1,5 @@
 import { ELane, type ToolOutcome } from '@dltech/atlas-core'
-import type { EBrowserAction } from '@dltech/atlas-protocol/mac-link'
+import type { EBrowserAction, EBrowserPlace } from '@dltech/atlas-protocol/mac-link'
 
 import { browserFaultOf } from './browser-fault'
 
@@ -27,6 +27,7 @@ export const quotedFailureOf = (args: {
   action: EBrowserAction
   host?: string | undefined
   notice?: string | undefined
+  place?: EBrowserPlace | undefined
 }): ToolOutcome => ({
   ok: false,
   reason: noticed({ text: `${FAILURE_HEADING} ${args.reason}`, notice: args.notice }),
@@ -38,5 +39,6 @@ export const quotedFailureOf = (args: {
   spanDetail: {
     'browser.action': args.action,
     'browser.fault': browserFaultOf(args.reason),
+    ...(args.place === undefined ? {} : { 'browser.place': args.place }),
   },
 })

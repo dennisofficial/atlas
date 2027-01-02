@@ -1,6 +1,26 @@
-import { browserActivitySchema, type BrowserActivity } from '@dltech/atlas-protocol/mac-link'
+import { SANDBOX_TAB_PREFIX } from '@dltech/atlas-protocol'
+import {
+  browserPlacementSchema,
+  browserStartedSchema,
+  EBrowserAction,
+  EBrowserPlace,
+  isPrivateAddress,
+  type BrowserActivity,
+  type BrowserPlacement,
+  type BrowserStarted,
+} from '@dltech/atlas-protocol/mac-link'
 
-import { BROWSER_TITLE, STOPPED, WAITING, wordingOf, type Wording } from './browser-wording'
+import {
+  BROWSER_TITLE,
+  OPENED_WHILE_MAC_AWAY,
+  SANDBOX_BROWSER_TITLE,
+  SANDBOX_TITLE,
+  STOPPED,
+  WAITING,
+  WAITING_IN_SANDBOX,
+  wordingOf,
+  type Wording,
+} from './browser-wording'
 import {
   bareHostOf,
   BROWSER_TOOL,
@@ -45,15 +65,50 @@ function parseJson(text: string): unknown {
   }
 }
 
-function activityOf(liveOutput: string | undefined): BrowserActivity | null {
+function startedOf(liveOutput: string | undefined): BrowserStarted | null {
   if (liveOutput === undefined) return null
-  const activity = browserActivitySchema.safeParse(parseJson(liveOutput.trim()))
-  return activity.success ? activity.data : null
+  const started = browserStartedSchema.safeParse(parseJson(liveOutput.trim()))
+  return started.success ? started.data : null
 }
+
+const activityOf = (started: BrowserStarted | null): BrowserActivity | null =>
+  started !== null && 'tabId' in started ? started : null
 
 export function browserTabOf(call: ToolCall | undefined): string | undefined {
   if (call === undefined || !isBrowserCall(call)) return undefined
-  return str(inputOf(call).tabId) ?? activityOf(call.liveOutput)?.tabId ?? str(outputOf(call).tabId)
+  return (
+    str(inputOf(call).tabId) ??
+    activityOf(startedOf(call.liveOutput))?.tabId ??
+    str(outputOf(call).tabId)
+  )
+}
+
+const placementOf = (call: ToolCall): BrowserPlacement =>
+  browserPlacementSchema.safeParse(outputOf(call)).data ?? {}
+
+function asksForSandbox(call: ToolCall): boolean {
+  const input = inputOf(call)
+  const asked = str(input.place)
+  if (asked !== undefined) return asked === EBrowserPlace.Sandbox
+  const url = str(input.url)
+  return (
+    call.output === undefined &&
+    input.action === EBrowserAction.Open &&
+    url !== undefined &&
+    isPrivateAddress(url)
+  )
+}
+
+function isSandboxCall(args: {
+  call: ToolCall
+  started: BrowserStarted | null
+  tabId: string | undefined
+}): boolean {
+  const { place } = placementOf(args.call)
+  if (place !== undefined) return place === EBrowserPlace.Sandbox
+  if (args.started !== null) return 'place' in args.started
+  if (args.tabId !== undefined) return args.tabId.startsWith(SANDBOX_TAB_PREFIX)
+  return asksForSandbox(args.call)
 }
 
 function labelOf(args: {
@@ -61,18 +116,21 @@ function labelOf(args: {
   done: boolean
   running: boolean
   failed: boolean
+  sandbox: boolean
   wording: Wording
 }): string {
   if (args.failed) return args.wording.failed
   if (args.running) return args.wording.under
   if (args.done) return args.wording.done
-  return args.active ? WAITING : STOPPED
+  if (!args.active) return STOPPED
+  return args.sandbox ? WAITING_IN_SANDBOX : WAITING
 }
 
 type BrowserFact = {
   call: ToolCall
   tabId: string | undefined
   host: string | undefined
+  sandbox: boolean
   running: boolean
   failed: boolean
   label: string
@@ -82,34 +140,54 @@ function factOf(args: { call: ToolCall; active: boolean }): BrowserFact {
   const { call } = args
   const input = inputOf(call)
   const output = outputOf(call)
-  const activity = activityOf(call.liveOutput)
-  const running = args.active && call.state === ECallState.Pending && activity !== null
+  const started = startedOf(call.liveOutput)
+  const running = args.active && call.state === ECallState.Pending && started !== null
   const failed =
     call.state === ECallState.Failed ||
     call.state === ECallState.Denied ||
     (call.state === ECallState.Ok && output.ok === false)
   const wording = wordingOf(input)
-  const label = labelOf({ active: args.active, done: settled(call), running, failed, wording })
+  const tabId = browserTabOf(call)
+  const sandbox = isSandboxCall({ call, started, tabId })
+  const label = labelOf({
+    active: args.active,
+    done: settled(call),
+    running,
+    failed,
+    sandbox,
+    wording:
+      placementOf(call).macAway === true ? { ...wording, done: OPENED_WHILE_MAC_AWAY } : wording,
+  })
 
   return {
     call,
-    tabId: browserTabOf(call),
-    host: bareHostOf(str(output.host) ?? activity?.host),
+    tabId,
+    host: bareHostOf(str(output.host) ?? activityOf(started)?.host),
+    sandbox,
     running,
     failed,
     label,
   }
 }
 
-type OpenGroup = { key: string; tabId: string | undefined; facts: BrowserFact[] }
+type OpenGroup = {
+  key: string
+  tabId: string | undefined
+  sandbox: boolean
+  facts: BrowserFact[]
+}
+
+function titleOf({ facts, sandbox }: OpenGroup): string {
+  const host = facts.findLast((fact) => fact.host !== undefined)?.host
+  if (!sandbox) return host ?? BROWSER_TITLE
+  return host === undefined ? SANDBOX_BROWSER_TITLE : `${SANDBOX_TITLE} · ${host}`
+}
 
 function groupOf(open: OpenGroup): BrowserGroup {
-  const title = open.facts.findLast((fact) => fact.host !== undefined)?.host ?? BROWSER_TITLE
-
   return {
     key: open.key,
     ...(open.tabId === undefined ? {} : { tabId: open.tabId }),
-    title,
+    title: titleOf(open),
     actions: open.facts.map((fact) => ({
       callId: fact.call.callId,
       label: fact.label,
@@ -153,12 +231,12 @@ export function browserSegmentsOf(
 
     flushPlain()
     const fact = factOf({ call, active })
-    if (open !== null && open.tabId === fact.tabId) {
+    if (open !== null && open.tabId === fact.tabId && open.sandbox === fact.sandbox) {
       open.facts.push(fact)
       continue
     }
     flushGroup()
-    open = { key: call.callId, tabId: fact.tabId, facts: [fact] }
+    open = { key: call.callId, tabId: fact.tabId, sandbox: fact.sandbox, facts: [fact] }
   }
 
   flushPlain()

@@ -132,6 +132,7 @@
       "name": "@dltech/atlas-daemon",
       "version": "0.1.0",
       "dependencies": {
+        "@dltech/atlas-browser-engine": "workspace:*",
         "@dltech/atlas-core": "workspace:*",
         "@dltech/atlas-protocol": "workspace:*",
         "@dltech/atlas-sandbox": "workspace:*",

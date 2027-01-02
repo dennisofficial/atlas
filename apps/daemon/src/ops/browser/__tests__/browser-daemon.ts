@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import {
   DAEMON_LINK_PROTOCOL_MIN_VERSION,
   DAEMON_LINK_PROTOCOL_VERSION,
+  EDaemonCapability,
 } from '@dltech/atlas-protocol'
 import { DaemonEngine } from '@dltech/atlas-protocol/engine'
 import { z } from 'zod'
@@ -23,6 +24,7 @@ export const browserSpecSchema = z.object({
   xvfb: z.string(),
   real: z.boolean(),
   stall: z.enum(['chrome', 'Xvfb']).optional(),
+  actDeadlineMs: z.number().optional(),
 })
 
 export type BrowserSpec = z.infer<typeof browserSpecSchema>
@@ -53,6 +55,7 @@ const serve = async (): Promise<void> => {
         browserDir: spec.dir,
         chromiumPath: spec.chromium,
         xvfbPath: spec.xvfb,
+        browserActDeadlineMs: spec.actDeadlineMs,
         browserAccount: spec.real ? BROWSER_ACCOUNT : currentAccount(),
         browserConfinement: stalled({
           confine: spec.real ? confined : ({ cmd }) => [...cmd],
@@ -60,7 +63,7 @@ const serve = async (): Promise<void> => {
         }),
       }),
     ],
-    capabilities: [],
+    capabilities: [EDaemonCapability.BrowserAct],
     health: () => ({ protection: protectionReportOf({ enabled: false }) }),
     onFault: ({ error }) => console.error(error),
   })

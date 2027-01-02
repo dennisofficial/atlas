@@ -1,8 +1,9 @@
 # One shared browser state
 
-Status: **design, not built.** Settled with Dennis on 2027-01-01; the open product decisions are in
-§14. Anchors are `path:line` at `origin/main` on the day this was written; re-check one before you
-rely on it.
+Status: **slice 1 is built; slices 2–6 are design.** Settled with Dennis on 2027-01-01; the open
+product decisions are in
+§14. Anchors are `path:line` at `origin/main` on the day this was written, before slice 1; re-check
+one before you rely on it. `docs/mac-browser-pane.md` describes slice 1 as built.
 
 Related: `docs/mac-browser-pane.md` (the Mac pane as built), `docs/architecture.md` §4–§5 (P4, P7,
 0025), `CONTEXT.md`.
@@ -186,30 +187,33 @@ moves (§8).
 
 ## 7. One `browser` tool, two places
 
-**One tool, one action vocabulary.** `browserInputSchema`
-(`packages/protocol/src/browser-action.ts:67-76`) and `BrowserResult` (`:94-99`) do not change: the
-model already reads one string per call, so a second engine behind it is invisible unless we make it
-visible on purpose.
+**One tool, one action vocabulary.** `BrowserResult` does not change, and `browserInputSchema`
+(`packages/protocol/src/browser-action.ts`) gains one optional field, `place` (`mac` or `sandbox`) on
+`open`. The model reads one string per call, so a second engine behind it is invisible unless we make
+it visible on purpose.
 
-**Which place a call uses**, in order: a tab already open in this session keeps its place (§8); a
-host that is `localhost`, `127.0.0.1`, `::1`, private, or the preview domain (`PREVIEW_DOMAIN`,
-`*.byatlas.dev`) is always the pod, because it only resolves inside the pod and a preview URL is a
-tunnel to this session's own sandbox (`docs/mac-browser-pane.md:172-176`); a shared scope whose lease
-this session holds is the pod; the Mac when it opens the channel (§3); otherwise the pod, starting
-from the store when the scope is shared, and the result says so. Only `open` with a url starts in
-another place by itself. An action on a tab that lives on an unavailable Mac fails and says so, until
-slice 4 moves tabs, so a signed-in task never goes on signed out without the agent knowing.
+**Which place a call uses**, in order: a call with a tab id runs where that tab lives; `open` with
+`place` does what it says; `open` of `localhost`, `*.localhost` or a loopback, private or link-local
+address goes to the pod, because only the pod resolves it; any other `open`, the preview domain
+included, goes to the Mac when it opens the channel (§3), so the operator can watch, and to the pod
+when it does not. A shared scope whose lease this session holds also goes to the pod, from slice 4.
+Only `open` with a url starts in another place by itself. An action on a tab that lives on an
+unavailable Mac fails and says so, until slice 4 moves tabs, so a signed-in task never goes on signed
+out without the agent knowing.
 
-**How the model is told.** Every result starts `On the Mac: …` or `In the sandbox: …`, and `tabs`
-lists each tab with its place. One sentence in the description replaces today's "It never opens a
-sandbox browser or a new window" (`browser-tool.ts:29`): `Each call runs on the Mac's native browser
-or in this session's sandbox Chrome; the result says which, and a tab keeps its id when it moves
-between them.`
+**How the model is told.** `open` names the place it used, `tabs` lists each place's tabs under `On
+the Mac:` and `In the sandbox:`, and an `open` that fell back to the pod says in one line that the
+browser is signed out. Other actions do not repeat the place: the tab id says it.
 
-**Tab ids across a move.** A tab id is the saved tab id from `SessionBrowser`, not the engine's own
-number, so `navigate` and `close` keep working after a move. **Refs do not survive**: both engines
-number refs per tab and per load (`docs/mac-browser-pane.md:33`), so the first result says
-`Tab tab-3 moved to the sandbox and reloaded. Refs from before the move are gone; snapshot again.`
+**Tab ids.** Until slice 4 a sandbox tab has its own id, `sbx-` and six hex digits, and is not saved
+in `SessionBrowser`, so it can never collide with a Mac id or appear in the Mac's pane. The daemon
+keeps the ids across its own restart while Chrome keeps running.
+
+**Tab ids across a move (slice 4).** A moved tab's id is the saved tab id from `SessionBrowser`, not
+the engine's own number, so `navigate` and `close` keep working after a move. **Refs do not
+survive**: both engines number refs per tab and per load (`docs/mac-browser-pane.md:33`), so the
+first result says `Tab tab-3 moved to the sandbox and reloaded. Refs from before the move are gone;
+snapshot again.`
 
 **Parity** of snapshot refs, locators, `batch`, `upload`, `dialog`, downloads, `wait`, `console`,
 `network` and `eval` is the point of the engine decision: parity by construction, not translation.
@@ -317,8 +321,8 @@ engine with no behaviour change, **1b** runs it on Chrome in the pod, **1c** con
 **1 — a browser in the sandbox behind the same tool.** `packages/browser-engine` extracted from
 `apps/mac/browser-*.js` with the `BrowserPage` port and the Electron adapter (no Mac behaviour
 change); the daemon starts Xvfb and Chrome as a session service; the CDP adapter; the pod is chosen
-for localhost, private and preview hosts, and for `open` when the Mac opens no channel; every result
-names its place.
+for localhost and private hosts, and for `open` when the Mac opens no channel; `open` and `tabs` name
+the place.
 Tests: the engine suite against both adapters, a daemon spec that starts a page, a tool spec for the
 localhost rule. Live check: with the Mac asleep, open the preview URL and a public site in the
 sandbox, then snapshot, click and fill. _Afterwards:_ the agent browses while the Mac is asleep or

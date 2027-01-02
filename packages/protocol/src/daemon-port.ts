@@ -14,12 +14,12 @@ export const DEFAULT_WEB_ORIGINS = [
   'http://localhost:*',
 ] as const
 
-export const DAEMON_LINK_PROTOCOL_VERSION = 15
+export const DAEMON_LINK_PROTOCOL_VERSION = 16
 
-export const DAEMON_LINK_PROTOCOL_MIN_VERSION = 15
+export const DAEMON_LINK_PROTOCOL_MIN_VERSION = 16
 
 export const DAEMON_LINK_SCHEMA_HASH =
-  '6b605207ed3d6455582ef26adf69a0de4dbb85fcc13aa66f23d4c84e7c5035b6'
+  'b69fcbff7cc3fbb453573898dab01f0aebd59a7d2c088be4d4899e9e8545ba54'
 
 export const DAEMON_PROTOCOL_HEADER = 'x-atlas-daemon-protocol'
 

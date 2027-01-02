@@ -31,7 +31,7 @@ export type MacMcpRunner = MacFrameSink & { active(): readonly string[]; stop():
 
 type OpenArgs = { channelId: string; server: { name: string; transport: MacLinkTransport } }
 
-type Holder = { channel?: MacMcpChannel; closed: boolean }
+type Holder = { channel?: MacMcpChannel; closed: boolean; unwanted?: string | undefined }
 
 const openChannel = async ({
   args,
@@ -75,7 +75,7 @@ export const createMacMcpRunner = (args: MacMcpRunnerArgs): MacMcpRunner => {
   const timers = args.timers ?? { setInterval, clearInterval }
   const idleMs = args.idleMs ?? IDLE_MS
   const channels = new Map<string, MacMcpChannel>()
-  const opening = new Set<string>()
+  const opening = new Map<string, Holder>()
 
   const forward = (frame: MacClientFrame, holder: Holder): void => {
     if (frame.type === 'closed') {
@@ -97,26 +97,29 @@ export const createMacMcpRunner = (args: MacMcpRunnerArgs): MacMcpRunner => {
     try {
       const channel = await openChannel({ args, channelArgs, server })
       holder.channel = channel
+      if (holder.unwanted !== undefined) return channel.close(holder.unwanted)
       if (holder.closed) return
       channels.set(channelId, channel)
       args.emit({ type: 'opened', channelId })
     } catch (error) {
+      if (holder.unwanted !== undefined) return
       args.emit({ type: 'open-failed', channelId, reason: errnoReason(error) })
     }
   }
 
   const open = (frame: OpenArgs): void => {
     const { channelId } = frame
-    if (opening.has(channelId)) return
-    opening.add(channelId)
+    const pending = opening.get(channelId)
+    if (pending !== undefined && pending.unwanted === undefined) return
     const previous = channels.get(channelId)
     if (previous !== undefined) {
       channels.delete(channelId)
       previous.close('replaced')
     }
     const holder: Holder = { closed: false }
+    opening.set(channelId, holder)
     void start(frame, holder).finally(() => {
-      opening.delete(channelId)
+      if (opening.get(channelId) === holder) opening.delete(channelId)
     })
   }
 
@@ -130,10 +133,13 @@ export const createMacMcpRunner = (args: MacMcpRunnerArgs): MacMcpRunner => {
   }
 
   const close = ({ channelId }: { channelId: string }): void => {
+    const pending = opening.get(channelId)
+    if (pending !== undefined) pending.unwanted = 'closed by the host'
     channels.get(channelId)?.close('closed by the host')
   }
 
   const disconnected = (): void => {
+    for (const pending of opening.values()) pending.unwanted = 'mac-link-closed'
     for (const channel of [...channels.values()]) channel.close('mac-link-closed')
   }
 

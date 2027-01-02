@@ -1,8 +1,8 @@
 # @dltech/atlas-browser-engine
 
 The engine that runs browser actions on one page: snapshots, refs, locators, input, waits, batches
-and reports. The Mac app uses it. A host gives the engine a `BrowserPage`, and the engine does not
-know how the host reaches that page.
+and reports. The Mac app and the sandbox daemon use it. A host gives the engine a `BrowserPage`, and
+the engine does not know how the host reaches that page.
 
 ## Owns
 
@@ -13,8 +13,8 @@ know how the host reaches that page.
 ## Does not own
 
 - The page itself. The host implements `BrowserPage`. `apps/mac/browser-page.js` does it for
-  Electron.
-- Tabs, panes, windows, profiles and Take over. The Mac app owns them.
+  Electron, and `apps/daemon/src/ops/browser/control/page.ts` does it for Chrome over CDP.
+- Tabs, panes, windows, profiles and Take over. The host owns them.
 - The download list. The host supplies it through `downloads()`.
 - Sign-in copy. `apps/mac` owns `copySignIns` and `applySignIns`.
 
@@ -34,6 +34,8 @@ know how the host reaches that page.
   input. It stops at the first step that fails, or when the budget of 50 seconds ends.
 - `EBrowserAction`: The action names. `runPageAction` refuses `tabs` and `batch`, because the host
   resolves them.
+- `attachPage({ page })`: Starts the CDP session before the first action, so the console and network
+  log also hold what happens while the page loads.
 
 ### Accept a request
 
@@ -70,7 +72,11 @@ A `BrowserPage` must obey these rules:
 - `evaluate(code)` runs in one isolated world that stays for the life of a document.
 - `sendMouse()` takes CSS pixels. The wheel delta has the sign of the DOM: positive is down.
 - `capture()` returns JPEG bytes with the given width and height.
-- The engine writes upload files to the local disk. The browser must read the same disk.
+- The engine writes upload files to the local disk. The browser must read the same disk. A host whose
+  browser cannot read the temporary directory supplies `uploadDir()`, which returns a new directory.
+- A ref is a number that one `BrowserPage` object never reuses. A host that makes a new object for a
+  page that outlives it, such as after a restart, sets `firstRef` to a number above every ref it gave
+  out. `onRefIssued(nextRef)` reports that number each time the engine takes a ref.
 
 ## See also
 
