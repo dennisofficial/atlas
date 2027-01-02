@@ -17,7 +17,7 @@ The keeper is the daemon bundle started with `--keeper <home>`, detached into it
 inherits the daemon's OOM score and `atlas-serve` cgroup (architecture §10). It listens on
 `/tmp/atlas-keeper-<24 hex of sha256(home)>.sock` (mode 0600). The socket is not under the daemon
 home because a network volume there may refuse unix sockets, and `sun_path` holds about 100 bytes.
-Its log and the pid list are in `<home>/keeper/`.
+Beside it are a lock file and the keeper's pid. Its log and the process list are in `<home>/keeper/`.
 
 It holds no product logic. It does only this:
 - spawns the command the daemon computed, with the env and cwd the daemon chose, in a workload box
@@ -43,12 +43,45 @@ own. `shutdown` is part of every version.
 A daemon that cannot start a keeper runs the same process table in its own process. Its restart
 then stops the work and reports a new `bootId`, as before.
 
+## One keeper, one owner
+
+A keeper holds an exclusive lock for its home before it checks the socket, reaps or listens. The
+kernel drops the lock when the keeper dies. A second keeper that cannot take it does nothing.
+
+A connection owns the keeper only after it claims it, and only the owner gets events and may change
+processes. A health probe owns nothing. A claim while another daemon owns the keeper waits for that
+owner to leave. Ownership is never taken from a live connection, so no daemon loses it while it is
+connected. A daemon whose connection closes exits, and atlas-boot starts the next one.
+
+The claim answer is the snapshot of all processes. The daemon applies it before it reads the next
+message, and the keeper sends an owner no event before it, so an exit cannot fall between them.
+
+## A daemon that lags
+
+For a stream the daemon acknowledges the byte offset it has consumed.
+- An MCP stream is lossless. With half a window unacknowledged, the keeper stops reading the
+  server's pipe, so the server blocks on its next write. The window then still holds everything the
+  daemon has not consumed, also over a replacement.
+- The tunnel log is lossy. The keeper drops what the daemon cannot take and never blocks it.
+- A queued "output grew" notice is replaced by a newer one.
+
+## A keeper that does not answer
+
+The greeting and the claim have a 30 s deadline, `sync` 10 s and `shutdown` 15 s. A daemon kills a
+silent keeper by its recorded pid and start time, then starts a new one, which reaps what the old
+one ran. That is a new `bootId`, so the host reports the work interrupted. If the keeper cannot be
+killed, or another daemon owns it, the daemon exits. It never runs local processes while a keeper
+holds the lock, because the same work could then run twice.
+
 ## bootId names the keeper
 
 The host reads `bootId` as "the pod's processes are the ones I knew". The keeper is what owns them,
 so `bootId` is now the keeper's generation id. A daemon replacement is then a relink to the host:
 no reconcile, no "ended" notice, no "pod restarted" notice, and no host change. A host that drains
 or dies during a replacement takes over as for any other link loss.
+
+The highest epoch the daemon accepted is saved under `<home>/carry` before the `hello` is answered,
+so a replaced daemon still refuses an older host.
 
 The price is that the daemon must keep everything else the host expects to live as long as a
 `bootId`:
@@ -84,8 +117,10 @@ the host asks for it, as before.
 - A call is journaled before it runs. A journaled call is resumed against a process that exists, or
   answered `interrupted`. It is never run again. Read-only calls are re-run, as before.
 - A resume never spawns. If the keeper has no such process, the answer is `interrupted`.
-- A keeper records the pid and start time of each child. A new keeper kills the groups its dead
-  predecessor left, so a declared service cannot be started beside an orphan.
+- A keeper records the pid, start time and workload box of each child. A new keeper kills the boxes
+  and groups its dead predecessor left, detached descendants included, so a declared service cannot
+  be started beside an orphan. The pod browser is started by the daemon, not the keeper, and lives
+  on.
 
 ## Failure table
 
