@@ -38,6 +38,12 @@ describe('pastedFilesOf', () => {
     expect(namesOf(pasted({ name: 'Makefile', extensions: [] }))).toEqual(['Makefile'])
   })
 
+  it('sends a file of an unknown type as plain bytes, because an empty media type stalls the upload', () => {
+    const files = [pasted({ name: 'data.xyzzy', extensions: ['xyzzy'], mediaType: '' })]
+    const [file] = pastedFilesOf({ payload: { type: 'files', files }, at: 7 })
+    expect(file?.mediaType).toBe('application/octet-stream')
+  })
+
   it('numbers the files that come without a name', () => {
     expect(namesOf(pasted({}), pasted({ name: '' }))).toEqual(['pasted-7.cer', 'pasted-7-2.cer'])
   })

@@ -1,6 +1,6 @@
 import type { PastedFilePayload, PasteEventPayload } from 'expo-paste-input'
 
-import type { PickedFile } from './attachment-plan'
+import { mediaTypeOf, type PickedFile } from './attachment-plan'
 import { pastedFileOf } from './paste-image'
 
 const namedFileOf = (args: { file: PastedFilePayload; at: number; index: number }): string => {
@@ -23,7 +23,7 @@ export const pastedFilesOf = (args: { payload: PasteEventPayload; at: number }):
   return payload.files.map((file, index) => ({
     name: namedFileOf({ file, at, index }),
     size: 0,
-    mediaType: file.mediaType,
+    mediaType: mediaTypeOf(file.mediaType),
     uri: file.uri,
   }))
 }
