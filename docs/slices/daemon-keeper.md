@@ -14,7 +14,9 @@ The version rule of 0017 does not change. The sandbox image does not change.
 
 The keeper is the daemon bundle started with `--keeper <home>`, detached into its own session. It
 inherits the daemon's OOM score and `atlas-serve` cgroup (architecture §10). It listens on
-`<home>/keeper/sock` (mode 0600).
+`/tmp/atlas-keeper-<24 hex of sha256(home)>.sock` (mode 0600). The socket is not under the daemon
+home because a network volume there may refuse unix sockets, and `sun_path` holds about 100 bytes.
+Its log and the pid list are in `<home>/keeper/`.
 
 It holds no product logic. It does only this:
 - spawns the command the daemon computed, with the env and cwd the daemon chose, in a workload box
@@ -28,14 +30,17 @@ Timeouts, deadlines, shell and service records, readiness checks and every decis
 daemon. The daemon rebuilds its tables from the keeper's process list and `meta`, so there is no
 second copy that can disagree.
 
-Output goes to its final file directly. Nothing copies it, so a replacement cannot lose or double
-it, and a daemon that is away causes no backpressure. The caps that bounded memory and disk before
+Output goes from the keeper to its final file. The daemon never copies it, so a replacement cannot
+lose or double it, and a daemon that is away causes no backpressure. The caps that bounded memory and disk before
 are the caps the keeper applies: 1 MiB plus a 128 KiB tail for a foreground call, the requested
 limit for a call or shell, 32 MiB for a service log.
 
 The protocol is newline-delimited JSON with its own `KEEPER_PROTOCOL` number, independent of the
 daemon link. A daemon that meets a keeper of another version tells it to shut down and starts its
 own. `shutdown` is part of every version.
+
+A daemon that cannot start a keeper runs the same process table in its own process. Its restart
+then stops the work and reports a new `bootId`, as before.
 
 ## bootId names the keeper
 
@@ -51,13 +56,16 @@ The price is that the daemon must keep everything else the host expects to live 
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | Shells and services  | the keeper's process list and `meta`, ended ones included                                                               |
 | Running calls        | the call journal on disk plus the process, for `exec`, `shells.launch`, `services.start`, `mcp.spawn` and `mcp.request` |
+| Call output          | `exec` writes to the journal's own output file, so the offsets the host holds stay true                                 |
 | Other running calls  | the old daemon waits up to 3 s for them; one still running is answered `interrupted by restart`                         |
 | MCP stdio servers    | the process and its stdout window; line numbers continue                                                                |
 | Preview tunnel       | the running `cloudflared` is adopted, so it keeps serving and none is started                                           |
 | File and git watches | specs saved under `<home>/carry`; the first connect reports each watch as changed                                       |
 | Browser              | Chrome is already detached and found by its profile                                                                     |
 
-A journaled call is resumed only before the daemon listens, so a host cannot race the resume.
+A journaled call is resumed only before the daemon listens, so a host cannot race the resume. A
+daemon that had to start a new keeper resumes nothing: it answers each such call `interrupted` when
+the host asks for it, as before.
 
 ## Which exit keeps the work
 
@@ -89,6 +97,20 @@ A journaled call is resumed only before the daemon listens, so a host cannot rac
 | The disk fills                                        | the keeper frees the disk reserve once and retries; output that still cannot be written is lost and the call reports `output lost` |
 | The keeper is OOM killed                              | it has the daemon's score, so workloads die first; if it dies, it is the "keeper dies" row                                         |
 | No daemon ever returns                                | a keeper with nothing running exits after a minute; one with running work stays until the pod stops                                |
+
+## Measured
+
+On a 4-core Linux machine, with the built bundle, 11 shells and 200 MB of output:
+
+| What                                           | Value                   |
+| ---------------------------------------------- | ----------------------- |
+| `/restart` to the new daemon answering `hello` | 315 to 382 ms, 7 runs   |
+| Keeper resident memory                         | 66 MB idle, 70 MB after |
+| of which private (anonymous)                   | 31 MB idle, 33 MB after |
+| Daemon resident memory                         | 70 to 73 MB             |
+
+In a pod the pause is longer: `atlas-boot` waits 1 s and downloads the bundle before it starts the
+new daemon. A call the old daemon must wait for adds up to 3 s.
 
 ## Left out
 

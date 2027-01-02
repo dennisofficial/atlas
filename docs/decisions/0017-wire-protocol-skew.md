@@ -32,6 +32,10 @@ a generic 502.
   restarts the older daemon on wake (`daemonSkewOf` in
   `packages/pods/src/sandbox/agent37/agent37-daemon.ts`). `scripts/check-daemon-link-skew.ts`
   compares `DAEMON_LINK_SCHEMA_HASH` with the PR base to force that bump.
+- **A restart of the daemon keeps its work.** A second process, the keeper, owns what the daemon
+  started, so `/restart` replaces only the daemon ([slice](../slices/daemon-keeper.md)). The rule
+  above does not change. A daemon that is already in a pod has no keeper, so the first release with
+  one still stops that pod's work once.
 
 ## Why
 
