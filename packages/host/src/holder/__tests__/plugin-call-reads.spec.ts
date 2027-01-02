@@ -139,6 +139,28 @@ describe('pluginCallOf on a read-only daemon op', () => {
     expect(harness.acked).toHaveLength(ops.length)
   })
 
+  it('records a folder copy, so the next host joins the one that is running', async () => {
+    const harness = harnessOf()
+    await inScope(async () => {
+      await harness.call({
+        op: 'folder.copy',
+        root: '/atlas/home/routine-copies/rt_1',
+        access: {
+          endpoint: 'https://r2.test',
+          region: 'auto',
+          bucket: 'files',
+          prefix: 'routine-folders/rt_1/',
+          accessKeyId: 'key',
+          secretAccessKey: 'secret',
+          sessionToken: 'token',
+        },
+      })
+    })
+
+    expect(harness.invoked.map((call) => call.key)).toEqual(['call-1.0'])
+    expect(harness.recorded.map((step) => step.op)).toEqual(['folder.copy'])
+  })
+
   it('still records an op that changes the pod as a step', async () => {
     const harness = harnessOf()
     await inScope(async () => {

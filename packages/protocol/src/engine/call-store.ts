@@ -40,6 +40,7 @@ export const journalOp = (op: CallOp): CallOp => {
     case 'writeFile':
       return { ...op, content: REDACTED }
     case 'folder.sync':
+    case 'folder.copy':
       return {
         ...op,
         access: { ...op.access, secretAccessKey: REDACTED, sessionToken: REDACTED },

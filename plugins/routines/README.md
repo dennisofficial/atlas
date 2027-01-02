@@ -9,7 +9,7 @@ The API composes them as the `routines` plugin.
 
 ## Owns
 
-- The `routine` tool and its input schema, with six actions.
+- The `routine` tool and its input schema, with seven actions.
 - The `routine_kpi` tool and its input schema, with five actions.
 - The `factory` tool and its input schema, with five actions.
 - The rules between their fields: what each action needs, and when an update changes nothing.
@@ -43,7 +43,7 @@ The API composes them as the `routines` plugin.
 
 | Kind       | Name                                | What it adds                                                                                              |
 | ---------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Tool       | `routine`                           | The six actions below.                                                                                    |
+| Tool       | `routine`                           | The seven actions below.                                                                                  |
 | Tool       | `routine_kpi`                       | The five KPI actions below.                                                                               |
 | Tool       | `factory`                           | The five factory actions below.                                                                           |
 | Prompt     | `routines.schedule`                 | Tells the main thread how to schedule a new session, one time or repeating. See `references/routines.md`. |
@@ -51,14 +51,19 @@ The API composes them as the `routines` plugin.
 
 `routine` takes one `action`:
 
-| Action   | Needs                                     | What it does                                                                                                                      |
-| -------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `list`   | nothing                                   | Name each routine with its id, cron, state and next run.                                                                          |
-| `get`    | `routineId`                               | Read one routine and its full prompt.                                                                                             |
-| `create` | `name`, `prompt`, `cron`, `timezone`      | Save a routine in this project.                                                                                                   |
-| `update` | `routineId`, and at least one other field | Change the fields passed. `enabled: false` pauses the routine. A `null` `model`, `effort` or `fast` restores the project default. |
-| `delete` | `routineId`                               | Remove a routine for good. Its past sessions stay.                                                                                |
-| `run`    | `routineId`                               | Start the routine now, off its schedule, in its own session.                                                                      |
+| Action        | Needs                                     | What it does                                                                                                                      |
+| ------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `list`        | nothing                                   | Name each routine with its id, cron, state and next run.                                                                          |
+| `get`         | `routineId`                               | Read one routine and its full prompt.                                                                                             |
+| `create`      | `name`, `prompt`, `cron`, `timezone`      | Save a routine in this project.                                                                                                   |
+| `update`      | `routineId`, and at least one other field | Change the fields passed. `enabled: false` pauses the routine. A `null` `model`, `effort` or `fast` restores the project default. |
+| `delete`      | `routineId`                               | Remove a routine for good. Its past sessions stay.                                                                                |
+| `run`         | `routineId`                               | Start the routine now, off its schedule, in its own session.                                                                      |
+| `read_folder` | `routineId`                               | Copy the folder of a routine of this project to `$ATLAS_HOME/routine-copies/<routineId>`, read-only.                              |
+
+`read_folder` answers the path, up to 200 files with their sizes, and `NOTES.md`. Nothing in the
+copy is uploaded, and the next call replaces it. For the routine of this run it copies nothing and
+names `$ATLAS_ROUTINE_DIR`.
 
 The tool is immediately callable, so the model calls it by name without discovery.
 

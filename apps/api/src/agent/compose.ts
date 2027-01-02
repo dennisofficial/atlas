@@ -133,6 +133,7 @@ export const composeAgentHost = (args: ComposeAgentHostArgs): SessionHolder => {
       configWrites: cloudConfigStore(args.env),
       projectPhotos: args.projectPhotos,
       routineFolders: args.routineFolders,
+      routineBacklog: args.plane.backlog,
       envSecrets: envSecretsReader(args.env),
       access: accessSourceOf(args.env),
       projectFiles: projectFilesSourceOf(args.env),

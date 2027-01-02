@@ -174,7 +174,9 @@ A `PodResource<T>` needs a `name`, a `schema` and a `load({ctx, directory, signa
   `begin({name, url})` starts a sign-in and answers `McpSignInBegin`: a link with an optional
   `expiresAt`, or a refusal with a `reason`. `icon({name, layer, url, serverInfo})` answers the URLs
   of the server's light and dark icons, which the API resolves and caches, or `undefined`.
-- `PodRoutines` and `EMPTY_ROUTINES`: the `routine` tool's port. Its `kpis` member is a
+- `PodRoutines` and `EMPTY_ROUTINES`: the `routine` tool's port. `folder({routineId})` answers a
+  `PodRoutineFolder`: `{ own: true }` for the routine this session is a run of, else a read-only
+  `FolderAccess` to the folder of a routine of the project. Its `kpis` member is a
   `PodRoutineKpis` (default `EMPTY_ROUTINE_KPIS`), the `routine_kpi` tool's port: `list`,
   `define`, `change`, `record` and `remove`. Each takes an optional `routineId`; without one the
   port acts on the routine that this session is a run of. Its `factory` member is a `PodFactory`

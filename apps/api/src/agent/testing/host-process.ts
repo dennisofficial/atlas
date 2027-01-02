@@ -272,6 +272,7 @@ const main = async (): Promise<void> => {
           ...mediaOf(),
           ...projectFilesOf(),
           ...rigRoutineFoldersOf(),
+          routineBacklog: plane.backlog,
           ...(probePort === undefined ? {} : { traceFor: () => new LogTracer(log) }),
           log,
           pingMs: numberEnv('PING_MS', 10_000),

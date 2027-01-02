@@ -83,7 +83,7 @@ export type {
   PodBacklogUpdateInput,
 } from './backlog'
 export { EMPTY_ROUTINES } from './routines'
-export type { PodRoutineInput, PodRoutines } from './routines'
+export type { PodRoutineFolder, PodRoutineInput, PodRoutines } from './routines'
 export { EMPTY_FACTORY } from './factory'
 export type {
   PodFactory,

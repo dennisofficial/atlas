@@ -20,12 +20,13 @@ describe('the routine tool', () => {
     expect(routinesPod.childDeny).toEqual(names)
   })
 
-  it('writes, and only the two read actions are concurrency safe', () => {
+  it('writes, and only the actions that change no routine are concurrency safe', () => {
     const { ctx } = rig()
     const tool = routinesPod.tools?.(ctx)[0]
     expect(tool?.effect).toBe(EToolEffect.Write)
     expect(tool?.isConcurrencySafe?.({ action: 'list' })).toBe(true)
     expect(tool?.isConcurrencySafe?.({ action: 'get' })).toBe(true)
+    expect(tool?.isConcurrencySafe?.({ action: 'read_folder' })).toBe(true)
     expect(tool?.isConcurrencySafe?.({ action: 'run' })).toBe(false)
   })
 
@@ -36,7 +37,7 @@ describe('the routine tool', () => {
     expect(description).toContain('fresh session')
     expect(description).toContain('every 5 minutes')
     expect(description).toContain('IANA zone')
-    for (const action of ['list', 'get', 'create', 'update', 'delete', 'run']) {
+    for (const action of ['list', 'get', 'create', 'update', 'delete', 'run', 'read_folder']) {
       expect(description).toContain(`- ${action}`)
     }
   })

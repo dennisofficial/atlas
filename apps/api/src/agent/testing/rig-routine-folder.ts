@@ -28,7 +28,7 @@ export const rigRoutineFoldersOf = (): { routineFolders?: RoutineFolderAccess } 
     secretAccessKey: 'rig-secret',
   }
   return {
-    routineFolders: ({ routineId }) =>
-      routineFolderAccessOf({ settings, routineId, nowMs: Date.now() }),
+    routineFolders: ({ routineId, readOnly }) =>
+      routineFolderAccessOf({ settings, routineId, readOnly, nowMs: Date.now() }),
   }
 }

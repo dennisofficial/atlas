@@ -85,6 +85,9 @@ const routinesStub: PodControlClient['routines'] = {
   run: async () => {
     throw new Error('this test runs no routine')
   },
+  folder: async () => {
+    throw new Error('this test reads no routine folder')
+  },
   kpis: {
     list: async () => {
       throw new Error('this test lists no routine KPIs')

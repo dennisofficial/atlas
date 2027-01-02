@@ -63,6 +63,11 @@ daemon uploads each change by itself. `pull: true` also brings in what changed i
 (`folderAccessSchema`), and the call journal redacts it. The answer (`FolderSyncResult`) names the open
 conflicts, the unsaved files, and the `FOLDER_NOTES_FILE` text when another run wrote it.
 
+`folder.copy` replaces a `routine-copies/<id>` directory with what the prefix holds under `live/`,
+and uploads nothing. Each file is streamed to disk and checked against its ETag. It answers the files
+with their sizes, the files it could not bring, and the `FOLDER_NOTES_FILE` text
+(`FolderCopyResult`). A failed listing changes nothing.
+
 `mcp.request` writes one JSON-RPC request to a stdio MCP server and answers with `response`, `timed-out`
 or `exited`, keyed by the call key so a replay returns the same answer without writing again. A daemon
 that serves it advertises `EDaemonCapability.McpRequest`.

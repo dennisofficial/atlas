@@ -8,6 +8,7 @@ export enum ERoutineAction {
   Update = 'update',
   Delete = 'delete',
   Run = 'run',
+  ReadFolder = 'read_folder',
 }
 
 const routineInputBase = z.strictObject({
@@ -34,6 +35,7 @@ const REQUIRED: Record<ERoutineAction, readonly (keyof RoutineInput)[]> = {
   [ERoutineAction.Update]: ['routineId'],
   [ERoutineAction.Delete]: ['routineId'],
   [ERoutineAction.Run]: ['routineId'],
+  [ERoutineAction.ReadFolder]: ['routineId'],
 }
 
 const CHANGED: readonly (keyof RoutineInput)[] = [

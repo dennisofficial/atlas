@@ -89,6 +89,7 @@ import { podAnalyticsOf, podLifecycleCaptureOf } from './pod-analytics'
 import { additionalReposOf, workspaceRepoMap } from './workspace-repo-map'
 import { sessionRoutineFolderOf, type RoutineFolderAccess } from './routine-folder'
 import { routineKpiPromptsOf } from './prompt-fragments/routine-kpis'
+import { routineBacklogHooksOf, type RoutineBacklog } from './routine-backlog'
 
 export { SandboxNotConfiguredError }
 
@@ -127,6 +128,7 @@ export type SessionRuntimeFactoryArgs = {
   podSizing?: PodSizingStore | undefined
   browser?: BrowserControl | undefined
   routineFolders?: RoutineFolderAccess | undefined
+  routineBacklog?: RoutineBacklog | undefined
 }
 
 export const createSessionRuntimeFactory = (
@@ -568,6 +570,14 @@ export const createSessionRuntimeFactory = (
       hooks: mergeHooks([
         hooks ?? {},
         routineFolder?.hooks({ gate: prepareController.workspaceGate }) ?? {},
+        routineBacklogHooksOf({
+          run: config.routineRun,
+          userId: config.userId,
+          projectId: config.projectId,
+          mainThreadId: threadId,
+          backlog: args.routineBacklog,
+          log: args.log,
+        }),
       ]),
       runningShells: () => countRunningShells({ calls }),
       env: sessionShellEnv,

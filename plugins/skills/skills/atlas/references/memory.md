@@ -10,7 +10,7 @@ Ask: What would a future session do differently? If the answer is unclear, leave
 | “Yes, keep showing the migration plan first so I can check downtime.” | A confirmed approach and the reason to repeat it. |
 | “Looks good. Run this migration.” | Nothing. Approval for this action is not permission for another. |
 
-Silence is not confirmation. Do not turn a one-time choice into a rule. If the repository already records what changed, save only the missing reason that affects future work. Never store secrets.
+Silence is not confirmation. Do not turn a one-time choice into a rule. If the repository already records what changed, save only the missing reason that affects future work. Never store secrets. The notebook of a routine is not a memory: it goes in `NOTES.md` in the routine's folder (`routines.md`).
 
 ## Write one claim
 

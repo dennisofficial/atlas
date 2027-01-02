@@ -17,7 +17,10 @@ import { RoutineFolder, type FolderCall } from './routine-folder'
 
 const ANSWER_GRACE_MS = 5_000
 
-export type RoutineFolderAccess = (args: { routineId: string }) => FolderAccess
+export type RoutineFolderAccess = (args: {
+  routineId: string
+  readOnly?: boolean | undefined
+}) => FolderAccess
 
 export type SessionRoutineFolder = {
   root: string

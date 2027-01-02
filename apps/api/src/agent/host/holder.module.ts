@@ -74,7 +74,6 @@ import {
   WAKE_LISTENER,
 } from './tokens'
 import type { RoutineFolderAccess } from '../runtime/routine-folder'
-import { routineFoldersProvider } from './routine-folders.provider'
 
 const hostWatchProvider: Provider = {
   provide: HOST_WATCH,
@@ -239,7 +238,6 @@ const podMetricsRelayProvider: Provider = {
     podMetricsRelayProvider,
     terminalDemandProvider,
     contextContentStoreProvider,
-    routineFoldersProvider,
   ],
   exports: [
     ControlModule,

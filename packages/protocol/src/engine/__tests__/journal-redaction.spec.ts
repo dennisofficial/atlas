@@ -94,6 +94,48 @@ describe('journalOp', () => {
     })
   })
 
+  it('redacts the credential of a folder copy', () => {
+    const access = {
+      endpoint: 'https://r2.test',
+      region: 'auto',
+      bucket: 'files',
+      prefix: 'routine-folders/r1/',
+      accessKeyId: 'key',
+      secretAccessKey: SECRET,
+      sessionToken: SECRET,
+    }
+    const op = { op: 'folder.copy', root: '/atlas/home/routine-copies/r1' } as const
+    expect(persists({ ...op, access })).toEqual({
+      ...op,
+      access: { ...access, secretAccessKey: REDACTED, sessionToken: REDACTED },
+    })
+  })
+
+  it('refuses to copy into a directory that is not a routine copy', () => {
+    const access = {
+      endpoint: 'https://r2.test',
+      region: 'auto',
+      bucket: 'files',
+      prefix: 'routine-folders/r1/',
+      accessKeyId: 'key',
+      secretAccessKey: 'secret',
+      sessionToken: 'token',
+    }
+    const accepts = (root: string): boolean =>
+      callOpSchema.safeParse({ op: 'folder.copy', root, access }).success
+    expect(accepts('/atlas/home/routine-copies/r1')).toBe(true)
+    for (const root of [
+      '/atlas/home',
+      '/atlas/home/routine-copies',
+      '/atlas/home/routine-copies/',
+      '/atlas/home/routine-copies/..',
+      '/atlas/home/routine-copies/r1/',
+      'routine-copies/r1',
+    ]) {
+      expect({ root, accepted: accepts(root) }).toEqual({ root, accepted: false })
+    }
+  })
+
   it('keeps typed text, scripts and uploaded bytes out of a persisted browser action', () => {
     const persisted = persists({
       op: 'browser.act',

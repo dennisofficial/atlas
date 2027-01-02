@@ -68,6 +68,7 @@ const description = [
   'action read needs scope and name, and returns the body, the revision and the date of the last update.',
   'action edit needs scope, name, old, new and revision. old must occur exactly once. revision is the one read reported. An edit is refused when the memory changed since; read it again.',
   'action delete needs scope and name, and removes a memory that turned out wrong.',
+  'The notes a routine keeps between its runs go in its folder, not in a memory.',
 ].join(' ')
 
 const addressOfInput = (input: MemoryInput): MemoryAddressInput | null =>

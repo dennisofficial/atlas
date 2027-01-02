@@ -22,6 +22,7 @@ import type {
   PodControl,
   PodMcpControl,
   PodRoutineInput,
+  PodRoutineFolder,
   PodRoutines,
   PodSubscriptionLease,
   PodSubscriptions,
@@ -96,6 +97,7 @@ export type PodControlClient = {
     update(args: Called & RoutineUpdateInput): Promise<Routine>
     remove(args: Called & { routineId: string }): Promise<RoutineRemoveOutput>
     run(args: Called & { routineId: string }): Promise<RoutineRunOutput>
+    folder(args: Called & { routineId: string }): Promise<PodRoutineFolder>
     kpis: PodRoutineKpisClient
     factory: PodFactoryClient
   }
@@ -183,6 +185,10 @@ const routinesOf = (args: {
       ...(await stepKeyOf({ step: args.step, op: 'routines.run', input: { routineId } })),
       routineId,
     })
+  },
+  folder: async ({ routineId }) => {
+    if (args.client === undefined) throw unreachable()
+    return await args.client.routines.folder({ threadId: args.threadId, routineId })
   },
   kpis: podRoutineKpisOf(args),
   factory: podFactoryOf(args),
