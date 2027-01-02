@@ -12,6 +12,8 @@ import { TailWindow } from './tail-window'
 
 type FileSpec = Extract<KeeperCapture, { kind: ECaptureKind.File }>
 
+export type WriteChunk = (fd: number, bytes: Uint8Array) => number
+
 export type Capture = {
   write(args: { stream: EOutputStream; bytes: Uint8Array }): void
   finish(): void
@@ -33,6 +35,7 @@ class FileCapture implements Capture {
   constructor(
     private readonly spec: FileSpec,
     private readonly handleFull: () => void,
+    private readonly writeChunk: WriteChunk,
   ) {
     mkdirSync(dirname(spec.path), { recursive: true })
     this.fd = openSync(spec.path, 'a')
@@ -72,25 +75,21 @@ class FileCapture implements Capture {
   }
 
   private append(bytes: Uint8Array): void {
-    if (this.fd === null || this.lost) return
-    try {
-      this.appendOnce(bytes)
-    } catch (error) {
-      if (!this.freedReserve(error)) {
+    const fd = this.fd
+    if (fd === null || this.lost) return
+    let rest = bytes
+    while (rest.length > 0) {
+      try {
+        const written = this.writeChunk(fd, rest)
+        this.stored += written
+        rest = rest.subarray(written)
+      } catch (error) {
+        if (this.freedReserve(error)) continue
         this.lost = true
         console.error(`keeper lost output of ${this.spec.path}: ${String(error)}`)
         return
       }
-      this.append(bytes)
     }
-  }
-
-  private appendOnce(bytes: Uint8Array): void {
-    const fd = this.fd
-    if (fd === null) return
-    let written = 0
-    while (written < bytes.length) written += writeSync(fd, bytes.subarray(written))
-    this.stored += written
   }
 
   private freedReserve(error: unknown): boolean {
@@ -167,7 +166,11 @@ class StreamCapture implements Capture {
   }
 }
 
-export const captureOf = (args: { spec: KeeperCapture; handleFull: () => void }): Capture =>
+export const captureOf = (args: {
+  spec: KeeperCapture
+  handleFull: () => void
+  writeChunk?: WriteChunk | undefined
+}): Capture =>
   args.spec.kind === ECaptureKind.File
-    ? new FileCapture(args.spec, args.handleFull)
+    ? new FileCapture(args.spec, args.handleFull, args.writeChunk ?? writeSync)
     : new StreamCapture(args.spec.windowBytes)
