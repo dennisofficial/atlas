@@ -17,6 +17,7 @@ import { shutdownKeeper } from './keeper/connect'
 import { ORPHAN_MS_ENV } from './keeper/protocol'
 
 export { FakeS3 } from './testing/fake-s3'
+export { shutdownKeeper }
 
 const SANDBOX = 'atlas-v2-conformance'
 const SECRET = 'conformance-secret'
