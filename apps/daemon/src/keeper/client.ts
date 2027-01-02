@@ -1,0 +1,165 @@
+import { CallFailureError, ECallFailure } from '@dltech/atlas-protocol'
+
+import { markDiskFull } from '../disk-full-mark'
+import { KeptProcess, type KeeperWire } from './kept-process'
+import {
+  EKeeperMessage,
+  EKeeperRequest,
+  type KeeperCapture,
+  type KeeperMessage,
+  type KeeperReply,
+  type KeeperRequest,
+} from './protocol'
+
+export type KeeperSpawn = {
+  id: string
+  cmd: readonly string[]
+  cwd?: string | undefined
+  env: Record<string, string | undefined>
+  input?: boolean | undefined
+  capture: KeeperCapture
+  meta: unknown
+}
+
+type Waiting = { resolve(reply: KeeperReply): void; reject(error: Error): void }
+
+const definedEnv = (env: Record<string, string | undefined>): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(env).flatMap(([name, value]) => (value === undefined ? [] : [[name, value]])),
+  )
+
+export class Keeper implements KeeperWire {
+  generation = ''
+  private readonly processes = new Map<string, KeptProcess>()
+  private readonly waiting = new Map<number, Waiting>()
+  private lastReq = 0
+  private gone: Error | null = null
+
+  constructor(
+    private readonly link: {
+      send(request: KeeperRequest): void
+      close(): void
+      closed: Promise<void>
+      durable: boolean
+    },
+  ) {}
+
+  get durable(): boolean {
+    return this.link.durable
+  }
+
+  send(request: KeeperRequest): void {
+    this.link.send(request)
+  }
+
+  ask(build: (req: number) => KeeperRequest): Promise<KeeperReply> {
+    if (this.gone !== null) return Promise.reject(this.gone)
+    this.lastReq += 1
+    const req = this.lastReq
+    const answered = new Promise<KeeperReply>((resolve, reject) => {
+      this.waiting.set(req, { resolve, reject })
+    })
+    this.link.send(build(req))
+    return answered
+  }
+
+  async load(): Promise<void> {
+    const reply = await this.ask((req) => ({ type: EKeeperRequest.List, req }))
+    for (const state of reply.processes ?? []) {
+      this.processes.set(state.id, KeptProcess.adopt(this, state))
+    }
+  }
+
+  all(): KeptProcess[] {
+    return [...this.processes.values()]
+  }
+
+  find(id: string): KeptProcess | undefined {
+    return this.processes.get(id)
+  }
+
+  async spawn(args: KeeperSpawn): Promise<KeptProcess> {
+    const { id, meta } = args
+    const input = args.input === true
+    const held = this.processes.get(id)
+    if (held?.running === true) {
+      throw new CallFailureError({
+        code: ECallFailure.AlreadyExists,
+        message: `a process ${id} is already running`,
+      })
+    }
+    if (held !== undefined) this.release(id)
+    const kept = new KeptProcess(this, { id, meta, input })
+    this.processes.set(id, kept)
+    const reply = await this.ask((req) => ({
+      type: EKeeperRequest.Spawn,
+      req,
+      id,
+      cmd: [...args.cmd],
+      ...(args.cwd === undefined ? {} : { cwd: args.cwd }),
+      env: definedEnv(args.env),
+      input,
+      capture: args.capture,
+      meta,
+    }))
+    if (reply.error !== undefined || reply.pid === undefined) {
+      this.processes.delete(id)
+      throw new CallFailureError({
+        code: ECallFailure.SpawnFailed,
+        message: reply.error ?? 'the keeper did not start the process',
+      })
+    }
+    kept.pid = reply.pid
+    return kept
+  }
+
+  release(id: string): void {
+    const kept = this.processes.get(id)
+    if (kept === undefined) return
+    this.processes.delete(id)
+    kept.release()
+  }
+
+  async sync(): Promise<void> {
+    await this.ask((req) => ({ type: EKeeperRequest.Sync, req }))
+  }
+
+  async shutdown(): Promise<void> {
+    await this.ask((req) => ({ type: EKeeperRequest.Shutdown, req })).catch(() => undefined)
+    await this.link.closed
+  }
+
+  close(): void {
+    this.link.close()
+  }
+
+  receive(message: KeeperMessage): void {
+    switch (message.type) {
+      case EKeeperMessage.Greeting:
+        this.generation = message.generation
+        return
+      case EKeeperMessage.Reply:
+        this.waiting.get(message.req)?.resolve(message)
+        this.waiting.delete(message.req)
+        return
+      case EKeeperMessage.Data:
+        this.processes
+          .get(message.id)
+          ?.receive({ stream: message.stream, bytes: Buffer.from(message.data, 'base64') })
+        return
+      case EKeeperMessage.Grew:
+        if (message.diskFullAt !== undefined) markDiskFull(message.diskFullAt)
+        this.processes.get(message.id)?.grow(message)
+        return
+      case EKeeperMessage.Exit:
+        this.processes.get(message.id)?.end(message.exit)
+        return
+    }
+  }
+
+  fail(error: Error): void {
+    this.gone = error
+    for (const waiting of this.waiting.values()) waiting.reject(error)
+    this.waiting.clear()
+  }
+}
