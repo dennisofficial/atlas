@@ -2,6 +2,7 @@ import { EffectsUnknownError } from '@dltech/atlas-protocol/engine'
 
 export const KEEPER_DEADLINE_MS = 30_000
 export const START_DEADLINE_MS = 60_000
+export const EPOCH_DEADLINE_MS = 10_000
 export const SYNC_DEADLINE_MS = 10_000
 export const SHUTDOWN_DEADLINE_MS = 15_000
 

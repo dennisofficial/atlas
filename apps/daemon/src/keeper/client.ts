@@ -3,6 +3,7 @@ import { CallFailureError, ECallFailure } from '@dltech/atlas-protocol'
 import { markDiskFull } from '../disk-full-mark'
 import {
   answeredWithin,
+  EPOCH_DEADLINE_MS,
   KeeperSilentError,
   SHUTDOWN_DEADLINE_MS,
   START_DEADLINE_MS,
@@ -105,9 +106,14 @@ export class Keeper implements KeeperWire {
     return reply.adopted === true
   }
 
-  keepEpoch(epoch: number): void {
-    this.epoch = epoch
-    this.link.send({ type: EKeeperRequest.KeepEpoch, epoch })
+  async keepEpoch(epoch: number, args?: { deadlineMs?: number | undefined }): Promise<void> {
+    await this.ask(
+      (req) => ({ type: EKeeperRequest.KeepEpoch, req, epoch }),
+      () => {
+        this.epoch = epoch
+      },
+      { deadlineMs: args?.deadlineMs ?? EPOCH_DEADLINE_MS },
+    )
   }
 
   all(): KeptProcess[] {

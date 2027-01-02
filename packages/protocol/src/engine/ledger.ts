@@ -13,6 +13,7 @@ import { abortAllOf, cancelOf, ScopeCancels, type ScopeCancelOutcome } from './c
 import { isReadOnlyOp, type CallResult, type DaemonEvent, type OpName } from '../ops'
 import { type CallRetention } from './call-retention'
 import type { EpochKeep } from './connection'
+import { EpochFence } from './epoch-fence'
 import { ECallJournalState, type CallJournal, type CallStore } from './call-store'
 import { CallAges, evictDue } from './evictions'
 import type { RegisteredOp } from './group'
@@ -57,7 +58,7 @@ export class CallLedger {
   private readonly arrivals = new RunArrivals()
   private readonly scopes = new ScopeCancels()
   private readonly pending = new Set<string>()
-  private epoch: number
+  private readonly fence: EpochFence
   private halted = false
   private runs = 0
 
@@ -65,7 +66,7 @@ export class CallLedger {
     this.bootId = args.bootId
     this.store = new RoutedCallStore(args.store)
     this.ages = new CallAges({ retention: args.retention, now: args.now })
-    this.epoch = args.epochs?.held() ?? 0
+    this.fence = new EpochFence(args.epochs)
   }
 
   async open(): Promise<void> {
@@ -82,12 +83,8 @@ export class CallLedger {
     return { calls: this.calls.size, finished: this.ages.size(), bytes: this.ages.bytes() }
   }
 
-  hello(args: { epoch: number }): LedgerOutcome {
-    const stepped = stepCalls({ state: this.window(), input: { type: 'hello', epoch: args.epoch } })
-    if (stepped.effects.errors.includes(ECallError.StaleEpoch)) return staleEpoch(args.epoch)
-    if (stepped.state.epoch > this.epoch) this.args.epochs?.keep(stepped.state.epoch)
-    this.epoch = stepped.state.epoch
-    return { ok: true }
+  hello(args: { epoch: number }): LedgerOutcome | Promise<LedgerOutcome> {
+    return this.fence.hello({ epoch: args.epoch, window: this.window() })
   }
 
   run(args: CallRunArgs): Promise<LedgerOutcome> {
@@ -198,7 +195,7 @@ export class CallLedger {
       }
       if (readOnly && stored?.state === ECallJournalState.Running) stored = undefined
       if (this.halted) return restarting()
-      if (this.epoch > args.epoch) return staleEpoch(args.epoch)
+      if (this.fence.epoch > args.epoch) return staleEpoch(args.epoch)
       if (stored !== undefined) {
         this.commit(stepped, args.key)
         return await adoptCall(this.liveCalls(), { ...args, stored })
@@ -228,7 +225,7 @@ export class CallLedger {
       calls: this.calls,
       ops: this.args.ops,
       arrivals: this.arrivals,
-      epoch: () => this.epoch,
+      epoch: () => this.fence.epoch,
       halted: () => this.halted,
       window: (key) => this.window(key),
       commit: (stepped, key) => this.commit(stepped, key),
@@ -277,7 +274,7 @@ export class CallLedger {
   }
 
   private window(key?: string | undefined): SteppedCalls {
-    return windowOf({ bootId: this.bootId, epoch: this.epoch, states: this.states, key })
+    return windowOf({ bootId: this.bootId, epoch: this.fence.epoch, states: this.states, key })
   }
 
   private commit(stepped: SteppedCall, key: string): void {

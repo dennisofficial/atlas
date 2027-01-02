@@ -15,6 +15,7 @@ import {
   type EngineLink,
 } from './connection'
 import { detachCalls } from './detach-calls'
+import { dispatchFrame } from './dispatch-frame'
 import type { DaemonGroup } from './group'
 import { CallLedger, type LedgerOutcome } from './ledger'
 import { helloReplyOf } from './hello-reply'
@@ -24,13 +25,14 @@ import { rejectPeer, sendErrorFrame, sendFrame, type Peer } from './peer-frames'
 
 type CallFrame = Exclude<HostFrame, { kind: 'hello' } | { kind: 'ping' } | { kind: 'answer' }>
 
-type DispatchFrame = Exclude<CallFrame, { kind: 'cancel-scope' }>
+type HelloFrame = Extract<HostFrame, { kind: 'hello' }>
 
 export class DaemonEngine {
   private readonly ledger: CallLedger
   private readonly executing = new ExecutingCalls()
   private readonly groups: readonly DaemonGroup[]
   private current: Peer | null = null
+  private detaching = false
 
   constructor(private readonly args: DaemonEngineArgs) {
     this.groups = args.groups.map((factory) => factory({ publish: (event) => this.publish(event) }))
@@ -65,6 +67,7 @@ export class DaemonEngine {
   }
 
   async detach(args: { graceMs: number; dispatchMs?: number | undefined }): Promise<void> {
+    this.detaching = true
     if (this.current !== null) this.disconnect(this.current)
     await detachCalls({ ...args, executing: this.executing, ledger: this.ledger })
     for (const group of this.groups) {
@@ -166,7 +169,7 @@ export class DaemonEngine {
     return null
   }
 
-  private hello(args: { peer: Peer; frame: Extract<HostFrame, { kind: 'hello' }> }): void {
+  private hello(args: { peer: Peer; frame: HelloFrame }): void {
     const { peer, frame } = args
     const tokenOk = daemonTokenMatches({ want: this.args.token, token: frame.token })
     if (!tokenOk) {
@@ -179,6 +182,20 @@ export class DaemonEngine {
       return
     }
     const accepted = this.ledger.hello({ epoch: frame.epoch })
+    if (!(accepted instanceof Promise)) {
+      this.welcome({ peer, frame, accepted })
+      return
+    }
+    void accepted.then(
+      (outcome) => {
+        if (peer.live && !this.detaching) this.welcome({ peer, frame, accepted: outcome })
+      },
+      (error: unknown) => this.args.onFault({ error }),
+    )
+  }
+
+  private welcome(args: { peer: Peer; frame: HelloFrame; accepted: LedgerOutcome }): void {
+    const { peer, frame, accepted } = args
     if (!accepted.ok) {
       this.reject({
         peer,
@@ -225,7 +242,12 @@ export class DaemonEngine {
       await this.cancelScope({ peer, frame })
       return
     }
-    const outcome = await this.dispatch({ peer, frame })
+    const outcome = await dispatchFrame({
+      ledger: this.ledger,
+      peer,
+      frame,
+      send: (reply) => this.send({ peer, frame: reply }),
+    })
     if (outcome.ok) {
       if (frame.kind === 'ack') this.send({ peer, frame: { kind: 'acked', key: frame.key } })
       return
@@ -248,35 +270,6 @@ export class DaemonEngine {
         kind: 'scope-cancelled',
         scope: args.frame.scope,
         cancelled: [...outcome.cancelled],
-      },
-    })
-  }
-
-  private dispatch(args: { peer: Peer; frame: DispatchFrame }): Promise<LedgerOutcome> {
-    const { peer, frame } = args
-    if (frame.kind === 'ack') return this.ledger.ack({ key: frame.key, epoch: frame.epoch })
-    if (frame.kind === 'cancel')
-      return Promise.resolve(this.ledger.cancel({ key: frame.key, epoch: frame.epoch }))
-    return this.ledger.run({
-      key: frame.key,
-      epoch: frame.epoch,
-      op: frame.op,
-      owner: peer,
-      fromOffset: frame.fromOffset ?? 0,
-      onReply: (state) => this.send({ peer, frame: { kind: 'run-reply', key: frame.key, state } }),
-      sink: {
-        output: ({ offset, bytes }) =>
-          this.send({
-            peer,
-            frame: {
-              kind: 'output',
-              key: frame.key,
-              offset,
-              bytes: Buffer.from(bytes).toString('base64'),
-            },
-          }),
-        result: ({ result }) =>
-          this.send({ peer, frame: { kind: 'result', key: frame.key, result } }),
       },
     })
   }

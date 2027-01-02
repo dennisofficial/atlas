@@ -21,7 +21,7 @@ export type EngineLink = {
 
 export type EpochKeep = {
   held(): number | undefined
-  keep(epoch: number): void
+  keep(epoch: number): Promise<void> | void
 }
 
 export type DaemonEngineArgs = {

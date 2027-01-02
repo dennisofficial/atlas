@@ -118,7 +118,7 @@ export const keeperRequestSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal(EKeeperRequest.SetMeta), id, meta: z.unknown() }),
   z.object({ type: z.literal(EKeeperRequest.Release), id }),
   z.object({ type: z.literal(EKeeperRequest.Claim), req }),
-  z.object({ type: z.literal(EKeeperRequest.KeepEpoch), epoch: z.number().int().min(0) }),
+  z.object({ type: z.literal(EKeeperRequest.KeepEpoch), req, epoch: z.number().int().min(0) }),
   z.object({ type: z.literal(EKeeperRequest.Sync), req }),
   z.object({ type: z.literal(EKeeperRequest.Shutdown), req }),
 ])

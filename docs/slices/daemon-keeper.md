@@ -88,9 +88,12 @@ so `bootId` is now the keeper's generation id. A daemon replacement is then a re
 no reconcile, no "ended" notice, no "pod restarted" notice, and no host change. A host that drains
 or dies during a replacement takes over as for any other link loss.
 
-The highest epoch the daemon accepted is sent to the keeper before the `hello` is answered, and the
-claim gives it back, so a replaced daemon still refuses an older host. It is in memory, as long-lived
-as the `bootId`: a full or damaged disk cannot reset it.
+A `hello` that raises the epoch is answered only after the keeper confirmed that it holds the new
+one, and the claim gives it back, so a replaced daemon still refuses an older host. A lower epoch is
+refused at once, also while a higher one waits. With no confirmation in 10 s there is no answer, and
+the host links again. The round trip added about 0.1 ms to such a `hello` (p50 over 300, 0.3 ms at
+p95). The epoch is in keeper memory, as long-lived as the `bootId`: a full or damaged disk cannot
+reset it.
 
 The price is that the daemon must keep everything else the host expects to live as long as a
 `bootId`:

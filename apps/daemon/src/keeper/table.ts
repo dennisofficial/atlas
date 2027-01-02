@@ -65,7 +65,7 @@ export class ProcessTable {
         return replyTo(request.req, { processes: this.states(), epoch: this.epoch })
       case EKeeperRequest.KeepEpoch:
         this.epoch = Math.max(this.epoch, request.epoch)
-        return null
+        return replyTo(request.req)
       case EKeeperRequest.Sync:
         return replyTo(request.req)
       case EKeeperRequest.Kill:

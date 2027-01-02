@@ -90,6 +90,21 @@ describe('a keeper that lives but does not answer', () => {
     next.keeper.close()
   }, 20_000)
 
+  it('does not get an epoch counted as kept', async () => {
+    const home = newHome()
+    const { keeper } = await connectKeeper(argsFor(home))
+    const work = await workOn({ keeper } as ConnectedKeeper)
+    freeze(work.keeperPid)
+
+    await expect(keeper.keepEpoch(3, { deadlineMs: 300 })).rejects.toThrow('did not answer')
+    expect(keeper.epoch).toBe(0)
+
+    signal(work.keeperPid, 'SIGCONT')
+    await keeper.keepEpoch(3)
+    expect(keeper.epoch).toBe(3)
+    keeper.close()
+  }, 20_000)
+
   it('is not replaced by local processes when it cannot be identified', async () => {
     const home = newHome()
     const first = await connectKeeper(argsFor(home))
