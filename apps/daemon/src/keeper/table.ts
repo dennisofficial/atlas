@@ -18,7 +18,9 @@ import type { RunningWork } from './roster'
 
 type Entry = {
   id: string
-  process: ManagedProcess
+  pid: number
+  input: boolean
+  process: ManagedProcess | null
   capture: Capture
   flow: StreamFlow | null
   meta: unknown
@@ -66,7 +68,7 @@ export class ProcessTable {
         this.kill(request)
         return null
       case EKeeperRequest.Write:
-        this.entries.get(request.id)?.process.writeInput(Buffer.from(request.data, 'base64'))
+        this.entries.get(request.id)?.process?.writeInput(Buffer.from(request.data, 'base64'))
         return null
       case EKeeperRequest.CloseInput:
         this.closeInput(request.id)
@@ -84,14 +86,14 @@ export class ProcessTable {
   }
 
   runningWork(): RunningWork[] {
-    return [...this.entries.values()]
-      .filter((entry) => entry.exit === null)
-      .map((entry) => ({ pid: entry.process.pid, box: entry.process.box }))
+    return [...this.entries.values()].flatMap(({ process }) =>
+      process === null ? [] : [{ pid: process.pid, box: process.box }],
+    )
   }
 
   async stop(): Promise<void> {
-    const running = [...this.entries.values()].filter((entry) => entry.exit === null)
-    for (const entry of running) entry.process.kill()
+    const running = [...this.entries.values()].filter((entry) => entry.process !== null)
+    for (const entry of running) entry.process?.kill()
     await Promise.all(running.map((entry) => entry.closed))
   }
 
@@ -103,7 +105,7 @@ export class ProcessTable {
       const entry = this.start(request)
       this.entries.set(request.id, entry)
       this.args.changed?.()
-      return replyTo(request.req, { pid: entry.process.pid })
+      return replyTo(request.req, { pid: entry.pid })
     } catch (error) {
       return replyTo(request.req, { error: messageOf(error) })
     }
@@ -131,6 +133,8 @@ export class ProcessTable {
     }
     const entry: Entry = {
       id: request.id,
+      pid: process.pid,
+      input: process.acceptsInput(),
       process,
       capture,
       flow: flowOf(request.capture),
@@ -149,7 +153,7 @@ export class ProcessTable {
   }
 
   private captureFor(args: { holder: { entry: Entry | null }; spec: KeeperCapture }): Capture {
-    return captureOf({ spec: args.spec, handleFull: () => args.holder.entry?.process.kill() })
+    return captureOf({ spec: args.spec, handleFull: () => args.holder.entry?.process?.kill() })
   }
 
   private output(args: { entry: Entry; stream: EOutputStream; bytes: Uint8Array }): void {
@@ -173,7 +177,7 @@ export class ProcessTable {
     const { entry, flow, stream, bytes } = args
     const end = entry.capture.counters().total
     const { send, hold } = flow.offer(end)
-    if (hold) entry.process.holdOutput()
+    if (hold) entry.process?.holdOutput()
     if (!send) return
     const data = Buffer.from(bytes).toString('base64')
     this.args.emit({ type: EKeeperMessage.Data, id: entry.id, stream, data, end })
@@ -183,7 +187,7 @@ export class ProcessTable {
     const entry = this.entries.get(request.id)
     if (entry === undefined || entry.flow === null) return
     const { total } = entry.capture.counters()
-    if (entry.flow.ack({ bytes: request.bytes, total }).release) entry.process.releaseOutput()
+    if (entry.flow.ack({ bytes: request.bytes, total }).release) entry.process?.releaseOutput()
   }
 
   private reportGrowth(entry: Entry): void {
@@ -198,6 +202,7 @@ export class ProcessTable {
     if (entry.flow === null) entry.grew = true
     this.reportGrowth(entry)
     entry.exit = exit
+    entry.process = null
     this.args.emit({ type: EKeeperMessage.Exit, id: entry.id, exit })
     this.args.changed?.()
   }
@@ -213,7 +218,7 @@ export class ProcessTable {
       const { stored, lost } = entry.capture.counters()
       entry.capture = next
       entry.flow = flowOf(request.capture)
-      entry.process.releaseOutput()
+      entry.process?.releaseOutput()
       entry.meta = request.meta
       entry.grew = false
       if (entry.exit !== null) next.finish()
@@ -224,17 +229,16 @@ export class ProcessTable {
   }
 
   private kill(request: { id: string; now: boolean }): void {
-    const entry = this.entries.get(request.id)
-    if (entry === undefined || entry.exit !== null) return
-    if (request.now) entry.process.killNow()
-    else entry.process.kill()
+    const process = this.entries.get(request.id)?.process
+    if (request.now) process?.killNow()
+    else process?.kill()
   }
 
   private closeInput(id: string): void {
     const entry = this.entries.get(id)
     if (entry === undefined) return
     entry.inputClosed = true
-    entry.process.closeInput()
+    entry.process?.closeInput()
   }
 
   private setMeta(request: { id: string; meta?: unknown }): void {
@@ -245,7 +249,7 @@ export class ProcessTable {
   private release(id: string): void {
     const entry = this.entries.get(id)
     if (entry === undefined) return
-    if (entry.exit === null) entry.process.killNow()
+    entry.process?.killNow()
     this.entries.delete(id)
   }
 
@@ -256,9 +260,9 @@ export class ProcessTable {
       return {
         ...entry.capture.counters(),
         id: entry.id,
-        pid: entry.process.pid,
+        pid: entry.pid,
         meta: entry.meta,
-        input: entry.process.acceptsInput(),
+        input: entry.input,
         inputClosed: entry.inputClosed,
         exit: entry.exit,
         ...(stdout === undefined ? {} : { stdout }),
