@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test'
+import { rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import { connectWebSocket, daemonTestToken } from '../testing'
 import { startRig, type Rig } from './keeper-rig'
@@ -35,5 +37,17 @@ describe('the accepted epoch of a replaced daemon', () => {
 
     expect(await hello(port, 8)).toBe('stale-epoch')
     expect(await hello(port, 9)).toBe('hello-reply')
+  }, 60_000)
+
+  it('does not depend on a write to the daemon home', async () => {
+    const rig = await boot()
+    const carry = join(rig.home, 'daemon', 'carry')
+    rmSync(carry, { recursive: true, force: true })
+    writeFileSync(carry, 'no directory can be made here')
+    expect(await hello(rig.daemon().port, 9)).toBe('hello-reply')
+
+    const port = await rig.crashUnattended()
+
+    expect(await hello(port, 8)).toBe('stale-epoch')
   }, 60_000)
 })

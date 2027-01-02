@@ -31,6 +31,7 @@ const definedEnv = (env: Record<string, string | undefined>): Record<string, str
 
 export class Keeper implements KeeperWire {
   generation = ''
+  epoch = 0
   private readonly processes = new Map<string, KeptProcess>()
   private readonly waiting = new Map<number, Waiting>()
   private lastReq = 0
@@ -77,6 +78,7 @@ export class Keeper implements KeeperWire {
     const reply = await this.ask(
       (req) => ({ type: EKeeperRequest.Claim, req }),
       (claimed) => {
+        this.epoch = claimed.epoch ?? 0
         for (const state of claimed.processes ?? []) {
           this.processes.set(state.id, KeptProcess.adopt(this, state))
         }
@@ -87,6 +89,11 @@ export class Keeper implements KeeperWire {
       throw new Error('another daemon owns the keeper', { cause: error })
     })
     return reply.adopted === true
+  }
+
+  keepEpoch(epoch: number): void {
+    this.epoch = epoch
+    this.link.send({ type: EKeeperRequest.KeepEpoch, epoch })
   }
 
   all(): KeptProcess[] {

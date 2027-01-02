@@ -46,6 +46,7 @@ const flowOf = (capture: KeeperCapture): StreamFlow | null =>
 
 export class ProcessTable {
   private readonly entries = new Map<string, Entry>()
+  private epoch = 0
 
   constructor(
     private readonly args: {
@@ -61,7 +62,10 @@ export class ProcessTable {
       case EKeeperRequest.Redirect:
         return this.redirect(request)
       case EKeeperRequest.Claim:
-        return replyTo(request.req, { processes: this.states() })
+        return replyTo(request.req, { processes: this.states(), epoch: this.epoch })
+      case EKeeperRequest.KeepEpoch:
+        this.epoch = Math.max(this.epoch, request.epoch)
+        return null
       case EKeeperRequest.Sync:
         return replyTo(request.req)
       case EKeeperRequest.Kill:

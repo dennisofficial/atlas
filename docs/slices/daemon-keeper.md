@@ -80,8 +80,9 @@ so `bootId` is now the keeper's generation id. A daemon replacement is then a re
 no reconcile, no "ended" notice, no "pod restarted" notice, and no host change. A host that drains
 or dies during a replacement takes over as for any other link loss.
 
-The highest epoch the daemon accepted is saved under `<home>/carry` before the `hello` is answered,
-so a replaced daemon still refuses an older host.
+The highest epoch the daemon accepted is sent to the keeper before the `hello` is answered, and the
+claim gives it back, so a replaced daemon still refuses an older host. It is in memory, as long-lived
+as the `bootId`: a full or damaged disk cannot reset it.
 
 The price is that the daemon must keep everything else the host expects to live as long as a
 `bootId`:

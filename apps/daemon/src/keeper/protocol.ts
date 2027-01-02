@@ -28,6 +28,7 @@ export enum EKeeperRequest {
   SetMeta = 'set-meta',
   Release = 'release',
   Claim = 'claim',
+  KeepEpoch = 'keep-epoch',
   Sync = 'sync',
   Shutdown = 'shutdown',
 }
@@ -117,6 +118,7 @@ export const keeperRequestSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal(EKeeperRequest.SetMeta), id, meta: z.unknown() }),
   z.object({ type: z.literal(EKeeperRequest.Release), id }),
   z.object({ type: z.literal(EKeeperRequest.Claim), req }),
+  z.object({ type: z.literal(EKeeperRequest.KeepEpoch), epoch: z.number().int().min(0) }),
   z.object({ type: z.literal(EKeeperRequest.Sync), req }),
   z.object({ type: z.literal(EKeeperRequest.Shutdown), req }),
 ])
@@ -136,6 +138,7 @@ export const keeperMessageSchema = z.discriminatedUnion('type', [
     lost: z.boolean().optional(),
     processes: z.array(processSchema).optional(),
     adopted: z.boolean().optional(),
+    epoch: z.number().optional(),
   }),
   z.object({
     type: z.literal(EKeeperMessage.Data),
