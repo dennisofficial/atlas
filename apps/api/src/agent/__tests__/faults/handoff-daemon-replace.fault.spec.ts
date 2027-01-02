@@ -88,6 +88,18 @@ describeHandoff({
   async runs(ctx) {
     return ctx.runCount('runs')
   },
+
+  async interrupted(ctx) {
+    await waitUntil({
+      what: 'the restarted pod to report the bash call interrupted',
+      check: async () => (await rowsOf(ctx, 'tool-result')).length === 1,
+      timeoutMs: 60_000,
+    })
+    const [result] = await rowsOf(ctx, 'tool-result')
+    expect(JSON.stringify(result?.event)).toContain('interrupted')
+    expect((await rowsOf(ctx, 'tool-result')).filter(isDoneResult)).toHaveLength(0)
+    expect(await rowsOf(ctx, 'tool-dispatched')).toHaveLength(1)
+  },
 })
 
 describe.skipIf(REDIS_URL === undefined)('a daemon replacement under a running bash call', () => {
