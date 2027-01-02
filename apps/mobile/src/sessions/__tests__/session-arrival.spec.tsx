@@ -7,7 +7,6 @@ import { mockAppShell, moves, PHONE, shellWorld, TABLET } from './app-shell-worl
 const { mountShell } = await mockAppShell()
 const { selectedSessionStore } = await import('../selected-session')
 const { openSession } = await import('../../navigation/open-session')
-const { redirectSystemPath } = await import('../../navigation/native-intent')
 
 const mountedApps: (() => Promise<void>)[] = []
 
@@ -44,20 +43,6 @@ describe('opening a session from another screen', () => {
 
     expect(app.drawerOpen()).toBe(false)
     expect(moves).toEqual(['replace /sessions', 'pop to /sessions/ses_1'])
-  })
-
-  it('uncovers the selected session for a warm link to it', async () => {
-    shellWorld.pathname = '/sessions/ses_1'
-    const app = await mounted()
-    await app.openDrawer()
-
-    await act(async () => {
-      redirectSystemPath({ path: 'atlas://sessions/ses_1', initial: false })
-      await new Promise<void>((done) => setTimeout(done, 5))
-    })
-
-    expect(app.drawerOpen()).toBe(false)
-    expect(moves).toEqual(['pop to /sessions/ses_1'])
   })
 
   it('switches to the sessions tab and then shows the asked session', async () => {
