@@ -10,7 +10,6 @@ import {
   MAC_FALLBACK_REACH_MS,
   placedBrowserOf,
   SANDBOX_FALLBACK_NOTICE,
-  SANDBOX_TABS_GRACE_MS,
   SANDBOX_UNAVAILABLE_MESSAGE,
 } from '../placed-browser'
 import { runArgs } from './mac-browser-control.fixture'
