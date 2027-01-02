@@ -87,7 +87,6 @@ export class ShellsRegistry {
     }
     this.claimed.add(op.shellId)
     try {
-      await this.store.makeDir(op.shellId)
       const record = new ShellRecord({ shellId: op.shellId, command: op.command, pid: 0 })
       const meta: ShellMeta = {
         kind: EProcessKind.Shell,
@@ -136,7 +135,6 @@ export class ShellsRegistry {
     if (this.taken(shellId)) return null
     this.claimed.add(shellId)
     try {
-      await this.store.makeDir(shellId)
       const record = new ShellRecord({ shellId, command: hold.command, pid: hold.process.pid })
       const meta: ShellMeta = {
         kind: EProcessKind.Shell,

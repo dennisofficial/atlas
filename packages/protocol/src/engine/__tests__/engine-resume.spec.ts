@@ -36,6 +36,29 @@ class HandedOverStore extends MemoryCallStore {
   }
 }
 
+class SlowJournalStore extends MemoryCallStore {
+  readonly writing: Promise<void>
+  private readonly released: Promise<void>
+  private entered: () => void = () => undefined
+  release: () => void = () => undefined
+
+  constructor() {
+    super()
+    this.writing = new Promise((resolve) => {
+      this.entered = resolve
+    })
+    this.released = new Promise((resolve) => {
+      this.release = resolve
+    })
+  }
+
+  override async writeState(args: { key: string; journal: CallJournal }): Promise<void> {
+    this.entered()
+    await this.released
+    await super.writeState(args)
+  }
+}
+
 type Handlers = {
   run?: ((ctx: CallContext) => Promise<typeof EXITED>) | undefined
   resume?: ((ctx: CallContext) => Promise<typeof EXITED | null>) | undefined
@@ -185,6 +208,26 @@ describe('detaching the engine', () => {
 
     expect(signals[0]?.aborted).toBe(false)
     expect(store.journalOf('k')?.state).toBe(ECallJournalState.Running)
+  })
+
+  it('starts a call that is still being journaled before it lets go', async () => {
+    const store = new SlowJournalStore()
+    const { engine, started } = engineOn({ store, exec: { resume: async () => EXITED } })
+    await engine.open()
+    const session = await connect(engine)
+    session.send({ kind: 'run', key: 'k', epoch: 1, op: OP })
+    await store.writing
+
+    let letGo = false
+    const detached = engine.detach({ graceMs: 2_000 }).then(() => {
+      letGo = true
+    })
+    await Bun.sleep(20)
+    expect(letGo).toBe(false)
+    store.release()
+    await detached
+
+    expect(started).toEqual(['k'])
   })
 
   it('answers interrupted for a call that nothing can continue', async () => {

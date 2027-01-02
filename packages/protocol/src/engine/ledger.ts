@@ -90,6 +90,11 @@ export class CallLedger {
       task: () => this.withPending({ ...args, arrival }),
     })
     this.scopes.trackArrival({ key: args.key, done: outcome })
+    const launched = outcome.then(
+      () => undefined,
+      () => undefined,
+    )
+    this.args.onRunning(launched, { resumable: false })
     return outcome.finally(() => this.arrivals.leave(args.key))
   }
 

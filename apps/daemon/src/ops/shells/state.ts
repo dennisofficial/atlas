@@ -1,4 +1,4 @@
-import { mkdir, open, stat } from 'node:fs/promises'
+import { open, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import type { OomMemory } from '@dltech/atlas-core'
@@ -173,9 +173,5 @@ export class ShellStore {
       if (entry.timer !== null) clearTimeout(entry.timer)
     }
     this.throttles.clear()
-  }
-
-  async makeDir(shellId: string): Promise<void> {
-    await mkdir(join(this.deps.home, 'shells', shellId), { recursive: true })
   }
 }
