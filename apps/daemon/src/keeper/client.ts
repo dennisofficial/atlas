@@ -137,28 +137,32 @@ export class Keeper implements KeeperWire {
     if (held !== undefined) this.release(id)
     const kept = new KeptProcess(this, { id, meta, input })
     this.processes.set(id, kept)
-    const reply = await this.confirm((req) => ({
-      type: EKeeperRequest.Spawn,
-      req,
-      id,
-      cmd: [...args.cmd],
-      ...(args.cwd === undefined ? {} : { cwd: args.cwd }),
-      env: definedEnv(args.env),
-      input,
-      capture: args.capture,
-      meta,
-    })).catch((error: unknown) => {
-      if (error instanceof KeeperSilentError) this.release(id)
+    const reply = await this.confirm(
+      (req) => ({
+        type: EKeeperRequest.Spawn,
+        req,
+        id,
+        cmd: [...args.cmd],
+        ...(args.cwd === undefined ? {} : { cwd: args.cwd }),
+        env: definedEnv(args.env),
+        input,
+        capture: args.capture,
+        meta,
+      }),
+      (started) => {
+        kept.pid = started.pid ?? 0
+      },
+    ).catch((error: unknown) => {
+      if (error instanceof KeeperSilentError && this.processes.get(id) === kept) this.release(id)
       throw error
     })
     if (reply.error !== undefined || reply.pid === undefined) {
-      this.processes.delete(id)
+      if (this.processes.get(id) === kept) this.processes.delete(id)
       throw new CallFailureError({
         code: ECallFailure.SpawnFailed,
         message: reply.error ?? 'the keeper did not start the process',
       })
     }
-    kept.pid = reply.pid
     return kept
   }
 
@@ -199,7 +203,7 @@ export class Keeper implements KeeperWire {
         this.waiting.delete(message.req)
         return
       case EKeeperMessage.Data:
-        this.processes.get(message.id)?.receive({
+        this.started(message.id)?.receive({
           stream: message.stream,
           bytes: Buffer.from(message.data, 'base64'),
           end: message.end,
@@ -207,10 +211,10 @@ export class Keeper implements KeeperWire {
         return
       case EKeeperMessage.Grew:
         if (message.diskFullAt !== undefined) markDiskFull(message.diskFullAt)
-        this.processes.get(message.id)?.grow(message)
+        this.started(message.id)?.grow(message)
         return
       case EKeeperMessage.Exit:
-        this.processes.get(message.id)?.end(message.exit)
+        this.started(message.id)?.end(message.exit)
         return
       case EKeeperMessage.Owned:
         this.ownedElsewhere = true
@@ -222,5 +226,10 @@ export class Keeper implements KeeperWire {
     this.gone = error
     for (const waiting of this.waiting.values()) waiting.reject(error)
     this.waiting.clear()
+  }
+
+  private started(id: string): KeptProcess | undefined {
+    const kept = this.processes.get(id)
+    return kept?.pid === 0 ? undefined : kept
   }
 }

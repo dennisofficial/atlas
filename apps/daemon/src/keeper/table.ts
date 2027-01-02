@@ -162,6 +162,7 @@ export class ProcessTable {
 
   private output(args: { entry: Entry; stream: EOutputStream; bytes: Uint8Array }): void {
     const { entry, stream, bytes } = args
+    if (!this.holds(entry)) return
     entry.capture.write({ stream, bytes })
     if (entry.flow !== null) {
       this.stream({ entry, flow: entry.flow, stream, bytes })
@@ -195,7 +196,7 @@ export class ProcessTable {
   }
 
   private reportGrowth(entry: Entry): void {
-    if (!entry.grew) return
+    if (!entry.grew || !this.holds(entry)) return
     entry.grew = false
     this.args.emit({ type: EKeeperMessage.Grew, id: entry.id, ...entry.capture.counters() })
   }
@@ -207,7 +208,7 @@ export class ProcessTable {
     this.reportGrowth(entry)
     entry.exit = exit
     entry.process = null
-    if (this.entries.get(entry.id) === entry) {
+    if (this.holds(entry)) {
       this.args.emit({ type: EKeeperMessage.Exit, id: entry.id, exit })
     }
     this.args.changed?.()
@@ -256,7 +257,12 @@ export class ProcessTable {
     const entry = this.entries.get(id)
     if (entry === undefined) return
     entry.process?.killNow()
+    entry.capture.finish()
     this.entries.delete(id)
+  }
+
+  private holds(entry: Entry): boolean {
+    return this.entries.get(entry.id) === entry
   }
 
   private states(): KeeperProcessState[] {

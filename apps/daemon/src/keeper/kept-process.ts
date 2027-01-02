@@ -34,6 +34,7 @@ export class KeptProcess {
   private input = false
   private exited: ManagedExit | null = null
   private received = 0
+  private released = false
   private readonly windows: Record<EOutputStream, OutputWindow>
   private chunks: OutputChunk[] = []
   private handleData: ((chunk: OutputChunk) => void) | null = null
@@ -119,35 +120,36 @@ export class KeptProcess {
   }
 
   writeInput(bytes: Uint8Array): boolean {
-    if (!this.input || this.inputClosed || !this.running) return false
+    if (this.released || !this.input || this.inputClosed || !this.running) return false
     const data = Buffer.from(bytes).toString('base64')
-    this.wire.send({ type: EKeeperRequest.Write, id: this.id, data })
+    this.send({ type: EKeeperRequest.Write, id: this.id, data })
     return true
   }
 
   closeInput(): void {
     if (!this.input) return
     this.inputClosed = true
-    this.wire.send({ type: EKeeperRequest.CloseInput, id: this.id })
+    this.send({ type: EKeeperRequest.CloseInput, id: this.id })
   }
 
   kill(): void {
-    this.wire.send({ type: EKeeperRequest.Kill, id: this.id, now: false })
+    this.send({ type: EKeeperRequest.Kill, id: this.id, now: false })
   }
 
   killNow(): void {
-    this.wire.send({ type: EKeeperRequest.Kill, id: this.id, now: true })
+    this.send({ type: EKeeperRequest.Kill, id: this.id, now: true })
   }
 
   setMeta(meta: unknown): void {
     this.meta = meta
-    this.wire.send({ type: EKeeperRequest.SetMeta, id: this.id, meta })
+    this.send({ type: EKeeperRequest.SetMeta, id: this.id, meta })
   }
 
   async redirect(args: {
     capture: KeeperCapture
     meta: unknown
   }): Promise<{ stored: number; lost: boolean }> {
+    if (this.released) return { stored: 0, lost: false }
     const reply = await this.wire.confirm(
       (req) => ({
         type: EKeeperRequest.Redirect,
@@ -166,12 +168,17 @@ export class KeptProcess {
   }
 
   release(): void {
-    this.wire.send({ type: EKeeperRequest.Release, id: this.id })
+    this.send({ type: EKeeperRequest.Release, id: this.id })
+    this.released = true
+  }
+
+  private send(request: KeeperRequest): void {
+    if (!this.released) this.wire.send(request)
   }
 
   private acknowledge(): void {
     if (this.received === 0) return
-    this.wire.send({ type: EKeeperRequest.Ack, id: this.id, bytes: this.received })
+    this.send({ type: EKeeperRequest.Ack, id: this.id, bytes: this.received })
   }
 
   private count(counters: CaptureCounters): void {

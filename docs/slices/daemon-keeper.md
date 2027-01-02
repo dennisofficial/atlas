@@ -58,6 +58,11 @@ connected. A daemon whose connection closes exits, and atlas-boot starts the nex
 The claim answer is the snapshot of all processes. The daemon applies it before it reads the next
 message, and the keeper sends an owner no event before it, so an exit cannot fall between them.
 
+A released process is done with its id. At the release the keeper closes its capture, so a held tail
+lands before the file can be used again, and it drops what the process writes after that. The daemon
+sends nothing for a released process, and ignores what arrives under its id until the start of the
+replacement is answered.
+
 ## A daemon that lags
 
 For a stream the daemon acknowledges the byte offset it has consumed.

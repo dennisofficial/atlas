@@ -37,8 +37,97 @@ const keeperOnWire = () => {
     if (found === undefined || !('req' in found)) throw new Error(`no ${type} was asked`)
     return found.req
   }
-  return { keeper, reqOf }
+  return { keeper, reqOf, sent }
 }
+
+describe('a process that took the id of a released one', () => {
+  const replaced = async () => {
+    const { keeper, reqOf, sent } = keeperOnWire()
+    const spawn = () =>
+      keeper.spawn({
+        id: 'b',
+        cmd: ['cat'],
+        env: {},
+        input: true,
+        capture: { kind: ECaptureKind.Stream, windowBytes: 1024, lossless: true },
+        meta: null,
+      })
+    const starting = spawn()
+    keeper.receive({ type: EKeeperMessage.Reply, req: reqOf(EKeeperRequest.Spawn), pid: 7 })
+    const first = await starting
+    keeper.release('b')
+    const next = spawn()
+    const handleStarted = () =>
+      keeper.receive({ type: EKeeperMessage.Reply, req: reqOf(EKeeperRequest.Spawn), pid: 8 })
+    const data = (text: string, end: number) =>
+      keeper.receive({
+        type: EKeeperMessage.Data,
+        id: 'b',
+        stream: EOutputStream.Stdout,
+        data: Buffer.from(text).toString('base64'),
+        end,
+      })
+    return { keeper, sent, first, next, handleStarted, data }
+  }
+
+  it('hears nothing said about its id before it was started', async () => {
+    const { keeper, next, handleStarted, data } = await replaced()
+    data('old\n', 400)
+    keeper.receive({ type: EKeeperMessage.Grew, id: 'b', total: 400, stored: 400, lost: false })
+    keeper.receive({ type: EKeeperMessage.Exit, id: 'b', exit: EXITED })
+    handleStarted()
+    data('new\n', 4)
+    const kept = await next
+
+    const seen: string[] = []
+    kept.onData(({ bytes }) => seen.push(Buffer.from(bytes).toString()))
+
+    expect(seen).toEqual(['new\n'])
+    expect(kept.total).toBe(0)
+    expect(kept.running).toBe(true)
+  })
+
+  it('is sent nothing that the released one still says', async () => {
+    const { sent, first, next, handleStarted } = await replaced()
+    handleStarted()
+    await next
+    const before = sent.length
+
+    expect(first.writeInput(new Uint8Array([1]))).toBe(false)
+    first.closeInput()
+    first.kill()
+    first.killNow()
+    first.setMeta({ stale: true })
+    first.receive({ stream: EOutputStream.Stdout, bytes: new Uint8Array([1]), end: 900 })
+    first.onData(() => undefined)
+    void first.redirect({ capture: { kind: ECaptureKind.File, path: '/tmp/old' }, meta: null })
+    first.release()
+
+    expect(sent.slice(before)).toEqual([])
+  })
+
+  it('is not released by the failure of the start it replaced', async () => {
+    const { keeper, reqOf } = keeperOnWire()
+    const spawn = () =>
+      keeper.spawn({
+        id: 'b',
+        cmd: ['true'],
+        env: {},
+        capture: { kind: ECaptureKind.Stream, windowBytes: 1024, lossless: false },
+        meta: null,
+      })
+    const failing = spawn()
+    const failed = reqOf(EKeeperRequest.Spawn)
+    keeper.release('b')
+    void spawn()
+    const replacement = keeper.find('b')
+
+    keeper.receive({ type: EKeeperMessage.Reply, req: failed, error: 'no such directory' })
+    await expect(failing).rejects.toThrow('no such directory')
+
+    expect(keeper.find('b')).toBe(replacement)
+  })
+})
 
 describe('messages that arrive in the same read as a reply', () => {
   it('apply after the snapshot of the processes', async () => {
