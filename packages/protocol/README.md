@@ -95,7 +95,9 @@ the disk.
 - `tabs` answers an empty `message` when the session has no sandbox tab.
 - `copySignIns` and `applySignIns` are refused: they work on the Mac only.
 - `Meta` chords run as `Control` chords, because the pod runs Linux.
-- A download is saved in the files folder, and its line names the path.
+- A download is saved in the files folder, and its line names the path. One that would leave less
+  than `POD_DISK_URGENT_FREE_BYTES` (2 GiB) of the disk free is cancelled and removed, and the next
+  result of its session says so.
 - The actions of one session run one at a time, and `tabs` does not wait. An action that waits 50
   seconds behind another does not run and says so. The daemon stops an action after
   `BROWSER_ACT_DEADLINE_MS` (65 seconds), 5 seconds past the `BROWSER_ACTION_TIMEOUT_MS` a host

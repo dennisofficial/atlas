@@ -16,6 +16,8 @@ import { layoutOf } from '../account'
 import type { PodBrowser } from '../pod-browser'
 import { withoutDebuggerUrls } from '../scrub'
 import { openConnection, type BrowserConnection, type Popup } from './connection'
+import { DownloadNotices } from './download-notices'
+import { diskSpaceAt, type DownloadSpace } from './download-space'
 import { openTab } from './open-tab'
 import { CANCELLED, failureOf, findTab, runOnTab, tabListOf, type SandboxCall } from './run-action'
 import {
@@ -41,6 +43,8 @@ export class SandboxBrowser {
   private readonly filesDir: string
   private readonly queue: SessionQueue
   private readonly graceMs: number
+  private readonly space: DownloadSpace
+  private readonly notices = new DownloadNotices()
   private readonly calls = new Map<string, SandboxCall>()
   private connection: BrowserConnection | undefined
   private connecting: Promise<BrowserConnection> | undefined
@@ -52,16 +56,31 @@ export class SandboxBrowser {
       connectTimeoutMs: number
       queueWaitMs?: number | undefined
       cleanupGraceMs?: number | undefined
+      downloadSpace?: DownloadSpace | undefined
     },
   ) {
     this.tabs = new SandboxTabs(join(args.dir, TABS_FILE))
     this.filesDir = layoutOf(args.dir).files
+    this.space = args.downloadSpace ?? diskSpaceAt(this.filesDir)
     this.graceMs = args.cleanupGraceMs ?? CLEANUP_GRACE_MS
     const waitMs = args.queueWaitMs ?? QUEUE_WAIT_MS
     this.queue = new SessionQueue({ waitMs, graceMs: this.graceMs })
   }
 
   async act(request: Request): Promise<BrowserActed> {
+    const { sessionId, input, signal } = request
+    const result = await this.answer(request)
+    if (signal.aborted || input.action === 'screenshot') return result
+    return this.notices.appendTo({ result, sessionId })
+  }
+
+  async close(): Promise<void> {
+    this.connection?.close()
+    this.connection = undefined
+    await this.tabs.commit()
+  }
+
+  private async answer(request: Request): Promise<BrowserActed> {
     const { sessionId, input, signal } = request
     const problem = inputProblemOf(input)
     if (problem !== undefined) return failureOf(problem)
@@ -85,12 +104,6 @@ export class SandboxBrowser {
         signal.aborted ? CANCELLED : withoutDebuggerUrls(`The sandbox browser: ${reason}`),
       )
     }
-  }
-
-  async close(): Promise<void> {
-    this.connection?.close()
-    this.connection = undefined
-    await this.tabs.commit()
   }
 
   private async listTabs(sessionId: string): Promise<BrowserActed> {
@@ -171,6 +184,11 @@ export class SandboxBrowser {
       refs: {
         firstOf: (targetId) => this.tabs.byTarget(targetId)?.nextRef,
         issued: (mark) => this.tabs.issued(mark),
+      },
+      space: this.space,
+      onDownloadRefused: ({ frameId, line }) => {
+        const opener = frameId === undefined ? undefined : this.tabs.byTarget(frameId)
+        this.notices.add({ sessionId: opener?.sessionId, line })
       },
     })
     await this.tabs.bind(url)

@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { z } from 'zod'
 
 import { connectCdp } from './cdp-client'
-import { trackDownloads } from './downloads'
+import type { DownloadSpace } from './download-space'
+import { trackDownloads, type RefusedDownload } from './downloads'
 import { createCdpPage, type CdpPage } from './page'
 import { subscribe } from './page-tracker'
 
@@ -37,6 +38,8 @@ export const openConnection = async (args: {
   filesDir: string
   timeoutMs: number
   refs: RefNumbers
+  space: DownloadSpace
+  onDownloadRefused: (refused: RefusedDownload) => void
 }) => {
   const client = await connectCdp(args)
   const targets = new Map<string, z.infer<typeof targetSchema>>()
@@ -77,7 +80,12 @@ export const openConnection = async (args: {
   const setUp = async () => {
     const guard = setTimeout(() => client.close(), args.timeoutMs)
     try {
-      const tracked = await trackDownloads({ client, dir: args.filesDir })
+      const tracked = await trackDownloads({
+        client,
+        dir: args.filesDir,
+        space: args.space,
+        onRefused: args.onDownloadRefused,
+      })
       await client.send({ method: 'Target.setDiscoverTargets', params: { discover: true } })
       return tracked
     } catch (error) {
