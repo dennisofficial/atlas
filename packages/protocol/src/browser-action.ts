@@ -106,6 +106,11 @@ export const browserSandboxStartedSchema = z.strictObject({
 
 export const browserStartedSchema = z.union([browserActivitySchema, browserSandboxStartedSchema])
 
+export const browserPlacementSchema = z.object({
+  place: z.enum(EBrowserPlace).optional(),
+  macAway: z.boolean().optional(),
+})
+
 export const browserResultSchema = browserActivitySchema.partial().extend({
   ok: z.boolean(),
   message: z.string(),
@@ -119,4 +124,5 @@ export type BrowserFile = z.infer<typeof browserFileSchema>
 export type BrowserRequest = z.infer<typeof browserRequestSchema>
 export type BrowserActivity = z.infer<typeof browserActivitySchema>
 export type BrowserStarted = z.infer<typeof browserStartedSchema>
+export type BrowserPlacement = z.infer<typeof browserPlacementSchema>
 export type BrowserResult = z.infer<typeof browserResultSchema>

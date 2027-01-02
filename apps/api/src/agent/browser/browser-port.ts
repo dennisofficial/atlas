@@ -2,8 +2,8 @@ import type {
   BrowserActivity,
   BrowserFile,
   BrowserInput,
+  BrowserPlacement,
   BrowserResult,
-  EBrowserPlace,
   SignInFile,
 } from '@dltech/atlas-protocol/mac-link'
 
@@ -18,11 +18,11 @@ export type BrowserRunArgs = {
   onSandboxStarted?: (() => void) | undefined
 }
 
-export type BrowserRunResult = BrowserResult & {
-  notice?: string | undefined
-  place?: EBrowserPlace | undefined
-  unreached?: boolean | undefined
-}
+export type BrowserRunResult = BrowserResult &
+  BrowserPlacement & {
+    notice?: string | undefined
+    unreached?: boolean | undefined
+  }
 
 export type BrowserActor = {
   run(args: BrowserRunArgs): Promise<BrowserRunResult>

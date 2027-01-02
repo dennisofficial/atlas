@@ -5,6 +5,8 @@ import type { BrowserActor, BrowserRunArgs, BrowserRunResult, SandboxActor } fro
 
 export const MAC_FALLBACK_REACH_MS = 8_000
 
+export const SANDBOX_TABS_GRACE_MS = 2_000
+
 export const SANDBOX_FALLBACK_NOTICE =
   "Note: the Mac was not available, so this opened in the sandbox browser, which is signed out: the operator's sign-ins are only on the Mac."
 
@@ -15,7 +17,10 @@ const MAC_AWAY = 'the Mac is not available, so its tabs are not listed.'
 
 const NO_SANDBOX_TAB = 'no tab is open.'
 
-type Places = { mac: BrowserActor; sandbox: SandboxActor }
+const SANDBOX_LATE =
+  'its browser did not answer in time, so its tabs are not listed. Call tabs again to see them.'
+
+type Places = { mac: BrowserActor; sandbox: SandboxActor; tabsGraceMs?: number | undefined }
 
 const placed = ({
   result,
@@ -57,15 +62,45 @@ const macThenSandbox = async ({
   sandbox,
   run,
 }: Places & { run: BrowserRunArgs }): Promise<BrowserRunResult> => {
-  if (!(await sandbox.isAvailable(run))) return onMacAlone({ mac, run })
   const first = await mac.run({ ...run, reachWithinMs: MAC_FALLBACK_REACH_MS })
   if (first.unreached !== true) return placed({ result: first, place: EBrowserPlace.Mac })
+  if (!(await sandbox.isAvailable(run))) return onMacAlone({ mac, run })
   const second = await sandbox.run(run)
   return {
     ...placed({ result: second, place: EBrowserPlace.Sandbox }),
+    macAway: true,
     notice: SANDBOX_FALLBACK_NOTICE,
   }
 }
+
+const LATE = Symbol('late')
+
+const within = async <T>({
+  promise,
+  ms,
+}: {
+  promise: Promise<T>
+  ms: number
+}): Promise<T | typeof LATE> => {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<typeof LATE>((resolve) => {
+    timer = setTimeout(() => resolve(LATE), ms)
+  })
+  try {
+    return await Promise.race([promise, late])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+const sandboxTabsOf = async ({
+  sandbox,
+  run,
+}: {
+  sandbox: SandboxActor
+  run: BrowserRunArgs
+}): Promise<BrowserRunResult | undefined> =>
+  (await sandbox.isAvailable(run)) ? sandbox.run(run) : undefined
 
 const sandboxLineOf = ({
   sandbox,
@@ -82,13 +117,26 @@ const bothTabLists = async ({
   mac,
   sandbox,
   run,
+  tabsGraceMs = SANDBOX_TABS_GRACE_MS,
 }: Places & { run: BrowserRunArgs }): Promise<BrowserRunResult> => {
-  if (!(await sandbox.isAvailable(run))) return onMacAlone({ mac, run })
-  const [fromMac, fromSandbox] = await Promise.all([
-    mac.run({ ...run, reachWithinMs: MAC_FALLBACK_REACH_MS }),
-    sandbox.run(run),
-  ])
+  const givenUp = new AbortController()
+  const signal = AbortSignal.any([run.signal, givenUp.signal])
+  const pod = sandboxTabsOf({ sandbox, run: { ...run, signal } })
+  pod.catch(() => undefined)
+
+  const fromMac = await mac.run({ ...run, reachWithinMs: MAC_FALLBACK_REACH_MS })
   const macAway = fromMac.unreached === true
+  const fromSandbox = fromMac.ok ? await within({ promise: pod, ms: tabsGraceMs }) : await pod
+
+  if (fromSandbox === LATE) {
+    givenUp.abort()
+    return { ok: true, message: `On the Mac: ${fromMac.message}\nIn the sandbox: ${SANDBOX_LATE}` }
+  }
+  if (fromSandbox === undefined) {
+    if (macAway) return onMacAlone({ mac, run })
+    const { unreached: _unreached, ...reached } = fromMac
+    return reached
+  }
   return {
     ok: fromMac.ok || fromSandbox.ok,
     message: [
@@ -98,10 +146,10 @@ const bothTabLists = async ({
   }
 }
 
-export const placedBrowserOf = ({ mac, sandbox }: Places): BrowserActor => ({
+export const placedBrowserOf = ({ mac, sandbox, tabsGraceMs }: Places): BrowserActor => ({
   async run(run) {
     const route = browserRouteOf(run.input)
-    if (route === EBrowserRoute.Both) return bothTabLists({ mac, sandbox, run })
+    if (route === EBrowserRoute.Both) return bothTabLists({ mac, sandbox, run, tabsGraceMs })
     if (route === EBrowserRoute.Sandbox) return sandboxOnly({ mac, sandbox, run })
     if (route === EBrowserRoute.MacThenSandbox) return macThenSandbox({ mac, sandbox, run })
     return placed({ result: await mac.run(run), place: EBrowserPlace.Mac })

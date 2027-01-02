@@ -10,6 +10,7 @@ import {
   MAC_FALLBACK_REACH_MS,
   placedBrowserOf,
   SANDBOX_FALLBACK_NOTICE,
+  SANDBOX_TABS_GRACE_MS,
   SANDBOX_UNAVAILABLE_MESSAGE,
 } from '../placed-browser'
 import { runArgs } from './mac-browser-control.fixture'
@@ -83,6 +84,7 @@ describe('a browser open', () => {
       ok: true,
       message: 'Sandbox did it',
       place: EBrowserPlace.Sandbox,
+      macAway: true,
       notice: SANDBOX_FALLBACK_NOTICE,
     })
     expect(SANDBOX_FALLBACK_NOTICE).not.toContain('\n')
@@ -199,13 +201,30 @@ describe('a session whose daemon has no sandbox browser', () => {
     async (input) => {
       const { result, mac, sandbox } = await ran({ input, sandbox: old() })
 
-      expect(result).toEqual({
-        ok: true,
-        message: 'Mac did it',
-        ...(input === MAC_CLICK ? { place: EBrowserPlace.Mac } : {}),
-      })
-      expect(mac.runs[0]?.reachWithinMs).toBeUndefined()
+      expect(result).toMatchObject({ ok: true, message: 'Mac did it' })
+      expect(mac.runs).toHaveLength(1)
       expect(sandbox.runs).toHaveLength(0)
+    },
+  )
+
+  it.each([PUBLIC, { action: 'tabs' }])(
+    'gives a Mac that is slow to answer the full wait again for %o',
+    async (input) => {
+      const runs: BrowserRunArgs[] = []
+      const mac: BrowserActor = {
+        run: async (args) => {
+          runs.push(args)
+          return args.reachWithinMs === undefined ? { ok: true, message: 'Mac did it' } : AWAY
+        },
+      }
+
+      const result = await placedBrowserOf({ mac, sandbox: old() }).run({
+        ...runArgs(),
+        input: parsed(input),
+      })
+
+      expect(result).toEqual({ ok: true, message: 'Mac did it' })
+      expect(runs.map((run) => run.reachWithinMs)).toEqual([MAC_FALLBACK_REACH_MS, undefined])
     },
   )
 
