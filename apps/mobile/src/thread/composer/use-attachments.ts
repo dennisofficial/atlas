@@ -45,6 +45,7 @@ export type ComposerAttachments = {
   notice: string | null
   pick: (source: EAttachSource) => Promise<void>
   attachFiles: (files: readonly PickedFile[]) => void
+  reportAttachFailed: () => void
   remove: (id: string) => void
   retry: (id: string) => void
   restore: (args: {
@@ -172,15 +173,17 @@ export function useAttachments(): ComposerAttachments {
     [attach],
   )
 
+  const reportAttachFailed = useCallback(() => setNotice(ATTACH_FAILED), [])
+
   const attachFiles = useCallback(
     (files: readonly PickedFile[]) => {
       if (files.length === 0) return
       const sized = files.map(async (file) =>
         file.size > 0 ? file : { ...file, size: await sizeOfFile(file.uri) },
       )
-      Promise.all(sized).then(attach, () => setNotice(ATTACH_FAILED))
+      Promise.all(sized).then(attach, reportAttachFailed)
     },
-    [attach],
+    [attach, reportAttachFailed],
   )
 
   const remove = useCallback(
@@ -249,6 +252,7 @@ export function useAttachments(): ComposerAttachments {
     notice,
     pick,
     attachFiles,
+    reportAttachFailed,
     remove,
     retry,
     restore,
