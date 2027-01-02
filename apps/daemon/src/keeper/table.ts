@@ -13,6 +13,7 @@ import {
   type KeeperReply,
   type KeeperRequest,
 } from './protocol'
+import type { RunningWork } from './roster'
 
 type Entry = {
   id: string
@@ -75,10 +76,10 @@ export class ProcessTable {
     }
   }
 
-  runningPids(): number[] {
+  runningWork(): RunningWork[] {
     return [...this.entries.values()]
       .filter((entry) => entry.exit === null)
-      .map((entry) => entry.process.pid)
+      .map((entry) => ({ pid: entry.process.pid, box: entry.process.box }))
   }
 
   async stop(): Promise<void> {

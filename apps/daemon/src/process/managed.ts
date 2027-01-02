@@ -159,6 +159,10 @@ export class ManagedProcess {
     return this.child.pid
   }
 
+  get box(): string | null {
+    return workloadBoxDir({ pid: this.child.pid, nonce: this.boxNonce })
+  }
+
   acceptsInput(): boolean {
     return this.input !== null
   }

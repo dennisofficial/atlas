@@ -40,7 +40,7 @@ export const serveKeeper = async (args: {
   const table = new ProcessTable({
     emit: (message) => ownership.send(message),
     changed: () => {
-      recordRoster({ home: args.home, pids: table.runningPids() })
+      recordRoster({ home: args.home, running: table.runningWork() })
       watchForAbandonment()
     },
   })
@@ -55,7 +55,7 @@ export const serveKeeper = async (args: {
   const watchForAbandonment = (): void => {
     clearTimeout(abandoned)
     if (ownership.held) return
-    const idle = table.runningPids().length === 0
+    const idle = table.runningWork().length === 0
     const limit = idle ? IDLE_EXIT_MS : orphanMs
     if (limit <= 0) return
     abandoned = setTimeout(() => void leave(), limit)
