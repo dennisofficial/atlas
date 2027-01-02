@@ -94,7 +94,7 @@ describe('a tap on the in-app banner', () => {
     await act(async () => banner?.click())
 
     expect(app.drawerOpen()).toBe(false)
-    expect(moves).toEqual(['replace /sessions/ses_1'])
+    expect(moves).toEqual(['replace /sessions', 'pop to /sessions/ses_1'])
     expect(host.querySelector('button')).toBeNull()
   })
 })

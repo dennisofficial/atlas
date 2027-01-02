@@ -7,6 +7,7 @@ import { mockAppShell, moves, PHONE, shellWorld, TABLET } from './app-shell-worl
 const { mountShell } = await mockAppShell()
 const { selectedSessionStore } = await import('../selected-session')
 const { openSession } = await import('../../navigation/open-session')
+const { redirectSystemPath } = await import('../../navigation/native-intent')
 
 const mountedApps: (() => Promise<void>)[] = []
 
@@ -42,7 +43,21 @@ describe('opening a session from another screen', () => {
     await app.open('ses_1')
 
     expect(app.drawerOpen()).toBe(false)
-    expect(moves).toEqual(['replace /sessions/ses_1'])
+    expect(moves).toEqual(['replace /sessions', 'pop to /sessions/ses_1'])
+  })
+
+  it('uncovers the selected session for a warm link to it', async () => {
+    shellWorld.pathname = '/sessions/ses_1'
+    const app = await mounted()
+    await app.openDrawer()
+
+    await act(async () => {
+      redirectSystemPath({ path: 'atlas://sessions/ses_1', initial: false })
+      await new Promise<void>((done) => setTimeout(done, 5))
+    })
+
+    expect(app.drawerOpen()).toBe(false)
+    expect(moves).toEqual(['pop to /sessions/ses_1'])
   })
 
   it('switches to the sessions tab and then shows the asked session', async () => {
@@ -50,7 +65,11 @@ describe('opening a session from another screen', () => {
 
     await app.open('ses_2')
 
-    expect(moves).toEqual(['replace /sessions/ses_1', 'replace /sessions/ses_2'])
+    expect(moves).toEqual([
+      'replace /sessions',
+      'pop to /sessions/ses_1',
+      'replace /sessions/ses_2',
+    ])
   })
 
   it('goes back to the tabs first from a screen above them', async () => {
@@ -59,7 +78,7 @@ describe('opening a session from another screen', () => {
 
     await app.open('ses_2')
 
-    expect(moves).toEqual(['dismiss all', 'replace /sessions/ses_1', 'replace /sessions/ses_2'])
+    expect(moves).toEqual(['pop to /sessions', 'pop to /sessions/ses_1', 'replace /sessions/ses_2'])
   })
 
   it('leaves the sessions list that a wide screen always shows', async () => {

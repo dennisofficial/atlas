@@ -37,7 +37,7 @@ export const mockAppShell = async () => {
     router: {
       ...expoRouterMock().router,
       replace: (href: unknown) => void moves.push(`replace ${String(href)}`),
-      dismissAll: () => void moves.push('dismiss all'),
+      dismissTo: (href: unknown) => void moves.push(`pop to ${String(href)}`),
     },
   }))
 

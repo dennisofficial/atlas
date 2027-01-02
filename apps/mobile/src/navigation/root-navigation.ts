@@ -7,27 +7,21 @@ export const SETTINGS_HREF = '/settings'
 export enum ENavigationAction {
   None = 'none',
   Replace = 'replace',
-  ResetStack = 'reset-stack',
+  PopTo = 'pop-to',
 }
 
 export type TNavigationAction =
   | { action: ENavigationAction.None }
   | { action: ENavigationAction.Replace; href: Href }
-  | { action: ENavigationAction.ResetStack; href: Href }
+  | { action: ENavigationAction.PopTo; href: Href }
 
 export const sessionsTabHrefOf = ({ selected }: { selected: string | null }): Href =>
   selected === null ? SESSIONS_HREF : `${SESSIONS_HREF}/${encodeURIComponent(selected)}`
 
-export const sessionOpenOf = ({
-  pathname,
-  id,
-}: {
-  pathname: string
-  id: string
-}): TNavigationAction => {
-  const href = sessionsTabHrefOf({ selected: id })
-  if (isSessionsPath(pathname)) return { action: ENavigationAction.Replace, href }
-  return { action: ENavigationAction.ResetStack, href }
+const surfacingOf = (pathname: string): TNavigationAction[] => {
+  if (isSessionsPath(pathname)) return []
+  const action = isTabPath(pathname) ? ENavigationAction.Replace : ENavigationAction.PopTo
+  return [{ action, href: SESSIONS_HREF }]
 }
 
 export const sessionArrivalOf = ({
@@ -39,16 +33,16 @@ export const sessionArrivalOf = ({
   id: string
   selected: string | null
 }): TNavigationAction[] => {
-  const arrival: TNavigationAction = {
-    action: ENavigationAction.Replace,
-    href: sessionsTabHrefOf({ selected: id }),
+  const popped: TNavigationAction = {
+    action: ENavigationAction.PopTo,
+    href: sessionsTabHrefOf({ selected: selected ?? id }),
   }
-  if (isSessionsPath(pathname)) return [arrival]
-  const surfacing: TNavigationAction = {
-    action: isTabPath(pathname) ? ENavigationAction.Replace : ENavigationAction.ResetStack,
-    href: sessionsTabHrefOf({ selected }),
-  }
-  return selected === id ? [surfacing] : [surfacing, arrival]
+  const steps = [...surfacingOf(pathname), popped]
+  if (selected === id) return steps
+  return [
+    ...steps,
+    { action: ENavigationAction.Replace, href: sessionsTabHrefOf({ selected: id }) },
+  ]
 }
 
 export const tabBarHiddenOf = ({

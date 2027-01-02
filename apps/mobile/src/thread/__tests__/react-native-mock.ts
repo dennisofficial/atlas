@@ -47,7 +47,7 @@ export const expoRouterMock = () => ({
     push: () => undefined,
     back: () => undefined,
     replace: (_href: unknown) => undefined,
-    dismissAll: () => undefined,
+    dismissTo: (_href: unknown) => undefined,
   },
   Stack: { Screen: () => null },
   useFocusEffect: (_effect: () => void) => undefined,

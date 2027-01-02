@@ -1,13 +1,11 @@
 import { useTheme } from '@dltech/atlas-ui-native'
-import { usePathname } from 'expo-router'
 import { type ReactNode, useMemo } from 'react'
 import { StyleSheet } from 'react-native'
 import { Drawer } from 'react-native-drawer-layout'
 
 import { useContentWidth } from '../layout/use-content-width'
 import { usePosture } from '../layout/use-posture'
-import { applyNavigation } from '../navigation/apply-navigation'
-import { sessionOpenOf } from '../navigation/root-navigation'
+import { openSession } from '../navigation/open-session'
 import {
   drawerDockedOf,
   drawerGeometryOf,
@@ -24,7 +22,6 @@ export const SessionsDrawer = ({ children }: { children: ReactNode }) => {
   const theme = useTheme()
   const posture = usePosture()
   const width = useContentWidth()
-  const pathname = usePathname()
   const selected = useSelectedSession()
   const { open, setOpen } = useSessionsDrawer()
   const geometry = drawerGeometryOf({ listLayout: posture.sessionsList, width })
@@ -34,11 +31,7 @@ export const SessionsDrawer = ({ children }: { children: ReactNode }) => {
 
   const handleOpen = () => setOpen(true)
   const handleClose = () => setOpen(false)
-
-  const handleOpenSession = (entry: ISessionEntry) => {
-    if (!geometry.permanent) setOpen(false)
-    applyNavigation(sessionOpenOf({ pathname, id: entry.id }))
-  }
+  const handleOpenSession = (entry: ISessionEntry) => openSession(entry.id)
 
   return (
     <Drawer

@@ -116,7 +116,7 @@ describe('a tap on a push', () => {
     await tap({ id: 'n1', sessionId: 'ses_1' })
 
     expect(app.drawerOpen()).toBe(false)
-    expect(moves).toEqual(['replace /sessions/ses_1'])
+    expect(moves).toEqual(['pop to /sessions/ses_1'])
   })
 
   it('opens another session from another tab without stacking it', async () => {
@@ -126,7 +126,11 @@ describe('a tap on a push', () => {
 
     await tap({ id: 'n1', sessionId: 'ses_2' })
 
-    expect(moves).toEqual(['replace /sessions/ses_1', 'replace /sessions/ses_2'])
+    expect(moves).toEqual([
+      'replace /sessions',
+      'pop to /sessions/ses_1',
+      'replace /sessions/ses_2',
+    ])
   })
 
   it('that started the app is kept until the app shell is there', async () => {
@@ -136,7 +140,7 @@ describe('a tap on a push', () => {
 
     await shell()
 
-    expect(moves).toEqual(['replace /sessions/ses_1'])
+    expect(moves).toEqual(['pop to /sessions/ses_1'])
   })
 
   it('opens the latest of the pushes tapped before the sign-in settled', async () => {
@@ -148,14 +152,14 @@ describe('a tap on a push', () => {
 
     await root.render({ state: EAuthState.SignedIn, api })
 
-    expect(moves).toEqual(['replace /sessions/ses_3'])
+    expect(moves).toEqual(['pop to /sessions/ses_1', 'replace /sessions/ses_3'])
   })
 
   it('that started the app is not opened again after signing out and in', async () => {
     launchTap = responseOf({ id: 'n1', sessionId: 'ses_1' })
     await shell()
     const root = await signedInRoot()
-    expect(moves).toEqual(['replace /sessions/ses_1'])
+    expect(moves).toEqual(['pop to /sessions/ses_1'])
     moves.length = 0
 
     await root.render({ state: EAuthState.SignedOut, api: undefined })
@@ -171,7 +175,7 @@ describe('a tap on a push', () => {
     await tap({ id: 'n1', sessionId: 'ses_1' })
     await tap({ id: 'n1', sessionId: 'ses_1' })
 
-    expect(moves).toEqual(['replace /sessions/ses_1'])
+    expect(moves).toEqual(['pop to /sessions/ses_1'])
     expect(tracked).toEqual([
       expect.objectContaining({ event: 'opened', sessionId: 'ses_1', seq: 4 }),
       expect.objectContaining({ event: 'opened', sessionId: 'ses_1', seq: 4 }),
