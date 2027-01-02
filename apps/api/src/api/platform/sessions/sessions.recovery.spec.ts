@@ -51,6 +51,13 @@ it('includes expired chats only in explicit archive pages and owner lookups', as
   ])
 })
 
+it('keeps the excerpt of a titled chat in the archive and in a single lookup', async () => {
+  const { service, session } = await seedArchive()
+  const excerpt = { sessionId: session.sessionId, excerpt: 'Follow up with Devon' }
+  expect((await service.list({ userId, archivedOnly: true })).sessions).toMatchObject([excerpt])
+  expect((await service.list(session)).sessions).toMatchObject([excerpt])
+})
+
 it('lets only the owner read an expired transcript without waking it and resume it in place', async () => {
   const { service, session, dispatcher } = await seedArchive()
   const foreign = { ...session, userId: 'user-b' }

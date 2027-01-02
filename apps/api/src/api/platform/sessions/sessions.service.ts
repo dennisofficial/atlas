@@ -224,6 +224,7 @@ export class SessionsService {
     const sessions = await this.plane.listSessionDigests({
       ...args,
       includeExpiredArchives,
+      includeFirstMessageText: includeExpiredArchives,
       limit: args.limit ?? 100,
       withView: !includeExpiredArchives,
       timings,
