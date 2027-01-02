@@ -14,7 +14,10 @@ export type OutputChunk = { stream: EOutputStream; bytes: Uint8Array }
 
 export type KeeperWire = {
   send(request: KeeperRequest): void
-  ask(build: (req: number) => KeeperRequest): Promise<KeeperReply>
+  ask(
+    build: (req: number) => KeeperRequest,
+    apply?: (reply: KeeperReply) => void,
+  ): Promise<KeeperReply>
 }
 
 const NO_WINDOW: OutputWindow = { data: '', droppedLines: 0, partialHead: false }
@@ -137,16 +140,20 @@ export class KeptProcess {
     capture: KeeperCapture
     meta: unknown
   }): Promise<{ stored: number; lost: boolean }> {
-    const reply = await this.wire.ask((req) => ({
-      type: EKeeperRequest.Redirect,
-      req,
-      id: this.id,
-      capture: args.capture,
-      meta: args.meta,
-    }))
-    this.meta = args.meta
-    this.total = 0
-    this.stored = 0
+    const reply = await this.wire.ask(
+      (req) => ({
+        type: EKeeperRequest.Redirect,
+        req,
+        id: this.id,
+        capture: args.capture,
+        meta: args.meta,
+      }),
+      () => {
+        this.meta = args.meta
+        this.total = 0
+        this.stored = 0
+      },
+    )
     return { stored: reply.stored ?? 0, lost: reply.lost ?? false }
   }
 

@@ -52,22 +52,33 @@ export class Keeper implements KeeperWire {
     this.link.send(request)
   }
 
-  ask(build: (req: number) => KeeperRequest): Promise<KeeperReply> {
+  ask(
+    build: (req: number) => KeeperRequest,
+    apply?: (reply: KeeperReply) => void,
+  ): Promise<KeeperReply> {
     if (this.gone !== null) return Promise.reject(this.gone)
     this.lastReq += 1
     const req = this.lastReq
     const answered = new Promise<KeeperReply>((resolve, reject) => {
-      this.waiting.set(req, { resolve, reject })
+      const handleReply = (reply: KeeperReply): void => {
+        apply?.(reply)
+        resolve(reply)
+      }
+      this.waiting.set(req, { resolve: handleReply, reject })
     })
     this.link.send(build(req))
     return answered
   }
 
   async load(): Promise<void> {
-    const reply = await this.ask((req) => ({ type: EKeeperRequest.List, req }))
-    for (const state of reply.processes ?? []) {
-      this.processes.set(state.id, KeptProcess.adopt(this, state))
-    }
+    await this.ask(
+      (req) => ({ type: EKeeperRequest.List, req }),
+      (reply) => {
+        for (const state of reply.processes ?? []) {
+          this.processes.set(state.id, KeptProcess.adopt(this, state))
+        }
+      },
+    )
   }
 
   all(): KeptProcess[] {
