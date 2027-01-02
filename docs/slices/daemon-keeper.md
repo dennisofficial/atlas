@@ -5,8 +5,9 @@ A release that raises the minimum link protocol makes the host post `/restart` t
 so a restart killed background shells, services, foreground calls, MCP servers and the preview
 tunnel. Now a second process owns them. The daemon can be replaced while they run.
 
-**The first release with the keeper still restarts each pod once, the old way.** A daemon that is
-already in a pod has no keeper, so its work dies with it. Every later replacement keeps it.
+**Each pod still loses its work once, at its first restart after the release.** A daemon that is
+already in a pod has no keeper, so what it started dies with it. Every later replacement keeps it.
+This change raises no protocol minimum, so by itself it makes no host restart a running daemon.
 
 The version rule of 0017 does not change. The sandbox image does not change.
 

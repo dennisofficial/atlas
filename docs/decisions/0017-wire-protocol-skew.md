@@ -34,8 +34,8 @@ a generic 502.
   compares `DAEMON_LINK_SCHEMA_HASH` with the PR base to force that bump.
 - **A restart of the daemon keeps its work.** A second process, the keeper, owns what the daemon
   started, so `/restart` replaces only the daemon ([slice](../slices/daemon-keeper.md)). The rule
-  above does not change. A daemon that is already in a pod has no keeper, so the first release with
-  one still stops that pod's work once.
+  above does not change. A daemon that is already in a pod has no keeper, so the first restart of
+  such a pod after the release still stops its work.
 
 ## Why
 
