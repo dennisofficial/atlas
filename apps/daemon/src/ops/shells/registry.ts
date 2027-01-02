@@ -7,6 +7,7 @@ import {
   type ShellsLaunchOp,
 } from '@dltech/atlas-protocol'
 
+import { KeeperSilentError } from '../../keeper/deadline'
 import type { KeptProcess } from '../../keeper/kept-process'
 import { ECaptureKind } from '../../keeper/protocol'
 import type { ManagedExit } from '../../process/managed'
@@ -153,6 +154,10 @@ export class ShellsRegistry {
       hold.detach()
       return { info: record.info(), lost }
     } catch (error) {
+      if (error instanceof KeeperSilentError) {
+        keeperOf(this.deps).release(hold.process.id)
+        throw error
+      }
       console.error(`atlas-daemon could not background shell ${shellId}: ${String(error)}`)
       return null
     } finally {

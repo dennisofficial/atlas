@@ -207,7 +207,9 @@ export class ProcessTable {
     this.reportGrowth(entry)
     entry.exit = exit
     entry.process = null
-    this.args.emit({ type: EKeeperMessage.Exit, id: entry.id, exit })
+    if (this.entries.get(entry.id) === entry) {
+      this.args.emit({ type: EKeeperMessage.Exit, id: entry.id, exit })
+    }
     this.args.changed?.()
   }
 

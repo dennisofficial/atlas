@@ -93,6 +93,8 @@ export const invokeOp = async (args: {
   return await runUntilDeadline({ ...args, deadlineMs })
 }
 
+export class EffectsUnknownError extends Error {}
+
 const invokeHandler = async (args: {
   handler: RegisteredOp
   op: CallOp
@@ -109,6 +111,7 @@ const invokeHandler = async (args: {
       message: `${name} returned an invalid value: ${parsed.error.message}`,
     })
   } catch (error) {
+    if (error instanceof EffectsUnknownError) return interruptedByRestart(name)
     const failure = callFailureOf(error)
     return failedResult({ op: name, code: failure.code, message: failure.message })
   }

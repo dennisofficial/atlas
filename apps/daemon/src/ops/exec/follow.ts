@@ -126,7 +126,7 @@ export const followExec = async (args: FollowArgs): Promise<ExecResult> => {
   const adoption = new Promise<AdoptRequest>((resolve) => {
     announce = resolve
   })
-  const deadline = new Promise<{ info: ShellInfo; lost: boolean } | null>((resolve) => {
+  const deadline = new Promise<{ info: ShellInfo; lost: boolean } | null>((resolve, reject) => {
     const { deadlineAt } = meta
     const shellId = op.shellId
     if (deadlineAt === undefined || shellId === undefined) return
@@ -138,7 +138,7 @@ export const followExec = async (args: FollowArgs): Promise<ExecResult> => {
           process.kill()
         }
         resolve(handed)
-      })
+      }, reject)
     }, until(deadlineAt))
   })
   registry.offers.set(ctx.key, (request) => {
@@ -165,7 +165,12 @@ export const followExec = async (args: FollowArgs): Promise<ExecResult> => {
     }
     if (first.kind === 'claim') {
       settled = true
-      const handed = await registry.handOver({ shellId: first.request.shellId, hold })
+      const handed = await registry
+        .handOver({ shellId: first.request.shellId, hold })
+        .catch((error: unknown) => {
+          first.request.answer({ adopted: false })
+          throw error
+        })
       if (handed === null) {
         first.request.answer({ adopted: false })
       } else {

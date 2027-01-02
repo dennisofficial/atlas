@@ -7,6 +7,8 @@ tunnel. Now a second process owns them. The daemon can be replaced while they ru
 
 **Each pod still loses its work once, at its first restart after the release.** A daemon that is
 already in a pod has no keeper, so what it started dies with it. Every later replacement keeps it.
+One exception at that first restart: that daemon sends SIGTERM and leaves without waiting, so a
+foreground command that ignores SIGTERM can outlive it.
 This change raises no protocol minimum, so by itself it makes no host restart a running daemon.
 
 The version rule of 0017 does not change. The sandbox image does not change.
@@ -73,6 +75,12 @@ one ran. That is a new `bootId`, so the host reports the work interrupted. If th
 killed, or another daemon owns it, the daemon exits. It never runs local processes while a keeper
 holds the lock, because the same work could then run twice.
 
+A start (`spawn`, and the redirect that moves a command to the background) has a 60 s deadline. A
+start that passes it may still happen, so the call is answered `interrupted`, effects unknown, it is
+never asked again, and a `release` is sent behind it: a keeper that wakes up does the start and then
+kills it. A missed start deadline does not kill the keeper. With 64 busy loops on 4 cores and 50
+starts at once, the slowest of 500 took 3.1 s, so a keeper that is only slow stays far inside it.
+
 ## bootId names the keeper
 
 The host reads `bootId` as "the pod's processes are the ones I knew". The keeper is what owns them,
@@ -127,8 +135,9 @@ no such step: a call that was journaled and not yet spawned is answered `interru
 - A resume never spawns. If the keeper has no such process, the answer is `interrupted`.
 - A keeper records the pid, start time and workload box of each child. A new keeper kills the boxes
   and groups its dead predecessor left, detached descendants included, so a declared service cannot
-  be started beside an orphan. The pod browser is started by the daemon, not the keeper, and lives
-  on.
+  be started beside an orphan. In a pod with no cgroup boxes only the process groups are killed, so a
+  descendant that left its group survives the keeper's death. The pod browser is started by the
+  daemon, not the keeper, and lives on.
 
 ## Failure table
 
@@ -154,7 +163,8 @@ On a 4-core Linux machine, with the built bundle, 11 shells and 200 MB of output
 | Daemon resident memory                         | 70 to 73 MB             |
 
 In a pod the pause is longer: `atlas-boot` waits 1 s and downloads the bundle before it starts the
-new daemon. A call the old daemon must wait for adds up to 3 s.
+new daemon. A call the old daemon must wait for adds up to 3 s, and one whose journal is still being
+written adds up to 30 s.
 
 ## Left out
 

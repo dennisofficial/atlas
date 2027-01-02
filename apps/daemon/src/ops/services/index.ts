@@ -7,7 +7,12 @@ import {
   type ServiceInfo,
   type ServicesStartOp,
 } from '@dltech/atlas-protocol'
-import { type DaemonGroupFactory, type GroupContext, defineOp } from '@dltech/atlas-protocol/engine'
+import {
+  type DaemonGroupFactory,
+  type GroupContext,
+  defineOp,
+  EffectsUnknownError,
+} from '@dltech/atlas-protocol/engine'
 
 import type { DaemonOpsDeps } from '../deps'
 import { readLog } from './log-file'
@@ -104,7 +109,7 @@ export const servicesGroup =
           },
         })
       } catch (error) {
-        if (error instanceof CallFailureError) throw error
+        if (error instanceof CallFailureError || error instanceof EffectsUnknownError) throw error
         throw new CallFailureError({ code: ECallFailure.SpawnFailed, message: messageOf(error) })
       } finally {
         starting.delete(op.serviceId)

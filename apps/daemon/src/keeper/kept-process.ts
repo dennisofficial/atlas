@@ -14,7 +14,7 @@ export type OutputChunk = { stream: EOutputStream; bytes: Uint8Array }
 
 export type KeeperWire = {
   send(request: KeeperRequest): void
-  ask(
+  confirm(
     build: (req: number) => KeeperRequest,
     apply?: (reply: KeeperReply) => void,
   ): Promise<KeeperReply>
@@ -148,7 +148,7 @@ export class KeptProcess {
     capture: KeeperCapture
     meta: unknown
   }): Promise<{ stored: number; lost: boolean }> {
-    const reply = await this.wire.ask(
+    const reply = await this.wire.confirm(
       (req) => ({
         type: EKeeperRequest.Redirect,
         req,

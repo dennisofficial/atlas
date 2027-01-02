@@ -1,7 +1,13 @@
 import { CallFailureError, ECallFailure } from '@dltech/atlas-protocol'
 
 import { markDiskFull } from '../disk-full-mark'
-import { answeredWithin, SHUTDOWN_DEADLINE_MS, SYNC_DEADLINE_MS } from './deadline'
+import {
+  answeredWithin,
+  KeeperSilentError,
+  SHUTDOWN_DEADLINE_MS,
+  START_DEADLINE_MS,
+  SYNC_DEADLINE_MS,
+} from './deadline'
 import { KeptProcess, type KeeperWire } from './kept-process'
 import {
   EKeeperMessage,
@@ -32,6 +38,7 @@ const definedEnv = (env: Record<string, string | undefined>): Record<string, str
 export class Keeper implements KeeperWire {
   generation = ''
   epoch = 0
+  confirmMs = START_DEADLINE_MS
   private readonly processes = new Map<string, KeptProcess>()
   private readonly waiting = new Map<number, Waiting>()
   private lastReq = 0
@@ -72,6 +79,13 @@ export class Keeper implements KeeperWire {
     })
     this.link.send(build(req))
     return answeredWithin({ answered, deadlineMs: options?.deadlineMs })
+  }
+
+  confirm(
+    build: (req: number) => KeeperRequest,
+    apply?: (reply: KeeperReply) => void,
+  ): Promise<KeeperReply> {
+    return this.ask(build, apply, { deadlineMs: this.confirmMs })
   }
 
   async load(args?: { deadlineMs?: number | undefined }): Promise<boolean> {
@@ -117,7 +131,7 @@ export class Keeper implements KeeperWire {
     if (held !== undefined) this.release(id)
     const kept = new KeptProcess(this, { id, meta, input })
     this.processes.set(id, kept)
-    const reply = await this.ask((req) => ({
+    const reply = await this.confirm((req) => ({
       type: EKeeperRequest.Spawn,
       req,
       id,
@@ -127,7 +141,10 @@ export class Keeper implements KeeperWire {
       input,
       capture: args.capture,
       meta,
-    }))
+    })).catch((error: unknown) => {
+      if (error instanceof KeeperSilentError) this.release(id)
+      throw error
+    })
     if (reply.error !== undefined || reply.pid === undefined) {
       this.processes.delete(id)
       throw new CallFailureError({

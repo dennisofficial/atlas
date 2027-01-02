@@ -1,5 +1,6 @@
 import { messageOf } from '@dltech/atlas-core'
 import { CallFailureError, ECallFailure, type PreviewTunnelRedial } from '@dltech/atlas-protocol'
+import { EffectsUnknownError } from '@dltech/atlas-protocol/engine'
 
 import type { KeptProcess } from '../../keeper/kept-process'
 import type { ManagedExit } from '../../process/managed'
@@ -178,7 +179,8 @@ export class TunnelSupervisor {
       const { keeper, binary, env } = this.args
       child = await spawnTunnel({ keeper, binary, env, token })
     } catch (error) {
-      return this.fail(`cloudflared could not start: ${messageOf(error)}`)
+      const verb = error instanceof EffectsUnknownError ? 'was not confirmed' : 'could not start'
+      return this.fail(`cloudflared ${verb}: ${messageOf(error)}`)
     }
     if (this.stopping) {
       if (!this.detached) this.args.keeper.release(child.id)
