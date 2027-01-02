@@ -119,13 +119,15 @@ describe('a process that took the id of a released one', () => {
     const failing = spawn()
     const failed = reqOf(EKeeperRequest.Spawn)
     keeper.release('b')
-    void spawn()
+    const replacing = spawn()
     const replacement = keeper.find('b')
 
     keeper.receive({ type: EKeeperMessage.Reply, req: failed, error: 'no such directory' })
     await expect(failing).rejects.toThrow('no such directory')
 
     expect(keeper.find('b')).toBe(replacement)
+    keeper.receive({ type: EKeeperMessage.Reply, req: reqOf(EKeeperRequest.Spawn), pid: 8 })
+    await replacing
   })
 })
 
