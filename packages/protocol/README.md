@@ -367,12 +367,21 @@ browser can open it.
 ### Run the daemon side of the link
 
 - `DaemonEngine`: the engine that holds a connection, replays the journal and runs the ops.
-- `defineOp({op, deadlineMs?, run})`, `DaemonGroup`, `DaemonGroupFactory`, `CallContext`: one op in
-  one group. With `deadlineMs`, a call that runs longer fails with `deadlineMessage({op, deadlineMs})`
-  and its `ctx.signal` aborts, so the op stops its process.
+  `open({resumeCalls})` opens it. With `resumeCalls: true` it first continues the journaled calls
+  that still run, for a daemon that took over the processes of the one before it. `detach({graceMs})`
+  leaves without stopping work: a resumable call stays journaled as running, and any other call gets
+  `graceMs` to finish before it is answered as interrupted.
+- `defineOp({op, deadlineMs?, run, resume?})`, `DaemonGroup`, `DaemonGroupFactory`, `CallContext`:
+  one op in one group. With `deadlineMs`, a call that runs longer fails with
+  `deadlineMessage({op, deadlineMs})` and its `ctx.signal` aborts, so the op stops its process.
+  `resume` continues a journaled call without starting anything, and answers `null` when there is
+  nothing to continue, which reports the call as interrupted. A group can also give `resumed()`,
+  called after the resume, and `detach()`, which replaces `stop()` when the engine detaches.
+- `ctx.durable` (`DurableCall`): the call's output file and the hooks for a process that writes to
+  it without the daemon: `outputFile`, `outputGrew({lost?})` and `afterPersist(task)`.
 - `invokeOp({handler, op, ctx})`: runs one registered op to a `CallResult`, deadline included.
 - `MemoryCallStore`, `CallStore`, `CallJournal`, `parseCallJournal`, `ECallJournalState`: the journal
-  a restart replays, the port of a stored one, and the parse of a stored one. After a restart the current holder can acknowledge a completed journal without replaying the call. Running journals stay available for recovery. A read-only op stays in memory and runs again after a restart or an eviction. The engine writes the finished `<scope>.<n>` reads of a call scope to the `CallStore` only when a changing op of that scope starts, so a replay sees what the scope saw.
+  a restart replays, the port of a stored one, and the parse of a stored one. A store that survives a daemon replacement also gives `listRunning()` and `outputPath(key)`. After a restart the current holder can acknowledge a completed journal without replaying the call. Running journals stay available for recovery. A read-only op stays in memory and runs again after a restart or an eviction. The engine writes the finished `<scope>.<n>` reads of a call scope to the `CallStore` only when a changing op of that scope starts, so a replay sees what the scope saw.
 - `CALL_RETENTION`, `CallRetention`: how long the engine keeps a finished call that no holder
   acknowledged: one hour of pod uptime and 256 MiB in total. The engine evicts older records in the
   background and never evicts a running call.

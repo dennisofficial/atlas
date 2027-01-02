@@ -28,6 +28,7 @@ export {
   type CallContext,
   type DaemonGroup,
   type DaemonGroupFactory,
+  type DurableCall,
   type GroupContext,
   type RegisteredOp,
 } from './group'

@@ -21,11 +21,13 @@ export const failedResult = (args: {
   error: { code: args.code, message: args.message },
 })
 
+export const interruptedByRestartMessageOf = (op: OpName): string => interruptedByRestartMessage(op)
+
 export const interruptedByRestart = (op: OpName): CallResult =>
   failedResult({
     op,
     code: ECallFailure.Interrupted,
-    message: interruptedByRestartMessage(op),
+    message: interruptedByRestartMessageOf(op),
   })
 
 export const expiredRecordResult = (args: { key: string; op: OpName }): CallResult =>

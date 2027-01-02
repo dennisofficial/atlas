@@ -1,6 +1,5 @@
 import {
   EDaemonErrorKind,
-  hostFrameSchema,
   type AnswerFrame,
   type CancelScopeFrame,
   type DaemonFrame,
@@ -15,12 +14,13 @@ import {
   type EngineConnection,
   type EngineLink,
 } from './connection'
+import { detachCalls } from './detach-calls'
 import type { DaemonGroup } from './group'
 import { CallLedger, type LedgerOutcome } from './ledger'
 import { helloReplyOf } from './hello-reply'
 import { ExecutingCalls } from './live-call'
+import { parseHostFrame } from './parse-host-frame'
 import { rejectPeer, sendErrorFrame, sendFrame, type Peer } from './peer-frames'
-import { unreadableRunOf } from './unreadable-run'
 
 type CallFrame = Exclude<HostFrame, { kind: 'hello' } | { kind: 'ping' } | { kind: 'answer' }>
 
@@ -40,11 +40,13 @@ export class DaemonEngine {
       ops: opsOf(this.groups),
       publish: (event) => this.publish(event),
       onFault: args.onFault,
-      onRunning: (promise) => this.executing.track(promise),
+      onRunning: (promise, kind) => this.executing.track(promise, kind),
     })
   }
 
-  async open(): Promise<void> {
+  async open(args?: { resumeCalls?: boolean | undefined }): Promise<void> {
+    if (args?.resumeCalls === true) await this.ledger.resume()
+    for (const group of this.groups) group.resumed?.()
     await this.ledger.open()
   }
 
@@ -59,6 +61,15 @@ export class DaemonEngine {
   async stop(): Promise<void> {
     this.ledger.abortAll()
     for (const group of this.groups) await group.stop?.()
+  }
+
+  async detach(args: { graceMs: number }): Promise<void> {
+    if (this.current !== null) this.disconnect(this.current)
+    await detachCalls({ ...args, executing: this.executing, ledger: this.ledger })
+    for (const group of this.groups) {
+      if (group.detach === undefined) await group.stop?.()
+      else await group.detach()
+    }
   }
 
   connect(connection: EngineConnection): EngineLink {
@@ -147,29 +158,10 @@ export class DaemonEngine {
   }
 
   private parse(args: { peer: Peer; text: string }): HostFrame | null {
-    let json: unknown
-    try {
-      json = JSON.parse(args.text)
-    } catch {
-      this.error({
-        peer: args.peer,
-        errorKind: EDaemonErrorKind.InvalidFrame,
-        message: 'invalid json',
-      })
-      return null
-    }
-    const parsed = hostFrameSchema.safeParse(json)
-    if (parsed.success) return parsed.data
-    const run = unreadableRunOf(json)
-    this.error({
-      peer: args.peer,
-      ...(run === undefined ? {} : { key: run.key }),
-      errorKind: EDaemonErrorKind.InvalidFrame,
-      message:
-        run === undefined
-          ? parsed.error.message
-          : `this daemon cannot run ${run.opName}: ${parsed.error.message}`,
-    })
+    const parsed = parseHostFrame(args.text)
+    if (parsed.ok) return parsed.frame
+    const { ok: _, ...refusal } = parsed
+    this.error({ peer: args.peer, ...refusal })
     return null
   }
 

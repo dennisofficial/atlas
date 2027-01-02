@@ -51,22 +51,26 @@ export const answerFor = async (args: {
 }
 
 export class ExecutingCalls {
-  private readonly promises = new Set<Promise<void>>()
+  private readonly promises = new Map<Promise<void>, { resumable: boolean }>()
 
-  track(promise: Promise<void>): void {
-    this.promises.add(promise)
+  track(promise: Promise<void>, kind: { resumable: boolean }): void {
+    this.promises.set(promise, kind)
     const forget = (): boolean => this.promises.delete(promise)
     void promise.then(forget, forget)
   }
 
-  async settled(deadlineMs: number): Promise<boolean> {
+  async settled(deadlineMs: number, only?: { fixed: boolean }): Promise<boolean> {
     let timer: ReturnType<typeof setTimeout> | undefined
     const expired = new Promise<false>((resolve) => {
       timer = setTimeout(() => resolve(false), deadlineMs)
     })
+    const waited = (): Promise<void>[] =>
+      [...this.promises]
+        .filter(([, kind]) => only?.fixed !== true || !kind.resumable)
+        .map(([promise]) => promise)
     try {
-      while (this.promises.size > 0) {
-        const emptied = Promise.all([...this.promises]).then(() => true)
+      while (waited().length > 0) {
+        const emptied = Promise.all(waited()).then(() => true)
         if (!(await Promise.race([emptied, expired]))) return false
       }
       return true
@@ -79,6 +83,8 @@ export class ExecutingCalls {
 export class LiveCall {
   readonly abort: AbortController
   readonly output: CallOutput
+  private detaching = false
+  private readonly persisted: Array<() => void> = []
 
   constructor(
     private readonly args: {
@@ -107,6 +113,15 @@ export class LiveCall {
 
   get epoch(): number {
     return this.args.epoch
+  }
+
+  get interrupted(): boolean {
+    return this.detaching
+  }
+
+  interrupt(): void {
+    this.detaching = true
+    this.abort.abort()
   }
 
   failure(code: ECallFailure, message: string): CallResult {
@@ -141,6 +156,11 @@ export class LiveCall {
         signal: this.abort.signal,
         output: (bytes) => this.output.write(bytes),
         publish,
+        durable: {
+          outputFile: this.args.store.outputPath?.(this.args.key),
+          outputGrew: (args) => this.output.grew(args),
+          afterPersist: (task) => this.persisted.push(task),
+        },
       },
     })
   }
@@ -162,6 +182,7 @@ export class LiveCall {
         },
       })
       onDone(effective)
+      for (const task of this.persisted.splice(0)) task()
     } catch (error) {
       this.args.onFault({ key: this.args.key, error })
       onDone(

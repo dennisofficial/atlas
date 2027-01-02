@@ -8,6 +8,7 @@ import {
 } from '@dltech/atlas-core'
 
 import { EDaemonErrorKind, ERunState } from '../frames'
+import { ackCall } from './ack-call'
 import { abortAllOf, cancelOf, ScopeCancels, type ScopeCancelOutcome } from './cancel-ops'
 import { isReadOnlyOp, type CallResult, type DaemonEvent, type OpName } from '../ops'
 import { type CallRetention } from './call-retention'
@@ -19,6 +20,7 @@ import { LiveCall, answerFor, discardJournal, readJournal } from './live-call'
 import { adoptCall, spawnCall, type CallRunArgs, type LiveCallPort } from './live-calls'
 import { type LedgerOutcome, refused, staleEpoch, unknownKey } from './outcomes'
 import { expiredRecordResult } from './results'
+import { resumeCalls } from './resume-calls'
 import { RoutedCallStore } from './routed-call-store'
 import { RunArrivals } from './run-arrivals'
 import { windowOf } from './window'
@@ -32,7 +34,7 @@ export type CallLedgerArgs = {
   ops: ReadonlyMap<OpName, RegisteredOp>
   publish(event: DaemonEvent): void
   onFault(args: { key?: string | undefined; error: unknown }): void
-  onRunning(promise: Promise<void>): void
+  onRunning(promise: Promise<void>, args: { resumable: boolean }): void
   retention?: CallRetention | undefined
   now?: (() => number) | undefined
 }
@@ -103,35 +105,18 @@ export class CallLedger {
   ack(args: { key: string; epoch: number }): Promise<LedgerOutcome> {
     return this.lock.run({
       key: args.key,
-      task: async () => {
-        const stepped = stepCalls({
-          state: this.window(args.key),
-          input: { type: 'ack', key: args.key, resultRecorded: true, epoch: args.epoch },
-        })
-        if (stepped.effects.errors.includes(ECallError.StaleEpoch)) return staleEpoch(args.epoch)
-        const call = this.calls.get(args.key)
-        if (call === undefined) {
-          const stored = await this.readStored(args.key).catch(() => undefined)
-          if (stored?.state !== ECallJournalState.Done) return unknownKey(args.key)
-          if (args.epoch < this.epoch || args.epoch < stored.epoch) return staleEpoch(args.epoch)
-          await this.discard(args.key)
-          return { ok: true }
-        }
-        if (!stepped.effects.deleted.includes(args.key)) {
-          return refused({
-            errorKind: EDaemonErrorKind.NotDone,
-            message: `${args.key} is still running`,
-          })
-        }
-        this.commit(stepped, args.key)
-        this.ages.forget(args.key)
-        this.calls.delete(args.key)
-        this.arrivals.forget(args.key)
-        await call.output.drain()
-        await this.discard(args.key)
-        return { ok: true }
-      },
+      task: () => ackCall(this.liveCalls(), { ...args, ages: this.ages }),
     })
+  }
+
+  resume(): Promise<void> {
+    return resumeCalls(this.liveCalls())
+  }
+
+  interruptFixed(): void {
+    for (const call of this.calls.values()) {
+      if (this.args.ops.get(call.op.op)?.resume === undefined) call.interrupt()
+    }
   }
 
   cancel(args: { key: string; epoch: number }): LedgerOutcome {
@@ -224,7 +209,7 @@ export class CallLedger {
       window: (key) => this.window(key),
       commit: (stepped, key) => this.commit(stepped, key),
       publish: (event) => this.args.publish(event),
-      onRunning: (promise) => this.args.onRunning(promise),
+      onRunning: (promise, kind) => this.args.onRunning(promise, kind),
       onFault: (args) => this.args.onFault(args),
       onRunningSpawned: (event) => {
         this.runs += 1

@@ -16,6 +16,14 @@ export class RoutedCallStore implements CallStore {
     return this.durable.prune(args)
   }
 
+  async listRunning(): Promise<readonly { key: string; journal: CallJournal }[]> {
+    return (await this.durable.listRunning?.()) ?? []
+  }
+
+  get outputPath(): CallStore['outputPath'] {
+    return this.durable.outputPath?.bind(this.durable)
+  }
+
   readState(args: { key: string }): Promise<CallJournal | undefined> {
     return this.holding(args.key).readState(args)
   }

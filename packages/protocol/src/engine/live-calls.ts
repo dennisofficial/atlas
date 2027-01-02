@@ -33,7 +33,7 @@ export type LiveCallPort = {
   window(key: string): SteppedCalls
   commit(stepped: SteppedCall, key: string): void
   publish(event: DaemonEvent): void
-  onRunning(promise: Promise<void>): void
+  onRunning(promise: Promise<void>, args: { resumable: boolean }): void
   onFault(args: { key?: string | undefined; error: unknown }): void
   onRunningSpawned(args: { key: string; running: Promise<void> }): void
   settle(args: { key: string; call: LiveCall; result: CallResult }): void
@@ -109,14 +109,19 @@ export const spawnCall = async (
     await call.persist(call.failure(ECallFailure.Cancelled, message), settle)
     return { ok: true }
   }
-  const running: Promise<void> = executeCall(port, {
-    key: args.key,
-    call,
-    handler: args.handler,
-  }).catch((error: unknown) => port.onFault({ key: args.key, error }))
-  port.onRunning(running)
-  port.onRunningSpawned({ key: args.key, running })
+  launchCall(port, { key: args.key, call, handler: args.handler })
   return { ok: true }
+}
+
+export const launchCall = (
+  port: LiveCallPort,
+  args: { key: string; call: LiveCall; handler: RegisteredOp },
+): void => {
+  const running: Promise<void> = executeCall(port, args).catch((error: unknown) =>
+    port.onFault({ key: args.key, error }),
+  )
+  port.onRunning(running, { resumable: args.handler.resume !== undefined })
+  port.onRunningSpawned({ key: args.key, running })
 }
 
 const executeCall = async (
@@ -124,7 +129,8 @@ const executeCall = async (
   args: { key: string; call: LiveCall; handler: RegisteredOp },
 ): Promise<void> => {
   const { call } = args
-  const result = await call.run(args.handler, port.publish)
+  const ran = await call.run(args.handler, port.publish)
+  const result = call.interrupted ? interruptedByRestart(call.op.op) : ran
   await port.lock.run({
     key: args.key,
     task: () => call.persist(result, (done) => port.settle({ key: args.key, call, result: done })),

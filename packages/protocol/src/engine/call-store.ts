@@ -85,6 +85,8 @@ export type CallStore = {
   appendOutput(args: { key: string; bytes: Uint8Array }): Promise<void>
   readOutput(args: { key: string; offset: number }): Promise<Uint8Array>
   remove(args: { key: string }): Promise<void>
+  listRunning?(): Promise<readonly { key: string; journal: CallJournal }[]>
+  outputPath?: ((key: string) => string) | undefined
 }
 
 type MemoryCall = { journal: CallJournal; output: Uint8Array[] }
