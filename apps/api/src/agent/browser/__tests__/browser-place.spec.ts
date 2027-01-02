@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'bun:test'
-import { browserInputSchema, EBrowserAction, EBrowserPlace } from '@dltech/atlas-protocol/mac-link'
+import {
+  browserInputSchema,
+  EBrowserAction,
+  EBrowserPlace,
+  isPrivateAddress,
+} from '@dltech/atlas-protocol/mac-link'
 
-import { browserRouteOf, EBrowserRoute, isPrivateAddress } from '../browser-place'
+import { browserRouteOf, EBrowserRoute } from '../browser-place'
 
 const routeOf = (input: Record<string, unknown>): EBrowserRoute =>
   browserRouteOf(browserInputSchema.parse(input))

@@ -14,6 +14,8 @@ export const browser = (args: {
   state?: ECallState
   liveOutput?: string
   text?: string
+  url?: string
+  place?: string
 }) => {
   const call = aCall({
     name: 'browser',
@@ -21,6 +23,8 @@ export const browser = (args: {
       action: args.action,
       ...(args.tabId === undefined ? {} : { tabId: args.tabId }),
       ...(args.text === undefined ? {} : { text: args.text }),
+      ...(args.url === undefined ? {} : { url: args.url }),
+      ...(args.place === undefined ? {} : { place: args.place }),
     },
     output: args.output,
     ...(args.state === undefined ? {} : { state: args.state }),

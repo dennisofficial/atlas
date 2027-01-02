@@ -6,9 +6,17 @@ export type Wording = { done: string; under: string; failed: string }
 
 export const WAITING = 'Waiting for the browser'
 
+export const WAITING_IN_SANDBOX = 'Waiting for the sandbox'
+
+export const OPENED_WHILE_MAC_AWAY = 'Opened a tab, Mac away'
+
 export const STOPPED = 'Did not finish'
 
 export const BROWSER_TITLE = 'Browser'
+
+export const SANDBOX_TITLE = 'Sandbox'
+
+export const SANDBOX_BROWSER_TITLE = 'Sandbox browser'
 
 const WORDING: Record<EBrowserAction, Wording> = {
   [EBrowserAction.Tabs]: {
