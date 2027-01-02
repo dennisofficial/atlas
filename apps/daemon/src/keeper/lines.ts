@@ -15,13 +15,18 @@ export class LineReader {
   }
 }
 
+type Queued = { bytes: Uint8Array; key: string | undefined; started: boolean }
+
 export class LineWriter {
-  private queue: Uint8Array[] = []
+  private queue: Queued[] = []
 
   constructor(private readonly socket: Writable) {}
 
-  send(value: unknown): void {
-    this.queue.push(Buffer.from(`${JSON.stringify(value)}\n`))
+  send(value: unknown, key?: string): void {
+    if (key !== undefined) {
+      this.queue = this.queue.filter((queued) => queued.started || queued.key !== key)
+    }
+    this.queue.push({ bytes: Buffer.from(`${JSON.stringify(value)}\n`), key, started: false })
     if (this.queue.length === 1) this.flush()
   }
 
@@ -29,9 +34,10 @@ export class LineWriter {
     for (;;) {
       const head = this.queue[0]
       if (head === undefined) return
-      const written = Math.max(0, this.socket.write(head))
-      if (written < head.length) {
-        this.queue[0] = head.subarray(written)
+      const written = Math.max(0, this.socket.write(head.bytes))
+      if (written < head.bytes.length) {
+        head.bytes = head.bytes.subarray(written)
+        head.started ||= written > 0
         return
       }
       this.queue.shift()

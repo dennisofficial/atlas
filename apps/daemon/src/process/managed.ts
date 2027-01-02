@@ -9,6 +9,8 @@ import {
   workloadCommand,
 } from '@dltech/atlas-sandbox'
 
+import { Gate } from './gate'
+
 const KILL_GRACE_MS = 2000
 const PIPE_DRAIN_MS = 1000
 
@@ -71,12 +73,15 @@ const pump = async (args: {
   stream: ReadableStream<Uint8Array>
   onOutput: OutputHandler
   readers: Set<() => void>
+  gate: Gate
 }): Promise<void> => {
   const reader = args.stream.getReader()
   const cancel = (): void => void reader.cancel()
   args.readers.add(cancel)
   try {
     for (;;) {
+      const held = args.gate.passage()
+      if (held !== undefined) await held
       const { done, value } = await reader.read()
       if (done) return
       if (value.length > 0) args.onOutput(value)
@@ -90,6 +95,7 @@ const pump = async (args: {
 
 export class ManagedProcess {
   private readonly readers = new Set<() => void>()
+  private readonly gate = new Gate()
   private readonly pumps: Promise<void>
   private killing = false
 
@@ -116,9 +122,11 @@ export class ManagedProcess {
       boxNonce: args.boxNonce,
       env: args.env,
     })
+    const readers = this.readers
+    const gate = this.gate
     this.pumps = Promise.all([
-      pump({ stream: args.child.stdout, onOutput: args.onStdout, readers: this.readers }),
-      pump({ stream: args.child.stderr, onOutput: args.onStderr, readers: this.readers }),
+      pump({ stream: args.child.stdout, onOutput: args.onStdout, readers, gate }),
+      pump({ stream: args.child.stderr, onOutput: args.onStderr, readers, gate }),
     ]).then(() => undefined)
   }
 
@@ -187,20 +195,31 @@ export class ManagedProcess {
     }
   }
 
+  holdOutput(): void {
+    if (!this.killing) this.gate.shut()
+  }
+
+  releaseOutput(): void {
+    this.gate.lift()
+  }
+
   kill(): void {
     if (this.killing) return
     this.killing = true
+    this.gate.remove()
     signalGroup({ pid: this.child.pid, signal: 'SIGTERM' })
     setTimeout(() => this.killGroupNow(), KILL_GRACE_MS).unref()
   }
 
   killNow(): void {
     this.killing = true
+    this.gate.remove()
     this.killGroupNow()
   }
 
   async exit(): Promise<ManagedExit> {
     await this.child.exited
+    this.gate.remove()
     if (this.killing) this.killGroupNow()
     else signalGroup({ pid: this.child.pid, signal: 'SIGKILL' })
     const drained = await Promise.race([

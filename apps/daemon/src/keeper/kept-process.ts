@@ -33,6 +33,7 @@ export class KeptProcess {
   inputClosed = false
   private input = false
   private exited: ManagedExit | null = null
+  private received = 0
   private readonly windows: Record<EOutputStream, OutputWindow>
   private chunks: OutputChunk[] = []
   private handleData: ((chunk: OutputChunk) => void) | null = null
@@ -58,6 +59,7 @@ export class KeptProcess {
     kept.pid = state.pid
     kept.inputClosed = state.inputClosed
     kept.count(state)
+    kept.received = state.total
     for (const stream of Object.values(EOutputStream)) {
       const window = state[stream]
       if (window === undefined) continue
@@ -80,6 +82,7 @@ export class KeptProcess {
   onData(listener: (chunk: OutputChunk) => void): void {
     this.handleData = listener
     for (const chunk of this.chunks.splice(0)) listener(chunk)
+    this.acknowledge()
   }
 
   onGrowth(listener: () => void): void {
@@ -87,9 +90,14 @@ export class KeptProcess {
     listener()
   }
 
-  receive(chunk: OutputChunk): void {
-    if (this.handleData === null) this.chunks.push(chunk)
-    else this.handleData(chunk)
+  receive(chunk: OutputChunk & { end: number }): void {
+    this.received = chunk.end
+    if (this.handleData === null) {
+      this.chunks.push(chunk)
+      return
+    }
+    this.handleData(chunk)
+    this.acknowledge()
   }
 
   grow(counters: CaptureCounters): void {
@@ -159,6 +167,11 @@ export class KeptProcess {
 
   release(): void {
     this.wire.send({ type: EKeeperRequest.Release, id: this.id })
+  }
+
+  private acknowledge(): void {
+    if (this.received === 0) return
+    this.wire.send({ type: EKeeperRequest.Ack, id: this.id, bytes: this.received })
   }
 
   private count(counters: CaptureCounters): void {

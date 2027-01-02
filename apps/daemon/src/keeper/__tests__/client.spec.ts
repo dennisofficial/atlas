@@ -54,6 +54,7 @@ describe('messages that arrive in the same read as a reply', () => {
       id: 'a',
       stream: EOutputStream.Stdout,
       data: Buffer.from('late\n').toString('base64'),
+      end: 5,
     })
     keeper.receive({ type: EKeeperMessage.Grew, id: 'a', total: 9, stored: 9, lost: false })
     keeper.receive({ type: EKeeperMessage.Exit, id: 'a', exit: EXITED })

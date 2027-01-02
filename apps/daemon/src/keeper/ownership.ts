@@ -22,7 +22,8 @@ export class Ownership {
   }
 
   send(message: KeeperMessage): void {
-    this.owner?.writer.send(message)
+    const replaces = message.type === EKeeperMessage.Grew ? `grew:${message.id}` : undefined
+    this.owner?.writer.send(message, replaces)
   }
 
   claim(claim: Claim): void {

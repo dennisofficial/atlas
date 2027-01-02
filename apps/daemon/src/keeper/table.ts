@@ -13,13 +13,14 @@ import {
   type KeeperReply,
   type KeeperRequest,
 } from './protocol'
+import { StreamFlow } from './flow'
 import type { RunningWork } from './roster'
 
 type Entry = {
   id: string
   process: ManagedProcess
   capture: Capture
-  streaming: boolean
+  flow: StreamFlow | null
   meta: unknown
   inputClosed: boolean
   exit: ManagedExit | null
@@ -37,6 +38,9 @@ const replyTo = (req: number, extra: Partial<KeeperReply> = {}): KeeperReply => 
   type: EKeeperMessage.Reply,
   req,
 })
+
+const flowOf = (capture: KeeperCapture): StreamFlow | null =>
+  capture.kind === ECaptureKind.Stream ? new StreamFlow(capture) : null
 
 export class ProcessTable {
   private readonly entries = new Map<string, Entry>()
@@ -66,6 +70,9 @@ export class ProcessTable {
         return null
       case EKeeperRequest.CloseInput:
         this.closeInput(request.id)
+        return null
+      case EKeeperRequest.Ack:
+        this.ack(request)
         return null
       case EKeeperRequest.SetMeta:
         this.setMeta(request)
@@ -126,7 +133,7 @@ export class ProcessTable {
       id: request.id,
       process,
       capture,
-      streaming: request.capture.kind === ECaptureKind.Stream,
+      flow: flowOf(request.capture),
       meta: request.meta,
       inputClosed: false,
       exit: null,
@@ -148,14 +155,35 @@ export class ProcessTable {
   private output(args: { entry: Entry; stream: EOutputStream; bytes: Uint8Array }): void {
     const { entry, stream, bytes } = args
     entry.capture.write({ stream, bytes })
-    if (entry.streaming) {
-      const data = Buffer.from(bytes).toString('base64')
-      this.args.emit({ type: EKeeperMessage.Data, id: entry.id, stream, data })
+    if (entry.flow !== null) {
+      this.stream({ entry, flow: entry.flow, stream, bytes })
       return
     }
     if (entry.grew) return
     entry.grew = true
     setImmediate(() => this.reportGrowth(entry))
+  }
+
+  private stream(args: {
+    entry: Entry
+    flow: StreamFlow
+    stream: EOutputStream
+    bytes: Uint8Array
+  }): void {
+    const { entry, flow, stream, bytes } = args
+    const end = entry.capture.counters().total
+    const { send, hold } = flow.offer(end)
+    if (hold) entry.process.holdOutput()
+    if (!send) return
+    const data = Buffer.from(bytes).toString('base64')
+    this.args.emit({ type: EKeeperMessage.Data, id: entry.id, stream, data, end })
+  }
+
+  private ack(request: { id: string; bytes: number }): void {
+    const entry = this.entries.get(request.id)
+    if (entry === undefined || entry.flow === null) return
+    const { total } = entry.capture.counters()
+    if (entry.flow.ack({ bytes: request.bytes, total }).release) entry.process.releaseOutput()
   }
 
   private reportGrowth(entry: Entry): void {
@@ -167,7 +195,7 @@ export class ProcessTable {
   private ended(args: { entry: Entry; exit: ManagedExit }): void {
     const { entry, exit } = args
     entry.capture.finish()
-    if (!entry.streaming) entry.grew = true
+    if (entry.flow === null) entry.grew = true
     this.reportGrowth(entry)
     entry.exit = exit
     this.args.emit({ type: EKeeperMessage.Exit, id: entry.id, exit })
@@ -184,7 +212,8 @@ export class ProcessTable {
       entry.capture.finish()
       const { stored, lost } = entry.capture.counters()
       entry.capture = next
-      entry.streaming = request.capture.kind === ECaptureKind.Stream
+      entry.flow = flowOf(request.capture)
+      entry.process.releaseOutput()
       entry.meta = request.meta
       entry.grew = false
       if (entry.exit !== null) next.finish()

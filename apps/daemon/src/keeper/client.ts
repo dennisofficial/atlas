@@ -169,9 +169,11 @@ export class Keeper implements KeeperWire {
         this.waiting.delete(message.req)
         return
       case EKeeperMessage.Data:
-        this.processes
-          .get(message.id)
-          ?.receive({ stream: message.stream, bytes: Buffer.from(message.data, 'base64') })
+        this.processes.get(message.id)?.receive({
+          stream: message.stream,
+          bytes: Buffer.from(message.data, 'base64'),
+          end: message.end,
+        })
         return
       case EKeeperMessage.Grew:
         if (message.diskFullAt !== undefined) markDiskFull(message.diskFullAt)
