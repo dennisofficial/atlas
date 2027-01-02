@@ -1,0 +1,109 @@
+# Daemon keeper: replacing the daemon without stopping its work
+
+A release that raises the minimum link protocol makes the host post `/restart` to every awake pod
+([0017](../decisions/0017-wire-protocol-skew.md)). The daemon used to own every child through pipes,
+so a restart killed background shells, services, foreground calls, MCP servers and the preview
+tunnel. Now a second process owns them. The daemon can be replaced while they run.
+
+**The first release with the keeper still restarts each pod once, the old way.** A daemon that is
+already in a pod has no keeper, so its work dies with it. Every later replacement keeps it.
+
+The version rule of 0017 does not change. The sandbox image does not change.
+
+## The keeper
+
+The keeper is the daemon bundle started with `--keeper <home>`, detached into its own session. It
+inherits the daemon's OOM score and `atlas-serve` cgroup (architecture §10). It listens on
+`<home>/keeper/sock` (mode 0600).
+
+It holds no product logic. It does only this:
+- spawns the command the daemon computed, with the env and cwd the daemon chose, in a workload box
+- writes output to the file the daemon names, with a byte cap and an optional tail
+- keeps a bounded in-memory window of output for a stream the daemon reads as it arrives
+- holds stdin, and sends input, end of input and signals
+- records the exit code, signal and box OOM kills
+- keeps an opaque `meta` value per process for the daemon
+
+Timeouts, deadlines, shell and service records, readiness checks and every decision stay in the
+daemon. The daemon rebuilds its tables from the keeper's process list and `meta`, so there is no
+second copy that can disagree.
+
+Output goes to its final file directly. Nothing copies it, so a replacement cannot lose or double
+it, and a daemon that is away causes no backpressure. The caps that bounded memory and disk before
+are the caps the keeper applies: 1 MiB plus a 128 KiB tail for a foreground call, the requested
+limit for a call or shell, 32 MiB for a service log.
+
+The protocol is newline-delimited JSON with its own `KEEPER_PROTOCOL` number, independent of the
+daemon link. A daemon that meets a keeper of another version tells it to shut down and starts its
+own. `shutdown` is part of every version.
+
+## bootId names the keeper
+
+The host reads `bootId` as "the pod's processes are the ones I knew". The keeper is what owns them,
+so `bootId` is now the keeper's generation id. A daemon replacement is then a relink to the host:
+no reconcile, no "ended" notice, no "pod restarted" notice, and no host change. A host that drains
+or dies during a replacement takes over as for any other link loss.
+
+The price is that the daemon must keep everything else the host expects to live as long as a
+`bootId`:
+
+| State                | How a new daemon gets it back                                                                                           |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Shells and services  | the keeper's process list and `meta`, ended ones included                                                               |
+| Running calls        | the call journal on disk plus the process, for `exec`, `shells.launch`, `services.start`, `mcp.spawn` and `mcp.request` |
+| Other running calls  | the old daemon waits up to 3 s for them; one still running is answered `interrupted by restart`                         |
+| MCP stdio servers    | the process and its stdout window; line numbers continue                                                                |
+| Preview tunnel       | the running `cloudflared` is adopted, so it keeps serving and none is started                                           |
+| File and git watches | specs saved under `<home>/carry`; the first connect reports each watch as changed                                       |
+| Browser              | Chrome is already detached and found by its profile                                                                     |
+
+A journaled call is resumed only before the daemon listens, so a host cannot race the resume.
+
+## Which exit keeps the work
+
+| Event                         | Keeper                              | `bootId` | The host sees                    |
+| ----------------------------- | ----------------------------------- | -------- | -------------------------------- |
+| `/restart` (new bundle)       | stays                               | same     | a relink                         |
+| Daemon crash or OOM kill      | stays                               | same     | a relink; resumable calls resume |
+| `SIGTERM`, `SIGINT`, `/drain` | told to shut down, kills everything | new      | a restart, as before             |
+| Keeper dies                   | the daemon exits, a new pair starts | new      | a restart, as before             |
+| Keeper of another version     | told to shut down                   | new      | a restart, as before             |
+| Pod restart or sleep          | gone with the VM                    | new      | a restart, as before             |
+
+## Nothing runs twice
+
+- A call is journaled before it runs. A journaled call is resumed against a process that exists, or
+  answered `interrupted`. It is never run again. Read-only calls are re-run, as before.
+- A resume never spawns. If the keeper has no such process, the answer is `interrupted`.
+- A keeper records the pid and start time of each child. A new keeper kills the groups its dead
+  predecessor left, so a declared service cannot be started beside an orphan.
+
+## Failure table
+
+| Failure                                               | Result                                                                                                                             |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| The new bundle does not start                         | atlas-boot retries. The work keeps running and output keeps landing on disk                                                        |
+| The new daemon crashes on a kept process              | a `meta` it cannot read is killed and dropped; it does not stop the boot                                                           |
+| A command exits while no daemon is connected          | the keeper holds the exit; the next daemon settles the call, shell or service                                                      |
+| A deadline or timeout passes while no daemon is there | it fires as soon as the next daemon reads it, from the absolute time in `meta`                                                     |
+| The disk fills                                        | the keeper frees the disk reserve once and retries; output that still cannot be written is lost and the call reports `output lost` |
+| The keeper is OOM killed                              | it has the daemon's score, so workloads die first; if it dies, it is the "keeper dies" row                                         |
+| No daemon ever returns                                | a keeper with nothing running exits after a minute; one with running work stays until the pod stops                                |
+
+## Left out
+
+- **Terminals (PTY).** A replacement still closes them, as before, and the next read marks them
+  ended. Keeping them needs a PTY spawn and resize in the keeper, scrollback from its window, a
+  terminal hub that restores from it, and a terminal socket that tells the client to reconnect
+  instead of "restarted".
+- **A timeout that fires while the daemon is away.** The keeper has no timers.
+- **`mcp.request` keeps its full timeout again** after a replacement, not the remainder.
+- **Long `git`, folder and browser calls** that outlast the 3 s wait are reported as interrupted.
+  They change files or pages, so they cannot be resumed without a risk of running twice.
+
+## Alternative considered
+
+Writing output to files and adopting children by pid needs no second process. It loses the exit
+code unless every command is wrapped, needs a fifo for stdin, cannot keep a PTY, caps no output
+while the daemon is away, and gives a crashed daemon no owner for its pipes. Replacing the daemon
+image in place with `execve` keeps the descriptors but depends on Bun's internals.
