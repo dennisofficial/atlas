@@ -1,5 +1,5 @@
-import { closeSync, mkdirSync, openSync, readSync, statSync, writeSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { closeSync, openSync, readSync, statSync } from 'node:fs'
+import { join } from 'node:path'
 
 import type { ServicesLogResult } from '@dltech/atlas-protocol'
 
@@ -7,32 +7,6 @@ export const LOG_DIR_LIMIT_BYTES = 32 * 1024 * 1024
 
 export const logPathOf = (args: { home: string; serviceId: string }): string =>
   join(args.home, 'services', args.serviceId, 'log.bin')
-
-export const openLog = (args: { home: string; serviceId: string }): number => {
-  const path = logPathOf(args)
-  mkdirSync(dirname(path), { recursive: true })
-  return openSync(path, 'a')
-}
-
-export const appendLog = (args: {
-  fd: number
-  logTotalBytes: number
-  bytes: Uint8Array
-}): number => {
-  const room = LOG_DIR_LIMIT_BYTES - args.logTotalBytes
-  if (room <= 0) return args.logTotalBytes
-  const slice = args.bytes.length > room ? args.bytes.subarray(0, room) : args.bytes
-  writeSync(args.fd, slice)
-  return args.logTotalBytes + slice.length
-}
-
-export const closeLog = (args: { fd: number }): void => {
-  try {
-    closeSync(args.fd)
-  } catch {
-    return
-  }
-}
 
 export const readLog = (args: {
   home: string

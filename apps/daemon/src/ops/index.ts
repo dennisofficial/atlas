@@ -30,7 +30,7 @@ export const daemonGroups = (deps: DaemonOpsDeps): readonly DaemonGroupFactory[]
   servicesGroup(deps),
   terminalGroup(deps),
   shellsGroup(deps),
-  watchGroup,
+  watchGroup(deps),
 ]
 
 export type { DaemonOpsDeps } from './deps'

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 
 import type { PreviewTunnelRedial } from '@dltech/atlas-protocol'
 
+import { localKeeper } from '../../../keeper/local'
 import { REDIAL_RETAINED_MS, TunnelSupervisor } from '../tunnel-supervisor'
 import { useTunnelDirectory } from './tunnel-directory'
 
@@ -46,6 +47,7 @@ describe('tunnel freeze detection', () => {
     logs.length = 0
     redials.length = 0
     const args = {
+      keeper: localKeeper(),
       binary,
       env: {
         PATH: process.env.PATH,
@@ -240,6 +242,7 @@ describe('tunnel freeze detection', () => {
   it('notices a freeze within a few hundred milliseconds of the pod resuming by default', async () => {
     await supervisor.stop()
     supervisor = new TunnelSupervisor({
+      keeper: localKeeper(),
       binary: join(dir, 'cloudflared'),
       env: {
         PATH: process.env.PATH,

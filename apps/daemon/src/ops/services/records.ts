@@ -1,17 +1,30 @@
 import { EServiceRunStatus, type DaemonEvent, type ServiceInfo } from '@dltech/atlas-protocol'
 
-import { ManagedProcess, type ManagedExit } from '../../process/managed'
-import type { DaemonOpsDeps } from '../deps'
+import type { KeptProcess } from '../../keeper/kept-process'
+import { ECaptureKind } from '../../keeper/protocol'
+import type { ManagedExit } from '../../process/managed'
+import { keeperOf, type DaemonOpsDeps } from '../deps'
+import { EProcessKind, keptOf, serviceProcessId, type ServiceMeta } from '../kept-meta'
 import { oomRecorderOf } from '../oom/recorder'
-import { appendLog, closeLog, openLog } from './log-file'
+import { LOG_DIR_LIMIT_BYTES, logPathOf } from './log-file'
+
+export type ServiceStart = {
+  key: string
+  ready: boolean
+  healthPath?: string | undefined
+  readyDeadlineAt?: number | undefined
+  readyTimeoutMs?: number | undefined
+}
 
 export type RunningService = {
   info: ServiceInfo
-  child: ManagedProcess
+  start: ServiceStart
+  child: KeptProcess
 }
 
 export type EndedService = {
   info: ServiceInfo
+  start: ServiceStart
 }
 
 export const isRunning = (record: RunningService | EndedService): record is RunningService =>
@@ -24,55 +37,19 @@ export type ServicesTable = {
   onExit(args: { info: ServiceInfo }): void
 }
 
-export const spawnService = (args: {
-  table: ServicesTable
-  op: {
-    serviceId: string
-    command: string
-    cwd: string
-    env?: Record<string, string> | undefined
-    port?: number | undefined
-  }
-}): RunningService => {
-  const fd = openLog({ home: args.table.deps.home, serviceId: args.op.serviceId })
-  const log = { totalBytes: 0 }
-  const append = (bytes: Uint8Array): void => {
-    log.totalBytes = appendLog({ fd, logTotalBytes: log.totalBytes, bytes })
-  }
-  let child: ManagedProcess
-  try {
-    child = ManagedProcess.spawn({
-      cmd: ['/bin/sh', '-c', args.op.command],
-      cwd: args.op.cwd,
-      env: { ...args.table.deps.env, ...args.op.env },
-      onStdout: append,
-      onStderr: append,
-    })
-  } catch (error) {
-    closeLog({ fd })
-    throw error
-  }
-  const record: RunningService = {
-    info: {
-      serviceId: args.op.serviceId,
-      command: args.op.command,
-      pid: child.pid,
-      port: args.op.port ?? null,
-      status: EServiceRunStatus.Starting,
-      exitCode: null,
-      signal: null,
-      startedAt: Date.now(),
-    },
-    child,
-  }
-  void child.exit().then((exit) => settleExit({ table: args.table, record, fd, exit }))
-  return record
+const metaOfService = (args: { info: ServiceInfo; start: ServiceStart }): ServiceMeta => ({
+  kind: EProcessKind.Service,
+  ...args.start,
+  info: args.info,
+})
+
+export const saveService = (record: RunningService): void => {
+  record.child.setMeta(metaOfService(record))
 }
 
 const settleExit = (args: {
   table: ServicesTable
   record: RunningService
-  fd: number
   exit: ManagedExit
 }): void => {
   const current = args.table.records.get(args.record.info.serviceId)
@@ -97,7 +74,67 @@ const settleExit = (args: {
   info.exitCode = args.exit.exitCode
   info.signal = args.exit.signal
   info.endedAt = Date.now()
-  closeLog({ fd: args.fd })
-  args.table.records.set(info.serviceId, { info })
+  saveService(args.record)
+  args.table.records.set(info.serviceId, { info, start: args.record.start })
   args.table.onExit({ info })
+}
+
+const watchExit = (args: { table: ServicesTable; record: RunningService }): void => {
+  void args.record.child.exit().then((exit) => settleExit({ ...args, exit }))
+}
+
+export const spawnService = async (args: {
+  table: ServicesTable
+  start: ServiceStart
+  op: {
+    serviceId: string
+    command: string
+    cwd: string
+    env?: Record<string, string> | undefined
+    port?: number | undefined
+  }
+}): Promise<RunningService> => {
+  const { op, start, table } = args
+  const info: ServiceInfo = {
+    serviceId: op.serviceId,
+    command: op.command,
+    pid: 1,
+    port: op.port ?? null,
+    status: EServiceRunStatus.Starting,
+    exitCode: null,
+    signal: null,
+    startedAt: Date.now(),
+  }
+  const child = await keeperOf(table.deps).spawn({
+    id: serviceProcessId(op.serviceId),
+    cmd: ['/bin/sh', '-c', op.command],
+    cwd: op.cwd,
+    env: { ...table.deps.env, ...op.env },
+    capture: {
+      kind: ECaptureKind.File,
+      path: logPathOf({ home: table.deps.home, serviceId: op.serviceId }),
+      limitBytes: LOG_DIR_LIMIT_BYTES,
+    },
+    meta: metaOfService({ info, start }),
+  })
+  const record: RunningService = { info: { ...info, pid: child.pid }, start, child }
+  table.records.set(op.serviceId, record)
+  watchExit({ table, record })
+  return record
+}
+
+export const restoreServices = (table: ServicesTable): readonly string[] => {
+  const kept = keptOf({ keeper: keeperOf(table.deps), kind: EProcessKind.Service })
+  return kept.map(({ process, meta }) => {
+    const { info: stored, kind: _, ...start } = meta
+    const info: ServiceInfo = { ...stored, pid: process.pid }
+    if (info.endedAt !== undefined) {
+      table.records.set(info.serviceId, { info, start })
+      return info.serviceId
+    }
+    const record: RunningService = { info, start, child: process }
+    table.records.set(info.serviceId, record)
+    watchExit({ table, record })
+    return info.serviceId
+  })
 }

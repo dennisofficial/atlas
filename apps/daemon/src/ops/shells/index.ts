@@ -13,7 +13,12 @@ export const shellsGroup =
     return {
       name: 'shells',
       ops: [
-        defineOp({ op: 'shells.launch', run: ({ op }) => registry.launch(op) }),
+        defineOp({
+          op: 'shells.launch',
+          run: ({ op, ctx }) => registry.launch({ op, key: ctx.key }),
+          resume: ({ op, ctx }) =>
+            Promise.resolve(registry.launchedBy({ shellId: op.shellId, key: ctx.key })),
+        }),
         defineOp({
           op: 'shells.read',
           run: async ({ op }) => {
@@ -41,15 +46,15 @@ export const shellsGroup =
               running:
                 entry === undefined
                   ? undefined
-                  : { acceptsInput: entry.process.acceptsInput(), inputEnded: entry.inputEnded },
+                  : {
+                      acceptsInput: entry.process.acceptsInput(),
+                      inputEnded: entry.process.inputClosed,
+                    },
             })
             if (refusal !== null) throw refusal
             if (entry === undefined) return null
             if (op.data.length > 0) entry.process.writeInput(new TextEncoder().encode(op.data))
-            if (op.end === true) {
-              entry.inputEnded = true
-              entry.process.closeInput()
-            }
+            if (op.end === true) entry.process.closeInput()
             return null
           },
         }),
@@ -60,5 +65,6 @@ export const shellsGroup =
         }),
       ],
       stop: () => registry.stop(),
+      detach: () => registry.detach(),
     }
   }

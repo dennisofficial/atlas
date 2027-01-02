@@ -15,6 +15,7 @@ import { markDiskFull } from './disk-full-mark'
 
 import {
   CALL_RETENTION,
+  ECallJournalState,
   type CallJournal,
   type CallStore,
   parseCallJournal,
@@ -220,20 +221,57 @@ export class DiskCallStore implements CallStore {
     await syncDirectory(dir)
   }
 
+  outputPath(key: string): string {
+    return join(this.dirOf(key), 'output.bin')
+  }
+
+  async listRunning(): Promise<readonly { key: string; journal: CallJournal }[]> {
+    const names = await readdir(join(this.home, 'calls')).catch((error: unknown) => {
+      if (isMissing(error)) return []
+      throw error
+    })
+    const running: { key: string; journal: CallJournal }[] = []
+    await eachWithin({
+      items: names,
+      limit: PRUNE_STAT_LIMIT,
+      work: async (key) => {
+        const journal = await this.readState({ key }).catch(() => undefined)
+        if (journal?.state === ECallJournalState.Running) running.push({ key, journal })
+      },
+    })
+    return running
+  }
+
   async appendOutput(args: { key: string; bytes: Uint8Array }): Promise<void> {
     await writeWithReserve({
       home: this.home,
-      write: () => appendFile(join(this.dirOf(args.key), 'output.bin'), args.bytes),
+      write: () => appendFile(this.outputPath(args.key), args.bytes),
     })
   }
 
   async readOutput(args: { key: string; offset: number }): Promise<Uint8Array> {
+    let handle: FileHandle | undefined
     try {
-      const bytes = new Uint8Array(await readFile(join(this.dirOf(args.key), 'output.bin')))
-      return bytes.subarray(Math.min(args.offset, bytes.length))
+      handle = await open(this.outputPath(args.key), 'r')
+      const { size } = await handle.stat()
+      const bytes = new Uint8Array(Math.max(0, size - args.offset))
+      let filled = 0
+      while (filled < bytes.length) {
+        const { bytesRead } = await handle.read(
+          bytes,
+          filled,
+          bytes.length - filled,
+          args.offset + filled,
+        )
+        if (bytesRead === 0) break
+        filled += bytesRead
+      }
+      return bytes.subarray(0, filled)
     } catch (error) {
       if (isMissing(error)) return new Uint8Array()
       throw error
+    } finally {
+      await handle?.close()
     }
   }
 

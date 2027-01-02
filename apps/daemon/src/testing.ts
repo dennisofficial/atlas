@@ -13,11 +13,15 @@ import {
 } from '@dltech/atlas-protocol/testing'
 import { rgPath } from '@vscode/ripgrep'
 
+import { shutdownKeeper } from './keeper/connect'
+import { ORPHAN_MS_ENV } from './keeper/protocol'
+
 export { FakeS3 } from './testing/fake-s3'
 
 const SANDBOX = 'atlas-v2-conformance'
 const SECRET = 'conformance-secret'
 const LISTENING = /listening on (\d+) bootId=(\S+)/
+const LEAKED_KEEPER_MS = '20000'
 
 type Running = { child: Bun.Subprocess<'ignore', 'pipe', 'pipe'>; port: number; bootId: string }
 
@@ -85,6 +89,7 @@ export const daemonTestEnv = (
   ATLAS_RG_PATH: rgPath,
   ATLAS_DAEMON_PORT: '0',
   ATLAS_TERMINAL_SOCKET_PORT: '0',
+  [ORPHAN_MS_ENV]: LEAKED_KEEPER_MS,
 })
 
 export const connectWebSocket = async (port: number): Promise<DaemonSession> => {
@@ -136,6 +141,7 @@ export const realDaemonTarget = (args: {
       sessions.clear()
       running.child.kill('SIGKILL')
       await running.child.exited
+      await shutdownKeeper(join(home, 'daemon'))
     }
     return {
       token: daemonToken({ secret: SECRET, sandboxName: SANDBOX }),
