@@ -66,9 +66,9 @@ export const factoryJobNoteOf = (args: {
 }): string => {
   const { job } = args
   const kpi = headlineKpiOf(job)
-  if (kpi !== null) {
-    const stale = staleWordOf({ ...args, kpi })
-    return stale === null ? kpi.label : `${kpi.label} · ${stale}`
-  }
-  return job.routine.enabled ? scheduleSummaryOf(job.routine.cron) : 'Paused'
+  const paused = job.routine.enabled ? null : 'Paused'
+  if (kpi === null) return paused ?? scheduleSummaryOf(job.routine.cron)
+  return [paused, kpi.label, staleWordOf({ ...args, kpi })]
+    .filter((part) => part !== null)
+    .join(' · ')
 }

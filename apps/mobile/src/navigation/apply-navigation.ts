@@ -8,6 +8,5 @@ export const applyNavigation = (navigation: TNavigationAction): void => {
     router.replace(navigation.href)
     return
   }
-  router.dismissAll()
-  router.replace(navigation.href)
+  router.dismissTo(navigation.href)
 }

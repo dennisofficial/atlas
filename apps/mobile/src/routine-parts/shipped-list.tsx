@@ -7,12 +7,12 @@ import { GitMerge } from 'lucide-react-native'
 import { Pressable, StyleSheet, View } from 'react-native'
 
 import { backlogItemRouteOf } from '../backlog/backlog-routes'
-import { handleOpenSession } from './open-session'
+import { openSession } from '../navigation/open-session'
 import { PartialNote } from './partial-note'
 
 const handleOpenShipped = (item: BacklogItemSummary) => {
   const sessionId = sessionToOpenOf(item)
-  if (sessionId !== undefined) return handleOpenSession(sessionId)
+  if (sessionId !== undefined) return openSession(sessionId)
   router.push(backlogItemRouteOf({ projectId: item.projectId, number: item.number }))
 }
 

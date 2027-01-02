@@ -43,6 +43,7 @@ export enum EDaemonCapability {
   McpRequest = 'mcp.request',
   CancelScope = 'cancel.scope',
   Browser = 'browser',
+  BrowserAct = 'browser.act',
 }
 
 export const runFrameSchema = z

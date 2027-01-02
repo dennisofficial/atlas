@@ -10,9 +10,9 @@ import { router, Stack } from 'expo-router'
 
 import { TabScroll } from '../../layout/tab-scroll'
 import { useContentWidth } from '../../layout/use-content-width'
+import { openSession } from '../../navigation/open-session'
 import { pushedHeaderOptionsOf } from '../../navigation/header-options'
 import { DecisionsSection } from '../../routine-parts/decisions-section'
-import { handleOpenSession } from '../../routine-parts/open-session'
 import { ShippedList } from '../../routine-parts/shipped-list'
 import { StaleNotice } from '../../routine-parts/stale-notice'
 import { StatusCard } from '../../routine-parts/status-card'
@@ -85,7 +85,7 @@ export const FactoryProjectScreen = ({ projectId }: { projectId: string }) => {
             onRetry={(routineId) =>
               void runNow({ routineId, name: retried?.routine.name ?? 'the job' })
             }
-            onOpenSession={handleOpenSession}
+            onOpenSession={openSession}
             onViewRuns={handleRuns}
           />
         )}

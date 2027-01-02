@@ -11,18 +11,16 @@ import {
 } from '../../thread/__tests__/react-native-mock'
 import { baseRoutine } from './routine-screen-world'
 
-const opened: unknown[] = []
+const opened: string[] = []
 const started: string[] = []
 const answers: { finish: () => void; fail: () => void }[] = []
 
 mock.module('react-native', reactNativeMock)
 mock.module('lucide-react-native', lucideNativeMock)
 mock.module('@dltech/atlas-ui-native', uiNativeMock)
-mock.module('expo-router', () => ({
-  ...expoRouterMock(),
-  router: { push: (href: unknown) => opened.push(href), back: () => undefined },
-}))
+mock.module('expo-router', expoRouterMock)
 
+const { subscribeSessionRequests } = await import('../../navigation/open-session')
 const { useRunRoutine } = await import('../use-run-routine')
 const { useFactoryRunNow } = await import('../../factory/use-factory-run-now')
 
@@ -69,11 +67,15 @@ const useJobRun = (): TRun => {
 
 const other: Routine = { ...baseRoutine, routineId: 'rt-2' }
 
+let stopListening = (): void => undefined
+
 beforeAll(() => {
   GlobalRegistrator.register()
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  stopListening = subscribeSessionRequests((id) => opened.push(id))
 })
 afterAll(async () => {
+  stopListening()
   await GlobalRegistrator.unregister()
 })
 beforeEach(() => {
@@ -104,7 +106,7 @@ for (const [where, useRun] of [
       await screen.press(baseRoutine)
 
       expect(started).toEqual(['rt-1', 'rt-1', 'rt-1'])
-      expect(opened).toHaveLength(1)
+      expect(opened).toEqual(['s-new'])
       await screen.unmount()
     })
   })

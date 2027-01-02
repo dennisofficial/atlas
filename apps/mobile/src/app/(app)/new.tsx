@@ -3,7 +3,7 @@ import type { Attachment } from '@dltech/atlas-core'
 import { EFontWeight, ETextRole, Text, useTheme } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { randomUUID } from 'expo-crypto'
-import { router, useLocalSearchParams, usePathname } from 'expo-router'
+import { useLocalSearchParams } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
 import { type LayoutChangeEvent, StyleSheet, View } from 'react-native'
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -26,8 +26,7 @@ import { ProjectSelect } from '../../composer/project-select'
 import { headingFitsOf } from '../../composer/new-session-heading'
 import { useModels } from '../../composer/use-models'
 import { KeyboardDock } from '../../layout/keyboard-dock'
-import { applyNavigation } from '../../navigation/apply-navigation'
-import { sessionOpenOf } from '../../navigation/root-navigation'
+import { openSession } from '../../navigation/open-session'
 import { useSettings } from '../../settings/settings-provider'
 import { kvJsonStore } from '../../storage/kv-json-store'
 import { Composer } from '../../thread/composer/composer'
@@ -47,7 +46,6 @@ const NewSession = () => {
     composer: composerHeight,
   })
   const { api } = useAuth()
-  const pathname = usePathname()
   const { project } = useLocalSearchParams<{ project?: string }>()
   const projectStore = useMemo(
     () => newSessionProjectOf(kvJsonStore({ database: 'atlas-composer' })),
@@ -126,8 +124,7 @@ const NewSession = () => {
         effort: selection?.effort,
         fast: selection?.fast,
       })
-      router.dismiss()
-      applyNavigation(sessionOpenOf({ pathname, id }))
+      openSession(id)
       return true
     } catch {
       return false

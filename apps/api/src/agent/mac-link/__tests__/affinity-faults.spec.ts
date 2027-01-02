@@ -35,6 +35,7 @@ describe('a browser call when Redis fails on the session affinity', () => {
     expect(await browse({ host: caller })).toEqual({
       ok: false,
       message: BROWSER_UNROUTED_MESSAGE,
+      unreached: true,
     })
     expect(laptop.opens() + mini.opens()).toBe(0)
   })
@@ -46,6 +47,7 @@ describe('a browser call when Redis fails on the session affinity', () => {
     expect(await browse({ host: caller })).toEqual({
       ok: false,
       message: BROWSER_UNROUTED_MESSAGE,
+      unreached: true,
     })
     expect(laptop.actions() + mini.actions()).toBe(0)
   })

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
+import { EBrowserAction } from '../../browser-action'
 import { callOpSchema } from '../../ops'
 import {
   CALL_JOURNAL_FORMAT,
@@ -133,6 +134,30 @@ describe('journalOp', () => {
     ]) {
       expect({ root, accepted: accepts(root) }).toEqual({ root, accepted: false })
     }
+  })
+
+  it('keeps typed text, scripts and uploaded bytes out of a persisted browser action', () => {
+    const persisted = persists({
+      op: 'browser.act',
+      sessionId: 's',
+      input: {
+        action: EBrowserAction.Batch,
+        tabId: 'sbx-abc123',
+        steps: [
+          { action: EBrowserAction.Fill, ref: 'e1', text: SECRET },
+          { action: EBrowserAction.Eval, script: SECRET },
+          { action: EBrowserAction.Click, ref: 'e2' },
+        ],
+      },
+    })
+    expect(JSON.stringify(persisted)).not.toContain(SECRET)
+    const upload = persists({
+      op: 'browser.act',
+      sessionId: 's',
+      input: { action: EBrowserAction.Upload, tabId: 'sbx-abc123', ref: 'e1', paths: ['a.txt'] },
+      files: [{ name: 'a.txt', mimeType: 'text/plain', base64: 'c2VjcmV0' }],
+    })
+    expect(JSON.stringify(upload)).not.toContain('c2VjcmV0')
   })
 
   it('leaves an op with nothing secret as it is', () => {

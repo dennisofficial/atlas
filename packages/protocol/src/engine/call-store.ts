@@ -1,6 +1,12 @@
 import { z } from 'zod'
 
-import { callOpSchema, callResultSchema, type CallOp, type CallResult } from '../ops'
+import {
+  callOpSchema,
+  callResultSchema,
+  redactedBrowserAct,
+  type CallOp,
+  type CallResult,
+} from '../ops'
 
 export enum ECallJournalState {
   Running = 'running',
@@ -27,6 +33,8 @@ const redactedEnv = (env: Record<string, string>): Record<string, string> =>
 
 export const journalOp = (op: CallOp): CallOp => {
   switch (op.op) {
+    case 'browser.act':
+      return redactedBrowserAct(op)
     case 'previews.ensure':
       return op.tunnelToken === undefined ? op : { ...op, tunnelToken: REDACTED }
     case 'writeFile':

@@ -3,10 +3,9 @@ import { relativeTime } from '@dltech/atlas-client/settings'
 import type { BacklogEntryView, BacklogItemView } from '@dltech/atlas-protocol'
 import { CardRow, EFontWeight, ETextRole, ETextTone, Text } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
-import { router } from 'expo-router'
 import { StyleSheet, View } from 'react-native'
 
-import { sessionRouteOf } from '../../routines/routine-routes'
+import { openSession } from '../../navigation/open-session'
 import { NavRow, Section } from '../../settings/settings-parts'
 import { historyRowsOf, sessionRolesLineOf } from './backlog-item-words'
 
@@ -20,7 +19,7 @@ export const ItemSessions = ({ item }: { item: BacklogItemView }) => {
           key={session.sessionId}
           label={session.title}
           detail={sessionRolesLineOf(session.roles)}
-          onPress={() => router.push(sessionRouteOf({ sessionId: session.sessionId }))}
+          onPress={() => openSession(session.sessionId)}
         />
       ))}
     </Section>

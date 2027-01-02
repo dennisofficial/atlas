@@ -229,7 +229,7 @@ The headless client library that web, the TUI and the mobile app share.
 Import from `@dltech/atlas-client/factory`.
 - `orderedFactoryProjectsOf(projects)`, `factoryProjectStateOf(summary)`, `factoryProjectLineOf({ summary, hasRun })`, `factoryProjectBadgesOf(summary)`, `hasFactoryRunOf({ routines, projectId })`: the list of all projects, with the factories that are on first. `withLiveProjectRuns({ projects, sessions })` matches the last run of each job with the live sessions and names the failed jobs from that, so call it before the line and the badges. A job whose last run waits for the operator is named too, below a failure, and `factoryProjectAlertsOf(summary)` says when a project that is on has either.
 - `factoryStatusOf({ jobs, decisionCount, shippedCount, now, timeZone })`: what a project page says first: a failed job, a job that waits for the operator, a running job, a factory with no runs, or nothing to do. `null` when decisions or shipped work say enough. Pass `decisionCount: null` while the decisions are not known, so the page never says that nothing waits. `nextFactoryRunOf(jobs)` is the earliest scheduled run.
-- `listedFactoryJobsOf(jobs)`, `headlineKpiOf(job)`, `factoryJobNoteOf({ job, now, timeZone })`: the job rows and the line under each name.
+- `listedFactoryJobsOf(jobs)`, `headlineKpiOf(job)`, `factoryJobNoteOf({ job, now, timeZone })`: the job rows and the line under each name. A paused job starts its line with "Paused", before its KPI when it has one.
 - `mergedFactoryRunsOf({ jobs, limit })`, `withLiveRunStates({ jobs, states })`, `isFailedFactoryJob`, `isRunningFactoryJob`, `isWaitingFactoryJob`: the runs of the jobs, and the live session states that replace the ones in the snapshot. The run states and words are those of `@dltech/atlas-client/routines`.
 - `factoryDecisionsOf({ list, projectId, routineId })`: the decisions a project or job page lists from `factory.list`, the true count of them, and words for when some did not load. `factoryOldestDecisionsWordsOf({ shown, total })` says the same for the whole list, and `factoryShippedPartialOf({ shown, total })` for shipped work. `factoryJobShippedPartialOf({ loaded, total })` says it on a job page, where the total is that of the project.
 - `factoryJobDraftOf(job)`, `factoryJobBlockerOf({ draft, kind, missing, savedEnabled })`, `factoryJobUpdateOf({ job, draft })`: the form of one job, and the `routines.update` input that holds only what changed, `null` when nothing did. A missing data source blocks turning a job on, not saving or pausing one that is on.
@@ -480,11 +480,14 @@ Import from `@dltech/atlas-client/factory`.
   `BrowserGroup`, `BrowserActionRow`, `BrowserSegment`: the browser work of a run as same-tab cards.
   Each adjacent stretch of `browser` calls on one tab is one group, keyed by its first call and named
   for its tab's host, with one row per call. `browserSegmentsOf` returns those cards in the order they
-  happened beside the ordinary calls, so a renderer draws every browser call exactly once. A call is
-  `running` only when its `liveOutput` carries a confirmed activity for it; pass `active: false` when
-  the turn is no longer live so a call that never settled reads as unfinished rather than waiting, and
-  no spinner outlives it. Labels and titles never carry typed text, a
-  query string or page contents.
+  happened beside the ordinary calls, so a renderer draws every browser call exactly once. Calls on
+  the Mac and calls in the sandbox browser never share a card. A sandbox card is titled
+  `Sandbox · <host>`, or `Sandbox browser` without a host, and an `open` that went to the sandbox
+  because the Mac was away says so in its row. A call is `running` only when its `liveOutput` carries
+  a confirmation for it (an activity from the Mac, or the sandbox start marker); pass `active: false`
+  when the turn is no longer live so a call that never settled reads as unfinished rather than
+  waiting, and no spinner outlives it. Labels and titles never carry typed text, a query string or
+  page contents.
 - `mcpToolOf(name)`, `toolLabelOf(tool)`, `McpTool`: the server and tool in a
   `mcp__<server>__<tool>` name, and a tool name as a sentence.
 - `openTaskCallIdsOf(tasks)`, `isOpenTaskCall`, `McpTaskCall`, `MCP_TASK_RUNNING_NOTE`: the call ids

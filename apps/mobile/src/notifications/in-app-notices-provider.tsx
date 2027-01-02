@@ -20,8 +20,7 @@ import { z } from 'zod'
 
 import { useAuth } from '../auth/auth-provider'
 import { notifyBacklogChanged } from '../backlog/backlog-changes'
-import { applyNavigation } from '../navigation/apply-navigation'
-import { sessionOpenOf } from '../navigation/root-navigation'
+import { openSession } from '../navigation/open-session'
 import { useSettings } from '../settings/settings-provider'
 import { dismissPresentedRead } from '../push/notification-handler'
 import { reportInAppShown } from '../push/notification-track'
@@ -126,7 +125,7 @@ export const InAppNoticesProvider = ({ children }: { children: ReactNode }) => {
           notice={notice}
           onOpen={() => {
             setNotice(null)
-            applyNavigation(sessionOpenOf({ pathname, id: notice.sessionId }))
+            openSession(notice.sessionId)
           }}
           onDismiss={() => setNotice(null)}
         />

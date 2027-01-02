@@ -22,7 +22,7 @@ import { backlogItemRouteOf } from '../backlog/backlog-routes'
 import { DecisionCard } from '../backlog/decision-card'
 import { useBacklogAnswer } from '../backlog/use-backlog-answer'
 import { useBacklogClient } from '../backlog/use-backlog-client'
-import { handleOpenSession } from './open-session'
+import { openSession } from '../navigation/open-session'
 import { PartialNote } from './partial-note'
 
 export type TDecision = BacklogItemSummary & { projectName?: string | undefined }
@@ -71,7 +71,7 @@ export const DecisionsSection = ({
           onOpenItem={() =>
             router.push(backlogItemRouteOf({ projectId: item.projectId, number: item.number }))
           }
-          onOpenSession={handleOpenSession}
+          onOpenSession={openSession}
         />
       )
     }
@@ -116,7 +116,7 @@ export const DecisionsSection = ({
       {answering.notice === null ? null : (
         <AnsweredNotice
           notice={answering.notice}
-          onOpenSession={handleOpenSession}
+          onOpenSession={openSession}
           onDismiss={answering.dismiss}
         />
       )}

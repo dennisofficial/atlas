@@ -42,6 +42,14 @@ describe('invokeOp deadline', () => {
     expect(seen?.aborted).toBe(true)
   })
 
+  it('does not tell a browser action to narrow a search, and says its effect is unknown', () => {
+    const message = deadlineMessage({ op: 'browser.act', deadlineMs: 65_000 })
+
+    expect(message).toBe(
+      'browser.act did not finish within 65 s, so the pod stopped it. It is unknown whether the action happened, so check the page before you repeat it.',
+    )
+  })
+
   it('returns the value of a call that finishes in time', async () => {
     const handler = defineOp({ op: 'grep', deadlineMs: 1000, run: async () => [] })
 

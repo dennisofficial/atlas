@@ -2,7 +2,9 @@ import { describe, expect, test } from 'bun:test'
 
 import {
   EBrowserAction,
+  EBrowserPlace,
   browserActivitySchema,
+  browserStartedSchema,
   browserInputSchema,
   browserRequestSchema,
   browserResultSchema,
@@ -36,6 +38,17 @@ describe('browser channel', () => {
     expect(request).toEqual(browserRequestSchema.parse(request))
     expect(browserRequestSchema.safeParse({ ...request, sessionId: '' }).success).toBe(false)
     expect(browserRequestSchema.safeParse({ ...request, callId: '' }).success).toBe(false)
+  })
+
+  test('streams either a Mac activity or the sandbox start marker, and nothing else', () => {
+    const activity = { tabId, host: 'dashboard.stripe.com' }
+    expect(browserStartedSchema.parse(activity)).toEqual(activity)
+    const marker = { place: EBrowserPlace.Sandbox as const }
+    expect(browserStartedSchema.parse(marker)).toEqual(marker)
+    expect(browserStartedSchema.safeParse({ place: 'mac' }).success).toBe(false)
+    expect(browserStartedSchema.safeParse({ place: 'sandbox', text: 'private' }).success).toBe(
+      false,
+    )
   })
 
   test('keeps page data and typed values out of live activity', () => {
@@ -100,6 +113,19 @@ describe('opening a tab', () => {
     expect(
       browserInputSchema.safeParse({ action: 'open', url: 'https://example.org/', tabId }).success,
     ).toBe(false)
+  })
+
+  test('may say which browser to use, which no other action or step may', () => {
+    const url = 'https://example.org/'
+    for (const place of [EBrowserPlace.Mac, EBrowserPlace.Sandbox])
+      expect(browserInputSchema.parse({ action: 'open', url, place }).place).toBe(place)
+    for (const input of [
+      { action: 'open', url, place: 'cloud' },
+      { action: 'navigate', tabId, url, place: 'sandbox' },
+      { action: 'tabs', place: 'mac' },
+      { action: 'batch', tabId, steps: [{ action: 'snapshot', place: 'mac' }] },
+    ])
+      expect(browserInputSchema.safeParse(input).success).toBe(false)
   })
 
   test('takes no field of another action', () => {

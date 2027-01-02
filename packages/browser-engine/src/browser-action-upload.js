@@ -17,13 +17,13 @@ const nameOf = ({ file, index }) => {
   return name === '' || name === '.' || name === '..' ? `file-${index + 1}` : name
 }
 
-const writeFilesOf = async ({ files }) => {
-  const dir = await mkdtemp(join(tmpdir(), 'atlas-upload-'))
+const writeFilesOf = async ({ page, files }) => {
+  const dir = await (page.uploadDir?.() ?? mkdtemp(join(tmpdir(), 'atlas-upload-')))
   const written = []
   for (const [index, file] of files.entries()) {
     const name = nameOf({ file, index })
     const path = join(dir, name)
-    await writeFile(path, Buffer.from(String(file?.base64 ?? ''), 'base64'))
+    await writeFile(path, Buffer.from(String(file?.base64 ?? ''), 'base64'), { mode: 0o640 })
     written.push({ name, path })
   }
   return { dir, written }
@@ -108,7 +108,7 @@ export const uploadAction = async ({ page, input, files, signal, onPointer, anim
     { backendNodeId: target.record.backendNodeId, depth: 0 },
     target.sessionId,
   )
-  const { dir, written } = await writeFilesOf({ files })
+  const { dir, written } = await writeFilesOf({ page, files })
   const paths = written.map((file) => file.path)
   scheduleRemoval({ dir, page })
   if (isFileInputOf(node?.node)) {

@@ -3,6 +3,7 @@ import { workloadCommand } from '@dltech/atlas-sandbox'
 import { debuggerUrlOf } from './endpoint'
 import { EListener, listenerOf } from './listener'
 import { tailOf, type OutputTail } from './output-tail'
+import { withoutDebuggerUrls } from './scrub'
 
 const POLL_MS = 20
 const SCREEN = '1920x1080x24'
@@ -54,7 +55,7 @@ const failureOf = async (args: {
   const reason = output.includes(NO_SANDBOX)
     ? 'did not start: the Chromium sandbox cannot start in this pod'
     : args.reason
-  return new Error(`${args.name} ${reason}\n${output}`.trim())
+  return new Error(withoutDebuggerUrls(`${args.name} ${reason}\n${output}`.trim()))
 }
 
 const waitFor = async <T>(args: {

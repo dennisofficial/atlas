@@ -1,4 +1,4 @@
-import { EBrowserAction, EMouseButton } from './browser-action-kinds'
+import { EBrowserAction, EBrowserPlace, EMouseButton } from './browser-action-kinds'
 
 export type BrowserActionInput = {
   action: EBrowserAction
@@ -31,6 +31,7 @@ export type BrowserActionInput = {
   steps?: readonly unknown[] | undefined
   sites?: readonly string[] | undefined
   path?: string | undefined
+  place?: EBrowserPlace | undefined
 }
 
 const REF_ACTIONS: ReadonlySet<EBrowserAction> = new Set([
@@ -75,6 +76,7 @@ export const FIELD_APPLIES: ReadonlyArray<{
   { key: 'text', label: 'text', actions: TEXT_ACTIONS },
   { key: 'key', label: 'key', actions: new Set([EBrowserAction.Press]) },
   { key: 'url', label: 'url', actions: new Set([EBrowserAction.Navigate, EBrowserAction.Open]) },
+  { key: 'place', label: 'place', actions: new Set([EBrowserAction.Open]) },
   { key: 'deltaX', label: 'deltaX', actions: new Set([EBrowserAction.Scroll]) },
   { key: 'deltaY', label: 'deltaY', actions: new Set([EBrowserAction.Scroll]) },
   {

@@ -84,6 +84,7 @@ const engine = new DaemonEngine({
     EDaemonCapability.McpRequest,
     EDaemonCapability.CancelScope,
     EDaemonCapability.Browser,
+    EDaemonCapability.BrowserAct,
   ],
   health: () => {
     const memory = workMemory(env)

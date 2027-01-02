@@ -74,6 +74,8 @@ import { configToolsOf } from './config-tools'
 import { daemonToolsOf } from './tools'
 import { BrowserTool } from '../browser/browser-tool'
 import type { BrowserControl } from '../browser/browser-port'
+import { placedBrowserOf } from '../browser/placed-browser'
+import { sandboxBrowserOf } from '../browser/sandbox-browser-actor'
 import { DaemonShellLauncher } from './daemon-shell-launcher'
 import { ShellEnvCell } from './shell-env'
 import { publishingOf } from './publishing'
@@ -392,7 +394,10 @@ export const createSessionRuntimeFactory = (
         ? []
         : [
             new BrowserTool({
-              actor: args.browser.of({ sessionId, userId: config.userId }),
+              actor: placedBrowserOf({
+                mac: args.browser.of({ sessionId, userId: config.userId }),
+                sandbox: sandboxBrowserOf({ calls, sessionId }),
+              }),
               files: agentFiles,
             }),
           ]

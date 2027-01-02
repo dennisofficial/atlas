@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { browserInputSchema, EBrowserAction } from '@dltech/atlas-protocol/mac-link'
+import { browserInputSchema, EBrowserAction, EBrowserPlace } from '@dltech/atlas-protocol/mac-link'
 import type { BrowserInput } from '@dltech/atlas-protocol/mac-link'
 import { ELane, EToolEffect, TAKES_NO_PATHS, toThreadId } from '@dltech/atlas-core'
 import { files } from '@dltech/atlas-tools/__tests__/support'
@@ -259,6 +259,61 @@ describe('the browser tool', () => {
     if (failed.ok || 'parked' in failed) throw new Error('expected failure')
     expect(failed.reason).toBe(`The browser action failed, quoted as data: No such tab\n${notice}`)
     expect(failed.envelope?.body).toBe('No such tab')
+  })
+
+  it('says which browser opened the tab, and notes a fallback outside the quoted data', async () => {
+    const notice = 'Note: the Mac was not available.'
+    const actor = new RecordingActor({
+      ok: true,
+      message: 'Now on Docs',
+      tabId: 'sbx-a1b2c3',
+      host: 'example.com',
+      place: EBrowserPlace.Sandbox,
+      notice,
+    })
+
+    const outcome = await invoke(actor, {
+      action: EBrowserAction.Open,
+      url: 'https://example.com/docs',
+    })
+
+    if (!outcome.ok) throw new Error('expected success')
+    expect(outcome.envelope?.body).toBe('Opened sbx-a1b2c3 in the sandbox browser.\nNow on Docs')
+    expect(outcome.modelText).toContain(notice)
+    expect(outcome.output).toMatchObject({ place: EBrowserPlace.Sandbox })
+    expect(outcome.spanDetail).toEqual({
+      'browser.action': EBrowserAction.Open,
+      'browser.place': EBrowserPlace.Sandbox,
+    })
+  })
+
+  it('says a tab opened on the Mac, and marks the place of a failure', async () => {
+    const opened = await invoke(
+      new RecordingActor({ ok: true, message: 'Now', tabId: 'tab-2', place: EBrowserPlace.Mac }),
+      { action: EBrowserAction.Open, url: 'https://example.com/' },
+    )
+    const failed = await invoke(
+      new RecordingActor({ ok: false, message: 'Nope', place: EBrowserPlace.Sandbox }),
+      { action: EBrowserAction.Read, tabId: 'sbx-a1b2c3' },
+    )
+
+    if (!opened.ok) throw new Error('expected success')
+    expect(opened.envelope?.body).toBe('Opened tab-2 on the Mac.\nNow')
+    if (failed.ok || 'parked' in failed) throw new Error('expected failure')
+    expect(failed.spanDetail).toMatchObject({ 'browser.place': EBrowserPlace.Sandbox })
+  })
+
+  it('tells the model about both browsers', () => {
+    const { description } = new BrowserTool({
+      actor: new RecordingActor({ ok: true, message: 'ok' }),
+      files,
+    })
+
+    expect(description).toContain('sandbox')
+    expect(description).toContain('signed out')
+    expect(description).toContain('place')
+    expect(description).toContain('sbx-')
+    expect(description).not.toContain('never opens a sandbox browser')
   })
 
   it('quotes a failure that carries page text, such as a dialog line', async () => {

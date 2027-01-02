@@ -1,5 +1,7 @@
 # Session browsers
 
+The `browser` tool has two places. On the Mac it drives the tabs this document describes. In the session's sandbox it drives a signed-out Chrome, with the same engine. The sandbox place is described under [The sandbox browser](#the-sandbox-browser).
+
 Atlas Mac embeds Chromium locally. It is not an iframe, a cloud-streamed browser, or the sandbox's agent-browser process. Electron uses separate renderer processes; local embedding does not mean running third-party pages inside the main process.
 
 The engine choice remains [ADR 0028](decisions/0028-mac-shell-is-electron.md). The current window composition uses a `BaseWindow` with an explicit trusted Atlas `WebContentsView` and native website views, so the React interface and the browser can be ordered in the same native hierarchy.
@@ -24,7 +26,7 @@ Sensitive site permissions are handled separately from trusting Atlas agents. Th
 
 ## Agent actions
 
-The `browser` tool targets the existing local tab. Any client can start the turn. The agent host binds the user and session, opens a per-call browser channel over the authenticated Mac link and sends the tool call identity and input. This transport is not a configurable MCP server. The desktop host validates the request against the session on the channel and streams the result from Electron over the authenticated loopback route. There is no fallback to a different browser.
+The `browser` tool reaches the existing local tab on the Mac. Any client can start the turn. The agent host binds the user and session, opens a per-call browser channel over the authenticated Mac link and sends the tool call identity and input. This transport is not a configurable MCP server. The desktop host validates the request against the session on the channel and streams the result from Electron over the authenticated loopback route. A call on a Mac tab never runs anywhere else.
 
 The Mac link is a WebSocket of its own, so the rest of the app can work while the link is down. Sleep or a network change can kill the socket without a close event. Both ends therefore drop a socket that stays silent for 45 seconds, and the Mac app reconnects. The Mac app compares wall-clock time every 5 seconds, so after a long sleep it replaces the dead socket within seconds of waking. A browser action that finds the link down waits up to 15 seconds for it when the Mac was connected in the last 2 minutes, and reports offline at once when it has been gone for longer. Nothing is sent until the link is back, so an action is never sent twice.
 
@@ -44,8 +46,27 @@ Every change report for `click`, `fill`, `type`, `select`, `press`, `drag`, `nav
 
 Three signals have different lifetimes:
 - The native executor sends pointer positions and clicks to the trusted React host. It draws a click-through cursor over the page. Fading is cosmetic. Pointer events never enter the transcript.
-- `browser.started` reports the tab and hostname after admission. The tool forwards it as live output. A pending request, a thinking pause and a finished call are not active browser work.
-- The shared transcript projection groups adjacent browser calls on the same tab. The history comes from tool calls and outcomes, not a model-issued stop or an inactivity timer. The card omits typed values, page contents and screenshots.
+- `browser.started` reports the tab and hostname after admission. The tool forwards it as live output. A sandbox action streams `{ place: 'sandbox' }` instead, which the Mac app never sees. A pending request, a thinking pause and a finished call are not active browser work.
+- The shared transcript projection groups adjacent browser calls on the same tab in the same place. A card of sandbox work is titled `Sandbox · <host>`, or `Sandbox browser` without a host, and an `open` that went to the sandbox because the Mac was away says so in its row. The history comes from tool calls and outcomes, not a model-issued stop or an inactivity timer. The card omits typed values, page contents and screenshots.
+
+## The sandbox browser
+
+The daemon drives the sandbox's Chrome (`apps/daemon/src/ops/browser`) through the `browser.act` operation, one request for one action. A daemon without the `BrowserAct` capability leaves the tool on the Mac alone.
+
+The API picks the place for each call (`apps/api/src/agent/browser/browser-place.ts`):
+- A call with a `tabId` runs where the tab is. Sandbox ids start with `sbx-`.
+- `open` with `place: mac` or `place: sandbox` does what it says.
+- `open` of `localhost`, `*.localhost` or a loopback, private or link-local address goes to the sandbox, because only the pod resolves it there.
+- Any other `open`, preview domain included, goes to the Mac first. When the Mac gives no channel, it opens in the sandbox and the result says that this browser is signed out. The wait is 8 seconds for the route and the channel together, with at least 2 seconds for the channel. A Mac that answers after 5.5 seconds still gets the tab, and a Mac that sleeps costs about 8 seconds instead of 15.
+- `tabs` asks both places and labels each list. When the Mac answered, it waits 2 more seconds for the sandbox and then says that the sandbox list is missing.
+- The API asks the Mac before it asks the sandbox whether it has a browser, so a pod that is slow to wake never delays a call that the Mac takes.
+- `copySignIns` and `applySignIns` run on the Mac only.
+
+No action runs twice. The API falls back only when the Mac control refused before it sent anything. A sandbox action has one call key, and the daemon's journal answers a repeat of that key from the first run. The journal keeps typed text, scripts and file bytes out.
+
+A cancelled call sends a `cancel` frame to the daemon. The API waits 60 seconds for one action. The daemon stops an action after 65 seconds by itself, so one whose API host is gone cannot run on. Actions of one session run one at a time. One that waits 50 seconds behind another does not run, and its result says so. A cancelled action has 2 seconds to clean up before the next one starts. A connection or a tab that the browser does not set up in 5 seconds fails, and the next call tries again.
+
+Tab ids survive a daemon restart while Chrome keeps running. The daemon saves the next ref number of each tab, so a ref from before the restart is stale and never names another element. After a fresh Chrome the old ids are gone and the error says so. A popup joins the session of the tab that opened it. The pod browser starts signed out and shares no cookie with the Mac. Its tabs are not saved in `SessionBrowser` and do not appear in the Browser pane. A file download stays in the sandbox and the result names its path. The daemon keeps 2 GiB of the sandbox disk free: a download that would eat into that is cancelled and its partial file removed, and the next result of that session names the file and the reason. A download that was already running when the daemon restarted is not watched.
 
 ## Copying sign-ins
 
