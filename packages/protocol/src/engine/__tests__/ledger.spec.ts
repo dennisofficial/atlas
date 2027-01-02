@@ -145,7 +145,7 @@ describe('CallLedger under a slow or failing store', () => {
     ledger.hello({ epoch: 5 })
     const stale = runOn({ ledger, epoch: 5, rec: recorder() })
     await sleep(10)
-    expect(ledger.hello({ epoch: 6 }).ok).toBe(true)
+    expect(await ledger.hello({ epoch: 6 })).toEqual({ ok: true })
     const holder = recorder()
     const fresh = runOn({ ledger, epoch: 6, rec: holder })
     journaled.open()

@@ -8,17 +8,27 @@ import {
 } from '@dltech/atlas-core'
 
 import { EDaemonErrorKind, ERunState } from '../frames'
+import { ackCall } from './ack-call'
 import { abortAllOf, cancelOf, ScopeCancels, type ScopeCancelOutcome } from './cancel-ops'
 import { isReadOnlyOp, type CallResult, type DaemonEvent, type OpName } from '../ops'
 import { type CallRetention } from './call-retention'
+import type { EpochKeep } from './connection'
+import { EpochFence } from './epoch-fence'
 import { ECallJournalState, type CallJournal, type CallStore } from './call-store'
 import { CallAges, evictDue } from './evictions'
 import type { RegisteredOp } from './group'
 import { KeyLock } from './key-lock'
-import { LiveCall, answerFor, discardJournal, readJournal } from './live-call'
+import { ECallWork, LiveCall, answerFor, discardJournal, readJournal } from './live-call'
 import { adoptCall, spawnCall, type CallRunArgs, type LiveCallPort } from './live-calls'
-import { type LedgerOutcome, refused, staleEpoch, unknownKey } from './outcomes'
-import { expiredRecordResult } from './results'
+import {
+  type LedgerOutcome,
+  refused,
+  refuseExpired,
+  restarting,
+  staleEpoch,
+  unknownKey,
+} from './outcomes'
+import { resumeCalls } from './resume-calls'
 import { RoutedCallStore } from './routed-call-store'
 import { RunArrivals } from './run-arrivals'
 import { windowOf } from './window'
@@ -32,9 +42,10 @@ export type CallLedgerArgs = {
   ops: ReadonlyMap<OpName, RegisteredOp>
   publish(event: DaemonEvent): void
   onFault(args: { key?: string | undefined; error: unknown }): void
-  onRunning(promise: Promise<void>): void
+  onRunning(promise: Promise<void>, args: { work: ECallWork }): void
   retention?: CallRetention | undefined
   now?: (() => number) | undefined
+  epochs?: EpochKeep | undefined
 }
 
 export class CallLedger {
@@ -47,13 +58,15 @@ export class CallLedger {
   private readonly arrivals = new RunArrivals()
   private readonly scopes = new ScopeCancels()
   private readonly pending = new Set<string>()
-  private epoch = 0
+  private readonly fence: EpochFence
+  private halted = false
   private runs = 0
 
   constructor(private readonly args: CallLedgerArgs) {
     this.bootId = args.bootId
     this.store = new RoutedCallStore(args.store)
     this.ages = new CallAges({ retention: args.retention, now: args.now })
+    this.fence = new EpochFence(args.epochs)
   }
 
   async open(): Promise<void> {
@@ -70,11 +83,8 @@ export class CallLedger {
     return { calls: this.calls.size, finished: this.ages.size(), bytes: this.ages.bytes() }
   }
 
-  hello(args: { epoch: number }): LedgerOutcome {
-    const stepped = stepCalls({ state: this.window(), input: { type: 'hello', epoch: args.epoch } })
-    if (stepped.effects.errors.includes(ECallError.StaleEpoch)) return staleEpoch(args.epoch)
-    this.epoch = stepped.state.epoch
-    return { ok: true }
+  hello(args: { epoch: number }): LedgerOutcome | Promise<LedgerOutcome> {
+    return this.fence.hello({ epoch: args.epoch, window: this.window() })
   }
 
   run(args: CallRunArgs): Promise<LedgerOutcome> {
@@ -84,6 +94,11 @@ export class CallLedger {
       task: () => this.withPending({ ...args, arrival }),
     })
     this.scopes.trackArrival({ key: args.key, done: outcome })
+    const launched = outcome.then(
+      () => undefined,
+      () => undefined,
+    )
+    this.args.onRunning(launched, { work: ECallWork.Dispatch })
     return outcome.finally(() => this.arrivals.leave(args.key))
   }
 
@@ -103,35 +118,24 @@ export class CallLedger {
   ack(args: { key: string; epoch: number }): Promise<LedgerOutcome> {
     return this.lock.run({
       key: args.key,
-      task: async () => {
-        const stepped = stepCalls({
-          state: this.window(args.key),
-          input: { type: 'ack', key: args.key, resultRecorded: true, epoch: args.epoch },
-        })
-        if (stepped.effects.errors.includes(ECallError.StaleEpoch)) return staleEpoch(args.epoch)
-        const call = this.calls.get(args.key)
-        if (call === undefined) {
-          const stored = await this.readStored(args.key).catch(() => undefined)
-          if (stored?.state !== ECallJournalState.Done) return unknownKey(args.key)
-          if (args.epoch < this.epoch || args.epoch < stored.epoch) return staleEpoch(args.epoch)
-          await this.discard(args.key)
-          return { ok: true }
-        }
-        if (!stepped.effects.deleted.includes(args.key)) {
-          return refused({
-            errorKind: EDaemonErrorKind.NotDone,
-            message: `${args.key} is still running`,
-          })
-        }
-        this.commit(stepped, args.key)
-        this.ages.forget(args.key)
-        this.calls.delete(args.key)
-        this.arrivals.forget(args.key)
-        await call.output.drain()
-        await this.discard(args.key)
-        return { ok: true }
-      },
+      task: () => ackCall(this.liveCalls(), { ...args, ages: this.ages }),
     })
+  }
+
+  resume(): Promise<void> {
+    return resumeCalls(this.liveCalls())
+  }
+
+  async halt(): Promise<void> {
+    this.halted = true
+    const unstarted = [...this.calls.values()].filter((call) => call.unstarted)
+    await Promise.all(unstarted.map((call) => call.endUnstarted()))
+  }
+
+  interruptFixed(): void {
+    for (const call of this.calls.values()) {
+      if (this.args.ops.get(call.op.op)?.resume === undefined) call.interrupt()
+    }
   }
 
   cancel(args: { key: string; epoch: number }): LedgerOutcome {
@@ -177,7 +181,7 @@ export class CallLedger {
     })
     if (stepped.effects.errors.includes(ECallError.StaleEpoch)) return staleEpoch(args.epoch)
     const readOnly = isReadOnlyOp(args.op.op)
-    if (this.ages.isExpired(args.key) && !readOnly) return this.refuseExpired(args)
+    if (this.ages.isExpired(args.key) && !readOnly) return refuseExpired(args)
     const spawns = stepped.effects.spawned.includes(args.key)
     if (spawns) {
       let stored: CallJournal | undefined
@@ -190,7 +194,8 @@ export class CallLedger {
         })
       }
       if (readOnly && stored?.state === ECallJournalState.Running) stored = undefined
-      if (this.epoch > args.epoch) return staleEpoch(args.epoch)
+      if (this.halted) return restarting()
+      if (this.fence.epoch > args.epoch) return staleEpoch(args.epoch)
       if (stored !== undefined) {
         this.commit(stepped, args.key)
         return await adoptCall(this.liveCalls(), { ...args, stored })
@@ -220,11 +225,12 @@ export class CallLedger {
       calls: this.calls,
       ops: this.args.ops,
       arrivals: this.arrivals,
-      epoch: () => this.epoch,
+      epoch: () => this.fence.epoch,
+      halted: () => this.halted,
       window: (key) => this.window(key),
       commit: (stepped, key) => this.commit(stepped, key),
       publish: (event) => this.args.publish(event),
-      onRunning: (promise) => this.args.onRunning(promise),
+      onRunning: (promise, kind) => this.args.onRunning(promise, kind),
       onFault: (args) => this.args.onFault(args),
       onRunningSpawned: (event) => {
         this.runs += 1
@@ -259,12 +265,6 @@ export class CallLedger {
     })
   }
 
-  private refuseExpired(args: CallRunArgs): LedgerOutcome {
-    args.onReply(ERunState.Done)
-    args.sink.result({ result: expiredRecordResult({ key: args.key, op: args.op.op }) })
-    return { ok: true }
-  }
-
   private isLive(key: string): boolean {
     return this.states.has(key) || this.pending.has(key)
   }
@@ -274,7 +274,7 @@ export class CallLedger {
   }
 
   private window(key?: string | undefined): SteppedCalls {
-    return windowOf({ bootId: this.bootId, epoch: this.epoch, states: this.states, key })
+    return windowOf({ bootId: this.bootId, epoch: this.fence.epoch, states: this.states, key })
   }
 
   private commit(stepped: SteppedCall, key: string): void {

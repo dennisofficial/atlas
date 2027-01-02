@@ -63,6 +63,28 @@ const writeRawState = (args: { home: string; key: string; content: string }): vo
 }
 
 describe('DiskCallStore', () => {
+  it('drops a running journal that was still being written when the call was sealed', async () => {
+    await withHome(async (home) => {
+      const store = new DiskCallStore(home)
+      const running = store.writeState({
+        key: 'k1',
+        journal: {
+          format: 1,
+          state: ECallJournalState.Running,
+          epoch: 1,
+          op: { op: 'exec', argv: ['echo', 'hi'] },
+          outputBytes: 0,
+        },
+      })
+      store.seal({ key: 'k1' })
+      await store.writeState({ key: 'k1', journal: doneJournal(3) })
+      await running
+
+      expect(await store.readState({ key: 'k1' })).toEqual(doneJournal(3))
+      expect(readdirSync(join(home, 'calls', 'k1'))).toEqual(['state.json'])
+    })
+  })
+
   it('keeps a fresh journal and its output across a boot', async () => {
     await withHome(async (home) => {
       const first = new DiskCallStore(home)

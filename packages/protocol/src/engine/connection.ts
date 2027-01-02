@@ -19,12 +19,18 @@ export type EngineLink = {
   closed(): void
 }
 
+export type EpochKeep = {
+  held(): number | undefined
+  keep(epoch: number): Promise<void> | void
+}
+
 export type DaemonEngineArgs = {
   bootId: string
   version: string
   token: string
   store: CallStore
   groups: readonly DaemonGroupFactory[]
+  epochs?: EpochKeep | undefined
   capabilities?: readonly string[] | undefined
   protocol?: number | undefined
   minProtocol?: number | undefined

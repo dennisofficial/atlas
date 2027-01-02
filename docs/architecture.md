@@ -323,6 +323,11 @@ sandbox, every tool call the agent host makes through the daemon slows. In the o
 kernel's first OOM victim: it had the largest footprint, at `oom_score_adj` 500. This is OS-level
 isolation, not a package boundary.
 
+The daemon does not own those workloads' pipes. A second process, the **keeper**, starts them and
+holds their output, stdin and exit, so a new daemon bundle replaces the daemon while they run
+([slices/daemon-keeper.md](slices/daemon-keeper.md)). The keeper runs with the daemon's priority and
+holds no product logic.
+
 What a Vercel pod allowed (measured 2026-11-02, as root, before the Vercel provider was removed on 2026-11-30, [pod-saturation](research/pod-saturation.md)):
 `oom_score_adj` and negative nice work. Child cgroups with `cpu` and `pids` work **once the root
 cgroup is emptied** (every process, pid 1 included, moved into a child first), and a `pids.max` on

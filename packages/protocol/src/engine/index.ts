@@ -15,6 +15,7 @@ export {
   type DaemonEngineArgs,
   type EngineConnection,
   type EngineLink,
+  type EpochKeep,
 } from './connection'
 export { DaemonEngine } from './daemon-engine'
 export {
@@ -28,8 +29,9 @@ export {
   type CallContext,
   type DaemonGroup,
   type DaemonGroupFactory,
+  type DurableCall,
   type GroupContext,
   type RegisteredOp,
 } from './group'
-export { deadlineMessage, invokeOp } from './results'
+export { deadlineMessage, EffectsUnknownError, invokeOp } from './results'
 export { CALL_RETENTION, type CallRetention } from './call-retention'

@@ -18,7 +18,9 @@ export type Rig = {
 
 export const rig = (): Rig => {
   const events: DaemonEvent[] = []
-  const group = watchGroup({ publish: (event) => events.push(event) })
+  const group = watchGroup({ env: {}, home: tmpdir() })({
+    publish: (event) => events.push(event),
+  })
   const ctx: CallContext = {
     key: 'k',
     signal: new AbortController().signal,

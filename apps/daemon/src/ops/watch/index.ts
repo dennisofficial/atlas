@@ -10,10 +10,24 @@ import {
   type GroupContext,
   defineOp,
 } from '@dltech/atlas-protocol/engine'
+import { z } from 'zod'
 
+import { carryOf } from '../carry'
+import type { DaemonOpsDeps } from '../deps'
 import { TreeWatch, guardedWatch } from './tree'
 
 const DEFAULT_DEBOUNCE_MS = 150
+
+const carriedSchema = z.array(
+  z.object({
+    watchId: z.string(),
+    roots: z.array(z.string()),
+    basenames: z.array(z.string()).optional(),
+    debounceMs: z.number(),
+  }),
+)
+
+type Carried = z.infer<typeof carriedSchema>[number]
 
 type Closeable = { close(): void }
 
@@ -157,7 +171,7 @@ const close = (record: WatchRecord): void => {
   closeWatchers(record)
 }
 
-const sameSpec = (args: { existing: WatchRecord; op: WatchStartOp }): boolean => {
+const sameSpec = (args: { existing: WatchRecord; op: Omit<WatchStartOp, 'op'> }): boolean => {
   const { existing, op } = args
   if (existing.roots.length !== op.roots.length) return false
   if (!existing.roots.every((root, index) => root === op.roots[index])) return false
@@ -167,64 +181,100 @@ const sameSpec = (args: { existing: WatchRecord; op: WatchStartOp }): boolean =>
   return [...asked].every((name) => existing.basenames?.has(name) === true)
 }
 
-export const watchGroup: DaemonGroupFactory = (ctx: GroupContext): DaemonGroup => {
-  const records = new Map<string, WatchRecord>()
-  const instance = randomUUID()
+const carriedOf = (record: WatchRecord): Carried => ({
+  watchId: record.watchId,
+  roots: [...record.roots],
+  ...(record.basenames === null ? {} : { basenames: [...record.basenames] }),
+  debounceMs: record.debounceMs,
+})
 
-  const start = (op: WatchStartOp): string[] => {
-    const existing = records.get(op.watchId)
-    if (existing !== undefined && sameSpec({ existing, op })) return [...existing.armed]
-    if (existing !== undefined) close(existing)
-    const record: WatchRecord = {
-      watchId: op.watchId,
-      roots: op.roots,
-      basenames: op.basenames === undefined ? null : new Set(op.basenames),
-      debounceMs: op.debounceMs ?? DEFAULT_DEBOUNCE_MS,
-      seq: 0,
-      watchers: new Map(),
-      missing: new Set(),
-      armed: [],
-      pending: new Set(),
-      timer: null,
+export const watchGroup =
+  (deps: DaemonOpsDeps): DaemonGroupFactory =>
+  (ctx: GroupContext): DaemonGroup => {
+    const records = new Map<string, WatchRecord>()
+    const instance = randomUUID()
+    const carry = carryOf({ deps, name: 'watches', schema: carriedSchema })
+
+    const keep = (): void => carry.write([...records.values()].map(carriedOf))
+
+    const start = (op: Omit<WatchStartOp, 'op'>): string[] => {
+      const existing = records.get(op.watchId)
+      if (existing !== undefined && sameSpec({ existing, op })) return [...existing.armed]
+      if (existing !== undefined) close(existing)
+      const record: WatchRecord = {
+        watchId: op.watchId,
+        roots: op.roots,
+        basenames: op.basenames === undefined ? null : new Set(op.basenames),
+        debounceMs: op.debounceMs ?? DEFAULT_DEBOUNCE_MS,
+        seq: 0,
+        watchers: new Map(),
+        missing: new Set(),
+        armed: [],
+        pending: new Set(),
+        timer: null,
+      }
+      for (const root of record.roots) armRoot({ record, ctx, root })
+      records.set(record.watchId, record)
+      armMissing({ record, ctx })
+      return [...record.armed]
     }
-    for (const root of record.roots) armRoot({ record, ctx, root })
-    records.set(record.watchId, record)
-    armMissing({ record, ctx })
-    return [...record.armed]
-  }
 
-  return {
-    name: 'watch',
-    ops: [
-      defineOp({ op: 'watch.start', run: ({ op }) => Promise.resolve(start(op)) }),
-      defineOp({
-        op: 'watch.status',
-        run: ({ op }) =>
-          Promise.resolve({
-            instance,
-            watches: op.watchIds.flatMap((watchId) => {
-              const record = records.get(watchId)
-              return record === undefined ? [] : [{ watchId, seq: record.seq }]
+    let unannounced = (carry.read() ?? []).map((spec) => {
+      start(spec)
+      return spec.watchId
+    })
+
+    const announceRestored = (): void => {
+      for (const watchId of unannounced) {
+        const record = records.get(watchId)
+        if (record === undefined) continue
+        record.seq += 1
+        ctx.publish({ type: 'watch.changed', watchId, paths: [...record.roots] })
+      }
+      unannounced = []
+    }
+
+    return {
+      name: 'watch',
+      ops: [
+        defineOp({
+          op: 'watch.start',
+          run: ({ op }) => {
+            const armed = start(op)
+            keep()
+            return Promise.resolve(armed)
+          },
+        }),
+        defineOp({
+          op: 'watch.status',
+          run: ({ op }) =>
+            Promise.resolve({
+              instance,
+              watches: op.watchIds.flatMap((watchId) => {
+                const record = records.get(watchId)
+                return record === undefined ? [] : [{ watchId, seq: record.seq }]
+              }),
             }),
-          }),
-      }),
-      defineOp({
-        op: 'watch.stop',
-        run: ({ op }) => {
-          const record = records.get(op.watchId)
-          if (record !== undefined) {
-            close(record)
-            records.delete(op.watchId)
-          }
-          return Promise.resolve(null)
-        },
-      }),
-    ],
-    stop: async () => {
-      for (const record of records.values()) close(record)
-      records.clear()
-    },
+        }),
+        defineOp({
+          op: 'watch.stop',
+          run: ({ op }) => {
+            const record = records.get(op.watchId)
+            if (record !== undefined) {
+              close(record)
+              records.delete(op.watchId)
+              keep()
+            }
+            return Promise.resolve(null)
+          },
+        }),
+      ],
+      onConnect: announceRestored,
+      stop: async () => {
+        for (const record of records.values()) close(record)
+        records.clear()
+      },
+    }
   }
-}
 
 export { DEFAULT_DEBOUNCE_MS as WATCH_DEBOUNCE_MS }

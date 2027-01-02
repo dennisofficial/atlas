@@ -7,30 +7,49 @@ import {
   type ServiceInfo,
   type ServicesStartOp,
 } from '@dltech/atlas-protocol'
-import { type DaemonGroupFactory, type GroupContext, defineOp } from '@dltech/atlas-protocol/engine'
+import {
+  type DaemonGroupFactory,
+  type GroupContext,
+  defineOp,
+  EffectsUnknownError,
+} from '@dltech/atlas-protocol/engine'
 
 import type { DaemonOpsDeps } from '../deps'
 import { readLog } from './log-file'
-import { waitForHealth, waitForPort } from './port-probe'
+import { awaitStarted } from './ready'
 import { reapService } from './reap'
-import { type EndedService, type RunningService, isRunning, spawnService } from './records'
+import {
+  type EndedService,
+  type RunningService,
+  isRunning,
+  restoreServices,
+  saveService,
+  spawnService,
+} from './records'
 
 const READY_TIMEOUT_DEFAULT_MS = 60_000
-const SHORT_EXIT_GRACE_MS = 200
 const PORT_ENV = 'PORT'
-
-const sleepMs = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 export const servicesGroup =
   (deps: DaemonOpsDeps): DaemonGroupFactory =>
   (groupCtx: GroupContext) => {
     const records = new Map<string, RunningService | EndedService>()
+    const starting = new Set<string>()
     const table = {
       records,
       deps,
       publish: (event: DaemonEvent): void => groupCtx.publish(event),
       onExit: ({ info }: { info: ServiceInfo }): void =>
         groupCtx.publish({ type: 'services.ended', serviceId: info.serviceId, info }),
+    }
+    let unannounced = restoreServices(table)
+
+    const announceEnded = (): void => {
+      for (const serviceId of unannounced) {
+        const record = records.get(serviceId)
+        if (record !== undefined && !isRunning(record)) table.onExit({ info: record.info })
+      }
+      unannounced = []
     }
 
     const runningRecord = (serviceId: string): RunningService => {
@@ -50,9 +69,22 @@ export const servicesGroup =
       return record
     }
 
-    const start = async (op: ServicesStartOp): Promise<ServiceInfo> => {
+    const startedInfo = async (serviceId: string): Promise<ServiceInfo> => {
+      await awaitStarted({ table, serviceId })
+      const record = records.get(serviceId)
+      if (record === undefined) {
+        throw new CallFailureError({
+          code: ECallFailure.NotFound,
+          message: `no such service: ${serviceId}`,
+        })
+      }
+      return { ...record.info }
+    }
+
+    const launch = async (args: { op: ServicesStartOp; key: string }): Promise<void> => {
+      const { op, key } = args
       const existing = records.get(op.serviceId)
-      if (existing !== undefined && isRunning(existing)) {
+      if (starting.has(op.serviceId) || (existing !== undefined && isRunning(existing))) {
         throw new CallFailureError({
           code: ECallFailure.AlreadyExists,
           message: `service already running: ${op.serviceId}`,
@@ -62,88 +94,34 @@ export const servicesGroup =
         op.port === undefined
           ? op.env
           : { ...op.env, [PORT_ENV]: op.env?.[PORT_ENV] ?? String(op.port) }
-      let record: RunningService
+      const readyTimeoutMs = op.readyTimeoutMs ?? READY_TIMEOUT_DEFAULT_MS
+      starting.add(op.serviceId)
       try {
-        record = spawnService({
+        await spawnService({
           table,
           op: { serviceId: op.serviceId, command: op.command, cwd: op.cwd, env, port: op.port },
+          start: {
+            key,
+            ready: false,
+            readyTimeoutMs,
+            readyDeadlineAt: Date.now() + readyTimeoutMs,
+            ...(op.healthPath === undefined ? {} : { healthPath: op.healthPath }),
+          },
         })
       } catch (error) {
-        if (error instanceof CallFailureError) throw error
-        throw new CallFailureError({
-          code: ECallFailure.SpawnFailed,
-          message: messageOf(error),
-        })
+        if (error instanceof CallFailureError || error instanceof EffectsUnknownError) throw error
+        throw new CallFailureError({ code: ECallFailure.SpawnFailed, message: messageOf(error) })
+      } finally {
+        starting.delete(op.serviceId)
       }
-      records.set(op.serviceId, record)
-      const port = op.port
-      if (port === undefined) {
-        try {
-          await Promise.race([record.child.exit(), sleepMs(SHORT_EXIT_GRACE_MS)])
-        } catch {
-          // the exit promise settles the record; a race loss just means still running
-        }
-        const settled = records.get(op.serviceId)
-        return { ...(settled !== undefined ? settled.info : record.info) }
-      }
-      if (port !== undefined) {
-        const timeoutMs = op.readyTimeoutMs ?? READY_TIMEOUT_DEFAULT_MS
-        const deadline = Date.now() + timeoutMs
-        const stillRunning = () => records.get(op.serviceId) === record
-        const ready = await waitForPort({
-          port,
-          timeoutMs,
-          cancelled: () => !stillRunning(),
-        })
-        if (!ready) {
-          if (!stillRunning()) {
-            throw new CallFailureError({
-              code: ECallFailure.Internal,
-              message: `service ${op.serviceId} exited before port ${port} became ready`,
-            })
-          }
-          record.child.kill()
-          try {
-            await record.child.exit()
-          } catch {
-            // the exit path is already settling the record; nothing to do
-          }
-          throw new CallFailureError({
-            code: ECallFailure.Internal,
-            message: `service ${op.serviceId} not ready within ${timeoutMs} ms`,
-          })
-        }
-        if (op.healthPath !== undefined) {
-          const healthy = await waitForHealth({
-            port,
-            path: op.healthPath,
-            timeoutMs: Math.max(1, deadline - Date.now()),
-            cancelled: () => !stillRunning(),
-          })
-          if (!healthy) {
-            record.child.kill()
-            await record.child.exit().catch(() => undefined)
-            throw new CallFailureError({
-              code: ECallFailure.Internal,
-              message: `service ${op.serviceId} did not answer GET ${op.healthPath} within ${timeoutMs} ms`,
-            })
-          }
-        }
-        record.info.status = EServiceRunStatus.Ready
-        groupCtx.publish({ type: 'services.ready', serviceId: op.serviceId })
-      }
-      return { ...record.info }
     }
 
     const stop = async (serviceId: string): Promise<ServiceInfo> => {
       const record = runningRecord(serviceId)
-      record.child.kill()
       record.info.status = EServiceRunStatus.Stopped
-      try {
-        await record.child.exit()
-      } catch {
-        // exit() already raced its pumps; the record settles from its promise
-      }
+      saveService(record)
+      record.child.kill()
+      await record.child.exit()
       const settled = records.get(serviceId)
       return { ...(settled?.info ?? record.info) }
     }
@@ -160,7 +138,17 @@ export const servicesGroup =
     return {
       name: 'services',
       ops: [
-        defineOp({ op: 'services.start', run: ({ op }) => start(op) }),
+        defineOp({
+          op: 'services.start',
+          run: async ({ op, ctx }) => {
+            await launch({ op, key: ctx.key })
+            return await startedInfo(op.serviceId)
+          },
+          resume: async ({ op, ctx }) => {
+            if (records.get(op.serviceId)?.start.key !== ctx.key) return null
+            return await startedInfo(op.serviceId)
+          },
+        }),
         defineOp({ op: 'services.stop', run: ({ op }) => stop(op.serviceId) }),
         defineOp({ op: 'services.list', run: () => Promise.resolve(list()) }),
         defineOp({ op: 'services.reap', run: ({ op }) => reap(op) }),
@@ -184,19 +172,12 @@ export const servicesGroup =
           },
         }),
       ],
+      onConnect: announceEnded,
+      detach: async () => undefined,
       stop: async () => {
-        for (const record of records.values()) {
-          if (isRunning(record)) record.child.kill()
-        }
-        await Promise.all(
-          [...records.values()].filter(isRunning).map(async (record) => {
-            try {
-              await record.child.exit()
-            } catch {
-              // best-effort shutdown; the daemon is going away
-            }
-          }),
-        )
+        const running = [...records.values()].filter(isRunning)
+        for (const record of running) record.child.kill()
+        await Promise.all(running.map((record) => record.child.exit()))
       },
     }
   }

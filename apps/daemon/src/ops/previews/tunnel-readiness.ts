@@ -1,4 +1,5 @@
-import type { ManagedExit, ManagedProcess } from '../../process/managed'
+import type { KeptProcess } from '../../keeper/kept-process'
+import type { ManagedExit } from '../../process/managed'
 
 export const REGISTERED_MARKER = 'Registered tunnel connection'
 const READY_POLL_MS = 100
@@ -28,7 +29,7 @@ export const failureTextOf = (args: {
 }
 
 export const killedExitMs = async (args: {
-  child: ManagedProcess | undefined
+  child: Pick<KeptProcess, 'killNow' | 'exit'> | undefined
   now: () => number
 }): Promise<number> => {
   const killedAt = args.now()
@@ -39,7 +40,7 @@ export const killedExitMs = async (args: {
 }
 
 export const waitForRegistration = (args: {
-  child: ManagedProcess
+  child: Pick<KeptProcess, 'exit'>
   output: () => string
   timeoutMs: number
 }): Promise<Readiness> =>

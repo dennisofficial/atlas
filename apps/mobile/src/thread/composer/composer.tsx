@@ -27,7 +27,7 @@ import { AttachMenu } from './attach-menu'
 import type { EAttachSource } from './attach-sources'
 import { ComposerControls } from './composer-controls'
 import { ComposerDropZone } from './composer-drop-zone'
-import { pastedFileOf } from './paste-image'
+import { pastedFilesOf } from './pasted-files'
 import { SlashMenu } from './slash-menu'
 import { completedDraftOf, menuCandidatesOf, menuQueryOf, pickActionOf } from './slash-menu-model'
 import { createSendLock } from './send-lock'
@@ -168,9 +168,11 @@ export const Composer = ({
   }
 
   const handlePaste = (payload: PasteEventPayload) => {
-    if (payload.type !== 'images') return
-    const at = Date.now()
-    attachments?.attachFiles(payload.uris.map((uri, index) => pastedFileOf({ uri, at, index })))
+    if (payload.type === 'unsupported') {
+      attachments?.reportAttachFailed()
+      return
+    }
+    attachments?.attachFiles(pastedFilesOf({ payload, at: Date.now() }))
   }
 
   const controls = (

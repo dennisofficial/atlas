@@ -8,8 +8,8 @@ import { ECallJournalState, type CallJournal, type CallStore } from './call-stor
 import type { RegisteredOp } from './group'
 import { journalFailureMessage } from './journal-failure'
 import type { KeyLock } from './key-lock'
-import { LiveCall } from './live-call'
-import { type LedgerOutcome, staleEpoch } from './outcomes'
+import { ECallWork, LiveCall } from './live-call'
+import { type LedgerOutcome, restarting, staleEpoch } from './outcomes'
 import { interruptedByRestart } from './results'
 import type { RunArrivals } from './run-arrivals'
 
@@ -30,10 +30,11 @@ export type LiveCallPort = {
   ops: ReadonlyMap<OpName, RegisteredOp>
   arrivals: RunArrivals
   epoch(): number
+  halted(): boolean
   window(key: string): SteppedCalls
   commit(stepped: SteppedCall, key: string): void
   publish(event: DaemonEvent): void
-  onRunning(promise: Promise<void>): void
+  onRunning(promise: Promise<void>, args: { work: ECallWork }): void
   onFault(args: { key?: string | undefined; error: unknown }): void
   onRunningSpawned(args: { key: string; running: Promise<void> }): void
   settle(args: { key: string; call: LiveCall; result: CallResult }): void
@@ -91,6 +92,7 @@ export const spawnCall = async (
   port.calls.set(args.key, call)
   const settle = (result: CallResult): void => port.settle({ key: args.key, call, result })
   const journalFailure = await call.journalRunning()
+  if (port.halted()) return restarting()
   if (journalFailure !== undefined) {
     const what = 'the call journal could not be written'
     const result = call.failure(
@@ -109,14 +111,20 @@ export const spawnCall = async (
     await call.persist(call.failure(ECallFailure.Cancelled, message), settle)
     return { ok: true }
   }
-  const running: Promise<void> = executeCall(port, {
-    key: args.key,
-    call,
-    handler: args.handler,
-  }).catch((error: unknown) => port.onFault({ key: args.key, error }))
-  port.onRunning(running)
-  port.onRunningSpawned({ key: args.key, running })
+  launchCall(port, { key: args.key, call, handler: args.handler })
   return { ok: true }
+}
+
+export const launchCall = (
+  port: LiveCallPort,
+  args: { key: string; call: LiveCall; handler: RegisteredOp },
+): void => {
+  const running: Promise<void> = executeCall(port, args).catch((error: unknown) =>
+    port.onFault({ key: args.key, error }),
+  )
+  const work = args.handler.resume === undefined ? ECallWork.Fixed : ECallWork.Resumable
+  port.onRunning(running, { work })
+  port.onRunningSpawned({ key: args.key, running })
 }
 
 const executeCall = async (
@@ -124,7 +132,8 @@ const executeCall = async (
   args: { key: string; call: LiveCall; handler: RegisteredOp },
 ): Promise<void> => {
   const { call } = args
-  const result = await call.run(args.handler, port.publish)
+  const ran = await call.run(args.handler, port.publish)
+  const result = call.interrupted ? interruptedByRestart(call.op.op) : ran
   await port.lock.run({
     key: args.key,
     task: () => call.persist(result, (done) => port.settle({ key: args.key, call, result: done })),
