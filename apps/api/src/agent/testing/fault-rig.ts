@@ -36,7 +36,12 @@ export type FaultRig = {
   newSession(args: NewSessionArgs): Promise<string>
   wake(sessionId: string): Promise<void>
   wakePod(sessionId: string): Promise<void>
-  claim(args: { sessionId: string; label: string; timeoutMs?: number }): Promise<void>
+  claim(args: {
+    sessionId: string
+    label: string
+    timeoutMs?: number
+    epochBefore?: number
+  }): Promise<void>
   waitHeldBy(args: { sessionId: string; label: string; timeoutMs?: number }): Promise<void>
   labelOf(hostId: number | null): Promise<string | undefined>
   waitForSeq(args: {
@@ -119,16 +124,9 @@ export const startRig = async (args: {
       })
     },
 
-    claim({ sessionId, label, timeoutMs }) {
-      return waitClaimedBy({
-        plane,
-        labelOf,
-        host: hostsByLabel.get(label),
-        sessionId,
-        label,
-        timeoutMs: timeoutMs ?? 15_000,
-        wake: true,
-      })
+    claim({ timeoutMs = 15_000, ...claim }) {
+      const host = hostsByLabel.get(claim.label)
+      return waitClaimedBy({ plane, labelOf, host, ...claim, timeoutMs, wake: true })
     },
 
     waitHeldBy({ sessionId, label, timeoutMs }) {
