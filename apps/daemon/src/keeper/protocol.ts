@@ -26,7 +26,7 @@ export enum EKeeperRequest {
   CloseInput = 'close-input',
   SetMeta = 'set-meta',
   Release = 'release',
-  List = 'list',
+  Claim = 'claim',
   Sync = 'sync',
   Shutdown = 'shutdown',
 }
@@ -37,6 +37,7 @@ export enum EKeeperMessage {
   Data = 'data',
   Grew = 'grew',
   Exit = 'exit',
+  Owned = 'owned',
 }
 
 const captureSchema = z.discriminatedUnion('kind', [
@@ -109,7 +110,7 @@ export const keeperRequestSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal(EKeeperRequest.CloseInput), id }),
   z.object({ type: z.literal(EKeeperRequest.SetMeta), id, meta: z.unknown() }),
   z.object({ type: z.literal(EKeeperRequest.Release), id }),
-  z.object({ type: z.literal(EKeeperRequest.List), req }),
+  z.object({ type: z.literal(EKeeperRequest.Claim), req }),
   z.object({ type: z.literal(EKeeperRequest.Sync), req }),
   z.object({ type: z.literal(EKeeperRequest.Shutdown), req }),
 ])
@@ -128,6 +129,7 @@ export const keeperMessageSchema = z.discriminatedUnion('type', [
     stored: z.number().optional(),
     lost: z.boolean().optional(),
     processes: z.array(processSchema).optional(),
+    adopted: z.boolean().optional(),
   }),
   z.object({
     type: z.literal(EKeeperMessage.Data),
@@ -137,6 +139,7 @@ export const keeperMessageSchema = z.discriminatedUnion('type', [
   }),
   countersSchema.extend({ type: z.literal(EKeeperMessage.Grew), id }),
   z.object({ type: z.literal(EKeeperMessage.Exit), id, exit: exitSchema }),
+  z.object({ type: z.literal(EKeeperMessage.Owned) }),
 ])
 
 export type KeeperCapture = z.infer<typeof captureSchema>
@@ -149,7 +152,11 @@ export type OutputWindow = z.infer<typeof windowSchema>
 
 export const keeperDirOf = (home: string): string => join(home, 'keeper')
 
-// the socket lives in /tmp: a network volume under the daemon home may refuse unix sockets, and
-// sun_path holds about 100 bytes
-export const keeperSocketPathOf = (home: string): string =>
-  `/tmp/atlas-keeper-${createHash('sha256').update(home).digest('hex').slice(0, 24)}.sock`
+const runtimePathOf = (home: string): string =>
+  `/tmp/atlas-keeper-${createHash('sha256').update(home).digest('hex').slice(0, 24)}`
+
+// these live in /tmp: a network volume under the daemon home may refuse unix sockets and file locks,
+// and sun_path holds about 100 bytes
+export const keeperSocketPathOf = (home: string): string => `${runtimePathOf(home)}.sock`
+export const keeperLockPathOf = (home: string): string => `${runtimePathOf(home)}.lock`
+export const keeperPidPathOf = (home: string): string => `${runtimePathOf(home)}.pid`

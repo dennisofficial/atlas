@@ -2,6 +2,7 @@ import { closeSync, mkdirSync, openSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { Keeper } from './client'
+import { KEEPER_DEADLINE_MS } from './deadline'
 import { LineReader, LineWriter, parsedJson } from './lines'
 import {
   EKeeperMessage,
@@ -114,6 +115,7 @@ export const connectKeeper = async (args: {
   home: string
   entry: string
   env: Record<string, string | undefined>
+  deadlineMs?: number | undefined
 }): Promise<ConnectedKeeper> => {
   const path = keeperSocketPathOf(args.home)
   let attached = await attach(path)
@@ -121,14 +123,19 @@ export const connectKeeper = async (args: {
     await attached.keeper.shutdown()
     attached = null
   }
-  const adopted = attached !== null
   if (attached === null) {
     await startKeeper(args)
     attached = await attach(path)
   }
   if (attached === null) throw new Error('the keeper did not accept a connection')
-  await attached.keeper.load()
-  return { keeper: attached.keeper, closed: attached.closed, adopted }
+  const { keeper, closed } = attached
+  const adopted = await keeper
+    .load({ deadlineMs: args.deadlineMs ?? KEEPER_DEADLINE_MS })
+    .catch((error: unknown) => {
+      keeper.close()
+      throw error
+    })
+  return { keeper, closed, adopted }
 }
 
 export const shutdownKeeper = async (home: string): Promise<void> => {

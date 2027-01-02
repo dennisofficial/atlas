@@ -1,0 +1,19 @@
+export const KEEPER_DEADLINE_MS = 30_000
+
+export class KeeperSilentError extends Error {
+  constructor(deadlineMs: number) {
+    super(`the keeper did not answer within ${deadlineMs}ms`)
+  }
+}
+
+export const answeredWithin = <T>(args: {
+  answered: Promise<T>
+  deadlineMs?: number | undefined
+}): Promise<T> => {
+  const { answered, deadlineMs } = args
+  if (deadlineMs === undefined) return answered
+  return new Promise((resolve, reject) => {
+    const expiry = setTimeout(() => reject(new KeeperSilentError(deadlineMs)), deadlineMs)
+    void answered.then(resolve, reject).finally(() => clearTimeout(expiry))
+  })
+}

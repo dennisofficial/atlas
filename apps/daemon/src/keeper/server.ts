@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { chmodSync, rmSync } from 'node:fs'
 
 import { LineReader, LineWriter, parsedJson } from './lines'
+import { acquireKeeperLock } from './lock'
+import { Ownership, type Connection } from './ownership'
 import {
   EKeeperMessage,
   EKeeperRequest,
@@ -15,34 +17,26 @@ import { ProcessTable } from './table'
 
 const IDLE_EXIT_MS = 60_000
 
-type Connection = { reader: LineReader; writer: LineWriter }
-
-const answers = async (path: string): Promise<boolean> => {
-  try {
-    const socket = await Bun.connect({ unix: path, socket: { data: () => undefined } })
-    socket.end()
-    return true
-  } catch {
-    return false
-  }
-}
-
 export const serveKeeper = async (args: {
   home: string
   env: Record<string, string | undefined>
 }): Promise<boolean> => {
+  const lock = acquireKeeperLock(args.home)
+  if (lock === null) return false
   const path = keeperSocketPathOf(args.home)
-  if (await answers(path)) return false
   rmSync(path, { force: true })
   reapOrphans(args.home)
 
   const generation = randomUUID()
   const orphanMs = Number(args.env[ORPHAN_MS_ENV] ?? 0)
-  let client: Connection | null = null
   let abandoned: ReturnType<typeof setTimeout> | undefined
 
+  const ownership = new Ownership({
+    table: () => table,
+    changed: () => watchForAbandonment(),
+  })
   const table = new ProcessTable({
-    emit: (message) => client?.writer.send(message),
+    emit: (message) => ownership.send(message),
     changed: () => {
       recordRoster({ home: args.home, pids: table.runningPids() })
       watchForAbandonment()
@@ -52,12 +46,13 @@ export const serveKeeper = async (args: {
   const leave = async (): Promise<never> => {
     await table.stop()
     rmSync(path, { force: true })
+    lock.release()
     process.exit(0)
   }
 
   const watchForAbandonment = (): void => {
     clearTimeout(abandoned)
-    if (client !== null) return
+    if (ownership.held) return
     const idle = table.runningPids().length === 0
     const limit = idle ? IDLE_EXIT_MS : orphanMs
     if (limit <= 0) return
@@ -76,6 +71,14 @@ export const serveKeeper = async (args: {
       await leave()
       return
     }
+    if (request.data.type === EKeeperRequest.Claim) {
+      ownership.claim({ connection, req: request.data.req })
+      return
+    }
+    if (!ownership.isOwner(connection)) {
+      console.error(`keeper ignored ${request.data.type} from a daemon that does not own it`)
+      return
+    }
     const reply = table.handle(request.data)
     if (reply !== null) connection.writer.send(reply)
   }
@@ -90,8 +93,6 @@ export const serveKeeper = async (args: {
           reader: new LineReader((line) => void receive(connection, line)),
         }
         socket.data = connection
-        client = connection
-        clearTimeout(abandoned)
         writer.send({ type: EKeeperMessage.Greeting, protocol: KEEPER_PROTOCOL, generation })
       },
       data(socket, bytes) {
@@ -101,9 +102,7 @@ export const serveKeeper = async (args: {
         socket.data.writer.flush()
       },
       close(socket) {
-        if (client !== socket.data) return
-        client = null
-        watchForAbandonment()
+        ownership.drop(socket.data)
       },
     },
   })

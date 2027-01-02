@@ -1,6 +1,7 @@
 import { CallFailureError, ECallFailure } from '@dltech/atlas-protocol'
 
 import { markDiskFull } from '../disk-full-mark'
+import { answeredWithin } from './deadline'
 import { KeptProcess, type KeeperWire } from './kept-process'
 import {
   EKeeperMessage,
@@ -34,6 +35,7 @@ export class Keeper implements KeeperWire {
   private readonly waiting = new Map<number, Waiting>()
   private lastReq = 0
   private gone: Error | null = null
+  private ownedElsewhere = false
 
   constructor(
     private readonly link: {
@@ -55,6 +57,7 @@ export class Keeper implements KeeperWire {
   ask(
     build: (req: number) => KeeperRequest,
     apply?: (reply: KeeperReply) => void,
+    options?: { deadlineMs?: number | undefined },
   ): Promise<KeeperReply> {
     if (this.gone !== null) return Promise.reject(this.gone)
     this.lastReq += 1
@@ -67,18 +70,23 @@ export class Keeper implements KeeperWire {
       this.waiting.set(req, { resolve: handleReply, reject })
     })
     this.link.send(build(req))
-    return answered
+    return answeredWithin({ answered, deadlineMs: options?.deadlineMs })
   }
 
-  async load(): Promise<void> {
-    await this.ask(
-      (req) => ({ type: EKeeperRequest.List, req }),
-      (reply) => {
-        for (const state of reply.processes ?? []) {
+  async load(args?: { deadlineMs?: number | undefined }): Promise<boolean> {
+    const reply = await this.ask(
+      (req) => ({ type: EKeeperRequest.Claim, req }),
+      (claimed) => {
+        for (const state of claimed.processes ?? []) {
           this.processes.set(state.id, KeptProcess.adopt(this, state))
         }
       },
-    )
+      args,
+    ).catch((error: unknown) => {
+      if (!this.ownedElsewhere) throw error
+      throw new Error('another daemon owns the keeper', { cause: error })
+    })
+    return reply.adopted === true
   }
 
   all(): KeptProcess[] {
@@ -164,6 +172,9 @@ export class Keeper implements KeeperWire {
         return
       case EKeeperMessage.Exit:
         this.processes.get(message.id)?.end(message.exit)
+        return
+      case EKeeperMessage.Owned:
+        this.ownedElsewhere = true
         return
     }
   }

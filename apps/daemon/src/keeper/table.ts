@@ -53,7 +53,7 @@ export class ProcessTable {
         return this.spawn(request)
       case EKeeperRequest.Redirect:
         return this.redirect(request)
-      case EKeeperRequest.List:
+      case EKeeperRequest.Claim:
         return replyTo(request.req, { processes: this.states() })
       case EKeeperRequest.Sync:
         return replyTo(request.req)

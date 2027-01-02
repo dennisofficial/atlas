@@ -46,7 +46,7 @@ describe('messages that arrive in the same read as a reply', () => {
     const loading = keeper.load()
     keeper.receive({
       type: EKeeperMessage.Reply,
-      req: reqOf(EKeeperRequest.List),
+      req: reqOf(EKeeperRequest.Claim),
       processes: [running],
     })
     keeper.receive({
