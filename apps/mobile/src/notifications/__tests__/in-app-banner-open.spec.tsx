@@ -1,3 +1,4 @@
+import { memorySessionLog } from '@dltech/atlas-client/stream'
 import { ESessionStatus } from '@dltech/atlas-core'
 import type { StreamSessionRow } from '@dltech/atlas-protocol'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
@@ -25,6 +26,7 @@ mock.module('../../auth/auth-provider', () => ({ useAuth: () => ({ api }) }))
 const settings = { read: () => true }
 mock.module('../../settings/settings-provider', () => ({ useSettings: () => settings }))
 mock.module('../../thread/session/session-stream', () => ({
+  sessionLog: () => memorySessionLog(),
   sessionStream: () => ({
     followSessions: () => ({
       getSnapshot: () => rows,
