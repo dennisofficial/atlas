@@ -1,4 +1,4 @@
-import { link, mkdir, realpath, rename, rm } from 'node:fs/promises'
+import { link, mkdir, realpath, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import {
@@ -11,6 +11,7 @@ import {
 import { hashFile, isSafePath, unlessMissing } from './disk'
 import { eachPath } from './pull'
 import { FolderStore } from './store'
+import { moveDirectory, settleLeftover, swapIn, type MoveDirectory } from './swap'
 
 type Call = { op: FolderCopyOp; signal: AbortSignal }
 
@@ -39,9 +40,14 @@ const notesOf = async (args: {
   return await Bun.file(join(args.root, FOLDER_NOTES_FILE)).slice(0, FOLDER_NOTES_MAX_BYTES).text()
 }
 
-const mirror = async ({ op, signal }: Call): Promise<FolderCopyResult> => {
+const mirror = async ({
+  op,
+  signal,
+  move,
+}: Call & { move: MoveDirectory }): Promise<FolderCopyResult> => {
   signal.throwIfAborted()
   const { root } = op
+  await settleLeftover({ root, move })
   const store = new FolderStore(op.access)
   const live = await store.listLiveFiles(signal)
   const staged = `${root}.next`
@@ -66,8 +72,7 @@ const mirror = async ({ op, signal }: Call): Promise<FolderCopyResult> => {
       },
     })
     signal.throwIfAborted()
-    await rm(root, { recursive: true, force: true })
-    await rename(staged, root)
+    await swapIn({ root, staged, move })
     files.sort((a, b) => (a.path < b.path ? -1 : 1))
     return { files, problems: [...problems], notes: await notesOf({ root, files }) }
   } finally {
@@ -77,10 +82,17 @@ const mirror = async ({ op, signal }: Call): Promise<FolderCopyResult> => {
 
 export class FolderCopies {
   private readonly tails = new Map<string, Promise<unknown>>()
+  private readonly move: MoveDirectory
+
+  constructor(args: { move?: MoveDirectory | undefined } = {}) {
+    this.move = args.move ?? moveDirectory
+  }
 
   copy(call: Call): Promise<FolderCopyResult> {
     const { root } = call.op
-    const result = (this.tails.get(root) ?? Promise.resolve()).then(() => mirror(call))
+    const result = (this.tails.get(root) ?? Promise.resolve()).then(() =>
+      mirror({ ...call, move: this.move }),
+    )
     const settled = result.catch(() => undefined)
     this.tails.set(root, settled)
     void settled.then(() => {

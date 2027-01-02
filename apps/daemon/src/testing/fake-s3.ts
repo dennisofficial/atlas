@@ -14,12 +14,28 @@ const encoded = (key: string): string =>
 const refusal = (args: { status: number; code: string }): Response =>
   new Response(`<Error><Code>${args.code}</Code></Error>`, { status: args.status })
 
+const halfThenBroken = (bytes: Uint8Array): ReadableStream<Uint8Array> => {
+  let sent = false
+  return new ReadableStream({
+    pull: async (controller) => {
+      if (!sent) {
+        sent = true
+        controller.enqueue(bytes.slice(0, Math.ceil(bytes.length / 2)))
+        return
+      }
+      await Bun.sleep(20)
+      controller.error(new Error('the connection was lost'))
+    },
+  })
+}
+
 export class FakeS3 {
   readonly objects = new Map<string, StoredObject>()
   readonly calls: S3Call[] = []
   before: ((call: { method: string; key: string }) => void | Promise<void>) | undefined
   down = false
   cutListing = false
+  cutBody: ((call: { method: string; key: string }) => boolean) | undefined
   refuse: ((call: { method: string; key: string }) => boolean) | undefined
   pageSize = 1000
   private readonly server: ReturnType<typeof Bun.serve>
@@ -92,7 +108,9 @@ export class FakeS3 {
       etag: `"${held.etag}"`,
       ...(held.mode === null ? {} : { 'x-amz-meta-mode': held.mode }),
     }
-    return new Response(request.method === 'HEAD' ? null : held.bytes.slice(), { headers })
+    if (request.method === 'HEAD') return new Response(null, { headers })
+    const cut = this.cutBody?.({ method: request.method, key }) === true
+    return new Response(cut ? halfThenBroken(held.bytes) : held.bytes.slice(), { headers })
   }
 
   private async write(args: { request: Request; key: string }): Promise<Response> {

@@ -141,8 +141,10 @@ agent reads the copy with its ordinary file tools.
   [`object-read-only`](https://developers.cloudflare.com/r2/api/s3/temporary-credentials/#scope),
   covers only `routine-folders/<routine id>/` and ends after 1 hour.
 - The daemon does the copy with one call, `folder.copy { root, access }`, and streams each file to
-  disk. It builds the new copy beside the old one and then swaps them, so a failed or stopped copy
-  keeps the old one. A file that did not change is linked, not downloaded again.
+  disk. It builds the new copy beside the old one. Then it moves the old one aside, moves the new one
+  in and deletes the old one, so a failed or stopped copy keeps the old one. The next copy cleans up
+  what a crash left. A file that did not change is linked, not downloaded again. A file whose
+  download fails is not in the copy, and the answer names it.
 - The copy is never uploaded. Reading the folder again replaces it, and a file that is gone in the
   folder is gone in the copy.
 - The call is a recorded step. A host that takes the session over joins the copy that is running.

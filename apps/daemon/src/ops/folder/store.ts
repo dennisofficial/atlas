@@ -93,10 +93,14 @@ export class FolderStore {
     if (response.status === 404) return false
     await this.assertOk({ response, action: `reading ${args.path}` })
     const mode = modeOf(response.headers.get(MODE_HEADER))
-    const md5 = await streamToFile({ response, to: args.to, mode })
-    if (md5 !== bareEtag(response.headers.get('etag') ?? '')) {
+    try {
+      const md5 = await streamToFile({ response, to: args.to, mode })
+      if (md5 !== bareEtag(response.headers.get('etag') ?? '')) {
+        throw new Error(`the download of ${args.path} was damaged`)
+      }
+    } catch (error) {
       await rm(args.to, { force: true })
-      throw new Error(`the download of ${args.path} was damaged`)
+      throw error
     }
     return true
   }

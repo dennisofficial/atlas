@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 
 import { FakeS3 } from '../../../testing/fake-s3'
 import { FolderCopies } from '../copy'
+import { moveDirectory } from '../swap'
 import { accessOf, LIVE } from './folder-rig'
 
 let s3: FakeS3
@@ -99,6 +100,47 @@ describe('FolderCopies', () => {
     expect(await read('NOTES.md')).toBe('kept')
   })
 
+  it('keeps the copy it has when the new one cannot be moved into place', async () => {
+    s3.put({ key: `${LIVE}NOTES.md`, text: 'first' })
+    await copy()
+    s3.put({ key: `${LIVE}NOTES.md`, text: 'second' })
+    copies = new FolderCopies({
+      move: async (args) => {
+        if (args.from === `${root}.next`) throw new Error('the rename failed')
+        await moveDirectory(args)
+      },
+    })
+
+    await expect(copy()).rejects.toThrow('the rename failed')
+    expect(await read('NOTES.md')).toBe('first')
+    expect(await readdir(join(disk, 'routine-copies'))).toEqual(['r1'])
+  })
+
+  it('brings back the copy a crash left aside, before it asks for anything', async () => {
+    await mkdir(`${root}.old`, { recursive: true })
+    await writeFile(join(`${root}.old`, 'NOTES.md'), 'from before the crash')
+    await mkdir(`${root}.next`, { recursive: true })
+    await writeFile(join(`${root}.next`, 'half.md'), 'half')
+    s3.cutListing = true
+
+    await expect(copy()).rejects.toThrow('cut short')
+
+    expect(await read('NOTES.md')).toBe('from before the crash')
+  })
+
+  it('clears away what a crash left beside the copy', async () => {
+    s3.put({ key: `${LIVE}NOTES.md`, text: 'now' })
+    await copy()
+    await mkdir(`${root}.old`, { recursive: true })
+    await writeFile(join(`${root}.old`, 'NOTES.md'), 'older')
+    await mkdir(`${root}.next`, { recursive: true })
+
+    await copy()
+
+    expect(await readdir(join(disk, 'routine-copies'))).toEqual(['r1'])
+    expect(await read('NOTES.md')).toBe('now')
+  })
+
   it('names a file it could not bring and brings the others', async () => {
     s3.put({ key: `${LIVE}good.md`, text: 'good' })
     s3.put({ key: `${LIVE}refused.md`, text: 'refused' })
@@ -114,6 +156,18 @@ describe('FolderCopies', () => {
       'refused.md',
     ])
     expect(await readdir(root)).toEqual(['good.md'])
+  })
+
+  it('leaves no cut-off file behind when a download breaks, and names it', async () => {
+    s3.put({ key: `${LIVE}good.md`, text: 'good' })
+    s3.put({ key: `${LIVE}sub/clip.mp4`, text: 'x'.repeat(1024 * 1024) })
+    s3.cutBody = (call) => call.key === `${LIVE}sub/clip.mp4`
+
+    const answer = await copy()
+
+    expect(answer.files.map((file) => file.path)).toEqual(['good.md'])
+    expect(answer.problems.map((problem) => problem.path)).toEqual(['sub/clip.mp4'])
+    expect(await readdir(join(root, 'sub'))).toEqual([])
   })
 
   it('never writes a key outside the copy', async () => {
@@ -133,10 +187,12 @@ describe('FolderCopies', () => {
     await writeFile(join(outside, 'same.md'), 'same')
     await rm(join(root, 'sub'), { recursive: true })
     await symlink(outside, join(root, 'sub'))
+    s3.calls.length = 0
 
     await copy()
+    await writeFile(join(outside, 'same.md'), 'changed outside')
 
-    expect(await readFile(join(outside, 'same.md'), 'utf8')).toBe('same')
+    expect(downloads()).toEqual([`${LIVE}sub/same.md`])
     expect(await read('sub/same.md')).toBe('same')
   })
 
