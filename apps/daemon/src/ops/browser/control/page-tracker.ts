@@ -32,8 +32,13 @@ export const attachTarget = async (args: {
   return attachedSchema.parse(reply).sessionId
 }
 
-export const trackPage = (args: { client: CdpClient; targetId: string; url: () => string }) => {
-  const { client, targetId } = args
+export const trackPage = (args: {
+  client: CdpClient
+  targetId: string
+  url: () => string
+  attachTimeoutMs: number
+}) => {
+  const { client, targetId, attachTimeoutMs } = args
   const navigations = new Set<(navigation: BrowserPageNavigation) => void>()
   const stops = new Set<() => void>()
   let session: string | undefined
@@ -76,11 +81,21 @@ export const trackPage = (args: { client: CdpClient; targetId: string; url: () =
     handlers[method]?.(params)
   })
 
-  const ready = (async (): Promise<string> => {
+  const attach = async (): Promise<string> => {
     session = await attachTarget({ client, targetId })
     await client.send({ method: 'Page.enable', sessionId: session })
     return session
-  })()
+  }
+
+  const ready = new Promise<string>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error('the sandbox browser did not attach to the tab')),
+      attachTimeoutMs,
+    )
+    void attach()
+      .then(resolve, reject)
+      .finally(() => clearTimeout(timer))
+  })
   ready.catch(() => undefined)
 
   const send = async (method: string, params?: Record<string, unknown>): Promise<unknown> => {

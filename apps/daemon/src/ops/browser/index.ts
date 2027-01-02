@@ -1,3 +1,4 @@
+import { BROWSER_ACT_DEADLINE_MS } from '@dltech/atlas-protocol'
 import { type DaemonGroupFactory, defineOp } from '@dltech/atlas-protocol/engine'
 
 import type { DaemonOpsDeps } from '../deps'
@@ -38,6 +39,7 @@ export const browserGroup =
         defineOp({ op: 'browser.stop', run: () => browser.stop() }),
         defineOp({
           op: 'browser.act',
+          deadlineMs: deps.browserActDeadlineMs ?? BROWSER_ACT_DEADLINE_MS,
           run: ({ op, ctx }) => {
             const { sessionId, input, files } = op
             return sandbox.act({ sessionId, input, files, signal: ctx.signal })

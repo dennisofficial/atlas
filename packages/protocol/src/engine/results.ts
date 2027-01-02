@@ -35,8 +35,13 @@ export const expiredRecordResult = (args: { key: string; op: OpName }): CallResu
     message: `The pod dropped the record of ${args.key} because nothing collected its result in time, so it did not run again. Its effect is unknown — check before repeating it.`,
   })
 
+const nextStepOf = (op: OpName): string =>
+  op === 'browser.act'
+    ? 'It is unknown whether the action happened, so check the page before you repeat it.'
+    : 'Narrow the path, glob or pattern and try again.'
+
 export const deadlineMessage = (args: { op: OpName; deadlineMs: number }): string =>
-  `${args.op} did not finish within ${Math.ceil(args.deadlineMs / 1000)} s, so the pod stopped it. Narrow the path, glob or pattern and try again.`
+  `${args.op} did not finish within ${Math.ceil(args.deadlineMs / 1000)} s, so the pod stopped it. ${nextStepOf(args.op)}`
 
 const runUntilDeadline = async (args: {
   handler: RegisteredOp

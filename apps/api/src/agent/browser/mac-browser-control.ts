@@ -1,3 +1,4 @@
+import { BROWSER_ACTION_TIMEOUT_MS } from '@dltech/atlas-protocol'
 import {
   browserActivitySchema,
   browserResultSchema,
@@ -27,7 +28,7 @@ export const BROWSER_RECONNECT_WAIT_MS = 15_000
 
 export const BROWSER_MIN_OPEN_WAIT_MS = 2_000
 
-export const BROWSER_ACTION_TIMEOUT_MS = 60_000
+export { BROWSER_ACTION_TIMEOUT_MS }
 
 export const BROWSER_ROUTE_ATTEMPTS = 3
 

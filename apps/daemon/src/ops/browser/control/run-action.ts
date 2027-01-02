@@ -20,6 +20,8 @@ export type TabScope = {
   sessionId: string
 }
 
+export const CANCELLED = 'The browser action was cancelled'
+
 const RESTARTED =
   'The sandbox browser restarted, so that tab is gone. Use open with a url to open a new one.'
 const NO_PAGE_URL = new Set(['close', 'console', 'network', 'dialog'])
@@ -83,6 +85,7 @@ export const runOnTab = async (args: {
   }
   await page.ready()
   await connection.activate(tab.targetId)
+  if (call.signal.aborted) return failureOf(call.reason ?? CANCELLED)
   const outcome = await runPageAction({
     page,
     input: linuxKeysOf(input),

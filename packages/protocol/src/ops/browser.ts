@@ -4,6 +4,8 @@ import { browserFileSchema, browserInputSchema, browserResultSchema } from '../b
 import { okResultSchema } from './result'
 
 export const SANDBOX_TAB_PREFIX = 'sbx-'
+export const BROWSER_ACTION_TIMEOUT_MS = 60_000
+export const BROWSER_ACT_DEADLINE_MS = BROWSER_ACTION_TIMEOUT_MS + 5_000
 const REDACTED = '[redacted]'
 
 export const browserEnsureOpSchema = z.object({ op: z.literal('browser.ensure') }).strict()

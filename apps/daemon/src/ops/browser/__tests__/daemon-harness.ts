@@ -17,7 +17,6 @@ import { browsersOn, displayHolders, listProcesses, type PodProcess } from '../p
 import { BROWSER_SPEC_ENV, type BrowserSpec } from './browser-daemon'
 
 const ENTRY = join(import.meta.dir, 'browser-daemon.ts')
-const EPOCH = 1
 const ENSURE_TIMEOUT_MS = 25_000
 
 export const browsersAndDisplaysOf = async (
@@ -37,13 +36,19 @@ export const startBrowserDaemon = async (spec: BrowserSpec, keptHome?: string) =
     entry: ENTRY,
     env: { ...daemonTestEnv(home), [BROWSER_SPEC_ENV]: JSON.stringify(spec) },
   })
-  const session: DaemonSession = await connectWebSocket(port)
-  session.send({ kind: 'hello', sessionId: 's', epoch: EPOCH, token: daemonTestToken() })
-  await session.until((frame) => frame.kind === 'hello-reply', { label: 'hello-reply' })
+  let epoch = 0
+  const connect = async (): Promise<DaemonSession> => {
+    const connected = await connectWebSocket(port)
+    epoch += 1
+    connected.send({ kind: 'hello', sessionId: 's', epoch, token: daemonTestToken() })
+    await connected.until((frame) => frame.kind === 'hello-reply', { label: 'hello-reply' })
+    return connected
+  }
+  let session = await connect()
 
   const askToEnsure = (): string => {
     const key = crypto.randomUUID()
-    session.send({ kind: 'run', key, epoch: EPOCH, op: { op: 'browser.ensure' } })
+    session.send({ kind: 'run', key, epoch, op: { op: 'browser.ensure' } })
     return key
   }
 
@@ -58,21 +63,26 @@ export const startBrowserDaemon = async (spec: BrowserSpec, keptHome?: string) =
     return frame.result.value
   }
 
+  const send = (args: { key: string; input: Record<string, unknown> }): void => {
+    session.send({
+      kind: 'run',
+      key: args.key,
+      epoch,
+      op: { op: 'browser.act', sessionId: 's', input: browserInputSchema.parse(args.input) },
+    })
+  }
+
   return {
     askToEnsure,
+    send,
+    reconnect: async (): Promise<void> => {
+      session.close()
+      session = await connect()
+    },
     ensure: async (): Promise<BrowserEndpoint> =>
       browserEndpointSchema.parse(await resultOf(askToEnsure())),
     act: async (args: { key: string; input: Record<string, unknown> }): Promise<BrowserActed> => {
-      session.send({
-        kind: 'run',
-        key: args.key,
-        epoch: EPOCH,
-        op: {
-          op: 'browser.act',
-          sessionId: 's',
-          input: browserInputSchema.parse(args.input),
-        },
-      })
+      send(args)
       return browserActedSchema.parse(await resultOf(args.key))
     },
     kill: async (): Promise<void> => {

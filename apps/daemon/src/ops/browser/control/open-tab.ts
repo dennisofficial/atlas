@@ -6,7 +6,7 @@ import {
 } from '@dltech/atlas-browser-engine'
 
 import type { BrowserConnection } from './connection'
-import { failureOf, hostOf, type SandboxCall } from './run-action'
+import { CANCELLED, failureOf, hostOf, type SandboxCall } from './run-action'
 import type { SandboxTabs } from './tabs'
 
 const NAVIGATE_CAP_MS = 30_000
@@ -59,11 +59,25 @@ export const openTab = async (args: {
   const { connection, tabs, sessionId, url, call } = args
   const targetId = await connection.createTab()
   const tabId = tabs.add({ sessionId, targetId })
+  const dropTab = async (): Promise<void> => {
+    tabs.remove(targetId)
+    await connection.closeTab(targetId)
+  }
+  const abandoned = async (): Promise<BrowserBatchStepResult> => {
+    await dropTab()
+    return failureOf(call.reason ?? CANCELLED)
+  }
   if (args.fresh) await closeStrays({ connection, tabs })
   const page = connection.page(targetId)
-  await page.ready()
-  await attachPage({ page })
-  await connection.activate(targetId)
+  try {
+    await page.ready()
+    await attachPage({ page })
+    await connection.activate(targetId)
+  } catch (error) {
+    await dropTab().catch(() => undefined)
+    throw error
+  }
+  if (call.signal.aborted) return abandoned()
   const errorText = await within({
     promise: page.navigate(url),
     signal: call.signal,
@@ -75,11 +89,7 @@ export const openTab = async (args: {
     signal: call.signal,
     animate: false,
   })
-  if (call.signal.aborted) {
-    tabs.remove(targetId)
-    await connection.closeTab(targetId)
-    return failureOf(call.reason ?? 'The browser action was cancelled')
-  }
+  if (call.signal.aborted) return abandoned()
   const host = hostOf(page.url()) || hostOf(url)
   const result = resultOf(call, outcome, { tabId, host })
   if (errorText === undefined || !result.ok) return result

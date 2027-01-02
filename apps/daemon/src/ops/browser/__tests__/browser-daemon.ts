@@ -24,6 +24,7 @@ export const browserSpecSchema = z.object({
   xvfb: z.string(),
   real: z.boolean(),
   stall: z.enum(['chrome', 'Xvfb']).optional(),
+  actDeadlineMs: z.number().optional(),
 })
 
 export type BrowserSpec = z.infer<typeof browserSpecSchema>
@@ -54,6 +55,7 @@ const serve = async (): Promise<void> => {
         browserDir: spec.dir,
         chromiumPath: spec.chromium,
         xvfbPath: spec.xvfb,
+        browserActDeadlineMs: spec.actDeadlineMs,
         browserAccount: spec.real ? BROWSER_ACCOUNT : currentAccount(),
         browserConfinement: stalled({
           confine: spec.real ? confined : ({ cmd }) => [...cmd],

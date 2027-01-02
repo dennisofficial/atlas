@@ -96,6 +96,11 @@ the disk.
 - `copySignIns` and `applySignIns` are refused: they work on the Mac only.
 - `Meta` chords run as `Control` chords, because the pod runs Linux.
 - A download is saved in the files folder, and its line names the path.
+- The actions of one session run one at a time, and `tabs` does not wait. An action that waits 50
+  seconds behind another does not run and says so. The daemon stops an action after
+  `BROWSER_ACT_DEADLINE_MS` (65 seconds), 5 seconds past the `BROWSER_ACTION_TIMEOUT_MS` a host
+  waits, so an action whose host is gone ends too. A cancelled or stopped action has 2 seconds to
+  clean up before the next one starts.
 
 #### What the browser can reach
 

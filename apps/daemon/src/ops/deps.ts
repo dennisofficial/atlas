@@ -16,6 +16,7 @@ export type DaemonOpsDeps = {
   previewSuspendGapMs?: number | undefined
   previewsFile?: string | undefined
   fileReadDeadlineMs?: number | undefined
+  browserActDeadlineMs?: number | undefined
   chromiumPath?: string | undefined
   xvfbPath?: string | undefined
   browserDir?: string | undefined

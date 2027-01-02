@@ -12,8 +12,11 @@ describe.skipIf(!chromeInstalled)('browser.act on a daemon process', () => {
   let home = ''
   let site: Site
 
-  const daemon = () =>
-    startBrowserDaemon({ dir, chromium: chromium!, xvfb: Bun.which('Xvfb')!, real: true }, home)
+  const daemon = (options: { actDeadlineMs?: number } = {}) =>
+    startBrowserDaemon(
+      { dir, chromium: chromium!, xvfb: Bun.which('Xvfb')!, real: true, ...options },
+      home,
+    )
 
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), 'atlas-act-browser-'))
@@ -50,5 +53,28 @@ describe.skipIf(!chromeInstalled)('browser.act on a daemon process', () => {
 
     expect(replayed).toEqual(clicked)
     expect(count.message).toBe('Eval returned: 1')
+  }, 60_000)
+
+  it('runs the next action after the host disappeared during one that never ends', async () => {
+    const running = await daemon({ actDeadlineMs: 4_000 })
+    const opened = await running.act({
+      key: 'open-stuck',
+      input: { action: 'open', url: site.url('/') },
+    })
+    const tabId = opened.tabId!
+    running.send({
+      key: 'stuck',
+      input: { action: 'eval', tabId, script: 'new Promise(() => {})' },
+    })
+    await Bun.sleep(300)
+    await running.reconnect()
+
+    const next = await running.act({
+      key: 'after',
+      input: { action: 'eval', tabId, script: '1 + 1' },
+    })
+    await running.kill()
+
+    expect(next.message).toBe('Eval returned: 2')
   }, 60_000)
 })

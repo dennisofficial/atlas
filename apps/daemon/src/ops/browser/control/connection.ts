@@ -37,12 +37,15 @@ export const openConnection = async (args: {
   const pages = new Map<string, CdpPage>()
   const popups = new Set<(popup: Popup) => void>()
   const opened: Popup[] = []
-  const downloads = await trackDownloads({ client, dir: args.filesDir })
+
+  const forget = (targetId: string): void => {
+    pages.get(targetId)?.destroy()
+    pages.delete(targetId)
+  }
 
   const destroy = (targetId: string): void => {
     targets.delete(targetId)
-    pages.get(targetId)?.destroy()
-    pages.delete(targetId)
+    forget(targetId)
   }
 
   client.listen(({ method, params }) => {
@@ -65,7 +68,21 @@ export const openConnection = async (args: {
     for (const targetId of [...targets.keys()]) destroy(targetId)
   })
 
-  await client.send({ method: 'Target.setDiscoverTargets', params: { discover: true } })
+  const setUp = async () => {
+    const guard = setTimeout(() => client.close(), args.timeoutMs)
+    try {
+      const tracked = await trackDownloads({ client, dir: args.filesDir })
+      await client.send({ method: 'Target.setDiscoverTargets', params: { discover: true } })
+      return tracked
+    } catch (error) {
+      client.close()
+      throw error
+    } finally {
+      clearTimeout(guard)
+    }
+  }
+
+  const downloads = await setUp()
 
   return {
     isOpen: client.isOpen,
@@ -80,8 +97,12 @@ export const openConnection = async (args: {
         url: () => targets.get(targetId)?.url ?? '',
         downloads: downloads.list,
         uploadDir: () => uploadDirIn(args.filesDir),
+        attachTimeoutMs: args.timeoutMs,
       })
       pages.set(targetId, page)
+      page.ready().catch(() => {
+        if (pages.get(targetId) === page) forget(targetId)
+      })
       return page
     },
     createTab: async (): Promise<string> => {

@@ -63,7 +63,7 @@ The API picks the place for each call (`apps/api/src/agent/browser/browser-place
 
 No action runs twice. The API falls back only when the Mac control refused before it sent anything. A sandbox action has one call key, and the daemon's journal answers a repeat of that key from the first run. The journal keeps typed text, scripts and file bytes out.
 
-A cancelled call sends a `cancel` frame to the daemon, and one action is capped at 60 seconds.
+A cancelled call sends a `cancel` frame to the daemon. The API waits 60 seconds for one action. The daemon stops an action after 65 seconds by itself, so one whose API host is gone cannot run on. Actions of one session run one at a time. One that waits 50 seconds behind another does not run, and its result says so. A cancelled action has 2 seconds to clean up before the next one starts. A connection or a tab that the browser does not set up in 5 seconds fails, and the next call tries again.
 
 Tab ids survive a daemon restart while Chrome keeps running. After a fresh Chrome the old ids are gone and the error says so. A popup joins the session of the tab that opened it. The pod browser starts signed out and shares no cookie with the Mac. Its tabs are not saved in `SessionBrowser` and do not appear in the Browser pane. A file download stays in the sandbox and the result names its path.
 

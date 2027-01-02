@@ -17,7 +17,14 @@ import type { PodBrowser } from '../pod-browser'
 import { withoutDebuggerUrls } from '../scrub'
 import { openConnection, type BrowserConnection, type Popup } from './connection'
 import { openTab } from './open-tab'
-import { failureOf, findTab, runOnTab, tabListOf, type SandboxCall } from './run-action'
+import { CANCELLED, failureOf, findTab, runOnTab, tabListOf, type SandboxCall } from './run-action'
+import {
+  abandonAfterAbort,
+  CLEANUP_GRACE_MS,
+  QUEUE_BUSY,
+  QUEUE_WAIT_MS,
+  SessionQueue,
+} from './session-queue'
 import { SandboxTabs } from './tabs'
 
 type Request = {
@@ -27,24 +34,35 @@ type Request = {
   signal: AbortSignal
 }
 
-const CANCELLED = 'The browser action was cancelled'
 const TABS_FILE = 'tabs.json'
 
 export class SandboxBrowser {
   private readonly tabs: SandboxTabs
   private readonly filesDir: string
-  private readonly queues = new Map<string, Promise<unknown>>()
+  private readonly queue: SessionQueue
+  private readonly graceMs: number
   private readonly calls = new Map<string, SandboxCall>()
   private connection: BrowserConnection | undefined
   private connecting: Promise<BrowserConnection> | undefined
 
-  constructor(private readonly args: { pod: PodBrowser; dir: string; connectTimeoutMs: number }) {
+  constructor(
+    private readonly args: {
+      pod: Pick<PodBrowser, 'running' | 'ensure'>
+      dir: string
+      connectTimeoutMs: number
+      queueWaitMs?: number | undefined
+      cleanupGraceMs?: number | undefined
+    },
+  ) {
     this.tabs = new SandboxTabs(join(args.dir, TABS_FILE))
     this.filesDir = layoutOf(args.dir).files
+    this.graceMs = args.cleanupGraceMs ?? CLEANUP_GRACE_MS
+    const waitMs = args.queueWaitMs ?? QUEUE_WAIT_MS
+    this.queue = new SessionQueue({ waitMs, graceMs: this.graceMs })
   }
 
   async act(request: Request): Promise<BrowserActed> {
-    const { sessionId, input } = request
+    const { sessionId, input, signal } = request
     const problem = inputProblemOf(input)
     if (problem !== undefined) return failureOf(problem)
     if (SIGN_IN_ACTIONS.has(input.action)) {
@@ -52,14 +70,19 @@ export class SandboxBrowser {
     }
     try {
       if (input.action === 'tabs') {
-        const connection = await this.live()
-        return tabListOf({ connection, tabs: this.tabs, sessionId })
+        const work = this.listTabs(sessionId)
+        return await abandonAfterAbort({ work, signal, graceMs: this.graceMs })
       }
-      return await this.inTurn({ sessionId, work: () => this.perform(request) })
+      return await this.queue.run({
+        sessionId,
+        signal,
+        work: () => this.perform(request),
+        skipped: () => failureOf(signal.aborted ? CANCELLED : QUEUE_BUSY),
+      })
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
       return failureOf(
-        request.signal.aborted ? CANCELLED : withoutDebuggerUrls(`The sandbox browser: ${reason}`),
+        signal.aborted ? CANCELLED : withoutDebuggerUrls(`The sandbox browser: ${reason}`),
       )
     }
   }
@@ -70,15 +93,9 @@ export class SandboxBrowser {
     await this.tabs.flush()
   }
 
-  private inTurn<T>(args: { sessionId: string; work: () => Promise<T> }): Promise<T> {
-    const previous = this.queues.get(args.sessionId) ?? Promise.resolve()
-    const result = previous.then(args.work)
-    const settled = result.catch(() => undefined)
-    this.queues.set(args.sessionId, settled)
-    void settled.then(() => {
-      if (this.queues.get(args.sessionId) === settled) this.queues.delete(args.sessionId)
-    })
-    return result
+  private async listTabs(sessionId: string): Promise<BrowserActed> {
+    const connection = await this.live()
+    return tabListOf({ connection, tabs: this.tabs, sessionId })
   }
 
   private async perform(request: Request): Promise<BrowserActed> {
@@ -95,7 +112,7 @@ export class SandboxBrowser {
       const result = await this.dispatch({ ...request, call })
       return withPopupNote(outboundOf(result), call.popups)
     } finally {
-      this.calls.delete(sessionId)
+      if (this.calls.get(sessionId) === call) this.calls.delete(sessionId)
     }
   }
 
